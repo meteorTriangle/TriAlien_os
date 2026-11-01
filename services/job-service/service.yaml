@@ -1,0 +1,11 @@
+id: job-service
+display_name: 背景任務服務
+runtime: process
+exec: ${BIN_DIR}/job-service
+pass_config: true
+socket: ${SOCKET_DIR}/job.sock
+start_mode: always
+health: socket
+memory_mb: 20
+restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
+depends_on: [fs-service]

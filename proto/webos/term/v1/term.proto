@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package webos.term.v1;
+
+option go_package = "webos/internal/pb/webos/term/v1;termv1";
+
+// TermService 提供 pty 終端機，僅限 admin。
+service TermService {
+  // Session 是雙向串流：客戶端第一則訊息必須是 open，之後送 input／resize；
+  // 伺服器回傳 output，shell 結束（或閒置逾時）時送出 exit 並結束串流。
+  rpc Session(stream SessionRequest) returns (stream SessionResponse);
+}
+
+message Size {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+message SessionRequest {
+  oneof msg {
+    Size open = 1;
+    bytes input = 2;
+    Size resize = 3;
+  }
+}
+
+message Exit {
+  int32 code = 1;
+  // reason：exited | idle_timeout
+  string reason = 2;
+}
+
+message SessionResponse {
+  oneof msg {
+    bytes output = 1;
+    Exit exit = 2;
+  }
+}

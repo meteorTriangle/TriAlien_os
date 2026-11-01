@@ -1,0 +1,21 @@
+[Unit]
+Description=WebOS Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/TriAlien_os
+Environment=WEBOS_DATA_DIR=%h/TriAlien_os/data
+Environment=WEBOS_WEB_DIR=%h/TriAlien_os/web/dist
+Environment=WEBOS_GATEWAY_LISTEN=0.0.0.0:3056
+Environment=WEBOS_GATEWAY_TRUST_PROXY=1
+# 選用：覆寫上面的環境變數（例如 WEBOS_GATEWAY_LISTEN=127.0.0.1:3056）。
+EnvironmentFile=-%h/.config/webos/env
+ExecStart=%h/TriAlien_os/bin/gateway
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

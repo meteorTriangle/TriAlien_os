@@ -1,0 +1,11 @@
+id: term-service
+display_name: 終端機服務
+runtime: process
+exec: ${BIN_DIR}/term-service
+pass_config: true
+socket: ${SOCKET_DIR}/term.sock
+start_mode: always
+health: socket
+memory_mb: 16
+restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
+# TODO(R5)：改為 on_demand；pty session 開啟中必須回報使用中。目前暫維持 always。

@@ -1,0 +1,800 @@
+# 開發進度
+
+## v2 遷移（CHANGES.md）— 部分完成
+
+詳細盤點見 [MIGRATION.md](./MIGRATION.md)。範圍經使用者確認：先做 Phase 3A 最小可用版與 R1，再做 Phase 10、11。
+
+| 項目 | 狀態 |
+|---|---|
+| R1 manifest 基礎 | ✅ `services/`、`service.schema.json`（與 Go 結構以測試同步）、`service-manager validate`、`make build-manager`／`validate-manifests`、5 個服務的 `service.yaml` |
+| R2 / Phase 3A | ✅ 最小可用版（見下）；⏳ docker／remote／systemd 驅動、systemd scope 資源限制、RPi4 實測 |
+| R3 / R4 / R6 / R8 | 🔶 隨 Phase 10 完成與 eda-service／App 啟動流程相關的部分（見 MIGRATION.md） |
+| R5 sys／term 改 on_demand、R7 服務管理員 App | ⏳ 未做 |
+| R9 | 無需處理（沒有已開始的原生編輯器程式碼） |
+
+**本機部署（2026-11-01 起改為 Docker Compose）**：`webos-gateway.service` 與 `webos-manager.service` 已停用（`systemctl --user disable`），改由 `docker compose up -d` 執行 `gateway` 與 `manager` 兩個容器（映像基底 `kicad/kicad:10.0.8`，資料目錄仍是 `./data`，帳號與檔案完整保留）。`.env` 為本機專用（已列入 .gitignore）：`WEBOS_BIND=0.0.0.0`、`WEBOS_GATEWAY_TRUST_PROXY=true`、`WEBOS_GATEWAY_TRUST_PROXY_CIDRS=172.30.0.1`（主機上的 cloudflared 從 Docker 橋接閘道位址連入）。舊的 `~/.config/webos/config.yaml` 與 systemd drop-in 已不再使用，可刪除。
+
+**下一步**：Phase 14 其餘（封裝編輯器、3D 模型管理）與 Phase 15（PCB 編輯器核心）；Phase 19／20（Markdown、Office）尚未開始；補完 R5（Gateway 經 ServiceClient 呼叫 sys／term、pty 使用中回報）、R7（服務管理員 App）、R3/R4/R8 其餘。
+
+## Phase 12：eda-core（格式與資料模型）— 已完成（有已知缺口）
+
+套件 `web/packages/eda-core`（`@webos/eda-core`，用法見該目錄 README.md）：純 TypeScript、無 DOM 依賴；S-expression 解析／序列化（保留順序與未知欄位）、`.kicad_sch`／`.kicad_sym`／`.kicad_mod`／`.kicad_pcb`／`.kicad_pro`／lib table／網表的讀寫、可從頭建立與編輯的文件模型（`EdaEditor`，可復原）、唯讀的幾何萃取、原理圖與 PCB 連通性引擎、Worker 任務與客戶端。設計決策見 DECISIONS.md「Phase 12」（D12-1～12）。
+
+### 驗收結果（官方 KiCad 10.0.8 語料；細節與數字見 DECISIONS.md）
+| 項目 | 結果 |
+|---|---|
+| 官方符號庫／封裝庫／demo 專案往返無差異 | ✅ 16,196 個檔案（640 MB）：token 樹 **100% 相同**；位元組一致 94.7%（電路板）～99.9%（封裝）。不一致的 34 個檔案是舊版單行檔頭或第三方／手工排版；唯一的解析錯誤是上游語料本身壞掉的檔案（真的 kicad-cli 也開不了） |
+| 輸出檔經真 `kicad-cli` 開啟並匯出 | ✅ 往返後的符號庫／封裝／原理圖／電路板，以及從頭建立的文件（22 個 oracle 測試） |
+| 解析 10 MB `.kicad_pcb` < 2 秒（Worker） | ✅（推算）：語料中沒有 10 MB 的板；5.8 MB 約 0.12–0.35 s、69.6 MB 約 2.3–2.9 s（Node `worker_threads`），線性推算 10 MB 約 0.3–0.5 s。**未在真實瀏覽器量測** |
+| 原理圖連通性與 kicad-cli 網表一致 | ✅ 34 個專案、5,319 個網路：腳位歸屬 **100% 一致**；名稱 5,318／5,319 一致（1 個匯流排群組腳位的子圖紙路徑前綴差異，未解決） |
+| PCB 連通性與 `kicad-cli pcb drc` 一致 | 🔶 5 塊已佈線的板 0＝0；未佈線的 `multichannel_mixer-unrouted` **148＝148、80 個 net 全部數量一致**，逐條比對 145/148 條端點相同（見 D12-12）；另有 1 條 GND 邊的端點選擇不同。已知殘差：`One-Air-Max`（USB 外殼 4 個通孔焊盤，kicad-cli 視為連通、我們多報 2 條）與 `CM5_MINIMA_3`（1 條 GND）|
+| 測試 | ✅ eda-core 157 個測試（135 個預設、22 個需 `kicad-cli`），完整語料模式約 62 秒；前端共 45 個檔案、653 個測試；`tsc`、build 通過 |
+
+### 這次發現並修正的問題
+- 孤立與一般網路的自動命名在腳位名稱為 `~` 時，**隨檔案格式版本而不同**（≥ 20250318 保留、更舊的去掉）。該 Phase 的前一位工程師把它當成「孤立腳位」與「一般網路」的差異，造成 5 個 demo 專案的 33 個名稱不一致；以 kicad-cli 二分法找出版本邊界（20250318）後改成依各檔案版本正規化，全部消失（D12-9）。
+
+### 已知缺口
+- 匯流排群組腳位（`PREFIX{a b c}`）的子圖紙成員命名少了路徑前綴（1／5,319）。
+- PCB 連通性殘差：2 塊已佈線的板各多報 1–2 條飛線（見上與 D12-12），原因未查明。
+- eda-core 的 Worker 還沒被任何 App 引用，Vite 打包是否正確產生 chunk 尚未驗證（Phase 13 的第一個 App 要確認；`@webos/model3d` 的外掛會設定 `worker.format = 'es'`）。
+- 升級舊格式只更新標頭版本，沒有欄位層級的轉換。
+
+## Phase 14（部分）：3D 引擎 `@webos/model3d` — 已完成（封裝編輯器與 3D 模型管理 App 尚未開始）
+
+`web/packages/model3d`：STEP／WRL → GLB 轉換（Worker、可取消、不凍結 UI）、內容雜湊快取（命中 < 1 秒）、three.js 檢視器（旋轉、剖面、量測、疊加、`setTransform`、`dispose` 無洩漏）。STEP 引擎為 `occt-import-js`（LGPL-2.1，使用者已核准）。決策 D14M-1～；授權見 LICENSES.md。
+
+| 項目 | 結果 |
+|---|---|
+| 6 個真實 STEP 轉 GLB | ✅ 0.3–4 s（BGA-256 的 91.5k 三角形 1.7 s） |
+| 真實瀏覽器 + 實際 Gateway CSP | ✅ 0 個 CSP 違規；旋轉、縮放、平移、剖面、量測（已知方塊量得 4.000／2.000 mm）、`dispose` 後 `renderer.info` 回到基準 |
+| 100 MB STEP 轉換 UI 不凍結 | ⚠️ **STEP 不達標**：prebuilt OpenCascade WASM 的堆積上限 2 GiB，超過約 10 MB 的 STEP 轉不了（32.7 MB 合成檔失敗，程式碼會偵測並丟出明確錯誤）。WRL 達標（93 MB、5.7 s）。10.7 MB STEP 轉換期間 UI 計時器最大間隔 130–330 ms，取消 100–200 ms 生效 |
+| 測試 | ✅ 88 個（另有 10 個需本機語料） |
+
+**已知缺口**：STEP 大檔（見上）；KiCad 模型旋轉／偏移的正負號只依公開行為實作，尚未與真的 KiCad 3D 輸出比對（只需改 `math.ts` 的 `kicadModelMatrix`）；剖面無封蓋、量測只有兩點、點選無 BVH。整合時需在 `web/vite.config.ts` 加入 `model3d()` 外掛。
+
+## Phase 21：圖形化 Git（含指定 repo 自動同步）— 已完成（HTTPS／SSH 私有 repo 與 arm64 未實測）
+
+決策與細節見 DECISIONS.md「Phase 21」，API 合約見 [GIT_API.md](./GIT_API.md)。
+
+### 完成項目
+- **安全底層 `internal/git/safe`**：所有 git 呼叫的唯一出口。乾淨環境＋命令列覆寫（hooks、fsmonitor、pager、editor、credential helper、外部 diff／textconv、gpg、gc、非白名單傳輸協定）；repo 設定**白名單**（`filter.*`、`diff.*.command`、`merge.*.driver`、`alias.*`、`include`、`remote.*.uploadpack`、`core.worktree`… 出現即拒絕，可用「隔離」動作移除）；`.git` 符號連結／gitfile／alternates 逃出 volume 的檢查；遠端網址驗證（拒絕 `ext::`／`fd::`／`git://`／內嵌密碼／`-` 開頭／預設拒絕私有網段）；ref、rev、路徑驗證。新增 `vfs.RealDir`。
+- **git-service**（Go，gRPC，`always`）＋Gateway REST（`/api/git/*`）＋背景任務 `git.clone|fetch|pull|push`：狀態、圖譜（伺服器端 lane 計算）、diff、blame、檔案歷史、搜尋、**以任意 commit／tag 檢視目錄樹與檔案（不 checkout）**、stage／unstage（含 hunk 與行級）、commit／amend、branch／tag／checkout／merge／rebase（非互動）／cherry-pick／revert／reset／stash、衝突三方內容、remote、submodule（唯讀）、`.gitignore`。
+- **憑證**：每位使用者各自的加密儲存（AES-256-GCM，密文綁定資料列），HTTPS token 與 SSH 金鑰（可在系統內產生 ed25519），密鑰不回傳、不進日誌、不放命令列；token 只給同一主機（含重新導向檢查）。
+- **自動同步**：登錄 repo（`mirror`／`track`、輪詢間隔 ≥30 秒、可選 `auto_pull`），排程器以 `ls-remote` 偵測新 commit，有變動才 fetch；可 fast-forward 且工作目錄乾淨才更新；永遠不做破壞性操作（分歧只標示 `diverged`）；GitHub／Gitea／GitLab webhook 立即觸發；`git.sync` WebSocket 事件；歷史紀錄；以建立者身分執行並每次重查權限。
+- **前端 App `git`**：提交圖譜（canvas、虛擬捲動）、檢視指定 commit／tag 的唯讀模式（檔案樹、檔案、blame、檔案歷史、兩個 commit／tag 比較）、工作目錄（行級暫存）、diff（inline／並排）、分支／標籤／遠端、三方衝突解決器、搜尋、憑證與身分、同步面板（新 commit 提示）；Files 的資料夾選單加「在 Git 開啟」。
+
+### 驗收結果（真實 git 2.43，x86_64）
+- **惡意 repo 不執行任何程式碼**（驗收標準）：26 種 hook × 全部操作（含惡意遠端 bare repo）標記檔不存在，且有「不設防時確實會執行」的對照組；38 種危險設定 × 9 種操作＋fetch／push 全部回 `unsafe_repo`；`.git` 符號連結／gitfile／alternates 指向他人 volume 全部拒絕；惡意 clone 來源（惡意設定、hooks、`.gitmodules`、`.gitattributes`、`.git` 目錄項）clone 後沒有執行任何東西、不自動初始化 submodule；數百個參數注入值全部被拒。測試過程找到並修正：`diff.external=` 空值會讓 git 執行空字串（改為對 diff／log／show 一律加 `--no-ext-diff --no-textconv`）；伺服器 302 到別的主機時舊版 askpass 會把 token 交出去（現在 askpass 只回答該憑證的主機）。
+- **權限**：唯讀使用者可用全部 13 個 GET、27 個變更端點與 fetch／pull／push／clone 全被拒；無群組使用者完全被拒；他人 repo 不可讀寫。
+- **效能（1 萬 commit、859 個 merge，經 gRPC）**：圖譜第一頁（200 筆）62–72 ms、全部載入（5×2000）692 ms；git-service RSS 閒置 15.6 MB、載入後 27.4 MB（尖峰 29.1 MB）。前端：開啟 1 萬 commit 的 repo 到顯示約 360–510 ms（含 mock 計算 lane 約 130 ms），`draw()` 平均 1.5 ms，滾動 p95 17.7 ms（headless 軟體算圖，不代表真實環境）。
+- **自動同步（本機 bare repo 當遠端）**：間隔 1 秒時新 commit 約 0.6 秒到達；遠端沒變時 0 次 fetch（只有 `ls-remote`）；最小間隔 30 秒時實測 30.0 秒（track）／30.1 秒（mirror）；webhook 在 1 小時間隔下 177–228 ms 內完成。髒工作目錄只 fetch 並記 `behind`；本機分歧或遠端 force-push 都不覆寫；dest 被刪除或換成別的 repo → error＋暫停；遠端消失 → 退避後恢復；新 tag 到達 mirror。20 個 sync（30 秒間隔）4 分鐘：RSS 25,860 → 26,148 KiB，158 次 `ls-remote`、0 次 fetch。
+- **傳輸協定**：SSH（Docker 起 sshd）clone／fetch／push／整個 track 同步成功、未授權金鑰被拒、變更主機金鑰被拒（known_hosts 不被改）；HTTPS token（`git http-backend`＋Basic 驗證）clone／fetch／fast-forward／push 成功，錯誤 token 失敗且不外洩；**真實 GitHub 公開 repo**（`octocat/Hello-World`）在原生與 **Compose 容器內**都 clone 成功（容器內經 `git.clone` 任務，映像為 git 2.47）。
+- **整合（真實 gateway＋service-manager＋git-service）**：`scripts/smoke-git.sh` 全部通過（init→commit→tag→以 `rev=v1` 檢視檔案→push／clone 任務→non-ff 被拒→惡意 repo 409＋隔離）；另做了 mock 與真實後端的 GET 回應結構逐端點比對（結構一致，只有因測試 repo 沒有 remote／submodule 而空的陣列不同）；用 Playwright 對真實後端跑前端：檢視標籤（HEAD 不變）、點圖譜 commit 看差異、暫存並提交（作者為登入使用者）、無 console 錯誤；真實後端的自動同步（輪詢 30.3 秒、webhook 0.5 秒、錯誤簽章 401、歷史、在同步的 repo 檢視 tag、憑證 API 不回傳密鑰）與 `git.sync` WebSocket 訊息格式都實測符合。
+- **測試**：`go test ./...`、前端 842 個測試通過；Playwright 對 mock 的前端流程 52/52、擴充情境 33/33。
+- **記憶體**：git-service 常駐使後端常駐總量（on_demand 全停，RSS 加總）從 122.8 MB 變 **141.2 MB**，仍低於 150 MB 目標但餘裕只剩約 9 MB。
+
+### 未完成與限制（不要當成已通過）
+1. **私有 repo 的 GitHub 實測沒做**（沒有憑證）：只用自架的 SSH／HTTPS 伺服器驗證傳輸與驗證流程。Gitea／GitLab 的 webhook 只有簽章向量測試，沒有真實服務。
+2. **前端只有以 Playwright 在 headless Chromium 對真實後端跑過幾個主流程**；rebase／cherry-pick／revert／reset 的 UI、三方衝突解決器、同步面板、憑證介面沒有對真實後端點過（只對 mock）；沒有 axe／螢幕閱讀器檢查；headless 環境沒有 CJK 字型，截圖中文字為方塊（環境問題）。canvas 圖譜的無障礙只做了方向鍵與焦點。
+3. SSRF 防護是 best-effort（DNS rebinding 與 HTTP 重新導向仍可能繞過）；`vfs.RealDir` 檢查與 git 執行之間有極小的競態；`git.clone` 對不合規的網址是先回 202 再由任務失敗（沒有同步驗證）。
+4. 不支援：互動式 rebase、對 merge commit 的 cherry-pick、submodule 寫入、linked worktrees、LFS（`filter.*` 被白名單拒絕，所以含 LFS 設定的 repo 會被標為不安全）、空的遠端 repo、以 tag 當追蹤分支、webhook 密鑰輪替、SHA-1 簽章。
+5. 排程中的同步使用擁有者「最後一次呼叫同步 API 時」的群組（群組變更要等下次呼叫才生效）；mirror 在遠端 force-push 後維持 `diverged`，需刪除重建；未驗證的 webhook 垃圾請求可耗盡全域速率限制（沒有每 IP 限制）。
+6. git-service 是 `always`（PLAN 原本是 on_demand），原因與記憶體成本見上。arm64／RPi4、bookworm 的 git 2.39 未實測（用到的選項需要 git ≥ 2.29）；大型 repo（GB 級）的記憶體未量測。
+7. 前端的 Files 整合（資料夾右鍵「在 Git 開啟」）沒有在瀏覽器點過。
+
+## Phase 9：強化與發布（部署改以 Docker Compose）— 已完成（RPi4 與 24 小時實測未做）
+
+詳見 DECISIONS.md D9-1…9、[DEPLOY.md](./DEPLOY.md)、[SERVICES.md](./SERVICES.md)。
+
+### 完成項目
+- Docker Compose 部署：`Dockerfile`（Go、前端、執行階段三階段，`RUNTIME_BASE` 可換）、`compose.yaml`（`gateway`、`manager`、選用 `caddy` profile）、`.env.example`、`scripts/install.sh`（`--kicad --lan --https DOMAIN --admin NAME --host-build-network`）。
+- 反向代理與 HTTPS：Caddy（自動憑證，profile `https`）、nginx 與 cloudflared 的設定；Gateway `trust_proxy_cidrs` 與 `X-Forwarded-For`。
+- 備份／還原：`gateway backup`／`restore`、`scripts/backup.sh`／`restore.sh`；任務紀錄保留期限；`gateway healthcheck`。
+- 外掛服務範本與開發指南。量測腳本 `scripts/measure-memory.sh`（既有）與新的 `scripts/soak.sh`。
+
+### 驗收結果（x86_64 開發機，Docker 29.4.1）
+- **測試**：新增 Go 測試——信任代理網段與 `X-Forwarded-For`（含偽造、多層代理、格式錯誤）、備份往返（服務開著時備份、外部 volume、排除項目、`-force`）、惡意封存（`..`、絕對路徑、符號連結、無 manifest、未知 volume、巢狀 db、錯誤版本）、任務清理（只刪舊的已結束任務）、設定解析（含範例設定檔）。
+- **Compose 端到端**（臨時資料目錄與埠，不影響正式部署）：映像建置成功；兩容器啟動、gateway 健康、fs／job／sys／term 由 manager 啟動並向 Gateway 註冊；建立帳號、登入、`/api/services` 正常；容器內 `kicad-cli 10.0.8` 可用，實際提交 `eda.export`（pcb `all`）成功並寫回使用者目錄；前端頁面（含 schematic、symbol-editor）200。
+- **備份／還原經由容器**：執行中的 gateway 容器內備份成功（3 個資料庫、28 個檔案）；執行中還原被拒絕；停止後以一次性容器還原到全新資料目錄成功，帳號資料庫與使用者檔案俱在。（還原測試時發現備份把 `backups/` 目錄自己的暫存檔也封存了，已改為排除並補測試。）
+- **正式切換**：停用 systemd 單元、`docker compose up -d`；既有帳號與資料完整、`/healthz` 200、帶 `CF-Connecting-IP` 的請求在日誌中顯示為該 IP（信任代理網段生效）。
+- **範本**：複製範本、`make build`、`make validate-manifests`、以 service-manager 啟動，服務到 `ready`。
+- **記憶體**（`scripts/measure-memory.sh`，原生二進位，RSS 加總）：on_demand 服務全部停止時 **122.8 MB**（gateway 58.0、manager 12.1、fs 12.1、job 16.7、sys 12.0、term 11.8；目標 < 150 MB）；開啟 eda-service 後 140.8 MB（eda-service 啟動 204 ms）。容器（`docker stats`，cgroup 工作集）閒置時 gateway 43 MiB、manager 19 MiB。
+- **浸泡**（`scripts/soak.sh`，臨時 Compose 堆疊，600 秒、2,663 個請求：列表／服務狀態／256 KB 上傳＋下載＋刪除／每 10 輪一次 `eda.export`）：manager 的匿名記憶體在 eda-service 因任務啟動後約 300 秒進入平台期，之後 32.5–33.6 MiB 不再增長；gateway 呈 GC 鋸齒（9–43 MiB），沒有單調上升。
+- **預算保護**：沿用 Phase 3A 的單元測試（`TestMemoryBudgetEvictsLRUIdleService`、`…ExhaustedWhenNothingToEvict`、`TestMemoryLimitKillsService`），這次沒有在容器內另做實測。
+
+### 未完成與限制（不要當成已通過）
+1. **RPi4 實測未做**：沒有 RPi4，上面全是 x86_64；arm64 映像（`docker buildx --platform linux/arm64`）沒有建置過；官方 `kicad/kicad` 映像在 arm64 是否存在未確認。
+2. **24 小時驗收未做**：只跑了 10 分鐘。`scripts/soak.sh -d 86400` 可在目標機器上重跑；10 分鐘的資料只能說「沒有看到洩漏的跡象」，不能證明沒有。
+3. **信任代理的前提未在多機環境驗證**：區網其他機器直連已發布埠時，來源位址保留（Docker 預設的 DNAT 行為）是由原理推得，沒有從另一台機器實測；使用 userland-proxy 或 rootless Docker 時行為可能不同（DEPLOY.md §5.3）。
+4. **HTTPS（Caddy profile）沒有實際取得憑證**：這台機器沒有公開網域；只驗證了 compose 設定可解析。nginx 範例未實測。
+5. **`runtime: docker` 的服務在 Compose 部署下用不了**（不掛 `docker.sock`），該驅動本身也尚未實作。
+6. 容器內的終端機只看得到容器檔案系統；系統監控的 CPU／記憶體多半是整台主機的數值（DEPLOY.md §7）。
+7. 備份不加密；符號連結與特殊檔案不備份；還原不刪除備份中沒有的檔案。
+8. 腳本驗證程度：`scripts/install.sh` 在既有部署上重複執行驗證過（冪等、不覆寫 `.env` 與資料；執行中發現並修正「`.env` 沒有該鍵時 `grep` 讓 `set -e` 提前結束」的錯誤），**沒有從零（全新機器、沒有 `.env`）完整執行過**，`--https`／`--kicad`／`--admin` 路徑未實際跑過；`scripts/backup.sh`／`restore.sh` 在隔離的臨時堆疊上驗證過（備份、無 `--force` 被拒絕、`--force` 還原、帳號可登入），之後為 `restore.sh` 加上「失敗也會重新啟動服務」的 trap，該修改只做了語法檢查。
+
+## Phase 13：符號編輯器與原理圖補完 — 已完成（有已知缺口；UI 的原理圖部分未經瀏覽器實測）
+
+- **符號編輯器**（`@webos/sym-editor`、`apps/symbol-editor`）：圖形、腳位、多單元／De Morgan、衍生符號、欄位、腳位表與貼上腳位表產生大型符號、庫管理。驗收：144 腳 4 單元 MCU 符號，kicad-cli `sym export svg`／`sym upgrade` 通過，重存結果腳位完全一致；223 個官方符號庫載入存檔位元組相同；已用 Playwright 瀏覽器煙霧測試。
+- **原理圖補完**（`@webos/sch-tools`、`apps/schematic`）：自動 junction、annotation、ERC、BOM、SVG／PDF、搜尋取代、cross-probing 訊息格式。驗收：12 個專案 × 2 種設定，ERC 各類型違規**數量與 kicad-cli 相同**；BOM 在 8 專案 × 4 選項與 kicad-cli 位元組相同；編輯往返（階層、符號、導線、標籤、電源、NC）kicad-cli 接受且網表正確；既有 4293 個 junction 全部找回。
+- **已知缺口**：原理圖 UI **沒有任何瀏覽器實測**（只有 13 個無瀏覽器模型測試）；`pin_to_pin` 對象腳位型別一致率約 85%；部分規則點名的項目與 KiCad 不同；bus 類規則、`lib_symbol_mismatch` 未實作；SVG／PDF 文字與 kicad-cli 不完全相同；符號編輯器畫布無法拖曳線／弧／Bezier 頂點；嵌入模式的開啟／存檔與庫表路徑未對真 Gateway 跑過；eda-core 的 `transformAngle` 對符號庫 y 軸方向有誤（以 `sym-editor/xform.ts` 繞過）、未連接 bus 中段的 bus entry。細節見 DECISIONS.md Phase 13。
+
+## Phase 11A：PDF 檢視器 — 已完成
+
+插入在 Phase 11 與 12 之間的小 Phase（PLAN 已新增並說明；Phase 19 的 PDF 預覽改為已完成）。純前端，沒有後端服務。
+
+### 完成項目
+- 新 App「PDF 檢視器」（`web/apps/pdf`，pdf.js 6.4.299，Apache-2.0）：連續捲動、只繪製可見頁面、HiDPI、縮放（符合寬度／符合頁面／百分比／Ctrl＋滾輪）、旋轉、頁碼跳轉、文字層（選取複製）、全文搜尋（標示與上一個／下一個）、大綱與縮圖側欄、內部連結跳頁、外部連結確認、密碼保護 PDF、壞檔與非 PDF 的錯誤訊息、下載。
+- `.pdf` 的 `fileHandlers`（preview）；檔案管理員雙擊開啟；KiCad 檢視器的匯出結果中的 PDF 有「預覽」按鈕，直接用 PDF 檢視器開啟。
+- `web/scripts/copy-pdfjs.mjs`（`predev`／`prebuild`）把 pdf.js 的字型、CMap、ICC、WASM 複製到 `public/vendor/pdfjs/`（不進版本控制）。
+- 設計決策 D11A-1～10，授權記錄於 `docs/LICENSES.md`。
+
+### 驗收結果（在瀏覽器實測，經 Gateway 的真實 CSP）
+| 項目 | 結果 |
+|---|---|
+| 多頁 PDF 可捲動、縮放、搜尋、選取文字 | ✅ 120 頁測試檔（含橫向頁、大綱、連結）；搜尋 `needle 77` → 1 筆，跳到第 77 頁並標示；頁碼跳轉、大綱、縮圖、放大、旋轉皆正確 |
+| KiCad 匯出的 PDF | ✅ 由匯出結果的「預覽」開啟，文字層正確擷取（`KiCad E.D.A. 10.0.8`、`R1 10k`…） |
+| 記憶體不隨頁數線性成長 | ✅ 從第 1 頁捲到第 120 頁，同時存在的畫布最多 4 個；縮圖同樣延遲載入與釋放 |
+| 密碼 PDF | ✅ 提示輸入；錯誤密碼顯示「密碼不正確」；正確密碼後可檢視 |
+| 壞檔與非 PDF | ✅ 顯示「這不是有效的 PDF 檔案，或檔案已損毀」與重試按鈕 |
+| 連結 | ✅ 內部連結跳頁；`javascript:` 連結被阻擋並提示；外部連結先要求確認 |
+| 無 CSP 違規 | ✅ 此頁面維持嚴格的 `style-src 'self'` |
+| 測試 | ✅ `apps/pdf/model.test.ts` 22 個（縮放、版面與可見範圍〔含與暴力解比對〕、輸出解析度上限、搜尋對應、連結安全、PDF 檔頭）；前端共 27 個檔案、420 個測試通過；`tsc`、`npm run build` 通過 |
+
+### 已知問題
+- 只顯示頁面內容與連結；表單欄位、註解、附件、數位簽章不顯示（也不執行 PDF 內的 JavaScript）。
+- 搜尋標示需要瀏覽器支援 CSS Custom Highlight API（沒有時仍能搜尋與跳頁）。
+- 沒有列印功能（見 D11A-10）。
+- 含橫向頁的文件在「符合寬度」時有水平捲軸。
+
+## Phase 11：共用基礎設施 — 已完成（FPS 目標待真實 GPU 驗證）
+
+### 完成項目
+- **App manifest v2**：`fileHandlers[{ext, mime, role: open|edit|preview, priority}]`；檔案管理員「開啟方式」與「設為預設應用程式」（依副檔名保存於設定）；雙擊以使用者預設、否則最高優先序開啟。新增 SDK 方法 `app.handlers`／`app.openWith`／`app.setDefault`、`jobs.submit`／`jobs.cancel`。
+- **`web/packages/`**（別名 `@webos/*`，與 PLAN 的頂層 `packages/` 不同，見 DECISIONS D11F）：`worker`（Worker 池：取消、進度、Transferable、錯誤隔離、無洩漏）、`gl2d`（WebGL2 實例化繪圖：線／弧／多邊形／圓／SDF 文字、視圖矩陣、R-tree）、`cmd`（command／transaction／undo-redo、選取模型）、`geom`（Clipper2 WASM 封裝，建置時改寫 `new Function` 以符合 CSP）、`settings`（設定、快捷鍵、主題）。
+- **示範 App**「繪圖示範」`apps/gl-demo`：10 萬線段、平移縮放、框選、undo/redo（含 1000 步壓力測試）、可取消的 Worker 任務、geom 疊圖；`?bench=1` 會自動量測並設定 `window.__bench`。
+- **eda-service 骨架**（附 `service.yaml`，`on_demand`）：gRPC `EdaService`，`internal/eda` 的函式庫索引為 SQLite FTS5（`parts` 表與觸發器、bm25 排序、查詢字串以引號包裝防 FTS 語法注入、批次交易、上限檢查），測試涵蓋更新後 FTS 一致、刪除、持久化、注入嘗試。
+- 授權記錄：`docs/LICENSES.md`。
+
+### 驗收結果
+| 項目 | 結果 |
+|---|---|
+| undo/redo 1000 步 | ✅ 每一步都檢查狀態（`packages/cmd` 測試） |
+| Worker 任務可取消不洩漏 | ✅ 測試檢查存活 worker／listener／計時器 |
+| R-tree 與暴力搜尋比對 | ✅ 隨機資料 |
+| 10 萬線段一次 draw call、只上傳一次 | ✅ fake GL 測試；CPU 提交約 0.1 ms／幀 |
+| ≥ 60 fps（開發機）、≥ 30 fps（一般筆電） | ⚠️ **未驗證**：本機沒有 GPU，只有軟體光柵（SwiftShader）：10 萬線段約 0.7 fps、1 萬約 7 fps，不能代表實機。請在有 GPU 的機器開 `/apps/gl-demo/?bench=1` 量測 |
+| 前端測試／型別檢查／建置 | ✅ 26 個檔案、398 個測試；`tsc` 通過；`npm run build` 產生 `clipper2z-*.wasm` |
+
+### 已知問題
+- 淺深色主題只有 gl-demo 與 `@webos/settings` 的 Theme；殼層與其他 App 尚未支援深色。
+- clipper2-wasm 的 `*D`（小數）API 縮放不精確，封裝改用 64 位元整數 API 自行縮放（D11F-10）。
+- 建置會印出 clipper 膠水碼 `module` 外部化的無害警告。
+
+## Phase 10：KiCad 初步整合 — 已完成
+
+### 完成項目
+- **檢視**：KiCanvas（MIT，預建 bundle 放在 `web/public/vendor/kicanvas/`）。雙擊 `.kicad_sch`／`.kicad_pcb`／`.kicad_pro` 開啟「KiCad 檢視器」（`.kicad_pro` 載入整個專案）。檔案經新的 `GET /api/fs/files/<volume>/<path...>` 提供（同 download 的權限、Range 與安全標頭）。
+- **匯出與檢查**：`eda.export` 任務（job-service）→ eda-service 呼叫 `kicad-cli`：Gerber＋鑽孔（另打包 zip）、PDF、SVG、BOM、網表、DRC、ERC；結果寫回 `<輸入目錄>/<檔名>-export/`，回報違規數；進度走 job-service，可取消（終止 kicad-cli）。
+- **App 啟動流程（R6）**：開啟 KiCad 檢視器 → 取得 eda-service 租約 → 顯示「啟動中」（依 `service.state` 事件更新）→ 就緒後載入；失敗（逾時、記憶體不足、服務失敗）顯示訊息與「重試」；關閉視窗釋放租約；每 10 秒心跳、遺失租約自動重取；頁面關閉以 keepalive 釋放。
+- 後端細節見下方 Phase 3A 與 DECISIONS（D3A-*、D10-*、DR-*）。
+
+### 驗收結果
+| 項目 | 結果 |
+|---|---|
+| 對範例專案完成檢視 | ✅ 在瀏覽器中實測：雙擊 `.kicad_sch` → 啟動中畫面 → KiCanvas 顯示原理圖 |
+| 全部匯出 | ✅ 真 `kicad-cli` 10.0.8：原理圖 5 個檔案（ERC 4 項違規）；電路板 24 個檔案（含 Gerber zip、DRC 2 項違規）；PDF 檔頭為 `%PDF`。瀏覽器 UI 與 `scripts/smoke-eda.sh` 都驗證過 |
+| 服務在閒置後自動停止 | ✅ 瀏覽器中關閉視窗後約 20 秒（測試用 idle_timeout）eda-service 行程消失；`smoke-eda.sh` 以 4 秒驗證且無殘留行程 |
+| 權限／路徑 | ✅ 其他使用者的檔案不可達；唯讀使用者不能寫結果；`user:/../..` 被拒；結果寫入前經 VFS 權限檢查；錯誤訊息不含實體路徑；暫存目錄在成功、失敗、取消後都清除 |
+| Go 測試 | ✅ `make test` 全部通過；svcmgr／eda／jobs 以 `-race` 通過；`make build-arm64` 成功 |
+
+### 安全檢查
+- kicad-cli 只在暫存目錄執行、環境變數白名單、行程群組、逾時；專案暫存不跟隨符號連結、不複製隱藏目錄、有檔案數與大小上限。
+- Gateway 提交 `eda.*` 任務時覆寫 `groups`（防止偽造身分提權）；測試涵蓋。
+- KiCanvas 的 resolver 拒絕 `..`、反斜線與空名稱；CSP 只對 `apps/kicad/` 放寬 `style-src`，`script-src` 只加 `'wasm-unsafe-eval'`（D10-6）。
+- 圖示字型改用本機子集，前端不連第三方。
+
+### 已知問題
+- `kicad-cli` 在本機以 Docker 執行（`scripts/kicad-cli-docker.sh`），每次呼叫有容器啟動負擔（匯出全部約 14 秒）；有系統套件的 `kicad-cli` 會快很多。
+- 檢視器目前只讀；原理圖／PCB 原生編輯在 Phase 13–16。
+- KiCanvas bundle 固定版本（sha256 記錄於 LICENSES.md）；升級時需重新驗證 CSP 與 resolver 行為。
+
+## Phase 3A：服務管理器（最小可用版）— 已完成
+
+### 完成項目
+- `proto/webos/servicemanager/v1`：`Ensure`、`Acquire`、`Heartbeat`、`Release`、`Start`、`Stop`、`Restart`、`List`、`Get`、`Watch`、`SetPolicy`、`Logs`。
+- `internal/svcmgr`：manifest（解析、驗證、載入、依賴循環偵測、受信目錄檢查）、`Driver` 介面與 `process` 驅動、狀態機（stopped → starting → ready ⇄ idle → stopping → stopped；failed）、lease＋心跳逾時、閒置倒數、依賴自動拉起與反向停止、重啟退避、記憶體預算＋LRU 淘汰、`memory_limit_mb` 以 RSS 取樣強制、`/proc` 記憶體與 CPU 統計、日誌環狀緩衝、SO_PEERCRED、Gateway 端 `ServiceClient` 與友善錯誤。
+- `cmd/service-manager`（含 `validate` 子命令）；Gateway 新增 `/api/services*`、`/api/eda/info`、WebSocket `service.state`。
+
+### 驗收結果
+| 項目 | 結果 |
+|---|---|
+| 單元測試（狀態機、lease、idle、預算、依賴循環） | ✅ 假驅動；`-race` 通過 |
+| 整合測試：啟動／閒置停止／`kill -9` 後偵測並重啟／依賴連動 | ✅ 以測試執行檔兼任假 gRPC 服務，走真正的 `process` 驅動；另有 `scripts/smoke-eda.sh` 以實際二進位驗證 |
+| 惡意 manifest（privileged、越界掛載、路徑逃逸、符號連結、未釘 digest、host network…）被拒 | ✅ 30+ 案例 |
+| 在 RPi4 上實測無殘留行程並記錄啟動時間 | ⏳ 未做（沒有 RPi4）；在開發機（x86_64）：eda-service 啟動 105 ms（manager 回報）；`scripts/measure-memory.sh` 可在 RPi4 重跑 |
+
+### 量測（開發機，x86_64；RSS）
+| 狀態 | 常駐總量 |
+|---|---|
+| on_demand 全部停止（gateway 57 ＋ manager 12 ＋ fs 12 ＋ job 16 ＋ sys 12 ＋ term 12 MB） | **約 121 MB（目標 < 150 MB ✅）** |
+| 開啟 eda-service 後（eda 約 16 MB） | 約 139 MB |
+
+### 已知問題
+見上方「v2 遷移」表：docker／remote／systemd 驅動、sys／term on_demand（R5）、服務管理員 App（R7）、RPi4 實測（R8）。
+
+## Phase 8：內建 App（檔案管理員、編輯器、媒體檢視器、系統監控、終端機） — 已完成
+
+### 完成項目
+
+| 位置 | 內容 |
+|---|---|
+| `internal/vfs`、`cmd/gateway/fs.go` | `VolumeInfo.Trash`、`GET /api/fs/volumes`、`download?inline=1`（媒體白名單 + `nosniff` + CSP sandbox，支援 HTTP Range） |
+| `web/src/sdk`、`web/src/api.ts` | `fs.upload`（進度、取消）、`fs.volumes`、`cancel`、`downloadUrl(path, inline)` |
+| `web/src/lib/` | `paths`、`format`、`filetypes`、`errors`（英文錯誤轉中文） |
+| `web/apps/shared/` | `base.css`（主題、按鈕、工具列、選單）、`dialog.ts`（確認／輸入／多選對話框） |
+| `web/apps/files/` | 檔案管理員：列表／排序、點選／Ctrl／Shift／方向鍵、麽包屑、搜尋、新增資料夾／文字檔、上傳（按鈕與拖放，含資料夾遞迴，進度與取消，衆名詢問）、重新命名、剪下／複製／貼上、拖放移動（Ctrl = 複製）、刪除／回收桶還原／永久刪除、右鍵選單、下載、即時刷新 |
+| `web/apps/editor/` | 文字／程式碼編輯器：textarea + 上色的 `pre`、行號、語法上色（約 15 種）、Tab 縮排／自動縮排、尋找／取代、保留換行／BOM、儲存時檢查外部修改、另存新檔、二進位／唯讀 volume 為唯讀 |
+| `web/apps/viewer/` | 圖片（縮放／適合視窗）、影片與音樂（原生 controls，經 Range 串流，音樂可連續播放）、同資料夾上／下一個 |
+| `web/apps/monitor/` | CPU（每核心）、記憶體、負載、磁碟、網路、溫度，走勢圖 |
+| `web/apps/terminal/` | 自行實作的 VT 模擬器（`vt.ts`）、按鍵轉換（`keys.ts`）、繪製（`render.ts`）、捲動緩衝、輸入法、複製／貼上、大小調整、連線中斷後按 Enter 重連；僅管理員 |
+
+### 驗收結果
+
+- `make test`、`make test-race`、`make build-all`、`GOARCH=arm64 go vet ./...` 全部通過；`make web-test`：型別檢查通過、**136** 個 vitest 測試通過（Phase 7 為 41）。
+- 以 `scripts/dev-run.sh` 啟動真實系統（獨立資料目錄），用瀏覽器完成，**全程沒有使用 curl**：
+  - 登入 → 開檔案管理員 → 新增資料夾「照片」。
+  - 拖放上傳 3 個檔案（`a.png`、`notes.md`、300 KB 的 `big.bin`），列表立即出現。
+  - F2 重新命名 `big.bin` → `large.bin`；Ctrl+X、進入「照片」、Ctrl+V 移動 `a.png`；Alt+← 回上一頁；Delete 永久刪除 `large.bin`（user 沒有回收桶，對話框明確寫「永久刪除」）。
+  - 雙擊 `notes.md` 開啟編輯器（Markdown 上色），輸入文字、Ctrl+S 儲存，伺服器端內容已更新。
+  - 雙擊 `a.png` 開啟媒體檢視器，圖片正確載入；`inline=1` 的 Range 請求回應 `206`、`Content-Range: bytes 0-9/70`、`image/png`、`nosniff`。
+  - 系統監控即時更新（CPU、記憶體、磁碟、網路）；終端機執行 `echo hello-$((6*7)); ls --color=always /`，輸出正確，標題跟著 shell 改變。
+  - 主控台沒有任何錯誤或 CSP 違規。
+- 建置輸出：最大的 App 為終端機 JS 23.5 kB（gzip 9.3 kB），檔案管理員 21 kB。
+- 瀏覽器驗收時發現並修正：(1) 共用 CSS 排在 App 自己的 CSS 之後而覆寫樣式（D8-10）；(2) 編輯器縮排實作對 Tab 單位的「取消縮排」只移除了一半空白；(3) 貼上序列只移除一次結束標記，可被 `ESC[20ESC[201~1~` 拼回（改為迴圈移除）。
+
+攻擊／邊界測試：
+- 下載：`inline` 白名單、SVG／HTML 不會以 inline 類型回應（前端與後端皆有測試）。
+- 名稱：空白、`.`、`..`、`/`、`\`、控制字元、超過 255 位元組的名稱都被前端拒絕（伺服器仍會再次驗證）。
+- 剪貼簿資料視為不可信（型別、數量、長度）；貼上計畫不會覆寫、不會把資料夾移到自己裡面。
+- SDK：`fs.upload` 只接受 Blob、`cancel` 驗證 id、`inline` 只接受布林值 `true`。
+- 尋找／取代一律當作純文字（不會解釋正則或 `$&`）。
+- 終端機 VT：巨大／畸形參數、超長 OSC 標題（長度限制、去除控制字元、不會回送到 shell）、DCS／APC 內容、C1 控制字元、`REP` 重複次數上限，皆無影響；只回應 DSR／CPR／DA。
+- 貼上注入：內容中的 `ESC[201~` 無法提前結束 bracketed paste。
+
+### 已知問題
+
+- 關閉編輯器視窗時不會提示未儲存的變更（標題列有 ● 標記）。
+- 終端機調整大小時不重新排版、不支援滑鼠回報（vim 的滑鼠、tmux 滑鼠無效）。
+- 資料夾無法打包下載；一次下載多個檔案可能觸發瀏覽器的「允許多重下載」提示。
+- 回收桶還原一律放到磁磟區根目錄（D8-6）。
+- 搜尋結果上限 100 筆，且不會自動刷新。
+- 編輯器大於 64 KiB 不上色、大於 8 MiB 拒絕開啟（可下載）。
+- 未在真實瀏覽器中播放影片、音樂（沒有測試素材），僅驗證 Range 回應與圖片。
+
+## Phase 7：前端桌面殼層 — 已完成
+
+### 完成項目
+
+| 檔案 | 內容 |
+|---|---|
+| `web/package.json`、`tsconfig.json`、`vite.config.ts` | TypeScript 7 + Vite 8 + Vitest 5（只有這三個開發依賴，版本固定；無執行期依賴、無 UI 框架）；多頁建置（殼層 + 各 App）；開發伺服器代理 `/api`、`/ws` |
+| `web/src/wm/model.ts` | 視窗管理純模型：開啟（階梯排列）、關閉、焦點、Z-order、移動／縮放（大小上下限、標題列永遠可抓回）、最大化／還原、最小化、工作列切換、瀏覽器縮放時重新限制、排列視窗、版面序列化與**不可信資料驗證** |
+| `web/src/wm/view.ts` | 視窗 DOM：pointer capture 拖曳、三邊縮放、雙擊標題列最大化、標題列右鍵選單；拖曳時停用 iframe 指標事件 |
+| `web/src/desktop.ts` | 桌面圖示、工作列（開始選單、視窗按鈕、CPU／RAM、使用者、時鐘）、右鍵選單、通知（任務完成／失敗）、`/ws` 事件轉發、檔案關聯、版面保存（localStorage，依使用者分開） |
+| `web/src/login.ts`、`main.ts` | 登入畫面（401／429 訊息）、Session 失效回到登入畫面 |
+| `web/src/sdk/protocol.ts`、`host.ts`、`client.ts` | App SDK（postMessage）：`session.me`、`app.args/open/launch`、`window.setTitle/close/focus`、`notify`、`events.subscribe`（fs/job/sys）、`fs.list/stat/search/mkdir/move/copy/delete/read/write/downloadUrl` |
+| `web/src/apps.ts` | 內建 App 清單、依 `/api/registry` 動態建立檔案關聯 |
+| `web/src/events.ts` | `/ws` 客戶端：指數退避重連（1→30 s），4001 回登入畫面，1013 立即重連 |
+| `web/src/api.ts` | REST 包裝（CSRF 標頭、錯誤／Retry-After、401 處理）、檔案 API |
+| `web/apps/about/` | 內建 App「關於 WebOS」：示範 SDK（身分、檔案、即時事件、開新視窗、通知、改標題） |
+| `cmd/gateway/static.go` | 提供 `gateway.web_dir`：`os.Root`（符號連結無法逃出）、不列目錄、不提供隱藏檔、CSP、`/assets/` 長期快取、只允許 GET／HEAD |
+| `Makefile` | `make web`（建置到 `web/dist`）、`make web-test`（型別檢查 + vitest） |
+| `scripts/dev-run.sh` | 一鍵建置並啟動 Gateway 與 4 個服務；`--vite` 啟動前端開發伺服器 |
+
+### 驗收結果
+
+- `make test`、`make test-race`、`make build-all`、`GOARCH=arm64 go vet ./...` 全部通過；`make web-test`：型別檢查通過、41 個 vitest 測試通過（視窗模型 14、版面驗證、檔案關聯、SDK 協定與分派、API、事件串流）。
+- 以 `scripts/dev-run.sh` 啟動真實系統，用瀏覽器（Playwright）驗收：
+  - **登入後看到桌面**：圖示、工作列、即時 CPU／RAM（`CPU 3% · RAM 59%`）。
+  - **同時開多個視窗**：雙擊圖示開一個，再從 App 內以 SDK `app.launch` 開第二個；兩個 App 都即時收到 sys 事件。
+  - 拖曳（112,24 → 312,144）、右下角縮放（800×428 → 643×321）、最大化（填滿 1246×611）、雙擊標題列還原、工作列點選已聚焦的視窗會最小化，再點一次還原、App 發出的通知顯示為 toast。
+  - **重新整理後還原視窗配置**：位置、大小、最小化狀態與焦點完全一致（`localStorage` 鍵 `webos.layout.v1:admin`）。
+  - 上傳檔案後，App 的「即時檔案事件」顯示 `create user:/hello.txt (admin)`；提交 `demo.sleep` 任務後出現「任務完成」通知。
+  - 右鍵選單（排列視窗／全部最小化／重新整理／關於）、開始選單、登出、錯誤密碼訊息；換成 alice 登入看不到 admin 的版面。
+  - 主控台沒有任何錯誤或 CSP 違規。
+- 建置輸出：殼層 JS 22.7 kB（gzip 8.4 kB）、CSS 5.8 kB。
+
+攻擊／邊界測試：
+- 版面資料來自 localStorage，視為不可信：非法 appId（`../../evil`、`javascript:`）、非數字或極大的座標、非字串標題、過長或非字串參數、`__proto__` 鍵（原型污染）、超過 50 個視窗，全部被略過或截斷（`parseLayout` 測試）。
+- SDK：只接受同源，且來自已開啟視窗的 iframe 的訊息；方法白名單（`eval`、`constructor` 等被拒）；所有參數重新驗證型別與長度；`fs.read` 拒絕目錄與超過 64 MiB 的檔案；`session.me` 只回傳身分欄位；視窗操作只作用在呼叫者自己的視窗。
+- 靜態檔案：`/.env`、`/assets/../.env`、逃出的符號連結、`%2e%2e` 穿越、目錄列表全部是 404；POST 回 405。
+- 所有文字以 `textContent` 插入（不使用 `innerHTML`）；CSP 禁止 inline script／style，建置輸出已確認沒有 inline script。
+
+### 安全檢查
+
+- [x] 前端不直接處理路徑，所有檔案操作經 Gateway → VFS
+- [x] CSP：`script-src 'self'`、`style-src 'self'`、`frame-src 'self'`、`frame-ancestors 'self'`、`object-src 'none'`、`base-uri 'none'`
+- [x] 不可信輸入（localStorage、postMessage、registry 資料）都經過驗證
+- [x] 會改變狀態的請求都帶 CSRF 標頭；Cookie 仍為 HttpOnly + SameSite=Strict
+- [x] 版面依使用者分開保存
+- [ ] 上傳限制、終端機：沒有變更
+
+### 已知問題
+
+1. 內建 App 以**同源、未沙箱化**的 iframe 載入（受信任的第一方程式碼）。第三方 App 若要嵌入，需要沙箱化與獨立來源（Phase 9 的外掛範本處理，見 D7-3）。
+2. Phase 7 只有「關於」一個內建 App；檔案管理員、編輯器、檢視器、系統監控與終端機 App 在 Phase 8 加入。目前沒有服務宣告副檔名，所以檔案關聯表是空的（邏輯已有測試）。
+3. 透過連接埠轉發或反向代理時，所有使用者的來源 IP 都相同，登入失敗的 IP 節流會互相影響（驗收時觀察到）；部署到反向代理後需要信任 `X-Forwarded-For`（Phase 9 加入可設定的信任代理清單）。
+4. 視窗 DOM（`view.ts`、`desktop.ts`）沒有單元測試（不引入 jsdom），以瀏覽器驗收涵蓋；可測的邏輯都放在純模組。
+5. 版面只存在瀏覽器；換一台電腦不會同步。
+
+---
+
+## Phase 6：sys-service 與 term-service — 已完成
+
+### 完成項目
+
+| 檔案 | 內容 |
+|---|---|
+| `proto/webos/sys/v1/sys.proto` | `SysService`：Get、Watch（server-streaming） |
+| `proto/webos/term/v1/term.proto` | `TermService`：Session（雙向串流：open／input／resize ↔ output／exit） |
+| `internal/sysinfo` | 解析 `/proc/stat`（整體與各核心 CPU%）、`/proc/meminfo`、`/proc/loadavg`、`/proc/uptime`、`/proc/net/dev`（速率）、`/sys/class/thermal`、`statfs`；週期取樣並發布；gRPC 服務 |
+| `internal/term` | pty 終端機：只限 admin、同時最多 8 個、閒置逾時、resize、最小化環境變數、結束時對整個工作階段送 SIGHUP（寬限後 SIGKILL）、開啟／關閉稽核日誌 |
+| `cmd/sys-service`、`cmd/term-service` | 服務主程式（註冊為 `sys`、`term`） |
+| `cmd/gateway/ws.go` | `/ws` 新增 `{"type":"sys","sys":{...}}` 訊息；Session 守護抽成 `guardSession`／`wsCloser`，`/ws` 與 `/ws/term` 共用 |
+| `cmd/gateway/term.go` | `GET /ws/term?cols=&rows=`（admin）：二進位幀是終端機資料，文字幀是 JSON 控制訊息 |
+| `scripts/smoke-sys-term.sh` | 以實際二進位檔執行的驗收腳本 |
+
+`/ws/term` 協定：
+
+- 客戶端 → 伺服器：二進位幀是鍵盤輸入；文字幀 `{"type":"resize","cols":N,"rows":N}`（範圍 1..1000）。
+- 伺服器 → 客戶端：二進位幀是終端機輸出；shell 結束時送文字幀 `{"type":"exit","code":N,"reason":"exited|idle_timeout"}`，再以 1000 關閉。
+- 其他關閉碼：4001 Session 失效、1008 權限不足、1013 工作階段數已滿、1011 term-service 無法使用、1001 伺服器關閉。
+
+### 驗收結果
+
+`make test`、`make test-race`、`make build-all`、`GOARCH=arm64 go vet ./...` 全部通過。覆蓋率：sysinfo 93.1%、term 91.8%、gateway 86.5%、sys-service 83.3%、term-service 82.1%。
+
+`scripts/smoke-sys-term.sh`（實際的 6 個行程，sys 取樣週期 1 s）：
+
+```
+== /ws sys snapshots (interval 1s)
+sys #1 +0ms cpu=0.0% cores=2 mem=1784/3915MiB load=0.49,0.34,0.24 disks=data,user,shared temps=[] net=docker0:0B/s,eth0:0B/s,eth1:0B/s,eth2:0B/s
+sys #2 +672ms cpu=23.2% cores=2 mem=1802/3915MiB ... net=...,eth1:651B/s,eth2:329B/s
+sys #3 +1673ms cpu=3.0% cores=2 mem=1802/3915MiB ... net=...,eth1:732B/s,eth2:528B/s
+== /ws/term as admin
+control: {"code":5,"reason":"exited","type":"exit"}
+stty sizes: 30 100 -> 43 132
+user=triangle term=xterm-256color
+close code: 1000
+== /ws/term as non-admin
+HTTP status                             403
+non-admin /ws/term closed, code 1006
+== registry
+"name":"fs" "name":"job" "name":"sys" "name":"term"
+== audit log (term-service)
+"msg":"terminal opened","user":"root","pid":58388
+"msg":"terminal closed","user":"root","pid":58388,"reason":"exited","code":5,"duration":"1s"
+```
+
+（開發機是虛擬機，沒有 thermal zone，所以 `temps=[]`；RPi4 會有 `cpu-thermal`。測試以假的 sysfs 驗證了溫度解析。）
+
+攻擊／邊界測試：
+- 非 admin：Gateway 在升級前回 403，term-service 也獨立回 PermissionDenied（縱深防禦）；未登入回 401；跨站 Origin 回 403。
+- 登出後已開啟的終端機以 4001 關閉，shell 被結束。
+- 客戶端斷線時，整個工作階段（包括被 job control 放到其他行程群組的背景工作）都被結束（`TestDisconnectKillsProcessGroup`）。
+- shell 不繼承服務的環境變數（`TestMinimalEnvironment`：`WEBOS_*` 不可見）。
+- 無效的大小（0、>1000）、第一則訊息不是 open 時回 InvalidArgument；超過工作階段上限回 ResourceExhausted。
+- sys 快照的磁碟只有 volume 名稱，不含實體路徑；計數器倒退（介面重啟）不會產生異常速率；`/proc` 讀取失敗時欄位留空。
+
+### 安全檢查
+
+- [x] 終端機需要 admin，Gateway 與 term-service 都檢查；連線期間持續重新驗證 Session
+- [x] 終端機開啟與關閉都寫入稽核日誌（使用者、pid、原因、時間長度），不記錄輸入內容
+- [x] 閒置逾時（預設 15 分鐘，雙向都沒有資料才算閒置）
+- [x] gRPC socket 0600；`/ws/term` 檢查 Origin
+- [x] sys 資訊不含實體路徑
+- [x] 所有檔案存取經過 VFS（本 Phase 未新增；終端機本身是 admin 的完整 shell，見已知問題 1）
+
+### 已知問題
+
+1. 終端機以服務帳號身分執行完整 shell，可以繞過 VFS 存取任何服務帳號能存取的檔案；這是功能本身的性質，因此只開放給 admin。建議以權限最小的專用帳號執行 term-service（Phase 9 的 systemd unit 會設定）。
+2. 用 `nohup`／忽略 SIGHUP 的背景行程在終端機關閉後會繼續執行（與一般終端機行為相同）。
+3. sys-service 不論有沒有訂閱者都會週期取樣（每 2 s 讀幾個 /proc 檔案，負載可忽略）。
+4. 每個 `/ws` 連線各自開一條 sys 串流；連線很多時可改為 Gateway 共用一條（目前規模不需要）。
+
+---
+
+## Phase 5：WebSocket 事件通道與 job-service — 已完成
+
+### 完成項目
+
+| 檔案 | 內容 |
+|---|---|
+| `proto/webos/job/v1/job.proto` | `JobService`：Submit/Get/List/Cancel + server-streaming `Watch` |
+| `internal/jobs/manager.go` | SQLite 持久化任務佇列：提交、進度（記憶體即時、資料庫每秒最多寫一次）、取消（排隊中立即取消，執行中通知處理器）、結果（≤64 KiB）、併發上限、panic 隔離、重啟恢復（running → queued） |
+| `internal/jobs/demo.go` | 示範任務 `demo.sleep`（`{"seconds":1..3600}`），每 100 ms 回報進度 |
+| `internal/jobs/grpc.go` | gRPC 介面：一般使用者只能看到／取消自己的任務（他人任務回 NotFound），admin 可存取全部；Watch 以擁有者過濾 |
+| `cmd/job-service` | 服務主程式（`<data_dir>/jobs.db`、`jobs.concurrency`、註冊為 `job`） |
+| `cmd/gateway/jobs.go` | `POST /api/jobs`、`GET /api/jobs`、`GET /api/jobs/{id}`、`POST /api/jobs/{id}/cancel` |
+| `cmd/gateway/ws.go` | `GET /ws`：同源檢查；合併三個來源：Gateway 本身 VFS（上傳）事件、fs-service `Watch`、job-service `Watch`；上游中斷以指數退避重連；輸出佇列滿時丟棄；寫入逾時；每分鐘重新驗證 Session；伺服器關閉時送出 1001 |
+| `scripts/smoke-jobs.sh` | 以實際二進位檔執行的驗收腳本（WebSocket 客戶端用 Node 內建 `WebSocket`） |
+
+WebSocket 訊息格式（伺服器 → 瀏覽器，JSON 文字幀）：
+
+```json
+{"type":"fs","event":{"type":"create|modify|delete|move","path":"shared:/a","old_path":"...","user_id":"alice"}}
+{"type":"job","job":{"id":"…","owner":"alice","type":"demo.sleep","state":"running","progress":0.42,"message":"…",...}}
+```
+
+關閉碼：`4001` Session 過期／登出／撤銷（前端應導向登入頁）、`1013` 群組變更（重新連線即可）、`1001` 伺服器關閉、`1008` 客戶端送出資料訊息。
+
+### 驗收結果
+
+`make test`、`make test-race`、`make build-all`、`GOARCH=arm64 go vet ./...` 全部通過。覆蓋率：jobs 92.9%、gateway 86.5%、job-service 78.6%。
+
+`scripts/smoke-jobs.sh`（實際的 gateway + fs-service + job-service 行程）：
+
+```
+login                                       200
+mkdir shared:/hello (another connection)    201
+upload user:/a.txt                          201
+ws got fs events                            {"type":"fs","event":{"type":"create","path":"shared:/hello","user_id":"root"}} {"type":"fs","event":{"type":"create","path":"user:/a.txt","user_id":"root"}}
+submit demo.sleep 30s                       60797515bb3b3dcf0a757257dd6f8c30
+ws progress updates                         22
+latest progress                             "progress":0.0666813228
+cancel                                      200
+ws final state                              "state":"canceled"
+queue 2 x 3s jobs, kill -TERM job-service   …
+job c1140aa5… after restart                 "state":"succeeded"
+registry has job                            "name":"job"
+ws still connected (no close)               0
+```
+
+job-service 重啟期間 WebSocket 不中斷；Gateway 會自動重連上游串流。
+
+主要測試：
+- `TestConcurrencyLimit`：上限 2 時，同時執行的任務數最多 2。
+- `TestCancelQueuedAndRunning`、`TestCancelRace`（40 個任務邊執行邊取消，全部到達最終狀態）、`TestSlowHandlerIgnoringCancelStillCanceled`。
+- `TestRestartRecovery`：正常關閉與模擬當機兩種情況，任務都會重新執行。
+- `TestProgressPublishedAndThrottled`：每次回報都會發布，資料庫寫入受節流；進度夾在 0..1；訊息截斷時保持 UTF-8 合法。
+- `TestWSFileEventsAcrossConnections`：alice 的第二個連線收到變動（經 fs-service 與經 Gateway 上傳兩種來源都有）；bob 收得到 shared 事件、收不到 alice 私人目錄的事件。
+- `TestWSJobProgressAndCancel`：收到進度、取消後收到 canceled；bob 收不到 alice 的任務。
+
+攻擊測試：
+- 未登入連 `/ws` 回 401；跨站 Origin（CSWSH）回 403。
+- 登出或管理員撤銷 Session 後，已開啟的 WebSocket 在重新驗證時以 4001 關閉。
+- 客戶端送出資料訊息即以 1008 關閉；讀取上限 4 KiB。
+- 他人任務的 Get／Cancel 回 404（不洩漏是否存在），List 只列出自己的任務；未知任務類型回 400；缺 CSRF 標頭回 403。
+- 處理器 panic 時，任務以 `internal error` 失敗，panic 內容只記入伺服器日誌。
+- job-service 停止時 API 回 503。
+
+### 安全檢查
+
+- [x] 所有檔案存取經過 VFS（本 Phase 未新增檔案存取）
+- [x] 所有 API 與 `/ws` 都經過驗證；`/ws` 檢查 Origin，並持續重新驗證 Session
+- [x] 事件依權限過濾（`VFS.CanSee`、任務擁有者）
+- [x] gRPC socket 0600；`jobs.db` 0600
+- [x] 錯誤訊息不含內部細節
+- [ ] 上傳、終端機：不適用於本 Phase
+
+### 已知問題
+
+1. 上游串流重連期間的事件會遺失；前端若需要準確狀態，重新連線後應重新查詢（`GET /api/jobs`、重新列出目錄）。
+2. 處理器必須尊重 `ctx` 才能被即時取消；不理會的處理器在返回後才會標記為 canceled，關閉服務時也會等待它。
+3. 任務在執行中被中斷時，重啟後會從頭重新執行，處理器必須設計成可以重複執行（見 D5-2）。
+4. 尚未清除舊任務紀錄（數量增長緩慢，Phase 9 加入保留期限）。
+
+---
+
+## Phase 4：fs-service 與 Gateway 串接（gRPC）— 已完成
+
+### 完成項目
+
+| 檔案 | 內容 |
+|---|---|
+| `proto/webos/fs/v1/fs.proto` | `FileService`：Stat/List/Mkdir/Move/Copy/Delete/Search + server-streaming `Watch` |
+| `proto/webos/registry/v1/registry.proto` | `RegistryService`：Register/Heartbeat/Unregister（由 Gateway 提供） |
+| `internal/pb/...` | `make proto`（buf lint + generate）產生 |
+| `internal/rpc` | Unix socket 監聽（目錄 0700、socket 0600、清除殘留、拒絕非 socket／使用中／符號連結目錄）、Dial、metadata（`x-user-id`/`x-groups`/`x-request-id`）與攔截器、VFS→gRPC→HTTP 錯誤對應、`KeepRegistered` 自動註冊／心跳／重新註冊 |
+| `internal/fsservice` | FileService 實作；Watch 經 eventbus 訂閱，以 `VFS.CanSee` 過濾 |
+| `internal/registry/grpc.go` | Registry 的 gRPC 介面 |
+| `cmd/fs-service` | 服務主程式（註冊為 `fs`） |
+| `cmd/gateway/fs.go` | `/api/fs/{stat,list,search,mkdir,move,copy,delete}`（經 gRPC）、`/api/fs/upload`、`/api/fs/download`（Gateway 直接經 VFS 串流）、`/api/registry` |
+| `cmd/gateway/main.go` | 啟動 `gateway.sock` 註冊服務、連線 `fs.sock` |
+| `internal/common` | `Config.EnsureVolumeRoots()`（首次啟動自動建立 volume 根目錄） |
+| `scripts/smoke-fs.sh` | 以實際二進位檔執行的驗收腳本 |
+
+### 驗收結果
+
+`make test`、`make test-race`、`make build-all`、`GOARCH=arm64 go vet ./...` 全部通過。覆蓋率：gateway 86.4%、fsservice 94.8%、rpc 88.5%、fs-service 79.1%。
+
+`scripts/smoke-fs.sh`（實際的 gateway + fs-service 行程）：
+
+```
+login                                   200
+mkdir user:/docs                        201
+upload user:/docs/hello.txt             201
+list user:/docs                         {"entries":[{"name":"hello.txt","path":"user:/docs/hello.txt","size":11,...}]}
+download                                hello world
+download Range bytes=6-                 world (206)
+traversal user:/../../etc/passwd        400
+delete                                  204
+stat after delete                       404
+registry                                {"services":[{"name":"fs","version":"0.4.0",...}]}
+gateway VmHWM before 1GiB upload: 58148 kB
+upload 1GiB (chunked stream)            201 2.870093s
+gateway VmHWM after  1GiB upload: 58296 kB
+download 1GiB                           200 1073741824 bytes
+gateway VmHWM after  1GiB download: 58308 kB
+socket perms                            drwx------ .../run srw------- .../fs.sock srw------- .../gateway.sock
+logs contain no password: OK
+```
+
+上傳／下載 1 GiB 時，Gateway 記憶體峰值只增加約 0.2 MB，不隨檔案大小成長（5.8 萬 kB 主要來自登入時的 argon2）。
+
+攻擊測試（`cmd/gateway/fs_test.go`、`internal/fsservice`、`internal/rpc`）：
+- 穿越／編碼穿越／NUL 在 download/stat/list/upload 一律回 400；透過符號連結的逃逸回 403，且回應不含實體路徑。
+- 未登入的 10 個端點都回 401；缺 CSRF 標頭的上傳回 403。
+- 上傳：禁止的副檔名回 415（不分大小寫）；Content-Length 超過上限或分塊串流超過上限都回 413，且不留下檔案；已存在的檔案需帶 `overwrite=1`（否則 409）；寫入唯讀 volume 回 403。
+- 下載：一律 `attachment` + `octet-stream` + `CSP: sandbox` + nosniff。
+- gRPC：缺少或偏造的身分 metadata 回 Unauthenticated；Watch 只送出呼叫者有權看到的事件（alice 收不到 bob 私人目錄的事件）。
+- fs-service 停止時中繼資料操作回 503；上傳／下載仍可運作。
+- 服務先於 Gateway 啟動會重試註冊；Gateway 重啟後自動重新註冊；服務關閉時取消註冊。
+
+### 安全檢查
+
+- [x] 所有檔案存取經過 VFS（上傳／下載也是）
+- [x] 所有 API 都經過驗證（含 `/api/registry`）
+- [x] 上傳有大小與類型限制；檔名由 VFS `ParsePath` 驗證（拒絕控制字元、保留名稱等）
+- [x] gRPC socket 0600，目錄 0700
+- [x] 錯誤訊息不含實體路徑（內部錯誤只記入伺服器日誌）
+- [x] 日誌不含密碼／token
+- [ ] 終端機：不適用於本 Phase
+
+### 已知問題
+
+1. Gateway 自己的 VFS 實例（上傳）產生的事件不會出現在 fs-service 的 `Watch` 中；Phase 5 的 `/ws` 會合併兩個來源。
+2. 服務在別的行程，跨行程的檔案鎖只是盡力而為（見 Phase 1 已知問題 5）。
+3. 上傳是單一請求的原始本文，尚不支援續傳（分塊斷點續傳留待 Phase 8／9 視需求加入）。
+
+---
+
+## Phase 3：事件匯流排與服務註冊 — 已完成
+
+| 檔案 | 內容 |
+|---|---|
+| `internal/eventbus/bus.go` | 主題（精確 / `a.*` / `*`）、每訂閱者緩衝、`DropNewest`/`DropOldest` 策略與丟棄計數、Filter（供權限過濾）、發布永不阻塞 |
+| `internal/registry/registry.go` | Register（回傳 instance ID）/Heartbeat/Unregister/Get/List/Sweep/Run；TTL 斷線偵測；宣告驗證與正規化；OnChange 回呼 |
+
+### 驗收結果
+
+- eventbus 覆蓋率 100%、registry 98.1%；`-race` 通過。
+- `TestSlowSubscriberDoesNotBlockPublisher`：在不讀取的訂閱者（buffer 4）存在時發布 1000 筆，立即完成，丟棄 996 筆，快速訂閱者不受影響。
+- `TestHeartbeatAndDisconnectDetection`：心跳維持存活；停止心跳超過 TTL 後從 List 消失，Sweep 發出 `expired` 事件，遲到的心跳被拒，重新註冊可恢復。
+- `TestStaleInstanceCannotHeartbeatOrUnregister`：舊實例無法影響新實例。
+
+### 已知問題
+
+1. 兩者都是純函式庫，尚未接上 Gateway（Phase 4/5 會接上）。
+
+---
+
+## Phase 2：Auth + Session — 已完成
+
+日期：2026-10-18
+
+### 完成項目
+
+| 檔案 | 內容 |
+|---|---|
+| `internal/db/sqlite.go` | SQLite 開啟（WAL、busy_timeout、foreign_keys、immediate tx）、`user_version` 遷移；檔案 0600、目錄 0700 |
+| `internal/auth/password.go` | argon2id（PHC 格式）、常數時間驗證、拒絕異常參數 |
+| `internal/auth/throttle.go` | 指數退避登入節流（帳號 + IP 兩個鍵） |
+| `internal/auth/service.go` | 使用者 CRUD、Login/Validate/Logout/RevokeUser/PurgeExpired；token 只存 SHA-256 |
+| `cmd/gateway/auth.go` | `/api/auth/login|logout|me`、`/api/admin/users*`；HttpOnly + SameSite=Strict cookie；CSRF 標頭；admin 檢查 |
+| `cmd/gateway/main.go` | `gateway useradd [-groups admin,users] <name>`（密碼從 stdin 讀取） |
+
+### 驗收結果
+
+- `make test`、`make test-race`、`make build-all`（amd64 + arm64）全部通過。覆蓋率：gateway 85.5%、auth 87.8%、db 81.6%。
+- 攻擊測試：暴力破解觸發 429 + Retry-After；未知帳號與錯誤密碼回應相同（皆跑 argon2）；過期／撤銷／登出後的 token 回 401；非 admin 呼叫 admin API 回 403；缺 CSRF 標頭回 403；偽造 cookie 回 401。
+- 手動 smoke test（實際二進位檔）：useradd → login 200 → me 200 → 無 CSRF 標頭的 logout 403 → logout 204 → me 401；日誌中沒有密碼；`auth.db` 權限 0600。
+
+### 安全檢查
+
+- [x] API 驗證（除 `/healthz`、login 外皆需 session）
+- [x] 日誌不含密碼／token
+- [x] 錯誤不洩漏實體路徑
+- [ ] 上傳、socket、終端機：不適用於本 Phase
+
+### 已知問題
+
+1. session 為固定 TTL（不滑動延長）。
+2. 節流狀態只存在記憶體中，重啟後會歸零。
+3. 每個 argon2 雜湊約 19 MiB 記憶體；同時最多雜湊 2 個，以免 RPi 記憶體耗盡。
+
+---
+
+## Phase 1：VFS 核心 — 已完成（待使用者確認）
+
+日期：2026-10-18
+
+### 完成項目
+
+`internal/vfs`（純函式庫，未接網路，無新增外部依賴）：
+
+| 檔案 | 內容 |
+|---|---|
+| `path.go` | `ParsePath`：`<volume>:/<path>` 解析與正規化；拒絕 `..`、多層百分號編碼穿越、反斜線、控制字元、無效 UTF-8、過長路徑/名稱、保留暫存名稱 |
+| `volume.go` | `VolumeConfig`、`Principal`；owner / read / write / admin 群組權限；per-user volume（`Root/<UserID>`） |
+| `resolve.go` | 逐段 `Lstat` + `EvalSymlinks` 圍欄檢查（含中間片段、懸空連結、迴圈）；條帶鎖 |
+| `vfs.go` | `New`、`FileInfo`、`Event`（`Options.OnEvent` 回呼） |
+| `ops_read.go` | `Stat`、`List`、`Open`（`File` 介面不暴露實體路徑）、`ReadRange`、`Search` |
+| `ops_write.go` | `Write`（暫存檔 + fsync + rename）、`Mkdir`、`Move`（跨檔案系統 fallback）、`Copy`（先寫暫存名稱再 rename）、`Delete`（可選 `.trash` 回收桶） |
+| `errors.go` | 錯誤類別 + `PathError`（訊息只含虛擬路徑；`Cause()` 僅供伺服器日誌） |
+
+### 驗收結果
+
+`make test` — 通過；`make test-race` — 通過；`make build-all` — 通過。
+
+```
+$ make test
+go vet ./...
+go test -count=1 ./...
+ok      webos/cmd/gateway       0.011s
+ok      webos/internal/common   0.019s
+ok      webos/internal/vfs      0.920s
+
+$ go test -cover ./internal/vfs/
+ok      webos/internal/vfs      0.888s  coverage: 90.5% of statements
+
+$ make test-race
+ok      webos/cmd/gateway       1.036s
+ok      webos/internal/common   1.077s
+ok      webos/internal/vfs      4.907s
+```
+
+vfs 共 90 個測試／子測試全部通過。驗收項目對照：
+
+| 驗收要求 | 測試 |
+|---|---|
+| `../` 穿越 | `TestTraversalRejectedByAllOps`：39 種惡意路徑 × 12 種操作（含 move/copy 的來源與目的地），全部回 `ErrInvalidPath`，外部檔案不變 |
+| 編碼穿越（`%2e%2e`） | 同上，含 `%2e%2e`、`%2E%2E`、`.%2e`、`%252e%252e`（雙重）、`%25252e`（三重）、`..%2f`、`..%5c`、`%00` |
+| 符號連結逃逸 | `TestSymlinkEscape`：12 種連結（絕對/相對/指向其他使用者/其他 volume/`/`/連結鏈/迴圈/懸空指向外部）× stat/open/write/list/copy/search/mkdir/move；`TestPerUserRootSymlinkRejected`；`TestTrashSymlinkRejected`；`TestSymlinkListAndSearchDoNotFollow`；`TestDeleteAndMoveEscapingLinkAffectLinkOnly` |
+| 越權讀寫 | `TestPermissionMatrix`（無群組/讀/寫/admin/owner/多群組/空 ID/惡意 ID/大小寫仿冒 owner；未授權者無法探測檔案存在）；`TestReadOnlyUserCannotModify`；`TestPerUserIsolation` |
+| 並行寫入同一檔案 | `TestConcurrentWritesSameFile`（16 寫者）；`TestReadersNeverSeePartialWrites`（讀者只見完整版本）；`TestConcurrentMkdir/Move/CopyToSameDestinationOneWins` |
+| 原子寫入失敗不留半成品 | `TestAtomicWriteFailureKeepsOriginal`（讀取錯誤、ctx 取消、新檔失敗）；`TestAtomicWriteLeavesNoTempOnRenameFailure`；`TestCopyCanceledLeavesNothing` |
+| （額外）錯誤不洩漏實體路徑 | `TestErrorsDoNotLeakPhysicalPaths` |
+
+#### x86-64 / arm64 編譯
+
+```
+$ make build-all
+GOOS=linux GOARCH=amd64 go build ./cmd/gateway
+GOOS=linux GOARCH=arm64 go build ./cmd/gateway
+$ CGO_ENABLED=0 GOOS=linux GOARCH=<arch> go build ./... && go test -c ./internal/vfs
+linux/amd64: build ./... + vfs test binary OK   (ELF x86-64)
+linux/arm64: build ./... + vfs test binary OK   (ELF ARM aarch64)
+```
+
+vfs 尚未連結進任何執行檔，故另外交叉編譯 vfs 測試程式，確認 arm64 可編譯（含 `syscall.Mkfifo` 等 Linux 專用呼叫）。arm64 測試程式尚未在 RPi4 實際執行。
+
+### 安全檢查清單對照
+
+- [x] 所有檔案存取經過 VFS：VFS 是唯一碰觸實體路徑的套件；使用者路徑不會直接傳給 `os.*`。
+- [x] 權限檢查在任何檔案系統存取前執行。
+- [x] 錯誤訊息不洩漏實體路徑（`PathError.Error()` 只含虛擬路徑；`File` 不提供 `Name()`）。
+- [ ] API 驗證、上傳限制、gRPC socket、終端機：不適用於本 Phase。
+
+### 已知問題 / 限制
+
+1. ~~TOCTOU 殘餘風險~~：已於工具鏈升級後改用 `os.Root`（`openat2`/`RESOLVE_BENEATH` 語意）解決，見 `root_test.go` 與 DECISIONS D1-5。
+2. 原子寫入未 fsync 父目錄：斷電時 rename 本身可能遺失（檔案內容不會半成品）。
+3. volume 內的懸空符號連結也被視為 `ErrEscape`，無法經 VFS 使用（可刪除）。
+4. 跨檔案系統 `Move` 的 fallback 路徑沒有自動化測試（需兩個不同檔案系統）；其核心 `copyCommit` 已由 `Copy` 測試覆蓋。
+5. 鎖只在本行程內有效；之後若多個行程同時寫入同一 volume，`Move`/`Copy` 的「不覆寫」保證會降為盡力而為。
+
+---
+
+## Phase 0：專案骨架 — 已完成（使用者已確認）
+
+日期：2026-10-18
+
+### 開發環境
+
+| 項目 | 狀態 |
+|---|---|
+| 主機 | Linux x86_64 |
+| Go | go1.22.2 linux/amd64 |
+| gcc | 有（`test-race` 可用） |
+| `make` | **未安裝** |
+| `buf` / `protoc` | **未安裝**（Phase 4 前需要） |
+| qemu-aarch64 | 未安裝（無法在本機執行 arm64 二進位） |
+
+### 完成項目
+
+- Go module `webos`（Go 1.22），唯一外部依賴 `gopkg.in/yaml.v3 v3.0.1`。
+- `Makefile`：`build`、`build-amd64`、`build-arm64`、`build-all`、`vet`、`test`、`test-race`、`proto`、`clean`。
+- `buf.yaml` / `buf.gen.yaml`（buf v2），`proto/` 目錄。
+- `internal/common`
+  - `config.go`：預設值 → YAML → 環境變數，嚴格解碼與驗證。
+  - `log.go`：`log/slog` JSON/Text 日誌，自動附加 context 中的 `request_id`。
+  - `requestid.go`：128-bit 隨機 ID、外部 ID 格式驗證、context 存取。
+  - `middleware.go`：`RequestIDMiddleware`、`AccessLogMiddleware`（只記 path，不記 query）。
+- `cmd/gateway`：`GET /healthz` 回 `200 {"status":"ok"}`；HTTP 逾時設定；SIGINT/SIGTERM 優雅關閉。
+- `docs/config.example.yaml`、`docs/DECISIONS.md`。
+
+### 驗收結果
+
+因本機沒有 `make`，以下以 Makefile 中**完全相同的指令**執行：
+
+#### `make test`（= `go vet ./...` + `go test -count=1 ./...`）— 通過
+
+```
+$ go vet ./...
+(無輸出)
+$ go test -count=1 -cover ./...
+ok      webos/cmd/gateway       0.014s  coverage: 51.3% of statements
+ok      webos/internal/common   0.012s  coverage: 98.9% of statements
+```
+
+`make test-race`（`CGO_ENABLED=1 go test -race`）— 通過：
+
+```
+ok      webos/cmd/gateway       1.027s
+ok      webos/internal/common   1.057s
+```
+
+`gofmt -l .` — 無需格式化的檔案。
+
+#### `make build-arm64` / `make build-amd64` — 皆通過
+
+```
+$ CGO_ENABLED=0 GOOS=linux GOARCH=<arch> go build -trimpath -ldflags '-s -w' -o bin/linux-<arch>/gateway ./cmd/gateway
+linux/amd64 OK
+linux/arm64 OK
+
+$ file bin/linux-*/gateway
+bin/linux-amd64/gateway: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+bin/linux-arm64/gateway: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped
+```
+
+| 架構 | 編譯 | 二進位大小 | 實際執行 |
+|---|---|---|---|
+| x86-64 (linux/amd64) | 成功 | 5,599,384 B | 已執行，`/healthz` 200 |
+| arm64 (linux/arm64, RPi4) | 成功 | 5,374,104 B | 未執行（本機無 qemu / RPi4） |
+
+#### Gateway `/healthz` — 通過（amd64 實機執行）
+
+```
+$ WEBOS_GATEWAY_LISTEN=127.0.0.1:18080 ./bin/linux-amd64/gateway -config docs/config.example.yaml
+$ curl -si http://127.0.0.1:18080/healthz
+HTTP/1.1 200 OK
+Cache-Control: no-store
+Content-Type: application/json
+X-Request-Id: 7fa27fea826e2dfb58a04bd6d73962a8
+Content-Length: 15
+
+{"status":"ok"}
+```
+
+- 存取日誌為 JSON 且帶 `request_id`。
+- 送 SIGTERM 後輸出 `gateway shutting down` 並正常結束。
+- 閒置 RSS 約 3.6 MB（目標：Gateway + 核心服務 < 150 MB）。
+
+### 安全檢查清單對照
+
+- [x] 檔案存取經 VFS：Phase 0 無檔案存取（設定檔路徑由管理者以 CLI 參數提供，非使用者輸入）。
+- [ ] API 驗證與權限：Phase 0 只有 `/healthz`（公開健康檢查）；驗證於 Phase 2 實作。
+- [x] 日誌不記錄 token：存取日誌只記錄 path，已有測試確認 query string 不會出現在日誌中。
+- [x] 外部 `X-Request-ID` 經白名單驗證，防日誌注入（有測試）。
+- 其餘項目（上傳、gRPC socket、終端機、錯誤訊息）不適用於本 Phase。
+
+### 已知問題 / 待辦
+
+1. **`make`、`buf` 未安裝**：Makefile 本身尚未在本機實際以 `make` 執行過。請執行
+   `sudo apt install make` 後跑 `make test && make build-all` 再次確認。`buf` 於 Phase 4 前安裝即可。
+2. **arm64 二進位未實際執行**：只確認可編譯且為正確的 aarch64 ELF。建議複製 `bin/linux-arm64/gateway` 到 RPi4 執行並 `curl /healthz`。
+   （或安裝 `qemu-user-static` 在本機模擬。）
+3. `cmd/gateway` 覆蓋率 51.3%：未覆蓋的是 `main()`/`run()` 的旗標解析與訊號處理；核心邏輯 `serve()`/`newHandler()` 已測試（含優雅關閉）。
+4. 開發過程中編輯器在新建的 `.go` 檔中自動插入重複的 `package` 行，已修正；若再發生請檢查 VS Code Go 擴充設定。

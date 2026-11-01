@@ -1,0 +1,95 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+.name {
+  margin-left: 6px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.zoom {
+  min-width: 3.5em;
+  text-align: center;
+  font-size: 12px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  background: #1d2028;
+  outline: none;
+}
+
+/* 圖片：符合視窗時縮到可視範圍內；放大時可捲動。margin:auto 讓小圖置中、大圖從左上角開始。 */
+.stage img {
+  margin: auto;
+  flex: none;
+  image-rendering: auto;
+  background: repeating-conic-gradient(#2a2e38 0% 25%, #232630 0% 50%) 50% / 20px 20px;
+}
+
+.stage.fit img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.stage video {
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  background: #000;
+}
+
+.stage .audio {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: #e8eaf0;
+  width: min(480px, 90%);
+}
+
+.stage .cover {
+  font-size: 96px;
+  line-height: 1;
+}
+
+.stage .title {
+  font-size: 16px;
+  text-align: center;
+  word-break: break-word;
+}
+
+.stage audio {
+  width: 100%;
+}
+
+.stage .msg {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #c9cdd6;
+  padding: 20px;
+  text-align: center;
+}

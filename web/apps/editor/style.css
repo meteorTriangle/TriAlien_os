@@ -1,0 +1,131 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+.info {
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.findbar input[type='text'] {
+  width: 180px;
+}
+
+.findbar .repl {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.findbar .case {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  font-family: var(--mono);
+}
+
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #fff;
+}
+
+.content {
+  display: flex;
+  min-width: 100%;
+  min-height: 100%;
+  width: max-content;
+}
+
+.gutter,
+.hl,
+.input {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 20px;
+  tab-size: 4;
+  white-space: pre;
+  font-variant-ligatures: none;
+}
+
+.gutter {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  min-width: 3.5em;
+  padding: 8px 8px 8px 10px;
+  text-align: right;
+  color: #9aa2b1;
+  background: var(--bg-alt);
+  border-right: 1px solid var(--line);
+  user-select: none;
+}
+
+.code {
+  position: relative;
+  flex: 1;
+}
+
+.hl {
+  padding: 8px 12px;
+  min-height: 100%;
+  color: var(--fg);
+  pointer-events: none;
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 8px 12px;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--fg);
+}
+
+.input::selection {
+  background: rgba(76, 141, 255, 0.28);
+  color: transparent;
+}
+
+/* 語法上色 */
+.tk-k {
+  color: #a626a4;
+}
+
+.tk-s {
+  color: #2f8132;
+}
+
+.tk-c {
+  color: #8a919e;
+  font-style: italic;
+}
+
+.tk-n {
+  color: #b76b01;
+}
+
+.tk-t {
+  color: #2b6cd4;
+}
+
+.tk-a {
+  color: #b35900;
+}
+
+.tk-h {
+  color: #2b6cd4;
+  font-weight: 700;
+}

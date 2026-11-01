@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package webos.job.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "webos/internal/pb/webos/job/v1;jobv1";
+
+// JobService 管理背景任務。呼叫者身分由 metadata 傳入；一般使用者只能看到與操作自己的任務，admin 可看到全部。
+service JobService {
+  rpc Submit(SubmitRequest) returns (SubmitResponse);
+  rpc Get(GetRequest) returns (GetResponse);
+  rpc List(ListRequest) returns (ListResponse);
+  rpc Cancel(CancelRequest) returns (CancelResponse);
+  // Watch 串流呼叫者可見任務的狀態變化，直到取消。
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+}
+
+message Job {
+  string id = 1;
+  string owner = 2;
+  string type = 3;
+  // JSON
+  string params = 4;
+  // queued | running | succeeded | failed | canceled
+  string state = 5;
+  // 0..1
+  double progress = 6;
+  string message = 7;
+  // JSON
+  string result = 8;
+  string error = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message SubmitRequest {
+  string type = 1;
+  string params = 2;
+}
+
+message SubmitResponse {
+  Job job = 1;
+}
+
+message GetRequest {
+  string id = 1;
+}
+
+message GetResponse {
+  Job job = 1;
+}
+
+message ListRequest {
+  int32 limit = 1;
+}
+
+message ListResponse {
+  repeated Job jobs = 1;
+}
+
+message CancelRequest {
+  string id = 1;
+}
+
+message CancelResponse {
+  Job job = 1;
+}
+
+message WatchRequest {}
+
+message WatchResponse {
+  Job job = 1;
+}

@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package webos.eda.v1;
+
+option go_package = "webos/internal/pb/webos/eda/v1;edav1";
+
+// EdaService 由 eda-service 提供（on_demand）：kicad-cli 匯出任務與函式庫索引（SQLite FTS5）。
+// 呼叫者身分一律來自 gRPC metadata（Gateway／job-service 填入），檔案存取經 VFS 權限檢查。
+service EdaService {
+  // Info 回傳服務版本與 kicad-cli 可用性。
+  rpc Info(InfoRequest) returns (InfoResponse);
+  // Export 以 kicad-cli 匯出（Gerber、PDF、SVG、BOM、網表、DRC、ERC），結果寫回使用者目錄。
+  // 串流回傳進度；最後一則訊息 done=true 並附輸出清單。取消 RPC 會終止 kicad-cli。
+  rpc Export(ExportRequest) returns (stream ExportResponse);
+
+  // 函式庫索引（骨架）：Phase 12 起由 eda-core 解析結果寫入。
+  rpc IndexParts(IndexPartsRequest) returns (IndexPartsResponse);
+  rpc SearchParts(SearchPartsRequest) returns (SearchPartsResponse);
+  rpc IndexStats(IndexStatsRequest) returns (IndexStatsResponse);
+}
+
+message InfoRequest {}
+message InfoResponse {
+  string version = 1;
+  bool kicad_cli_available = 2;
+  // `kicad-cli version` 的輸出（不可用時為空）。
+  string kicad_cli_version = 3;
+  // 目前支援的匯出種類（依檔案類型：sch／pcb）。
+  repeated string sch_kinds = 4;
+  repeated string pcb_kinds = 5;
+}
+
+message ExportRequest {
+  // 虛擬路徑，副檔名需為 .kicad_sch 或 .kicad_pcb。
+  string input = 1;
+  // gerber | pdf | svg | bom | netlist | drc | erc | all
+  string kind = 2;
+  // 輸出目錄（虛擬路徑）；空字串表示 <輸入所在目錄>/<檔名>-export。
+  string output_dir = 3;
+}
+
+message OutputFile {
+  string path = 1;
+  int64 size = 2;
+}
+
+message ExportResponse {
+  // 0..1
+  double progress = 1;
+  string message = 2;
+  bool done = 3;
+  // 只有 done=true 時有值。
+  repeated OutputFile outputs = 4;
+  // drc／erc 的違規數量；其餘種類為 -1。
+  int32 violations = 5;
+}
+
+message Part {
+  string lib = 1;
+  // symbol | footprint | model
+  string kind = 2;
+  string name = 3;
+  string description = 4;
+  string keywords = 5;
+}
+
+message IndexPartsRequest {
+  repeated Part parts = 1;
+}
+message IndexPartsResponse {
+  int32 indexed = 1;
+}
+
+message SearchPartsRequest {
+  string query = 1;
+  // 空字串表示不限；否則 symbol／footprint／model。
+  string kind = 2;
+  int32 limit = 3;
+}
+message SearchPartsResponse {
+  repeated Part parts = 1;
+}
+
+message IndexStatsRequest {}
+message IndexStatsResponse {
+  int64 parts = 1;
+}

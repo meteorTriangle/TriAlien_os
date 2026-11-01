@@ -1,0 +1,23 @@
+[Unit]
+Description=WebOS service-manager（依 services/*/service.yaml 啟停 fs／job／sys／term／eda 等服務）
+PartOf=webos-gateway.service
+Requires=webos-gateway.service
+After=webos-gateway.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/TriAlien_os
+Environment=WEBOS_DATA_DIR=%h/TriAlien_os/data
+Environment=WEBOS_BIN_DIR=%h/TriAlien_os/bin
+Environment=WEBOS_SERVICES_DIR=%h/TriAlien_os/services
+EnvironmentFile=-%h/.config/webos/env
+ExecStart=%h/TriAlien_os/bin/service-manager
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=yes
+# 停止時由 service-manager 以反向依賴順序停止所有受管服務。
+TimeoutStopSec=30s
+KillMode=mixed
+
+[Install]
+WantedBy=default.target

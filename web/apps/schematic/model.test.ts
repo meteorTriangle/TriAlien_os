@@ -1,0 +1,285 @@
+import { describe, expect, it } from 'vitest';
+import { SchematicDoc, ProjectDoc, newUuid } from '@webos/eda-core';
+import { demoSchematic, demoSymbolLib } from '@webos/eda-core/testing/fixtures';
+import { buildScene } from '@webos/sch-tools';
+import { Interaction, ProjectState, Viewport, boxSelect, describeProps, hitTest, loadProject, nodeBounds, primDistance, snapPoint, type FileIO } from './model';
+
+class MemIO implements FileIO {
+  files = new Map<string, string>();
+  writes: string[] = [];
+  async readText(path: string): Promise<string> {
+    const t = this.files.get(path);
+    if (t === undefined) throw new Error('ENOENT ' + path);
+    return t;
+  }
+  async writeText(path: string, text: string): Promise<void> {
+    this.writes.push(path);
+    this.files.set(path, text);
+  }
+  async list(dir: string): Promise<string[]> {
+    return [...this.files.keys()].filter((p) => p.startsWith(dir)).map((p) => p.slice(dir.length));
+  }
+}
+
+const lib = demoSymbolLib();
+
+async function project(): Promise<{ io: MemIO; state: ProjectState; changes: { n: number } }> {
+  const io = new MemIO();
+  const root = demoSchematic(lib);
+  const sheetUuid = newUuid();
+  root.addSheet({ at: { x: 150, y: 120 }, size: { x: 25.4, y: 12.7 }, name: 'Sub', file: 'sub.kicad_sch', uuid: sheetUuid, project: 'demo', page: '2' });
+  const sub = SchematicDoc.create({ uuid: newUuid() });
+  sub.addHierLabel('IN', 'input', { x: 25.4, y: 25.4 });
+  io.files.set('user:/p/demo.kicad_sch', root.serialize());
+  io.files.set('user:/p/sub.kicad_sch', sub.serialize());
+  const pro = ProjectDoc.create('demo.kicad_pro');
+  pro.setTextVariable('MINE', '1');
+  io.files.set('user:/p/demo.kicad_pro', pro.serialize());
+  io.files.set('user:/p/sym-lib-table', '(sym_lib_table\n  (version 7)\n  (lib (name "Demo")(type "KiCad")(uri "${KIPRJMOD}/demo.kicad_sym")(options "")(descr ""))\n  (lib (name "Std")(type "KiCad")(uri "${KICAD10_SYMBOL_DIR}/Std.kicad_sym")(options "")(descr ""))\n)\n');
+  io.files.set('user:/p/demo.kicad_sym', lib.serialize());
+  const state = await loadProject(io, 'user:/p/demo.kicad_sch');
+  return { io, state, changes: { n: 0 } };
+}
+
+describe('載入與儲存', () => {
+  it('loads the root, child sheets and project; builds the hierarchy', async () => {
+    const { state } = await project();
+    expect(state.design.sheets.map((s) => s.namePath)).toEqual(['/', '/Sub/']);
+    expect(state.projectName).toBe('demo');
+    expect(state.project?.textVariables().get('MINE')).toBe('1');
+    expect(state.dirty).toBe(false);
+  });
+
+  it('save writes only changed documents and clears the dirty state; undo after save makes it dirty again', async () => {
+    const { io, state } = await project();
+    const it = new Interaction(state, () => {});
+    it.setTool('label');
+    it.params.text = 'X';
+    it.click({ x: 10.16, y: 10.16 });
+    expect(state.dirty).toBe(true);
+    expect(await state.save(io)).toEqual(['user:/p/demo.kicad_sch']);
+    expect(state.dirty).toBe(false);
+    expect(SchematicDoc.parse(io.files.get('user:/p/demo.kicad_sch')!).labels().map((l) => l.argText(0))).toContain('X');
+    expect(io.writes).toEqual(['user:/p/demo.kicad_sch']);
+    it.undo();
+    expect(state.dirty).toBe(true);
+  });
+
+  it('missing child sheet files do not break loading', async () => {
+    const io = new MemIO();
+    const root = demoSchematic(lib);
+    root.addSheet({ at: { x: 150, y: 120 }, size: { x: 25.4, y: 12.7 }, name: 'Gone', file: 'gone.kicad_sch', project: 'demo' });
+    io.files.set('user:/q/a.kicad_sch', root.serialize());
+    const s = await loadProject(io, 'user:/q/a.kicad_sch');
+    expect(s.design.sheets).toHaveLength(1);
+  });
+
+  it('symbol libraries come from the project sym-lib-table (${KIPRJMOD} only); other nicknames are only names', async () => {
+    const { io, state } = await project();
+    const libs = await state.loadSymbolLibraries(io);
+    expect([...libs.keys()]).toEqual(['Demo']);
+    expect(libs.get('Demo')!.resolve('RES')).toBeTruthy();
+    expect([...state.symLibNames].sort()).toEqual(['Demo', 'Std']);
+    const nick = await state.addSymbolLibraryFile(io, 'user:/p/demo.kicad_sym');
+    expect(nick).toBe('demo');
+  });
+});
+
+describe('工具互動（全部經 SchEditor，可復原）', () => {
+  it('wire tool: clicks add corner points, double-click finishes, auto-junction on a T, one undo step', async () => {
+    const { state } = await project();
+    let changes = 0;
+    const it = new Interaction(state, () => changes++);
+    const wires0 = state.current.doc.wires().length;
+    it.setTool('wire');
+    it.click({ x: 200.2, y: 150.1 });
+    it.click({ x: 215.1, y: 150.4 }); // 吸附到格點
+    it.click({ x: 215.9, y: 160.2 });
+    expect(it.path).toHaveLength(3);
+    it.finish();
+    expect(state.current.doc.wires().length).toBe(wires0 + 3); // 第三點不在同一條直線上 → 自動補直角
+    expect(changes).toBe(1);
+    // T 形：再畫一條起點落在上一條中間
+    it.setTool('wire');
+    it.click({ x: 208.28, y: 150.0 });
+    it.click({ x: 208.28, y: 140.0 });
+    it.finish();
+    expect(state.current.doc.junctions().some((j) => j.child('at')!.argNum(0) === 208.28 && j.child('at')!.argNum(1) === 149.86)).toBe(true);
+    it.undo();
+    expect(state.current.doc.wires().length).toBe(wires0 + 3);
+    expect(state.current.doc.junctions().filter((j) => j.child('at')!.argNum(0) === 208.28)).toHaveLength(0);
+  });
+
+  it('placement tools: label kinds, power, no-connect, text, junction, symbol', async () => {
+    const { io, state } = await project();
+    const libs = await state.loadSymbolLibraries(io);
+    const it = new Interaction(state, () => {});
+    const doc = state.current.doc;
+    const place = (tool: Parameters<Interaction['setTool']>[0], at = { x: 25.4, y: 25.4 }): void => {
+      it.setTool(tool);
+      it.click(at);
+    };
+    it.params.text = 'LBL';
+    it.params.shape = 'output';
+    const n0 = doc.labels().length;
+    place('label');
+    place('global');
+    place('hier');
+    place('directive');
+    expect(doc.labels().length).toBe(n0 + 1);
+    expect(doc.globalLabels().find((l) => l.argText(0) === 'LBL')!.text('shape')).toBe('output');
+    expect(doc.hierLabels()).toHaveLength(1);
+    expect(doc.children('netclass_flag')).toHaveLength(1);
+    it.params.powerName = 'VCC';
+    place('power', { x: 50.8, y: 25.4 });
+    expect(doc.symbols().some((s) => s.libId === 'power:VCC')).toBe(true);
+    place('noconnect');
+    place('text');
+    place('junction');
+    expect(doc.noConnects().length).toBeGreaterThan(1);
+    it.params.symbol = { libId: 'Demo:RES', libSymbol: libs.get('Demo')!.resolve('RES')! };
+    const before = doc.symbols().length;
+    place('symbol', { x: 80, y: 25.4 });
+    expect(doc.symbols().length).toBe(before + 1);
+    expect(it.selection.size).toBe(1);
+    // 沒選符號時不放
+    it.params.symbol = undefined;
+    place('symbol', { x: 90, y: 25.4 });
+    expect(doc.symbols().length).toBe(before + 1);
+  });
+
+  it('sheet tool: two corners create the sheet and a new child document that is saved with the project', async () => {
+    const { io, state } = await project();
+    const it = new Interaction(state, () => {});
+    it.params.sheetName = 'Power';
+    it.params.sheetFile = 'power.kicad_sch';
+    it.setTool('sheet');
+    it.click({ x: 20, y: 150 });
+    it.click({ x: 50, y: 165 });
+    expect(state.design.sheets.map((s) => s.namePath)).toContain('/Power/');
+    expect(state.dirtyDocs().length).toBe(2); // 根圖與新子圖
+    const written = await state.save(io);
+    expect(written.sort()).toEqual(['user:/p/demo.kicad_sch', 'user:/p/power.kicad_sch']);
+    expect(SchematicDoc.parse(io.files.get('user:/p/power.kicad_sch')!).uuid).toBeTruthy();
+    // 第二次以同一檔名建立不會再建新檔
+    it.setTool('sheet');
+    it.click({ x: 60, y: 150 });
+    it.click({ x: 90, y: 165 });
+    expect(state.dirtyDocs()).toEqual([state.root]);
+  });
+
+  it('select tool: click selects, shift toggles, drag moves symbols (stretching wires) and non-symbols, delete/rotate/mirror/undo', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => {});
+    const doc = state.current.doc;
+    const scene = buildScene(doc);
+    const u1 = doc.symbolNodes()[1]!; // IC4
+    const at = u1.child('at')!;
+    const p = { x: at.argNum(0), y: at.argNum(1) };
+    const hit = hitTest(scene, { x: p.x + 1, y: p.y + 1 }, 1)!;
+    expect(hit).toBe(u1);
+    it.down({ x: p.x + 1, y: p.y + 1 }, hit);
+    expect(it.selection.items()).toEqual([u1]);
+    it.move({ x: p.x + 1 + 5.08, y: p.y + 1 });
+    it.up();
+    expect(u1.child('at')!.argNum(0)).toBeCloseTo(p.x + 5.08);
+    // 接在 U1 腳上的導線端點跟著動：原本 (93.98,48.26) 的端點
+    const stretched = doc.wires().some((w) => w.child('pts')!.lists().some((l) => Math.abs(l.argNum(0) - 99.06) < 1e-6 && Math.abs(l.argNum(1) - 48.26) < 1e-6));
+    expect(stretched).toBe(true);
+    it.undo();
+    expect(u1.child('at')!.argNum(0)).toBeCloseTo(p.x);
+    // shift 加選、刪除
+    const w = doc.wires()[0]!;
+    it.down(p, u1);
+    it.down(p, w, { shift: true });
+    expect(it.selection.size).toBe(2);
+    it.rotateSelection();
+    it.mirrorSelection('y');
+    it.deleteSelection();
+    expect(doc.symbolNodes()).not.toContain(u1);
+    expect(it.selection.size).toBe(0);
+    it.undo();
+    it.undo();
+    it.undo();
+    expect(doc.symbolNodes()).toContain(u1);
+  });
+
+  it('editing a property goes through the editor (reference updates instances) and the properties panel reads it back', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => {});
+    const r1 = state.current.doc.symbolNodes()[0]!;
+    it.setField(r1, 'Reference', 'R99');
+    it.setField(r1, 'Value', '47k');
+    const info = describeProps(r1);
+    expect(info.rows.find((r) => r.name === 'Reference')!.value).toBe('R99');
+    expect(info.rows.find((r) => r.name === 'Value')!.value).toBe('47k');
+    expect(state.current.doc.symbols()[0]!.instances[0]!.reference).toBe('R99');
+    const lab = state.current.doc.globalLabels()[0]!;
+    it.setField(lab, '文字', 'VIN2');
+    expect(lab.argText(0)).toBe('VIN2');
+    expect(describeProps(lab).title).toBe('全域標籤');
+    expect(describeProps(state.current.doc.wires()[0]!).rows).toHaveLength(2);
+  });
+
+  it('switching sheets edits the child document with its own history', async () => {
+    const { state } = await project();
+    state.currentIndex = 1;
+    const it = new Interaction(state, () => {});
+    it.setTool('label');
+    it.params.text = 'CH';
+    it.click({ x: 40, y: 40 });
+    expect(state.current.doc.labels().map((l) => l.argText(0))).toEqual(['CH']);
+    expect(state.root.labels().map((l) => l.argText(0))).not.toContain('CH');
+    expect(state.dirtyDocs()).toEqual([state.current.doc]);
+  });
+});
+
+describe('檢視、命中測試、ERC', () => {
+  it('viewport conversions round trip; zoomAt keeps the point under the cursor; fit centres the box', () => {
+    const v = new Viewport();
+    v.x = 10;
+    v.y = 20;
+    v.scale = 4;
+    const w = { x: 33.3, y: 44.4 };
+    const s = v.toScreen(w);
+    expect(v.toWorld(s).x).toBeCloseTo(w.x);
+    v.zoomAt({ x: 200, y: 100 }, 2);
+    expect(v.toScreen(w).x).toBeCloseTo(s.x * 1 + (v.toScreen(w).x - s.x));
+    const before = v.toWorld({ x: 200, y: 100 });
+    v.zoomAt({ x: 200, y: 100 }, 1.5);
+    expect(v.toWorld({ x: 200, y: 100 }).x).toBeCloseTo(before.x);
+    v.fit({ minX: 0, minY: 0, maxX: 100, maxY: 50 }, 800, 400, 0);
+    expect(v.scale).toBeCloseTo(8);
+    expect(v.toWorld({ x: 400, y: 200 }).x).toBeCloseTo(50);
+    expect(snapPoint({ x: 1.3, y: 2.6 })).toEqual({ x: 1.27, y: 2.54 });
+  });
+
+  it('hit test prefers junctions/labels over wires; box select returns only fully contained nodes; bounds of a node', async () => {
+    const { state } = await project();
+    const doc = state.current.doc;
+    const scene = buildScene(doc);
+    const j = doc.junctions()[0]!;
+    const jp = { x: j.child('at')!.argNum(0), y: j.child('at')!.argNum(1) };
+    expect(hitTest(scene, jp, 1)).toBe(j);
+    expect(hitTest(scene, { x: 1000, y: 1000 }, 1)).toBeUndefined();
+    const all = boxSelect(scene, { minX: 0, minY: 0, maxX: 400, maxY: 300 });
+    expect(all).toContain(doc.wires()[0]!);
+    expect(boxSelect(scene, { minX: 49, minY: 42, maxX: 52, maxY: 48 })).toEqual([]); // 沒有完整包含的物件
+    const nb = nodeBounds(scene, doc.symbolNodes()[1]!)!;
+    expect(nb.maxX).toBeGreaterThan(nb.minX);
+    const textPrim = scene.prims.find((p) => p.t === 'text')!;
+    expect(primDistance(textPrim, textPrim.t === 'text' ? { x: textPrim.at.x, y: textPrim.at.y - 0.1 } : { x: 0, y: 0 })).toBe(0);
+  });
+
+  it('ERC runs on the whole hierarchy with project context; items carry a node and sheet to jump to', async () => {
+    const { io, state } = await project();
+    await state.loadSymbolLibraries(io);
+    const res = state.runErc();
+    expect(res.items.length).toBeGreaterThan(0);
+    const dangling = res.items.find((i) => i.violation.type === 'label_dangling');
+    expect(dangling?.violation.items[0]!.node).toBeTruthy();
+    expect(dangling?.violation.items[0]!.sheet).toBeTruthy();
+    // 庫表只有 Demo／Std：demo 符號用 Demo:*，不報庫問題
+    expect(res.items.some((i) => i.violation.type === 'lib_symbol_issues')).toBe(false);
+  });
+});

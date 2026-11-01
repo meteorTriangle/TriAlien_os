@@ -1,0 +1,16 @@
+.git
+bin
+data
+old-PLAN.md
+PLAN.md
+CHANGES.md
+docs
+deploy
+scripts
+web/node_modules
+web/dist
+web/scratch
+web/.fixtures
+web/.vitest-tmp
+**/*.test
+**/*.out

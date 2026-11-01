@@ -1,0 +1,103 @@
+# WebOS 的 Docker Compose 部署。設定寫在 .env（範例：.env.example，或執行 scripts/install.sh 自動產生）。
+#
+#   docker compose up -d --build              啟動 gateway + service-manager
+#   docker compose --profile https up -d      另外啟動 Caddy，自動取得並更新 HTTPS 憑證（需要 WEBOS_DOMAIN）
+#   docker compose logs -f                    看日誌
+#   docker compose exec gateway /app/bin/gateway useradd -groups admin,users <帳號>   建立帳號（密碼從 stdin 讀）
+#
+# 兩個容器共用同一個映像與同一個 data 目錄（資料庫、檔案、gRPC Unix socket 在 data/run/）。
+# service-manager 在它的容器內以 process 驅動啟停 fs／job／sys／term／eda 服務（閒置自動停止、App 連動、記憶體預算照舊）。
+# Gateway 容器完全不接觸 docker.sock；兩個容器都不需要特權。
+
+name: webos
+
+x-webos: &webos
+  image: webos:${WEBOS_VERSION:-local}
+  build:
+    context: .
+    # 建置容器若解析不了 DNS（主機用 systemd-resolved 的 127.0.0.53 時常見），在 .env 設 WEBOS_BUILD_NETWORK=host。
+    network: ${WEBOS_BUILD_NETWORK:-default}
+    args:
+      RUNTIME_BASE: ${WEBOS_RUNTIME_BASE:-debian:bookworm-slim}
+  user: "${WEBOS_UID:-1000}:${WEBOS_GID:-1000}"
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  volumes:
+    - ${WEBOS_DATA_DIR:-./data}:/data
+  environment:
+    WEBOS_LOG_LEVEL: ${WEBOS_LOG_LEVEL:-info}
+    WEBOS_COOKIE_SECURE: ${WEBOS_COOKIE_SECURE:-false}
+    WEBOS_GATEWAY_TRUST_PROXY: ${WEBOS_GATEWAY_TRUST_PROXY:-false}
+    WEBOS_GATEWAY_TRUST_PROXY_CIDRS: ${WEBOS_GATEWAY_TRUST_PROXY_CIDRS:-}
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  gateway:
+    <<: *webos
+    command: ["/app/bin/gateway"]
+    ports:
+      - "${WEBOS_BIND:-127.0.0.1}:${WEBOS_PORT:-3056}:3056"
+    healthcheck:
+      test: ["CMD", "/app/bin/gateway", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: ${WEBOS_GATEWAY_MEM:-256m}
+    networks: [default]
+
+  manager:
+    <<: *webos
+    command: ["/app/bin/service-manager"]
+    depends_on:
+      gateway:
+        condition: service_healthy
+    # 受管服務（含 kicad-cli 子行程）的總記憶體；service-manager 另有自己的預算（svcmgr.memory_budget_mb）。
+    mem_limit: ${WEBOS_MANAGER_MEM:-1536m}
+    networks: [default]
+
+  # 選用：HTTPS 反向代理（profile "https"）。啟用時請在 .env 設 WEBOS_DOMAIN、WEBOS_GATEWAY_TRUST_PROXY=true、
+  # WEBOS_GATEWAY_TRUST_PROXY_CIDRS=172.30.0.10、WEBOS_COOKIE_SECURE=true，並把 WEBOS_BIND 設為 127.0.0.1。
+  caddy:
+    profiles: [https]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      WEBOS_DOMAIN: ${WEBOS_DOMAIN:-localhost}
+      WEBOS_ACME_EMAIL: ${WEBOS_ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      default:
+        ipv4_address: ${WEBOS_CADDY_IP:-172.30.0.10}
+
+volumes:
+  caddy-data:
+  caddy-config:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${WEBOS_SUBNET:-172.30.0.0/24}

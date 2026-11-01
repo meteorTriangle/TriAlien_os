@@ -1,0 +1,15 @@
+id: eda-service
+display_name: EDA 服務
+runtime: process
+exec: ${BIN_DIR}/eda-service
+pass_config: true
+socket: ${SOCKET_DIR}/eda.sock
+start_mode: on_demand
+idle_timeout: 10m
+start_timeout: 20s
+health: grpc
+memory_mb: 64
+memory_limit_mb: 256
+depends_on: [fs-service]
+used_by_apps: [kicad-viewer]
+restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }

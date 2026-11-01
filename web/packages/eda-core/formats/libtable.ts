@@ -1,0 +1,129 @@
+import { parse } from '../sexpr/parse';
+import { serializeInline } from '../sexpr/serialize';
+import { ParseError, SList, atomBool, list, type Node } from '../sexpr/types';
+import { FORMAT } from '../model/base';
+
+export type LibTableKind = 'sym' | 'fp';
+
+export interface LibEntry {
+  name: string;
+  /** `KiCad`（目錄／.kicad_sym）、`Legacy` 等。 */
+  type: string;
+  /** 可含 `${KIPRJMOD}`、`${KICAD10_SYMBOL_DIR}` 等變數。 */
+  uri: string;
+  options: string;
+  descr: string;
+  disabled: boolean;
+  hidden: boolean;
+}
+
+export interface LibTableStyle {
+  indent: string;
+  /** `(lib (name "a")(type "KiCad")…)` 子清單間的分隔：KiCad 自己寫 `''`，安裝腳本產生的模板用 `' '`。 */
+  sep: string;
+  noEol: boolean;
+}
+
+const TAGS = { sym: 'sym_lib_table', fp: 'fp_lib_table' } as const;
+
+/** `sym-lib-table`／`fp-lib-table`。樹為唯一資料來源，未知欄位原樣保留。 */
+export class LibTable {
+  constructor(
+    readonly kind: LibTableKind,
+    readonly root: SList,
+    public style: LibTableStyle = { indent: '  ', sep: '', noEol: false },
+  ) {}
+
+  static create(kind: LibTableKind, entries: Partial<LibEntry>[] = []): LibTable {
+    const t = new LibTable(kind, list(TAGS[kind], list('version', FORMAT.libTable.version)));
+    for (const e of entries) t.add(e);
+    return t;
+  }
+
+  static parse(text: string): LibTable {
+    const root = parse(text);
+    const kind = (Object.entries(TAGS).find(([, h]) => h === root.head)?.[0] ?? '') as LibTableKind | '';
+    if (kind === '') throw new ParseError(`not a library table (head "${root.head}")`, 1, 1, 0);
+    const lines = text.split('\n');
+    const lib = lines.find((l) => l.includes('(lib '));
+    const indent = lib ? /^[ \t]*/.exec(lib)![0] : '  ';
+    const style: LibTableStyle = { indent: indent === '' ? '  ' : indent, sep: lib?.includes(') (') ? ' ' : '', noEol: !text.endsWith('\n') };
+    return new LibTable(kind, root, style);
+  }
+
+  get version(): number {
+    return this.root.num('version', 0);
+  }
+
+  nodes(): SList[] {
+    return this.root.children('lib');
+  }
+
+  private static read(n: SList): LibEntry {
+    return {
+      name: n.text('name') ?? '',
+      type: n.text('type') ?? 'KiCad',
+      uri: n.text('uri') ?? '',
+      options: n.text('options') ?? '',
+      descr: n.text('descr') ?? '',
+      disabled: n.has('disabled') && (n.child('disabled')?.length === 1 || atomBool(n.child('disabled')?.arg(0)) !== false),
+      hidden: n.has('hidden') && (n.child('hidden')?.length === 1 || atomBool(n.child('hidden')?.arg(0)) !== false),
+    };
+  }
+
+  entries(): LibEntry[] {
+    return this.nodes().map(LibTable.read);
+  }
+
+  find(name: string): LibEntry | undefined {
+    const n = this.nodes().find((x) => x.text('name') === name);
+    return n ? LibTable.read(n) : undefined;
+  }
+
+  /** 新增項目（同名則丟錯）。回傳新節點。 */
+  add(e: Partial<LibEntry> & { name?: string }): SList {
+    const name = e.name ?? '';
+    if (name === '') throw new Error('library name is required');
+    if (this.nodes().some((x) => x.text('name') === name)) throw new Error(`library "${name}" already exists`);
+    const n = list('lib', list('name', name), list('type', e.type ?? 'KiCad'), list('uri', e.uri ?? ''), list('options', e.options ?? ''), list('descr', e.descr ?? ''));
+    if (e.disabled) n.push(list('disabled'));
+    if (e.hidden) n.push(list('hidden'));
+    this.root.push(n);
+    return n;
+  }
+
+  /** 更新既有項目欄位（保留其他欄位與順序）。 */
+  update(name: string, patch: Partial<LibEntry>): boolean {
+    const n = this.nodes().find((x) => x.text('name') === name);
+    if (!n) return false;
+    for (const k of ['name', 'type', 'uri', 'options', 'descr'] as const) {
+      const v = patch[k];
+      if (v !== undefined) n.set(k, [v], k === 'name' ? [] : ['name', 'type', 'uri', 'options'].slice(0, ['name', 'type', 'uri', 'options', 'descr'].indexOf(k)));
+    }
+    for (const k of ['disabled', 'hidden'] as const) {
+      const v = patch[k];
+      if (v === undefined) continue;
+      if (v && !n.child(k)) n.push(list(k));
+      if (!v) n.removeChild(k);
+    }
+    return true;
+  }
+
+  remove(name: string): boolean {
+    const n = this.nodes().find((x) => x.text('name') === name);
+    return n ? this.root.remove(n) : false;
+  }
+
+  serialize(): string {
+    const { indent, sep } = this.style;
+    let out = '(' + this.root.head;
+    for (const it of this.root.items.slice(1)) {
+      out += '\n' + indent;
+      out += it instanceof SList && it.head === 'lib' ? '(lib ' + it.items.slice(1).map((c: Node) => serializeInline(c)).join(sep || '') + ')' : serializeInline(it);
+    }
+    out += '\n)';
+    return this.style.noEol ? out : out + '\n';
+  }
+}
+
+export const parseLibTable = (text: string): LibTable => LibTable.parse(text);

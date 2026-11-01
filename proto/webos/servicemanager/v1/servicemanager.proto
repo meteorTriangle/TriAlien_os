@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package webos.servicemanager.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "webos/internal/pb/webos/servicemanager/v1;servicemanagerv1";
+
+// ServiceManagerService 管理各服務的生命週期（只接受 Gateway 與受信服務連線，見 PLAN.md §5）。
+// 錯誤碼：NotFound（未知服務）、ResourceExhausted（記憶體預算不足）、
+// Unavailable（服務啟動失敗或為 failed 狀態）、DeadlineExceeded（啟動逾時）、
+// FailedPrecondition（manual 服務未啟動）、InvalidArgument（參數不合法）。
+service ServiceManagerService {
+  // Ensure 確保服務處於執行狀態並等到 ready（必要時先啟動依賴）。不建立 lease。
+  rpc Ensure(EnsureRequest) returns (EnsureResponse);
+  // Acquire 建立（或更新同一 lease_id 的）租約並 Ensure。租約在 ttl 內沒有 Heartbeat 即視為釋放。
+  rpc Acquire(AcquireRequest) returns (AcquireResponse);
+  // Heartbeat 延長租約；租約不存在時回傳 NotFound（呼叫端應重新 Acquire）。
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  // Release 釋放租約（不存在也成功）。
+  rpc Release(ReleaseRequest) returns (ReleaseResponse);
+  rpc Start(StartRequest) returns (StartResponse);
+  rpc Stop(StopRequest) returns (StopResponse);
+  rpc Restart(RestartRequest) returns (RestartResponse);
+  rpc List(ListRequest) returns (ListResponse);
+  rpc Get(GetRequest) returns (GetResponse);
+  // Watch 先送出所有服務目前的狀態，之後每次狀態變動推送一次。
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+  // SetPolicy 修改 start_mode／idle_timeout（僅記憶體中有效，直到重新載入 manifest）。
+  rpc SetPolicy(SetPolicyRequest) returns (SetPolicyResponse);
+  rpc Logs(LogsRequest) returns (LogsResponse);
+}
+
+message ServiceInfo {
+  string id = 1;
+  string display_name = 2;
+  string runtime = 3;
+  // always | on_demand | manual
+  string start_mode = 4;
+  // stopped | starting | ready | idle | stopping | failed
+  string state = 5;
+  int32 pid = 6;
+  // 預估與實測的記憶體（MB）。
+  int32 memory_mb_estimate = 7;
+  double memory_mb_used = 8;
+  double cpu_percent = 9;
+  int32 leases = 10;
+  int32 restarts = 11;
+  string last_error = 12;
+  string idle_timeout = 13;
+  repeated string used_by_apps = 14;
+  repeated string depends_on = 15;
+  string socket = 16;
+  google.protobuf.Timestamp state_since = 17;
+  // 最近一次從 starting 到 ready 的耗時（毫秒）；尚未啟動過為 0。
+  int64 last_start_ms = 18;
+  // 到期自動停止的剩餘秒數（只有 idle 狀態有意義，其餘為 0）。
+  int32 idle_stop_in_seconds = 19;
+}
+
+message EnsureRequest {
+  string service = 1;
+}
+message EnsureResponse {
+  ServiceInfo info = 1;
+}
+
+message AcquireRequest {
+  string service = 1;
+  string lease_id = 2;
+  string owner = 3;
+  // 0 表示使用預設（30 秒）；上限 10 分鐘。
+  int32 ttl_seconds = 4;
+}
+message AcquireResponse {
+  ServiceInfo info = 1;
+}
+
+message HeartbeatRequest {
+  string lease_id = 1;
+}
+message HeartbeatResponse {}
+
+message ReleaseRequest {
+  string lease_id = 1;
+}
+message ReleaseResponse {}
+
+message StartRequest {
+  string service = 1;
+}
+message StartResponse {
+  ServiceInfo info = 1;
+}
+
+message StopRequest {
+  string service = 1;
+}
+message StopResponse {
+  ServiceInfo info = 1;
+}
+
+message RestartRequest {
+  string service = 1;
+}
+message RestartResponse {
+  ServiceInfo info = 1;
+}
+
+message ListRequest {}
+message ListResponse {
+  repeated ServiceInfo services = 1;
+  int32 memory_budget_mb = 2;
+  // 目前執行中服務的預估（或實測較大者）記憶體總和。
+  double memory_in_use_mb = 3;
+}
+
+message GetRequest {
+  string service = 1;
+}
+message GetResponse {
+  ServiceInfo info = 1;
+}
+
+message WatchRequest {}
+message WatchResponse {
+  ServiceInfo info = 1;
+}
+
+message SetPolicyRequest {
+  string service = 1;
+  // 空字串表示不變更。
+  string start_mode = 2;
+  string idle_timeout = 3;
+}
+message SetPolicyResponse {
+  ServiceInfo info = 1;
+}
+
+message LogsRequest {
+  string service = 1;
+  // 0 表示預設 200 行。
+  int32 lines = 2;
+}
+message LogsResponse {
+  repeated string lines = 1;
+}

@@ -1,0 +1,100 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+/*
+ * KiCanvas 預設從 Google Fonts 載入圖示字型（被 CSP 擋下；前端不直連第三方）。
+ * 改用本機的子集字型（只含 KiCanvas 使用的圖示，Apache-2.0，見 docs/LICENSES.md）；
+ * 文件層級的 @font-face 對 Shadow DOM 內的元件同樣有效。
+ */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('/vendor/kicanvas/material-symbols-outlined.subset.woff2') format('woff2');
+}
+
+.name {
+  margin-left: 6px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: #1d2028;
+}
+
+.stage .empty {
+  margin: auto;
+  color: #cbd2e1;
+  text-align: center;
+  padding: 24px;
+}
+
+.stage .empty.error {
+  color: #ff8f8f;
+}
+
+.stage > button {
+  align-self: center;
+  margin-bottom: auto;
+}
+
+/* KiCanvas 預設固定長寬比；在視窗內讓它填滿可用空間。 */
+kicanvas-embed {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+progress {
+  width: 100%;
+  height: 4px;
+  flex: none;
+  border: 0;
+}
+
+.result {
+  flex: none;
+  max-height: 35%;
+  overflow: auto;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.result .grow {
+  flex: 1;
+}
+
+.result ul {
+  margin: 0;
+  padding-left: 18px;
+  columns: 2 220px;
+  font-size: 13px;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.link-btn {
+  padding: 0 6px;
+  font-size: 12px;
+}

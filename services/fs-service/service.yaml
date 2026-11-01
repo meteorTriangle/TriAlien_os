@@ -1,0 +1,11 @@
+id: fs-service
+display_name: 檔案服務（VFS）
+runtime: process
+exec: ${BIN_DIR}/fs-service
+pass_config: true
+socket: ${SOCKET_DIR}/fs.sock
+start_mode: always
+health: socket
+memory_mb: 16
+restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
+# 其他服務與 Gateway 的檔案操作都經由它；永遠執行。

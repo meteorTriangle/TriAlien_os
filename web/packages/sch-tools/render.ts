@@ -1,0 +1,542 @@
+import {
+  applyT,
+  arcToPolyline,
+  extractSymbol,
+  getAt,
+  pinPosition,
+  readFill,
+  readPts,
+  readSheet,
+  readStroke,
+  readSymbolInstance,
+  readTextStyle,
+  symbolItems,
+  symbolTransform,
+  transformAngle,
+  type SList,
+  type SchematicDoc,
+  type SymGraphic,
+  type SymbolShape,
+  type Transform,
+  type Vec2,
+} from '@webos/eda-core';
+import { textWidthMm } from './font';
+
+export type Layer = 'frame' | 'wire' | 'bus' | 'junction' | 'noconnect' | 'label' | 'symbol' | 'pin' | 'field' | 'sheet' | 'text' | 'graphic';
+
+interface PrimBase {
+  layer: Layer;
+  /** 對應的文件節點（供選取與跨探測）。 */
+  src?: SList;
+}
+
+export interface PolyPrim extends PrimBase {
+  t: 'poly';
+  pts: Vec2[];
+  closed: boolean;
+  width: number;
+  stroke: string;
+  /** `none` 或顏色。 */
+  fill: string;
+  dash?: 'dash' | 'dot' | 'dash_dot' | 'dash_dot_dot';
+}
+export interface CirclePrim extends PrimBase {
+  t: 'circle';
+  c: Vec2;
+  r: number;
+  width: number;
+  stroke: string;
+  fill: string;
+}
+export interface TextPrim extends PrimBase {
+  t: 'text';
+  at: Vec2;
+  text: string;
+  /** 字高（mm）。 */
+  size: number;
+  /** 逆時針為正（畫面上），只會是 0 或 90。 */
+  angle: number;
+  h: 'left' | 'center' | 'right';
+  v: 'top' | 'center' | 'bottom';
+  color: string;
+  bold: boolean;
+  italic: boolean;
+}
+export type Prim = PolyPrim | CirclePrim | TextPrim;
+
+/** KiCad 預設（亮色）配色。 */
+export const COLORS = {
+  wire: '#009600',
+  bus: '#000084',
+  junction: '#009600',
+  noconnect: '#000084',
+  body: '#840000',
+  bodyFill: '#ffffc2',
+  pin: '#840000',
+  pinName: '#006464',
+  pinNumber: '#a90000',
+  field: '#006464',
+  label: '#0f0f0f',
+  globalLabel: '#840000',
+  hierLabel: '#725600',
+  sheet: '#840084',
+  sheetFill: '#ffffff',
+  sheetPinName: '#006464',
+  text: '#0f0f0f',
+  frame: '#840000',
+  none: 'none',
+} as const;
+
+const PAPER: Record<string, [number, number]> = {
+  A5: [210, 148],
+  A4: [297, 210],
+  A3: [420, 297],
+  A2: [594, 420],
+  A1: [841, 594],
+  A0: [1189, 841],
+  A: [279.4, 215.9],
+  B: [431.8, 279.4],
+  C: [558.8, 431.8],
+  D: [863.6, 558.8],
+  E: [1117.6, 863.6],
+  USLetter: [279.4, 215.9],
+  USLegal: [355.6, 215.9],
+  USLedger: [431.8, 279.4],
+};
+
+/** 圖紙尺寸（mm，橫向）；`User` 格式或不認識時以 A4。 */
+export function paperSize(doc: SchematicDoc): [number, number] {
+  const p = doc.root.child('paper');
+  const name = p?.argText(0) ?? 'A4';
+  if (name === 'User') return [p?.argNum(1) || 297, p?.argNum(2) || 210];
+  const base = PAPER[name] ?? PAPER.A4!;
+  return p?.argText(1) === 'portrait' ? [base[1], base[0]] : base;
+}
+
+export interface RenderOptions {
+  /** 畫圖紙邊框與標題欄（預設 true）。 */
+  frame?: boolean;
+  /** 顯示隱藏的欄位（預設 false）。 */
+  showHidden?: boolean;
+  /** 子圖紙實例的參考編號用它取（省略時取欄位值）。 */
+  instancePath?: string;
+}
+
+export interface Scene {
+  prims: Prim[];
+  paper: [number, number];
+  /** 內容外框（不含圖紙邊框），沒有內容時為 undefined。 */
+  bounds?: { minX: number; minY: number; maxX: number; maxY: number };
+}
+
+const rgba = (c: [number, number, number, number] | undefined, fallback: string): string => {
+  if (!c || c[3] === 0) return fallback;
+  const h = (n: number): string => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
+  return `#${h(c[0])}${h(c[1])}${h(c[2])}`;
+};
+
+const DEFAULT_WIRE_W = 0.1524;
+const DEFAULT_BUS_W = 0.3048;
+const DEFAULT_SYM_W = 0.1524;
+
+/** 文字寬度（mm），用 Helvetica 字寬估計；只用來決定標籤外框與對齊。 */
+export const textWidth = textWidthMm;
+
+function norm(angle: number): number {
+  return ((angle % 360) + 360) % 360;
+}
+
+function flatBezier(p: Vec2[]): Vec2[] {
+  if (p.length < 4) return p;
+  const out: Vec2[] = [];
+  const n = 24;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const u = 1 - t;
+    out.push({
+      x: u * u * u * p[0]!.x + 3 * u * u * t * p[1]!.x + 3 * u * t * t * p[2]!.x + t * t * t * p[3]!.x,
+      y: u * u * u * p[0]!.y + 3 * u * u * t * p[1]!.y + 3 * u * t * t * p[2]!.y + t * t * t * p[3]!.y,
+    });
+  }
+  return out;
+}
+
+class Builder {
+  prims: Prim[] = [];
+  poly(layer: Layer, pts: Vec2[], o: { closed?: boolean; width: number; stroke: string; fill?: string; dash?: PolyPrim['dash']; src?: SList }): void {
+    this.prims.push({ t: 'poly', layer, pts, closed: o.closed ?? false, width: o.width, stroke: o.stroke, fill: o.fill ?? 'none', dash: o.dash, src: o.src });
+  }
+  circle(layer: Layer, c: Vec2, r: number, o: { width: number; stroke: string; fill?: string; src?: SList }): void {
+    this.prims.push({ t: 'circle', layer, c, r, width: o.width, stroke: o.stroke, fill: o.fill ?? 'none', src: o.src });
+  }
+  text(layer: Layer, at: Vec2, text: string, o: { size: number; angle?: number; h?: TextPrim['h']; v?: TextPrim['v']; color: string; bold?: boolean; italic?: boolean; src?: SList }): void {
+    if (text === '') return;
+    this.prims.push({ t: 'text', layer, at, text, size: o.size, angle: o.angle ?? 0, h: o.h ?? 'left', v: o.v ?? 'bottom', color: o.color, bold: o.bold ?? false, italic: o.italic ?? false, src: o.src });
+  }
+}
+
+/** 由 `justify` 與文字角度得到畫面上的對齊（KiCad 的文字只有水平／垂直，反向時左右對調）。 */
+function align(justify: string[], angle: number): { h: TextPrim['h']; v: TextPrim['v']; angle: number } {
+  let h: TextPrim['h'] = justify.includes('left') ? 'left' : justify.includes('right') ? 'right' : 'center';
+  const v: TextPrim['v'] = justify.includes('top') ? 'top' : justify.includes('bottom') ? 'bottom' : 'center';
+  const a = norm(angle);
+  const flipped = a >= 180 || (a > 90 && a < 180);
+  const out = a % 180;
+  if (flipped && (a === 180 || a === 270)) h = h === 'left' ? 'right' : h === 'right' ? 'left' : h;
+  return { h, v, angle: out };
+}
+
+function textProp(b: Builder, node: SList, text: string, layer: Layer, color: string, opts: RenderOptions, forceHidden?: boolean): void {
+  const eff = node.child('effects');
+  const style = readTextStyle(eff);
+  if (!opts.showHidden && (style.hidden || forceHidden || node.flag('hide'))) return;
+  const at = getAt(node);
+  const al = align(style.justify, at.angle);
+  b.text(layer, { x: at.x, y: at.y }, text, { size: style.h, angle: al.angle, h: al.h, v: al.v, color, bold: style.bold, italic: style.italic, src: node });
+}
+
+function symbolGraphics(b: Builder, g: SymGraphic, t: Transform, src: SList): void {
+  const stroke = g.stroke.width > 0 ? g.stroke.width : DEFAULT_SYM_W;
+  const color = rgba(g.stroke.color, COLORS.body);
+  const fill = g.fill === 'background' ? COLORS.bodyFill : g.fill === 'outline' ? color : g.fill === 'color' ? COLORS.bodyFill : 'none';
+  const T = (p: Vec2): Vec2 => applyT(t, p);
+  switch (g.kind) {
+    case 'polyline':
+      b.poly('symbol', g.pts.map(T), { width: stroke, stroke: color, fill: g.pts.length > 2 ? fill : 'none', closed: false, src });
+      break;
+    case 'rect': {
+      const a = g.start;
+      const c = g.end;
+      b.poly('symbol', [T(a), T({ x: c.x, y: a.y }), T(c), T({ x: a.x, y: c.y })], { closed: true, width: stroke, stroke: color, fill, src });
+      break;
+    }
+    case 'circle': {
+      const c = T(g.center);
+      b.circle('symbol', c, g.radius, { width: stroke, stroke: color, fill, src });
+      break;
+    }
+    case 'arc':
+      b.poly('symbol', arcToPolyline({ start: T(g.start), mid: T(g.mid), end: T(g.end) }, 0.02), { width: stroke, stroke: color, fill: 'none', src });
+      break;
+    case 'bezier':
+      b.poly('symbol', flatBezier(g.pts).map(T), { width: stroke, stroke: color, src });
+      break;
+    case 'text': {
+      const at = T(g.at);
+      const al = align(g.style.justify, transformAngle(t, g.angle));
+      b.text('symbol', at, g.text, { size: g.style.h, angle: al.angle, h: al.h, v: al.v, color: COLORS.body, bold: g.style.bold, italic: g.style.italic, src });
+      break;
+    }
+    default:
+  }
+}
+
+function drawPin(b: Builder, shape: SymbolShape, pin: SymbolShape['pins'][number], t: Transform, src: SList, opts: RenderOptions): void {
+  if (pin.hidden && !opts.showHidden) return;
+  const tip = pinPosition(pin, t);
+  const r = (pin.angle * Math.PI) / 180;
+  const bodyEnd = applyT(t, { x: pin.at.x + Math.cos(r) * pin.length, y: pin.at.y + Math.sin(r) * pin.length });
+  b.poly('pin', [tip, bodyEnd], { width: DEFAULT_SYM_W, stroke: COLORS.pin, src });
+  const dx = bodyEnd.x - tip.x;
+  const dy = bodyEnd.y - tip.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  if (pin.shape === 'inverted' || pin.shape === 'inverted_clock') b.circle('pin', { x: bodyEnd.x - ux * 0.508, y: bodyEnd.y - uy * 0.508 }, 0.508, { width: DEFAULT_SYM_W, stroke: COLORS.pin, fill: 'none', src });
+  if (pin.shape === 'clock' || pin.shape === 'inverted_clock' || pin.shape === 'clock_low' || pin.shape === 'edge_clock_high') {
+    const px = -uy;
+    const py = ux;
+    const c = { x: bodyEnd.x, y: bodyEnd.y };
+    b.poly('pin', [{ x: c.x + px * 0.635, y: c.y + py * 0.635 }, { x: c.x + ux * 0.635, y: c.y + uy * 0.635 }, { x: c.x - px * 0.635, y: c.y - py * 0.635 }], { width: DEFAULT_SYM_W, stroke: COLORS.pin, src });
+  }
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const off = shape.pinNamesOffset;
+  const size = 1.27;
+  if (!shape.pinNamesHidden && pin.name !== '' && pin.name !== '~') {
+    if (horizontal) {
+      const right = dx > 0;
+      b.text('pin', { x: bodyEnd.x + ux * off, y: bodyEnd.y }, pin.name, { size, h: right ? 'left' : 'right', v: 'center', color: COLORS.pinName, src });
+    } else {
+      const down = dy > 0;
+      b.text('pin', { x: bodyEnd.x, y: bodyEnd.y + uy * off }, pin.name, { size, angle: 90, h: down ? 'right' : 'left', v: 'center', color: COLORS.pinName, src });
+    }
+  }
+  if (!shape.pinNumbersHidden && pin.number !== '') {
+    const mx = (tip.x + bodyEnd.x) / 2;
+    const my = (tip.y + bodyEnd.y) / 2;
+    if (horizontal) b.text('pin', { x: mx, y: my - 0.254 }, pin.number, { size, h: 'center', v: 'bottom', color: COLORS.pinNumber, src });
+    else b.text('pin', { x: mx - 0.254, y: my }, pin.number, { size, angle: 90, h: 'center', v: 'bottom', color: COLORS.pinNumber, src });
+  }
+}
+
+function drawSymbol(b: Builder, doc: SchematicDoc, node: SList, opts: RenderOptions): void {
+  const s = readSymbolInstance(node);
+  const def = doc.libSymbolNode(s.libName ?? s.libId) ?? doc.libSymbolNode(s.libId);
+  const t = symbolTransform(s.at, s.angle, s.mirror);
+  if (def) {
+    const shape = extractSymbol(def);
+    const { graphics, pins } = symbolItems(shape, s.unit, s.bodyStyle);
+    for (const g of graphics) symbolGraphics(b, g, t, node);
+    for (const p of pins) drawPin(b, shape, p, t, node, opts);
+  }
+  for (const prop of node.children('property')) {
+    const name = prop.argText(0) ?? '';
+    let value = prop.argText(1) ?? '';
+    if (name === 'Reference' && opts.instancePath) {
+      value = s.instances.find((i) => i.path === opts.instancePath)?.reference ?? value;
+      const unit = s.instances.find((i) => i.path === opts.instancePath)?.unit ?? s.unit;
+      if (def && extractSymbol(def).unitCount > 1) value += String.fromCharCode(64 + unit);
+    } else if (name === 'Reference' && def && extractSymbol(def).unitCount > 1) value += String.fromCharCode(64 + s.unit);
+    textProp(b, prop, value, 'field', name === 'Reference' || name === 'Value' ? COLORS.field : COLORS.field, opts);
+  }
+}
+
+const SHAPE_TIPS: Record<string, [boolean, boolean]> = {
+  input: [true, false],
+  output: [false, true],
+  bidirectional: [true, true],
+  tri_state: [true, true],
+  passive: [false, false],
+};
+
+/** 全域／階層標籤的外框：文字左側是連接點，依形狀畫箭頭。座標先以「朝右」計算再轉到實際方向。 */
+function flagOutline(label: SList, text: string, size: number, color: string, b: Builder): void {
+  const at = getAt(label);
+  const shape = label.text('shape') ?? 'bidirectional';
+  const [leftTip, rightTip] = SHAPE_TIPS[shape] ?? [true, true];
+  const w = textWidth(text, size) + size * 0.8;
+  const h = size * 1.4;
+  const halfH = h / 2;
+  const x0 = 0;
+  const pts: Vec2[] = [];
+  if (leftTip) pts.push({ x: x0, y: 0 }, { x: x0 + halfH, y: -halfH });
+  else pts.push({ x: x0, y: -halfH });
+  if (rightTip) pts.push({ x: x0 + halfH + w, y: -halfH }, { x: x0 + 2 * halfH + w, y: 0 }, { x: x0 + halfH + w, y: halfH });
+  else pts.push({ x: x0 + halfH + w, y: -halfH }, { x: x0 + halfH + w, y: halfH });
+  if (leftTip) pts.push({ x: x0 + halfH, y: halfH });
+  else pts.push({ x: x0, y: halfH });
+  const rot = ((at.angle % 360) + 360) % 360;
+  const flipX = rot === 180 || rot === 90 ? -1 : 1;
+  const place = (p: Vec2): Vec2 => {
+    // 角度 0：向右；90：向上；180：向左；270：向下（畫面座標 y 向下）
+    switch (rot) {
+      case 90:
+        return { x: at.x + p.y, y: at.y - p.x };
+      case 180:
+        return { x: at.x - p.x, y: at.y - p.y };
+      case 270:
+        return { x: at.x + p.y, y: at.y + p.x };
+      default:
+        return { x: at.x + p.x, y: at.y + p.y };
+    }
+  };
+  void flipX;
+  b.poly('label', pts.map(place), { closed: true, width: DEFAULT_WIRE_W, stroke: color, src: label });
+  // 文字置於外框內，沿著標籤方向
+  const tx = x0 + halfH + size * 0.2;
+  const tp = place({ x: tx, y: 0 });
+  const isVert = rot === 90 || rot === 270;
+  const toLeft = rot === 180;
+  b.text('label', tp, text, { size, angle: isVert ? 90 : 0, h: rot === 180 || rot === 90 ? 'right' : 'left', v: 'center', color, src: label });
+  void toLeft;
+}
+
+function drawLabel(b: Builder, node: SList, kind: 'label' | 'global' | 'hier', opts: RenderOptions): void {
+  const text = node.argText(0) ?? '';
+  const style = readTextStyle(node.child('effects'));
+  const at = getAt(node);
+  if (kind === 'label') {
+    const al = align(style.justify.length > 0 ? style.justify : ['left', 'bottom'], at.angle);
+    // 區域標籤文字貼在連接點旁，並略高於線
+    b.text('label', { x: at.x, y: at.y - 0.254 * (al.angle === 0 ? 1 : 0) }, text, { size: style.h, angle: al.angle, h: al.h, v: al.v, color: COLORS.label, bold: style.bold, italic: style.italic, src: node });
+    return;
+  }
+  flagOutline(node, text, style.h, kind === 'global' ? COLORS.globalLabel : COLORS.hierLabel, b);
+  for (const prop of node.children('property')) if (opts.showHidden) textProp(b, prop, prop.argText(1) ?? '', 'field', COLORS.field, opts);
+}
+
+/** 把一份原理圖（單一圖紙）轉成繪圖元素；與渲染後端（畫布、SVG、PDF）無關。 */
+export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
+  const b = new Builder();
+  const paper = paperSize(doc);
+
+  if (opts.frame !== false) drawFrame(b, doc, paper);
+
+  for (const n of doc.children('polyline')) drawShape(b, n);
+  for (const head of ['rectangle', 'circle', 'arc', 'bezier'] as const) for (const n of doc.children(head)) drawShape(b, n);
+
+  for (const w of doc.buses()) {
+    const p = readPts(w.child('pts'));
+    const st = readStroke(w);
+    if (p.length >= 2) b.poly('bus', p, { width: st.width > 0 ? st.width : DEFAULT_BUS_W, stroke: rgba(st.color, COLORS.bus), dash: dashOf(st.type), src: w });
+  }
+  for (const e of doc.busEntries()) {
+    const a = getAt(e);
+    const size = e.child('size');
+    b.poly('wire', [{ x: a.x, y: a.y }, { x: a.x + (size?.argNum(0) ?? 0), y: a.y + (size?.argNum(1) ?? 0) }], { width: DEFAULT_WIRE_W, stroke: COLORS.wire, src: e });
+  }
+  for (const w of doc.wires()) {
+    const p = readPts(w.child('pts'));
+    const st = readStroke(w);
+    if (p.length >= 2) b.poly('wire', p, { width: st.width > 0 ? st.width : DEFAULT_WIRE_W, stroke: rgba(st.color, COLORS.wire), dash: dashOf(st.type), src: w });
+  }
+  for (const s of doc.symbolNodes()) drawSymbol(b, doc, s, opts);
+  for (const sh of doc.sheetNodes()) drawSheet(b, sh, opts);
+  for (const j of doc.junctions()) {
+    const a = getAt(j);
+    const d = j.num('diameter', 0);
+    b.circle('junction', { x: a.x, y: a.y }, (d > 0 ? d : 0.9144) / 2, { width: 0, stroke: COLORS.junction, fill: COLORS.junction, src: j });
+  }
+  for (const n of doc.noConnects()) {
+    const a = getAt(n);
+    const h = 0.6096;
+    b.poly('noconnect', [{ x: a.x - h, y: a.y - h }, { x: a.x + h, y: a.y + h }], { width: DEFAULT_WIRE_W, stroke: COLORS.noconnect, src: n });
+    b.poly('noconnect', [{ x: a.x - h, y: a.y + h }, { x: a.x + h, y: a.y - h }], { width: DEFAULT_WIRE_W, stroke: COLORS.noconnect, src: n });
+  }
+  for (const l of doc.labels()) drawLabel(b, l, 'label', opts);
+  for (const l of doc.globalLabels()) drawLabel(b, l, 'global', opts);
+  for (const l of doc.hierLabels()) drawLabel(b, l, 'hier', opts);
+  for (const l of doc.children('netclass_flag').concat(doc.children('directive_label'))) {
+    const a = getAt(l);
+    b.poly('label', [{ x: a.x, y: a.y }, { x: a.x, y: a.y + 2.54 }], { width: DEFAULT_WIRE_W, stroke: COLORS.pin, src: l });
+    b.circle('label', { x: a.x, y: a.y + 2.54 }, 0.635, { width: DEFAULT_WIRE_W, stroke: COLORS.pin, fill: 'none', src: l });
+    for (const prop of l.children('property')) textProp(b, prop, prop.argText(1) ?? '', 'field', COLORS.field, opts);
+  }
+  for (const t of doc.children('text')) {
+    const style = readTextStyle(t.child('effects'));
+    const at = getAt(t);
+    const al = align(style.justify.length > 0 ? style.justify : ['left', 'bottom'], at.angle);
+    const lines = (t.argText(0) ?? '').split('\n');
+    lines.forEach((line, i) => b.text('text', { x: at.x, y: at.y + i * style.h * 1.5 }, line, { size: style.h, angle: al.angle, h: al.h, v: al.v, color: COLORS.text, bold: style.bold, italic: style.italic, src: t }));
+  }
+  for (const t of doc.children('text_box')) {
+    const at = getAt(t);
+    const sz = t.child('size');
+    const w = sz?.argNum(0) ?? 0;
+    const h = sz?.argNum(1) ?? 0;
+    const st = readStroke(t);
+    const fill = readFill(t);
+    const fc = t.child('fill')?.child('color');
+    const fillColor = fill === 'color' && fc ? rgba([fc.argNum(0), fc.argNum(1), fc.argNum(2), fc.argNum(3)], 'none') : 'none';
+    b.poly('text', [{ x: at.x, y: at.y }, { x: at.x + w, y: at.y }, { x: at.x + w, y: at.y + h }, { x: at.x, y: at.y + h }], { closed: true, width: st.width > 0 ? st.width : DEFAULT_WIRE_W, stroke: rgba(st.color, COLORS.text), fill: fillColor, dash: dashOf(st.type), src: t });
+    const style = readTextStyle(t.child('effects'));
+    const m = t.child('margins');
+    const mx = m ? m.argNum(0) : 0.9525;
+    const my = m ? m.argNum(1) : 0.9525;
+    (t.argText(0) ?? '').split('\n').forEach((line, i) => b.text('text', { x: at.x + mx, y: at.y + my + i * style.h * 1.5 }, line, { size: style.h, h: 'left', v: 'top', color: COLORS.text, src: t }));
+  }
+
+  return { prims: b.prims, paper, bounds: boundsOf(b.prims) };
+}
+
+function dashOf(type: string): PolyPrim['dash'] {
+  return type === 'dash' || type === 'dot' || type === 'dash_dot' || type === 'dash_dot_dot' ? type : undefined;
+}
+
+function drawShape(b: Builder, n: SList): void {
+  const st = readStroke(n);
+  const fill = readFill(n);
+  const width = st.width > 0 ? st.width : DEFAULT_WIRE_W;
+  const stroke = rgba(st.color, COLORS.body);
+  const fc = n.child('fill')?.child('color');
+  const fillColor = fill === 'color' && fc ? rgba([fc.argNum(0), fc.argNum(1), fc.argNum(2), fc.argNum(3)], 'none') : fill === 'outline' ? stroke : fill === 'background' ? COLORS.bodyFill : 'none';
+  const pt = (name: string): Vec2 => ({ x: n.child(name)?.argNum(0) ?? 0, y: n.child(name)?.argNum(1) ?? 0 });
+  switch (n.head) {
+    case 'polyline':
+      b.poly('graphic', readPts(n.child('pts')), { width, stroke, fill: fillColor, dash: dashOf(st.type), src: n });
+      break;
+    case 'rectangle': {
+      const a = pt('start');
+      const c = pt('end');
+      b.poly('graphic', [a, { x: c.x, y: a.y }, c, { x: a.x, y: c.y }], { closed: true, width, stroke, fill: fillColor, dash: dashOf(st.type), src: n });
+      break;
+    }
+    case 'circle': {
+      const c = pt('center');
+      b.circle('graphic', c, n.num('radius', 0), { width, stroke, fill: fillColor, src: n });
+      break;
+    }
+    case 'arc':
+      b.poly('graphic', arcToPolyline({ start: pt('start'), mid: pt('mid'), end: pt('end') }, 0.02), { width, stroke, src: n });
+      break;
+    case 'bezier':
+      b.poly('graphic', flatBezier(readPts(n.child('pts'))), { width, stroke, src: n });
+      break;
+    default:
+  }
+}
+
+function drawSheet(b: Builder, node: SList, opts: RenderOptions): void {
+  const sh = readSheet(node);
+  const st = readStroke(node);
+  const w = st.width > 0 ? st.width : 0.1524;
+  const fc = node.child('fill')?.child('color');
+  const fill = fc && fc.argNum(3) > 0 ? rgba([fc.argNum(0), fc.argNum(1), fc.argNum(2), fc.argNum(3)], 'none') : 'none';
+  const { x, y } = sh.at;
+  b.poly('sheet', [{ x, y }, { x: x + sh.size.x, y }, { x: x + sh.size.x, y: y + sh.size.y }, { x, y: y + sh.size.y }], { closed: true, width: w, stroke: rgba(st.color, COLORS.sheet), fill, src: node });
+  for (const prop of node.children('property')) {
+    const name = prop.argText(0) ?? '';
+    const val = prop.argText(1) ?? '';
+    textProp(b, prop, name.startsWith('Sheet') && name.toLowerCase().includes('file') ? `File: ${val}` : val, 'field', COLORS.sheet, opts);
+  }
+  for (const p of sh.pins) {
+    const a = p.angle;
+    const size = 1.27;
+    const half = size / 2;
+    const [leftTip, rightTip] = SHAPE_TIPS[p.type] ?? [true, true];
+    void leftTip;
+    void rightTip;
+    // 小方塊（腳位標記）與文字（在圖紙內側）
+    const dx = a === 180 ? 1 : a === 0 ? -1 : 0;
+    const dy = a === 90 ? 1 : a === 270 ? -1 : 0;
+    const cx = p.at.x + (dx * size) / 2;
+    const cy = p.at.y + (dy * size) / 2;
+    b.poly('sheet', [{ x: cx - half, y: cy - half }, { x: cx + half, y: cy - half }, { x: cx + half, y: cy + half }, { x: cx - half, y: cy + half }], { closed: true, width: DEFAULT_WIRE_W, stroke: COLORS.sheet, src: p.node });
+    const vertical = dy !== 0;
+    b.text('sheet', { x: p.at.x + dx * (size + 0.5), y: p.at.y + dy * (size + 0.5) }, p.name, { size, angle: vertical ? 90 : 0, h: dx === 1 ? 'left' : dx === -1 ? 'right' : vertical ? (dy === 1 ? 'right' : 'left') : 'left', v: 'center', color: COLORS.sheetPinName, src: p.node });
+  }
+}
+
+function drawFrame(b: Builder, doc: SchematicDoc, [w, h]: [number, number]): void {
+  const m = 10;
+  b.poly('frame', [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], { closed: true, width: 0.1524, stroke: COLORS.frame });
+  b.poly('frame', [{ x: m, y: m }, { x: w - m, y: m }, { x: w - m, y: h - m }, { x: m, y: h - m }], { closed: true, width: 0.1524, stroke: COLORS.frame });
+  const tb = doc.root.child('title_block');
+  const bx = w - m - 110;
+  const by = h - m - 32;
+  b.poly('frame', [{ x: bx, y: by }, { x: w - m, y: by }], { width: 0.1524, stroke: COLORS.frame });
+  b.poly('frame', [{ x: bx, y: by }, { x: bx, y: h - m }], { width: 0.1524, stroke: COLORS.frame });
+  const rows: [string, string][] = [
+    ['Title', tb?.text('title') ?? ''],
+    ['Date', tb?.text('date') ?? ''],
+    ['Rev', tb?.text('rev') ?? ''],
+    ['Company', tb?.text('company') ?? ''],
+  ];
+  rows.forEach(([k, v], i) => b.text('frame', { x: bx + 2, y: by + 4 + i * 6.5 }, v === '' ? `${k}:` : `${k}: ${v}`, { size: 2, h: 'left', v: 'center', color: COLORS.frame }));
+}
+
+function boundsOf(prims: Prim[]): Scene['bounds'] {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const add = (x: number, y: number): void => {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  };
+  for (const p of prims) {
+    if (p.layer === 'frame') continue;
+    if (p.t === 'poly') for (const q of p.pts) add(q.x, q.y);
+    else if (p.t === 'circle') {
+      add(p.c.x - p.r, p.c.y - p.r);
+      add(p.c.x + p.r, p.c.y + p.r);
+    } else {
+      add(p.at.x, p.at.y);
+      const w = textWidth(p.text, p.size);
+      add(p.at.x + (p.angle === 0 ? (p.h === 'left' ? w : p.h === 'right' ? -w : 0) : 0), p.at.y);
+    }
+  }
+  return minX > maxX ? undefined : { minX, minY, maxX, maxY };
+}

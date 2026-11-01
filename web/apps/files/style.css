@@ -1,0 +1,213 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+.crumbs {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.crumb {
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+  flex-shrink: 1;
+  min-width: 2em;
+}
+
+.crumb:last-of-type {
+  font-weight: 600;
+}
+
+.crumb-sep {
+  color: var(--muted);
+}
+
+.search {
+  width: 200px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.side {
+  width: 160px;
+  flex: none;
+  padding: 8px 6px;
+  border-right: 1px solid var(--line);
+  background: var(--bg-alt);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.side-title {
+  margin: 8px 6px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.side-title:first-child {
+  margin-top: 0;
+}
+
+.side-item {
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-item.active {
+  background: var(--sel);
+}
+
+.listarea {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+}
+
+.listwrap {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  outline: none;
+}
+
+.list-empty {
+  position: absolute;
+  inset: 32px 0 0;
+  height: auto;
+  pointer-events: none;
+}
+
+table.list {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  user-select: none;
+}
+
+.list th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 8px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+  color: var(--muted);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.list th.sortable {
+  cursor: pointer;
+}
+
+.list th.sortable:hover {
+  color: var(--fg);
+}
+
+.list td {
+  padding: 4px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list .c-time {
+  width: 140px;
+}
+
+.list .c-size {
+  width: 90px;
+  text-align: right;
+}
+
+.list .c-loc {
+  width: 30%;
+}
+
+.list tbody tr:hover {
+  background: var(--hover);
+}
+
+.list tbody tr.sel {
+  background: var(--sel);
+}
+
+.listwrap:focus-visible tr.focus {
+  outline: 1px dotted var(--sel-line);
+  outline-offset: -1px;
+}
+
+.list tr.cut {
+  opacity: 0.5;
+}
+
+.ficon {
+  display: inline-block;
+  width: 1.6em;
+}
+
+.drop,
+.list tbody tr.drop {
+  background: #cfe3ff;
+  outline: 2px dashed var(--sel-line);
+  outline-offset: -2px;
+}
+
+.listwrap.drop {
+  background: #f1f7ff;
+}
+
+.upload {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.up-text {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload progress {
+  width: 120px;
+}
+
+@media (max-width: 560px) {
+  .side {
+    display: none;
+  }
+
+  .list .c-time {
+    display: none;
+  }
+}

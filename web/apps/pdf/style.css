@@ -1,0 +1,260 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+
+.scroller {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: #525659;
+  outline: none;
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  min-width: max-content;
+}
+
+.page {
+  position: relative;
+  flex: none;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+  --user-unit: 1;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+
+.page-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.page-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #b4b8c2;
+  font-size: 28px;
+  user-select: none;
+}
+
+.page-label.error {
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.textLayer {
+  position: absolute;
+  inset: 0;
+}
+
+.linkLayer {
+  position: absolute;
+  inset: 0;
+}
+
+.pdf-link {
+  position: absolute;
+  display: block;
+  z-index: 3;
+}
+
+.pdf-link:hover {
+  background: rgb(76 141 255 / 0.18);
+}
+
+/* 搜尋標示（CSS Custom Highlight API） */
+::highlight(pdf-find) {
+  background-color: rgb(255 214 0 / 0.55);
+  color: transparent;
+}
+
+::highlight(pdf-find-current) {
+  background-color: rgb(255 130 0 / 0.75);
+  color: transparent;
+}
+
+.sidebar {
+  width: 168px;
+  flex: none;
+  overflow: auto;
+  background: var(--bg-alt);
+  border-right: 1px solid var(--line);
+}
+
+.sidebar .tabs {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--line);
+}
+
+.sidebar .tab {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.sidebar .tab.active {
+  background: var(--sel);
+  font-weight: 600;
+}
+
+.thumbs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+.thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 136px;
+  padding: 4px;
+  border: 2px solid transparent;
+  background: transparent;
+}
+
+.thumb.current {
+  border-color: var(--sel-line);
+  background: var(--sel);
+}
+
+.thumb canvas {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  max-width: 100%;
+}
+
+.thumb-num {
+  order: 2;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.outline {
+  padding: 8px 4px;
+}
+
+.outline-list {
+  list-style: none;
+  margin: 0;
+  padding-left: 12px;
+}
+
+.outline > .outline-list {
+  padding-left: 4px;
+}
+
+.outline-item {
+  display: block;
+  width: 100%;
+  padding: 3px 6px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  white-space: normal;
+}
+
+.outline-item.bold {
+  font-weight: 700;
+}
+
+.outline-item.italic {
+  font-style: italic;
+}
+
+.outline summary {
+  cursor: pointer;
+}
+
+.small {
+  font-size: 12px;
+  padding: 8px;
+}
+
+select {
+  padding: 3px 6px;
+  border: 1px solid #c9cfda;
+  border-radius: 6px;
+  background: var(--bg-alt);
+}
+
+.page-input {
+  width: 4em;
+  text-align: center;
+}
+
+.search-input {
+  width: 180px;
+}
+
+.search-info {
+  min-width: 5em;
+  font-size: 12px;
+}
+
+button.active {
+  background: var(--sel);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.overlay-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 280px;
+  max-width: 90%;
+  padding: 18px 20px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+}
+
+.overlay-box h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.overlay-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.empty {
+  margin: auto;
+  padding: 24px;
+  color: #cbd2e1;
+  text-align: center;
+}

@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package webos.registry.v1;
+
+option go_package = "webos/internal/pb/webos/registry/v1;registryv1";
+
+// RegistryService 由 Gateway 提供（gateway.sock），各服務啟動時註冊並定期心跳。
+service RegistryService {
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  rpc Unregister(UnregisterRequest) returns (UnregisterResponse);
+}
+
+message Action {
+  string id = 1;
+  string title = 2;
+  repeated string extensions = 3;
+}
+
+message RegisterRequest {
+  string name = 1;
+  string version = 2;
+  repeated string extensions = 3;
+  repeated Action actions = 4;
+}
+
+message RegisterResponse {
+  string instance_id = 1;
+  // 建議的心跳間隔（毫秒）。
+  int64 heartbeat_interval_ms = 2;
+}
+
+message HeartbeatRequest {
+  string name = 1;
+  string instance_id = 2;
+}
+
+message HeartbeatResponse {}
+
+message UnregisterRequest {
+  string name = 1;
+  string instance_id = 2;
+}
+
+message UnregisterResponse {}

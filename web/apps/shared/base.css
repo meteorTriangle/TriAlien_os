@@ -1,0 +1,268 @@
+/* 內建 App 共用樣式（淺色）。 */
+:root {
+  --fg: #1d2330;
+  --muted: #6b7385;
+  --line: #dde2ea;
+  --bg: #fff;
+  --bg-alt: #f4f6fa;
+  --hover: #e9eef8;
+  --sel: #d4e2ff;
+  --sel-line: #4c8dff;
+  --accent: #3b6fd8;
+  --danger: #d13438;
+  --ok: #2f9e5f;
+  --mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'DejaVu Sans Mono', 'Noto Sans Mono CJK TC', monospace;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  font-size: 14px;
+  color: var(--fg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+}
+
+#app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 4px 10px;
+  border: 1px solid #c9cfda;
+  border-radius: 6px;
+  background: var(--bg-alt);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+button.primary:hover:not(:disabled) {
+  background: #2f5fc2;
+}
+
+button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+button.icon {
+  padding: 4px 8px;
+  border-color: transparent;
+  background: transparent;
+}
+
+button.icon:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+input[type='text'],
+input[type='search'],
+input:not([type]) {
+  padding: 4px 8px;
+  border: 1px solid #c9cfda;
+  border-radius: 6px;
+  background: #fff;
+  min-width: 0;
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--sel-line);
+  outline-offset: 1px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-alt);
+  flex: none;
+}
+
+.toolbar .sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 4px;
+  background: var(--line);
+}
+
+.toolbar .grow {
+  flex: 1;
+}
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-alt);
+  color: var(--muted);
+  font-size: 12px;
+  flex: none;
+  min-height: 24px;
+}
+
+.statusbar .grow {
+  flex: 1;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--muted);
+  padding: 20px;
+  text-align: center;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #fff4ce;
+  border-bottom: 1px solid #f0d77a;
+  font-size: 13px;
+  flex: none;
+}
+
+.banner.error {
+  background: #fde7e9;
+  border-color: #f1b5b9;
+  color: var(--danger);
+}
+
+.banner .grow {
+  flex: 1;
+}
+
+/* ---- 右鍵選單（src/ui.ts showMenu） ---- */
+.menu {
+  position: fixed;
+  min-width: 180px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(20, 30, 50, 0.22);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-item {
+  text-align: left;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus {
+  background: var(--sel);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+/* ---- 對話框（shared/dialog.ts） ---- */
+dialog.dlg {
+  min-width: 320px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 16px 48px rgba(20, 30, 50, 0.3);
+  color: var(--fg);
+}
+
+dialog.dlg::backdrop {
+  background: rgba(20, 30, 50, 0.25);
+}
+
+dialog.dlg form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+dialog.dlg h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+dialog.dlg p {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+dialog.dlg input {
+  width: 100%;
+}
+
+dialog.dlg .dlg-error {
+  min-height: 1em;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+dialog.dlg .dlg-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

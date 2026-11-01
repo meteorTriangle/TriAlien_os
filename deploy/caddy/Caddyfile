@@ -1,0 +1,17 @@
+{
+	email {$WEBOS_ACME_EMAIL}
+}
+
+# 自動向 Let's Encrypt 取得並更新憑證；需要 80／443 能從公網連到這台主機，且 {$WEBOS_DOMAIN} 的 DNS 指向它。
+# 區網內沒有公開網域時，可把站台位址換成 `https://<主機>` 並加上 `tls internal`（Caddy 自簽 CA，瀏覽器需信任該 CA）。
+{$WEBOS_DOMAIN} {
+	encode zstd gzip
+	# WebSocket（/ws、終端機）與大檔上傳／下載不需特別設定；不要設定請求本文上限。
+	reverse_proxy gateway:3056 {
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

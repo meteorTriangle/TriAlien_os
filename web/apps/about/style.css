@@ -1,0 +1,70 @@
+body {
+  margin: 0;
+  padding: 16px 20px;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  font-size: 14px;
+  color: #1d2330;
+  background: #fff;
+}
+
+h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+h2 {
+  margin: 18px 0 6px;
+  font-size: 15px;
+}
+
+.muted {
+  color: #6b7385;
+  margin-top: 4px;
+}
+
+table {
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+
+th {
+  text-align: left;
+  padding: 4px 16px 4px 0;
+  color: #6b7385;
+  font-weight: normal;
+}
+
+td {
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid #c9cfda;
+  border-radius: 6px;
+  background: #f4f6fa;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #e6ebf5;
+}
+
+.log {
+  margin: 0;
+  padding-left: 18px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.error {
+  color: #c62828;
+}

@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package webos.sys.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "webos/internal/pb/webos/sys/v1;sysv1";
+
+// SysService 提供系統資源使用狀況。任何已驗證的使用者皆可讀取；
+// 磁碟以 volume 名稱表示，不揭露實體路徑。
+service SysService {
+  // Get 回傳最新一次取樣。
+  rpc Get(GetRequest) returns (GetResponse);
+  // Watch 先送出最新取樣，之後每個取樣週期推送一次，直到取消。
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+}
+
+message Snapshot {
+  google.protobuf.Timestamp time = 1;
+  // 整體 CPU 使用率（0..100）；第一次取樣為 0。
+  double cpu_percent = 2;
+  repeated double cpu_cores = 3;
+  repeated double load_avg = 4;
+  double uptime_seconds = 5;
+  Memory memory = 6;
+  repeated Disk disks = 7;
+  repeated Temperature temperatures = 8;
+  repeated NetInterface net = 9;
+}
+
+message Memory {
+  uint64 total_bytes = 1;
+  uint64 available_bytes = 2;
+  uint64 used_bytes = 3;
+  uint64 swap_total_bytes = 4;
+  uint64 swap_used_bytes = 5;
+}
+
+message Disk {
+  string name = 1;
+  uint64 total_bytes = 2;
+  uint64 free_bytes = 3;
+  uint64 used_bytes = 4;
+}
+
+message Temperature {
+  string name = 1;
+  double celsius = 2;
+}
+
+message NetInterface {
+  string name = 1;
+  uint64 rx_bytes = 2;
+  uint64 tx_bytes = 3;
+  double rx_bytes_per_sec = 4;
+  double tx_bytes_per_sec = 5;
+}
+
+message GetRequest {}
+
+message GetResponse {
+  Snapshot snapshot = 1;
+}
+
+message WatchRequest {}
+
+message WatchResponse {
+  Snapshot snapshot = 1;
+}

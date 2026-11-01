@@ -1,0 +1,211 @@
+syntax = "proto3";
+
+package webos.git.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "webos/internal/pb/webos/git/v1;gitv1";
+
+// SyncService 管理「指定 repo 的自動同步」（docs/GIT_API.md §4）。呼叫者身分由 metadata 傳入；
+// 使用者只能看到與操作自己的 sync。Webhook 是唯一不需要身分的方法（以密鑰簽章驗證）。
+service SyncService {
+  rpc Create(SyncCreateRequest) returns (SyncCreateResponse);
+  rpc List(SyncListRequest) returns (SyncListResponse);
+  rpc Update(SyncUpdateRequest) returns (SyncUpdateResponse);
+  rpc Delete(SyncDeleteRequest) returns (SyncDeleteResponse);
+  rpc SyncNow(SyncNowRequest) returns (SyncNowResponse);
+  rpc History(SyncHistoryRequest) returns (SyncHistoryResponse);
+  // SubscribeEvents 串流呼叫者自己的 sync 狀態變化（Gateway 轉成 WebSocket 的 git.sync 事件）。
+  rpc SubscribeEvents(SyncSubscribeRequest) returns (stream SyncEvent);
+  // Webhook 驗證簽章後觸發 sync now；驗證失敗與 id 不存在回傳相同的 PermissionDenied。
+  rpc Webhook(SyncWebhookRequest) returns (SyncWebhookResponse);
+  // OwnerRemoved 由 Gateway 在刪除使用者後呼叫（需 admin）：暫停該使用者的 sync、刪除其憑證與身分。
+  rpc OwnerRemoved(SyncOwnerRemovedRequest) returns (SyncOwnerRemovedResponse);
+}
+
+message SyncInfo {
+  string id = 1;
+  string name = 2;
+  string url = 3;
+  string dest = 4;
+  // mirror | track
+  string mode = 5;
+  string branch = 6;
+  int32 interval_seconds = 7;
+  string credential_id = 8;
+  bool auto_pull = 9;
+  bool webhook = 10;
+  // cloning | idle | syncing | error | diverged
+  string state = 11;
+  bool paused = 12;
+  google.protobuf.Timestamp last_checked = 13;
+  google.protobuf.Timestamp last_synced = 14;
+  string last_error = 15;
+  string head = 16;
+  string remote_head = 17;
+  int32 ahead = 18;
+  int32 behind = 19;
+  google.protobuf.Timestamp created = 20;
+}
+
+message SyncCreateRequest {
+  string name = 1;
+  string url = 2;
+  string dest = 3;
+  string mode = 4;
+  string branch = 5;
+  int32 interval_seconds = 6;
+  string credential_id = 7;
+  bool auto_pull = 8;
+  bool webhook = 9;
+}
+
+message SyncCreateResponse {
+  SyncInfo sync = 1;
+  // 只在 webhook=true 的建立回應出現一次；伺服器只保存加密後的密文。
+  string webhook_secret = 2;
+}
+
+message SyncListRequest {}
+
+message SyncListResponse {
+  repeated SyncInfo syncs = 1;
+}
+
+message SyncUpdateRequest {
+  string id = 1;
+  optional string name = 2;
+  optional int32 interval_seconds = 3;
+  optional string credential_id = 4;
+  optional bool auto_pull = 5;
+  optional string branch = 6;
+  optional bool paused = 7;
+}
+
+message SyncUpdateResponse {
+  SyncInfo sync = 1;
+}
+
+message SyncDeleteRequest {
+  string id = 1;
+  bool delete_files = 2;
+}
+
+message SyncDeleteResponse {}
+
+message SyncNowRequest {
+  string id = 1;
+}
+
+message SyncNowResponse {
+  SyncInfo sync = 1;
+}
+
+message SyncHistoryRequest {
+  string id = 1;
+  int32 limit = 2;
+}
+
+message SyncHistoryEntry {
+  google.protobuf.Timestamp time = 1;
+  // poll | webhook | manual
+  string trigger = 2;
+  string old_head = 3;
+  string new_head = 4;
+  int32 new_commits = 5;
+  // updated | up_to_date | diverged | error
+  string result = 6;
+  string message = 7;
+}
+
+message SyncHistoryResponse {
+  repeated SyncHistoryEntry events = 1;
+}
+
+message SyncSubscribeRequest {}
+
+message SyncEvent {
+  string id = 1;
+  string name = 2;
+  string state = 3;
+  string old_head = 4;
+  string new_head = 5;
+  int32 new_commits = 6;
+  string error = 7;
+  google.protobuf.Timestamp time = 8;
+}
+
+message SyncWebhookRequest {
+  string id = 1;
+  bytes body = 2;
+  // 三種供應商的驗證標頭原樣轉送（可能為空）。
+  string github_signature_256 = 3;
+  string gitea_signature = 4;
+  string gitlab_token = 5;
+}
+
+message SyncWebhookResponse {}
+
+message SyncOwnerRemovedRequest {
+  string owner = 1;
+}
+
+message SyncOwnerRemovedResponse {}
+
+// CredentialService 管理使用者的憑證與 git 作者身分（docs/GIT_API.md §3、§5）。回應永遠不含密鑰。
+service CredentialService {
+  rpc List(CredListRequest) returns (CredListResponse);
+  rpc Create(CredCreateRequest) returns (CredCreateResponse);
+  rpc GenerateSSH(CredGenerateSSHRequest) returns (CredCreateResponse);
+  rpc Delete(CredDeleteRequest) returns (CredDeleteResponse);
+  rpc GetIdentity(CredGetIdentityRequest) returns (CredIdentity);
+  rpc SetIdentity(CredIdentity) returns (CredIdentity);
+}
+
+message CredInfo {
+  string id = 1;
+  string label = 2;
+  // https-token | ssh-key
+  string kind = 3;
+  string host = 4;
+  string username = 5;
+  string fingerprint = 6;
+  string public_key = 7;
+  google.protobuf.Timestamp created = 8;
+}
+
+message CredListRequest {}
+
+message CredListResponse {
+  repeated CredInfo credentials = 1;
+}
+
+message CredCreateRequest {
+  string kind = 1;
+  string label = 2;
+  string host = 3;
+  string username = 4;
+  // 請求中的密鑰只存在於記憶體，不寫入日誌。
+  string secret = 5;
+}
+
+message CredCreateResponse {
+  CredInfo credential = 1;
+}
+
+message CredGenerateSSHRequest {
+  string label = 1;
+}
+
+message CredDeleteRequest {
+  string id = 1;
+}
+
+message CredDeleteResponse {}
+
+message CredGetIdentityRequest {}
+
+message CredIdentity {
+  string name = 1;
+  string email = 2;
+}

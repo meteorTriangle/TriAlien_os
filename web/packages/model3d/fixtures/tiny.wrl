@@ -1,0 +1,34 @@
+#VRML V2.0 utf8
+# 手寫的小型 KiCad 風格 WRL：兩個材質（DEF/USE）、一個 Transform、一個四邊形與一個三角形。單位 0.1 inch。
+Shape {
+  appearance Appearance { material DEF BODY Material { diffuseColor 0.1 0.1 0.1 transparency 0.0 shininess 0.3 } }
+}
+Shape {
+  appearance Appearance { material DEF PIN Material { diffuseColor 0.8 0.7 0.3 shininess 0.7 } }
+}
+Transform {
+  translation 0 0 0.1
+  rotation 0 0 1 0
+  scale 1 1 1
+  children [
+    DEF body Shape {
+      appearance Appearance { material USE BODY }
+      geometry IndexedFaceSet {
+        creaseAngle 0.5
+        coordIndex [0,1,2,3,-1, 4,7,6,5,-1, 0,4,5,1,-1, 1,5,6,2,-1, 2,6,7,3,-1, 3,7,4,0,-1]
+        coord Coordinate { point [0 0 0, 1 0 0, 1 0.5 0, 0 0.5 0, 0 0 0.25, 1 0 0.25, 1 0.5 0.25, 0 0.5 0.25] }
+      }
+    }
+  ]
+}
+Group {
+  children [
+    Shape {
+      appearance Appearance { material USE PIN }
+      geometry IndexedFaceSet {
+        coordIndex [0,1,2,-1]
+        coord Coordinate { point [1 0 0, 1.2 0 0, 1.1 0.1 0.1] }
+      }
+    }
+  ]
+}

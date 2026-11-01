@@ -1,0 +1,11 @@
+id: sys-service
+display_name: 系統監控服務
+runtime: process
+exec: ${BIN_DIR}/sys-service
+pass_config: true
+socket: ${SOCKET_DIR}/sys.sock
+start_mode: always
+health: socket
+memory_mb: 16
+restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
+# TODO(R5)：改為 on_demand 並設定 idle_timeout；目前 Gateway 仍直接連線，所以暫維持 always。

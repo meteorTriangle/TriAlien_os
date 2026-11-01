@@ -1,0 +1,146 @@
+// service-manager 依 services/<id>/service.yaml 管理各服務的生命週期（啟停、lease、閒置停止、依賴、記憶體預算）。
+//
+//	service-manager [-config file]           啟動管理器
+//	service-manager validate [-config file]  只驗證 manifest 並列出服務（CI／安裝腳本使用）
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/health"
+	"google.golang.org/grpc/health/grpc_health_v1"
+
+	"webos/internal/common"
+	smv1 "webos/internal/pb/webos/servicemanager/v1"
+	"webos/internal/rpc"
+	"webos/internal/svcmgr"
+	"webos/internal/version"
+)
+
+func main() {
+	args := os.Args[1:]
+	var err error
+	if len(args) > 0 && (args[0] == "version" || args[0] == "-version" || args[0] == "--version") {
+		fmt.Println("service-manager", version.String())
+		return
+	}
+	if len(args) > 0 && args[0] == "validate" {
+		err = runValidate(args[1:], os.Stdout)
+	} else {
+		err = run(args)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "service-manager:", err)
+		os.Exit(1)
+	}
+}
+
+func loadManifests(cfg common.Config) ([]*svcmgr.Manifest, error) {
+	roots := make([]string, 0, len(cfg.Volumes))
+	for _, v := range cfg.Volumes {
+		roots = append(roots, v.Root)
+	}
+	if err := svcmgr.CheckTrustedDir(cfg.SvcMgr.ServicesDir, roots); err != nil {
+		return nil, err
+	}
+	return svcmgr.LoadDir(cfg.SvcMgr.ServicesDir, svcmgr.Env{
+		BinDir: cfg.SvcMgr.BinDir, SocketDir: cfg.SocketDir, DataDir: cfg.DataDir,
+	})
+}
+
+func runValidate(args []string, out io.Writer) error {
+	fl := flag.NewFlagSet("validate", flag.ContinueOnError)
+	configPath := fl.String("config", "", "path to YAML config file (optional)")
+	if err := fl.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := common.LoadConfig(*configPath)
+	if err != nil {
+		return err
+	}
+	ms, err := loadManifests(cfg)
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
+		fmt.Fprintf(out, "%-16s %-9s %-10s mem=%dMB deps=%v\n", m.ID, m.Runtime, m.StartMode, m.MemoryMB, m.DependsOn)
+	}
+	fmt.Fprintf(out, "%d manifests OK\n", len(ms))
+	return nil
+}
+
+func run(args []string) error {
+	fl := flag.NewFlagSet("service-manager", flag.ContinueOnError)
+	configPath := fl.String("config", "", "path to YAML config file (optional)")
+	if err := fl.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := common.LoadConfig(*configPath)
+	if err != nil {
+		return err
+	}
+	logger, err := common.NewLogger(cfg.Log, os.Stderr)
+	if err != nil {
+		return err
+	}
+	ms, err := loadManifests(cfg)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	cfgPath := *configPath
+	if cfgPath != "" {
+		if cfgPath, err = filepath.Abs(cfgPath); err != nil {
+			return err
+		}
+	}
+	mgr, err := svcmgr.New(ms, svcmgr.Options{
+		ConfigPath: cfgPath, MemoryBudgetMB: cfg.SvcMgr.MemoryBudgetMB,
+		StopGrace: cfg.SvcMgr.StopGrace, Logger: logger,
+	})
+	if err != nil {
+		return err
+	}
+
+	ln, err := rpc.Listen(cfg.SocketPath("svcmgr"))
+	if err != nil {
+		return err
+	}
+	srv := grpc.NewServer(rpc.ServerOptions(logger)...)
+	smv1.RegisterServiceManagerServiceServer(srv, svcmgr.NewServer(mgr, logger))
+	hs := health.NewServer()
+	grpc_health_v1.RegisterHealthServer(srv, hs)
+
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.Serve(svcmgr.PeerCredListener(ln, svcmgr.DefaultAllowedUIDs()...)) }()
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
+	go mgr.Run(runCtx)
+	logger.Info("service-manager listening", "socket", "svcmgr.sock", "services", len(ms), "memory_budget_mb", cfg.SvcMgr.MemoryBudgetMB)
+
+	select {
+	case err := <-errCh:
+		if err != nil && !errors.Is(err, grpc.ErrServerStopped) {
+			mgr.Close()
+			return err
+		}
+	case <-ctx.Done():
+	}
+	logger.Info("service-manager shutting down")
+	cancelRun()
+	hs.Shutdown()
+	srv.Stop() // Watch 等長連線串流不阻擋關閉
+	mgr.Close()
+	return nil
+}

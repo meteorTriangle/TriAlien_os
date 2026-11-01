@@ -1,0 +1,17 @@
+# 外掛服務範本：複製到 services/<id>/service.yaml（<id> 必須與資料夾名稱相同）。
+# 欄位完整說明見 docs/SERVICES.md；JSON Schema：services/service.schema.json。
+id: hello-service
+display_name: 範例服務
+runtime: process                      # process | docker | remote | systemd
+exec: ${BIN_DIR}/hello-service        # 必須在 ${BIN_DIR} 之下
+pass_config: true                     # 以 service-manager 自己的 -config 路徑啟動
+socket: ${SOCKET_DIR}/hello.sock      # 必須在 ${SOCKET_DIR} 之下、副檔名 .sock
+start_mode: on_demand                 # always：一直執行；on_demand：有 App 開啟（lease）才啟動，閒置後停止；manual：只手動
+idle_timeout: 10m                     # on_demand：最後一個 lease 釋放後多久停止
+start_timeout: 20s
+health: grpc                          # grpc（grpc.health.v1）| socket（只確認可連線）
+memory_mb: 32                         # 預估記憶體，供全域預算檢查
+memory_limit_mb: 128                  # 硬上限：實測 RSS 超過即終止
+depends_on: [fs-service]              # 依賴的服務先啟動、後停止；不需要可刪除
+used_by_apps: [hello-app]             # 前端 App 的 id；該 App 的視窗開啟時自動取得 lease
+restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }

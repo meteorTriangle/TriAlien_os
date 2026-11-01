@@ -1,0 +1,110 @@
+import { arcToPolyline, type Arc3 } from './arc';
+import { bboxContains, type BBox } from './bbox';
+import { capsulePolygon, circlePolygon, ovalPolygon, pointPolygonDistance, polygonBBox, rectPolygon, roundRectPolygon } from './polygon';
+import { vRotate, type Vec2 } from './vec';
+
+export type PadShape = 'circle' | 'rect' | 'oval' | 'roundrect' | 'trapezoid' | 'custom';
+
+/** 自訂焊盤的基本圖元（座標相對於焊盤原點，未旋轉）。 */
+export type PadPrimitive =
+  | { kind: 'poly'; pts: Vec2[]; width: number; filled: boolean }
+  | { kind: 'line'; start: Vec2; end: Vec2; width: number }
+  | { kind: 'rect'; start: Vec2; end: Vec2; width: number; filled: boolean }
+  | { kind: 'circle'; center: Vec2; end: Vec2; width: number; filled: boolean }
+  | { kind: 'arc'; arc: Arc3; width: number };
+
+export interface PadGeometry {
+  /** 焊盤中心（板座標）。 */
+  at: Vec2;
+  /** 焊盤旋轉角（度，檔案中 pad 的 at 第三個值；在 .kicad_pcb 內已包含封裝旋轉）。 */
+  rotation: number;
+  shape: PadShape;
+  size: Vec2;
+  /** roundrect 的圓角比例（相對短邊）；chamfer 以外預設 0.25。 */
+  roundrectRatio?: number;
+  /** trapezoid 的 (rect_delta dx dy)。 */
+  rectDelta?: Vec2;
+  /** custom：錨點形狀（rect 或 circle）。 */
+  anchor?: 'rect' | 'circle';
+  primitives?: PadPrimitive[];
+}
+
+/**
+ * 焊盤銅箔外形（板座標的多邊形集合）。圓形與圓角用多邊形近似。
+ * custom 回傳 錨點 + 各圖元（有寬度的線／弧加粗成膠囊）的多邊形，彼此可重疊。
+ */
+export function padOutline(p: PadGeometry, circleSegments = 24): Vec2[][] {
+  const place = (pts: Vec2[]): Vec2[] =>
+    pts.map((q) => {
+      const r = vRotate(q, p.rotation);
+      return { x: p.at.x + r.x, y: p.at.y + r.y };
+    });
+  const local = (pts: Vec2[]): Vec2[] => pts;
+  const o = { x: 0, y: 0 };
+  switch (p.shape) {
+    case 'circle':
+      return [place(circlePolygon(o, Math.max(p.size.x, p.size.y) / 2, circleSegments))];
+    case 'rect':
+      return [place(rectPolygon(o, p.size.x, p.size.y))];
+    case 'oval':
+      return [place(ovalPolygon(o, p.size.x, p.size.y, 0, Math.max(4, circleSegments / 4)))];
+    case 'roundrect': {
+      const r = (p.roundrectRatio ?? 0.25) * Math.min(p.size.x, p.size.y);
+      return [place(roundRectPolygon(o, p.size.x, p.size.y, r, 0, Math.max(3, circleSegments / 8)))];
+    }
+    case 'trapezoid': {
+      const hw = p.size.x / 2;
+      const hh = p.size.y / 2;
+      const dx = (p.rectDelta?.x ?? 0) / 2;
+      const dy = (p.rectDelta?.y ?? 0) / 2;
+      return [place([
+        { x: -hw - dy, y: -hh + dx },
+        { x: hw + dy, y: -hh - dx },
+        { x: hw - dy, y: hh + dx },
+        { x: -hw + dy, y: hh - dx },
+      ])];
+    }
+    case 'custom': {
+      const out: Vec2[][] = [];
+      const sz = p.size;
+      if (p.anchor === 'rect') out.push(place(rectPolygon(o, sz.x, sz.y)));
+      else out.push(place(circlePolygon(o, Math.max(sz.x, 0.0001) / 2, circleSegments)));
+      for (const pr of p.primitives ?? []) {
+        if (pr.kind === 'poly') out.push(place(local(pr.pts)));
+        else if (pr.kind === 'line') out.push(place(capsulePolygon(pr.start, pr.end, Math.max(pr.width, 0.0001), 4)));
+        else if (pr.kind === 'rect') {
+          const cx = (pr.start.x + pr.end.x) / 2;
+          const cy = (pr.start.y + pr.end.y) / 2;
+          out.push(place(rectPolygon({ x: cx, y: cy }, Math.abs(pr.end.x - pr.start.x), Math.abs(pr.end.y - pr.start.y))));
+        } else if (pr.kind === 'circle') {
+          const r = Math.hypot(pr.end.x - pr.center.x, pr.end.y - pr.center.y);
+          out.push(place(circlePolygon(pr.center, r + (pr.filled ? 0 : pr.width / 2), circleSegments)));
+        } else {
+          const pl = arcToPolyline(pr.arc, 0.02);
+          for (let i = 0; i + 1 < pl.length; i++) out.push(place(capsulePolygon(pl[i]!, pl[i + 1]!, Math.max(pr.width, 0.0001), 4)));
+        }
+      }
+      return out;
+    }
+  }
+}
+
+export function padBBox(p: PadGeometry): BBox {
+  const polys = padOutline(p);
+  let b = polygonBBox(polys[0] ?? []);
+  for (const q of polys.slice(1)) {
+    const c = polygonBBox(q);
+    b = { minX: Math.min(b.minX, c.minX), minY: Math.min(b.minY, c.minY), maxX: Math.max(b.maxX, c.maxX), maxY: Math.max(b.maxY, c.maxY) };
+  }
+  return b;
+}
+
+/** 點是否在焊盤外形內（`tolerance`：允許的外擴距離，mm）。 */
+export function padContainsPoint(p: PadGeometry, pt: Vec2, tolerance = 0): boolean {
+  const polys = padOutline(p);
+  for (const poly of polys) {
+    if (!bboxContains(polygonBBox(poly), { x: pt.x, y: pt.y }) && tolerance === 0) continue;
+    if (pointPolygonDistance(pt, poly) <= tolerance) return true;
+  }
+  return false;
+}

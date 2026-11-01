@@ -1,0 +1,17 @@
+/bin/
+/dist/
+/web/scratch/
+.env.*
+!.env.example
+.DS_Store
+.vscode/
+.idea/
+/data/
+*.test
+*.out
+/web/node_modules/
+/web/dist/
+/web/public/vendor/pdfjs/
+/web/.fixtures/
+/web/.vitest-tmp/
+/.env

@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package webos.fs.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "webos/internal/pb/webos/fs/v1;fsv1";
+
+// FileService 包裝 VFS 的中繼資料操作。檔案內容不經 gRPC 傳輸（由 Gateway 直接串流）。
+// 呼叫者身分由 metadata（x-user-id、x-groups、x-request-id）傳入。
+service FileService {
+  rpc Stat(StatRequest) returns (StatResponse);
+  rpc List(ListRequest) returns (ListResponse);
+  rpc Mkdir(MkdirRequest) returns (MkdirResponse);
+  rpc Move(MoveRequest) returns (MoveResponse);
+  rpc Copy(CopyRequest) returns (CopyResponse);
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  rpc Search(SearchRequest) returns (SearchResponse);
+  // Watch 串流呼叫者有權看到的檔案變動事件，直到取消。
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+}
+
+message FileInfo {
+  string name = 1;
+  string path = 2;
+  int64 size = 3;
+  google.protobuf.Timestamp mod_time = 4;
+  bool is_dir = 5;
+  bool is_symlink = 6;
+}
+
+message StatRequest {
+  string path = 1;
+}
+
+message StatResponse {
+  FileInfo info = 1;
+}
+
+message ListRequest {
+  string path = 1;
+}
+
+message ListResponse {
+  repeated FileInfo entries = 1;
+}
+
+message MkdirRequest {
+  string path = 1;
+}
+
+message MkdirResponse {
+  FileInfo info = 1;
+}
+
+message MoveRequest {
+  string src = 1;
+  string dst = 2;
+}
+
+message MoveResponse {}
+
+message CopyRequest {
+  string src = 1;
+  string dst = 2;
+}
+
+message CopyResponse {}
+
+message DeleteRequest {
+  string path = 1;
+}
+
+message DeleteResponse {}
+
+message SearchRequest {
+  string path = 1;
+  string query = 2;
+  int32 limit = 3;
+}
+
+message SearchResponse {
+  repeated FileInfo entries = 1;
+}
+
+message WatchRequest {}
+
+message WatchResponse {
+  // create | modify | delete | move
+  string type = 1;
+  string path = 2;
+  string old_path = 3;
+  string user_id = 4;
+}

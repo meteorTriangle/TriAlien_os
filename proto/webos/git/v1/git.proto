@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package webos.git.v1;
+
+option go_package = "webos/internal/pb/webos/git/v1;gitv1";
+
+// GitService 由 git-service 提供（start_mode: always）：圖形化 Git 的全部 repo 操作（docs/GIT_API.md §1、§2）。
+// 呼叫者身分一律來自 gRPC metadata（Gateway／job-service 填入）；repo 是 VFS 目錄路徑，由服務以 vfs.RealDir
+// 解析並檢查權限。錯誤以 gRPC status 回傳，status 帶 google.rpc.ErrorInfo：reason 是 API 錯誤碼
+// （bad_request、unsafe_repo、conflict…），metadata["detail"] 是 JSON 物件（見 GIT_API.md §0）。
+service GitService {
+  // Status 回傳工作目錄狀態（熱路徑，使用型別化訊息）。
+  rpc Status(StatusRequest) returns (StatusResponse);
+  // Graph 回傳含伺服器端 lane／edge 計算的提交圖（熱路徑，使用型別化訊息）。
+  rpc Graph(GraphRequest) returns (GraphResponse);
+  // Call 是其餘所有讀取與變更操作的信封：method 對應 REST 路徑（例如 "refs"、"stage"、"branch/create"），
+  // params_json 是該端點的 JSON 參數，回傳該端點的 JSON 回應。服務依 method 決定需要 read 或 write 權限。
+  rpc Call(CallRequest) returns (CallResponse);
+  // ReadBlob 串流任意 rev 下的檔案原始位元組；第一則訊息是 info（含大小），超過 max_bytes 直接以 OutOfRange 失敗。
+  rpc ReadBlob(ReadBlobRequest) returns (stream ReadBlobResponse);
+  // Run 執行長時間操作（clone、fetch、pull、push）並串流進度；最後一則 done=true 並帶 result_json。取消 RPC 會終止 git。
+  rpc Run(RunRequest) returns (stream RunResponse);
+}
+
+message StatusRequest {
+  string repo = 1;
+}
+
+message FileStatus {
+  string path = 1;
+  string orig_path = 2;
+  // 單字元：M A D R C T ? U .
+  string index = 3;
+  string worktree = 4;
+  bool conflicted = 5;
+}
+
+message StatusResponse {
+  string branch = 1;
+  string head = 2;
+  bool detached = 3;
+  string upstream = 4;
+  int32 ahead = 5;
+  int32 behind = 6;
+  // merge | rebase | cherry-pick | revert；空字串表示沒有進行中的操作。
+  string state = 7;
+  repeated FileStatus files = 8;
+  // 檔案數超過上限時為 true（只回傳前面的部分）。
+  bool truncated = 9;
+}
+
+message GraphRequest {
+  string repo = 1;
+  bool all = 2;
+  string rev = 3;
+  int32 skip = 4;
+  int32 limit = 5;
+  string author = 6;
+  string grep = 7;
+  string pickaxe = 8;
+  string path = 9;
+}
+
+message RefLabel {
+  string name = 1;
+  // head | branch | remote | tag
+  string type = 2;
+}
+
+message Edge {
+  int32 from = 1;
+  int32 to = 2;
+  int32 color = 3;
+}
+
+message GraphRow {
+  string sha = 1;
+  repeated string parents = 2;
+  string author_name = 3;
+  string author_email = 4;
+  // Unix 秒。
+  int64 time = 5;
+  string subject = 6;
+  repeated RefLabel refs = 7;
+  int32 lane = 8;
+  int32 color = 9;
+  repeated Edge edges = 10;
+}
+
+message GraphResponse {
+  repeated GraphRow rows = 1;
+  // has_total 為 true 時 total 才有意義（走到歷史盡頭時才知道總數）。
+  bool has_total = 2;
+  int64 total = 3;
+}
+
+message CallRequest {
+  string method = 1;
+  string repo = 2;
+  string params_json = 3;
+}
+
+message CallResponse {
+  string result_json = 1;
+}
+
+message ReadBlobRequest {
+  string repo = 1;
+  string rev = 2;
+  string path = 3;
+  // 0 表示使用預設上限（16 MiB）。
+  int64 max_bytes = 4;
+}
+
+message BlobInfo {
+  string sha = 1;
+  int64 size = 2;
+}
+
+message ReadBlobResponse {
+  oneof payload {
+    BlobInfo info = 1;
+    bytes data = 2;
+  }
+}
+
+message RunRequest {
+  // clone | fetch | pull | push
+  string op = 1;
+  string params_json = 2;
+}
+
+message RunResponse {
+  // 0..1
+  double progress = 1;
+  string message = 2;
+  bool done = 3;
+  string result_json = 4;
+}

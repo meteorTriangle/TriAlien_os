@@ -1,0 +1,64 @@
+# WebOS 設定範例。所有欄位皆可省略（使用預設值），也可用環境變數覆寫：
+#   WEBOS_DATA_DIR, WEBOS_SOCKET_DIR, WEBOS_GATEWAY_LISTEN, WEBOS_GATEWAY_SHUTDOWN_TIMEOUT,
+#   WEBOS_WEB_DIR, WEBOS_LOG_LEVEL, WEBOS_LOG_FORMAT, WEBOS_COOKIE_SECURE,
+#   WEBOS_GATEWAY_TRUST_PROXY, WEBOS_GATEWAY_TRUST_PROXY_CIDRS（逗號分隔）
+data_dir: ./data            # SQLite 與預設 volume；可指向 USB SSD
+socket_dir: ""              # 預設 <data_dir>/run
+gateway:
+  listen: "127.0.0.1:3056"
+  shutdown_timeout: 10s
+  web_dir: ./web/dist
+  trust_proxy: false        # 在反向代理後方時設為 true：採信 CF-Connecting-IP、X-Forwarded-For、X-Forwarded-Proto，但只限來自 loopback 或下面網段的直接連線
+  trust_proxy_cidrs: []     # 額外受信任的代理位址（CIDR 或單一 IP），例如 Compose 的 Caddy 容器 ["172.30.0.10"]、主機代理 ["172.30.0.1"]；不要列入 0.0.0.0/0
+log:
+  level: info    # debug | info | warn | error
+  format: json   # json | text
+auth:
+  session_ttl: 24h
+  cookie_secure: false      # 經 HTTPS 反向代理時設為 true
+  max_failures: 5
+  lockout_base: 1s
+  lockout_max: 15m
+upload:
+  max_bytes: 8589934592     # 8 GiB
+  deny_extensions: [".exe", ".bat", ".cmd", ".scr"]
+volumes:                    # 省略時使用以下預設值
+  - name: user
+    root: home              # 相對路徑以 data_dir 為基準
+    per_user: true
+  - name: shared
+    root: shared
+    trash: true
+    read_groups: [users]
+    write_groups: [users]
+    admin_groups: [admin]
+jobs:
+  concurrency: 2
+  retention: 720h           # 已結束（成功／失敗／取消）的任務紀錄保留多久；0 表示永久保留（啟動時與每小時清理一次）
+sys:
+  interval: 2s
+term:
+  shell: /bin/bash
+  idle_timeout: 15m
+svcmgr:                     # service-manager（見 PLAN.md §5）
+  services_dir: ./services  # <id>/service.yaml；必須是受信目錄：不在任何 volume 內、非 world-writable（環境變數 WEBOS_SERVICES_DIR）
+  bin_dir: ./bin            # process 服務的 exec 必須位於此目錄之下（環境變數 WEBOS_BIN_DIR）
+  memory_budget_mb: 1536    # 所有受管服務的記憶體預算；不足時先停閒置的 on_demand 服務，仍不足回「記憶體不足」。0 表示不限制
+  stop_grace: 5s            # SIGTERM 後等多久才 SIGKILL
+eda:                        # eda-service
+  kicad_cli: ["kicad-cli"]  # 可含固定參數；沒有安裝時可指向 scripts/kicad-cli-docker.sh（以 Docker 執行官方 KiCad 映像）
+  export_timeout: 10m       # 單次 kicad-cli 呼叫上限
+  max_project_mb: 256       # 匯出時從 VFS 暫存的專案檔案總量上限
+git:                        # git-service（docs/GIT_API.md §6）
+  binary: git
+  allow_http: false         # 允許明文 http:// 遠端（預設只有 https 與 ssh）
+  allow_private_hosts: false # 允許 loopback／私有網段的遠端主機（區網 Gitea）；預設拒絕以防 SSRF
+  max_output_mb: 64         # 單次 git 呼叫收集輸出的上限
+  op_timeout: 2m            # 本機操作上限
+  network_timeout: 10m      # clone／fetch／pull／push 上限
+  sync:
+    min_interval: 30s
+    max_syncs_per_user: 20
+    concurrency: 2
+  webhook:
+    rate_per_min: 30

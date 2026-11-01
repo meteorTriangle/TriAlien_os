@@ -1,0 +1,663 @@
+// 原理圖編輯器的邏輯層（不依賴 DOM，可在 Node 測試）：專案載入／儲存、檢視座標、命中測試、工具互動。
+import { Selection } from '@webos/cmd';
+import { LibTable, ProjectDoc, SchematicDoc, SymbolLibDoc, getAt, readPts, type SList, type Vec2 } from '@webos/eda-core';
+import {
+  SchEditor,
+  buildGraph,
+  buildScene,
+  ercSettingsFromProject,
+  loadDesign,
+  runErc,
+  symbolPinPositions,
+  textWidth,
+  type Design,
+  type ErcContext,
+  type ErcReport,
+  type ErcViolation,
+  type LabelShape,
+  type Prim,
+  type Scene,
+  type SchGraph,
+  type SheetInst,
+} from '@webos/sch-tools';
+
+export interface FileIO {
+  readText(path: string): Promise<string>;
+  /** 寫入（覆蓋）。 */
+  writeText(path: string, text: string): Promise<void>;
+  /** 目錄內的檔名（讀不到回傳空陣列）。 */
+  list(dir: string): Promise<string[]>;
+}
+
+export const GRID = 1.27;
+export const snapTo = (v: number, g = GRID): number => Math.round(v / g) * g;
+export const snapPoint = (p: Vec2, g = GRID): Vec2 => ({ x: Math.round(snapTo(p.x, g) * 1e4) / 1e4, y: Math.round(snapTo(p.y, g) * 1e4) / 1e4 });
+
+export const dirOf = (path: string): string => path.slice(0, path.lastIndexOf('/') + 1 || path.indexOf(':/') + 2);
+export const joinPath = (dir: string, name: string): string => (dir.endsWith('/') ? dir : dir + '/') + name;
+export const stemOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1).replace(/\.kicad_sch$/, '');
+
+/** 已載入的專案：根圖、子圖、專案檔、庫表，以及每個文件各自的編輯器（各自的復原歷史）。 */
+export class ProjectState {
+  design!: Design;
+  graph?: SchGraph;
+  currentIndex = 0;
+  readonly editors = new Map<SchematicDoc, SchEditor>();
+  /** 文件 → 檔案路徑（新建的子圖在存檔時才寫出）。 */
+  readonly paths = new Map<SchematicDoc, string>();
+  readonly byFile = new Map<string, SchematicDoc>();
+  readonly newDocs = new Set<SchematicDoc>();
+  symLibNames = new Set<string>();
+  fpLibNames = new Set<string>();
+  private libs?: Map<string, SymbolLibDoc>;
+
+  constructor(
+    readonly rootPath: string,
+    readonly root: SchematicDoc,
+    readonly project: ProjectDoc | undefined,
+    readonly dir: string,
+  ) {
+    this.paths.set(root, rootPath);
+    this.rebuild();
+  }
+
+  get rootFile(): string {
+    return this.rootPath.slice(this.rootPath.lastIndexOf('/') + 1);
+  }
+
+  get projectName(): string {
+    return stemOf(this.rootPath);
+  }
+
+  /** 重新展開階層與連通圖（編輯後呼叫）。 */
+  rebuild(): void {
+    this.design = loadDesign(this.root, (f) => this.byFile.get(f), { rootFile: this.rootFile, project: this.project, projectName: this.projectName });
+    this.graph = undefined;
+    if (this.currentIndex >= this.design.sheets.length) this.currentIndex = 0;
+  }
+
+  get current(): SheetInst {
+    return this.design.sheets[this.currentIndex]!;
+  }
+
+  getGraph(): SchGraph {
+    return (this.graph ??= buildGraph(this.design));
+  }
+
+  /** 該圖紙實例的編輯器（以文件為單位共用歷史；新建時以該實例的路徑寫 instances）。 */
+  editorFor(inst: SheetInst = this.current): SchEditor {
+    let ed = this.editors.get(inst.doc);
+    if (!ed) {
+      ed = new SchEditor(inst.doc, { projectName: this.projectName, instancePath: inst.instancePath });
+      this.editors.set(inst.doc, ed);
+    }
+    return ed;
+  }
+
+  editorOfDoc = (doc: SchematicDoc): SchEditor => this.editorFor(this.design.sheets.find((s) => s.doc === doc) ?? this.current);
+
+  /** 有未儲存變更的文件。 */
+  dirtyDocs(): SchematicDoc[] {
+    const out: SchematicDoc[] = [];
+    for (const [doc, ed] of this.editors) if (ed.history.dirty) out.push(doc);
+    for (const d of this.newDocs) if (!out.includes(d)) out.push(d);
+    return out;
+  }
+
+  get dirty(): boolean {
+    return this.dirtyDocs().length > 0;
+  }
+
+  /** 登錄新建的子圖（`addSheet({ createChild: true })` 的結果）；存檔時一併寫出。 */
+  registerChild(file: string, doc: SchematicDoc): void {
+    this.byFile.set(file, doc);
+    this.paths.set(doc, joinPath(this.dir, file));
+    this.newDocs.add(doc);
+    this.rebuild();
+  }
+
+  /** 儲存所有有變更的文件；成功後標記為已儲存。回傳寫出的檔案路徑。 */
+  async save(io: FileIO): Promise<string[]> {
+    const written: string[] = [];
+    for (const doc of this.dirtyDocs()) {
+      const p = this.paths.get(doc);
+      if (!p) continue;
+      await io.writeText(p, doc.serialize());
+      written.push(p);
+      this.editors.get(doc)?.history.markSaved();
+      this.newDocs.delete(doc);
+    }
+    return written;
+  }
+
+  // ───────────── 庫 ─────────────
+
+  /** 專案 `sym-lib-table` 中指到專案目錄（`${KIPRJMOD}`）的符號庫；其他來源的庫只會出現在名稱清單。 */
+  async loadSymbolLibraries(io: FileIO): Promise<Map<string, SymbolLibDoc>> {
+    if (this.libs) return this.libs;
+    this.libs = new Map();
+    const table = await io.readText(joinPath(this.dir, 'sym-lib-table')).catch(() => '');
+    if (table) {
+      for (const e of LibTable.parse(table).entries()) {
+        if (e.disabled) continue;
+        this.symLibNames.add(e.name);
+        const m = /^\$\{KIPRJMOD\}\/(.+)$/.exec(e.uri);
+        if (!m || !m[1]!.endsWith('.kicad_sym')) continue;
+        try {
+          this.libs.set(e.name, SymbolLibDoc.parse(await io.readText(joinPath(this.dir, m[1]!))));
+        } catch {
+          // 讀不到或格式錯誤的庫略過
+        }
+      }
+    }
+    const fp = await io.readText(joinPath(this.dir, 'fp-lib-table')).catch(() => '');
+    if (fp) for (const e of LibTable.parse(fp).entries()) if (!e.disabled) this.fpLibNames.add(e.name);
+    return this.libs;
+  }
+
+  /** 讓使用者從任意 `.kicad_sym` 檔加入一個庫（暱稱用檔名）。 */
+  async addSymbolLibraryFile(io: FileIO, path: string): Promise<string> {
+    const lib = SymbolLibDoc.parse(await io.readText(path));
+    const nick = path.slice(path.lastIndexOf('/') + 1).replace(/\.kicad_sym$/, '');
+    (await this.loadSymbolLibraries(io)).set(nick, lib);
+    this.symLibNames.add(nick);
+    return nick;
+  }
+
+  /** 目前文件已嵌入的符號（`Lib:Name`）。 */
+  embeddedSymbols(): string[] {
+    return this.current.doc.libSymbolNodes().map((s) => s.argText(0) ?? '');
+  }
+
+  ercContext(): ErcContext {
+    return { symLibs: this.symLibNames.size > 0 ? this.symLibNames : undefined, fpLibs: this.fpLibNames.size > 0 ? this.fpLibNames : undefined, textVariables: new Map(this.project?.textVariables() ?? []) };
+  }
+
+  runErc(): ErcResult {
+    const graph = this.getGraph();
+    const report = runErc(graph, { settings: ercSettingsFromProject(this.project), context: this.ercContext() });
+    return { report, items: report.violations.map((v) => ({ violation: v, label: ercLabel(v) })) };
+  }
+}
+
+export interface ErcResult {
+  report: ErcReport;
+  items: { violation: ErcViolation; label: string }[];
+}
+
+const ercLabel = (v: ErcViolation): string => `${v.severity === 'error' ? '✖' : '⚠'} ${v.description}`;
+
+/** 載入專案：根圖、遞迴載入子圖、`.kicad_pro`。 */
+export async function loadProject(io: FileIO, rootPath: string): Promise<ProjectState> {
+  const dir = dirOf(rootPath);
+  const root = SchematicDoc.parse(await io.readText(rootPath));
+  const pro = await io.readText(rootPath.replace(/\.kicad_sch$/, '.kicad_pro')).catch(() => '');
+  let project: ProjectDoc | undefined;
+  try {
+    project = pro ? ProjectDoc.parse(pro) : undefined;
+  } catch {
+    project = undefined;
+  }
+  const state = new ProjectState(rootPath, root, project, dir);
+  const queue: SchematicDoc[] = [root];
+  while (queue.length > 0) {
+    const d = queue.shift()!;
+    for (const sh of d.sheets()) {
+      if (state.byFile.has(sh.file)) continue;
+      try {
+        const child = SchematicDoc.parse(await io.readText(joinPath(dir, sh.file)));
+        state.byFile.set(sh.file, child);
+        state.paths.set(child, joinPath(dir, sh.file));
+        queue.push(child);
+      } catch {
+        // 找不到的子圖：階層裡不會出現
+      }
+    }
+  }
+  state.rebuild();
+  return state;
+}
+
+// ───────────── 檢視 ─────────────
+
+/** 世界座標（mm）與畫面像素的轉換。 */
+export class Viewport {
+  x = 0;
+  y = 0;
+  /** 像素／mm。 */
+  scale = 3;
+
+  toScreen(p: Vec2): Vec2 {
+    return { x: (p.x - this.x) * this.scale, y: (p.y - this.y) * this.scale };
+  }
+
+  toWorld(p: Vec2): Vec2 {
+    return { x: p.x / this.scale + this.x, y: p.y / this.scale + this.y };
+  }
+
+  /** 以畫面上的 `at`（像素）為中心縮放。 */
+  zoomAt(at: Vec2, factor: number): void {
+    const w = this.toWorld(at);
+    this.scale = Math.max(0.2, Math.min(200, this.scale * factor));
+    this.x = w.x - at.x / this.scale;
+    this.y = w.y - at.y / this.scale;
+  }
+
+  pan(dxPx: number, dyPx: number): void {
+    this.x -= dxPx / this.scale;
+    this.y -= dyPx / this.scale;
+  }
+
+  /** 讓 `box`（mm）完整出現在 `w × h` 像素的畫面中央。 */
+  fit(box: { minX: number; minY: number; maxX: number; maxY: number }, w: number, h: number, margin = 24): void {
+    const bw = Math.max(box.maxX - box.minX, 1);
+    const bh = Math.max(box.maxY - box.minY, 1);
+    this.scale = Math.max(0.2, Math.min(200, Math.min((w - 2 * margin) / bw, (h - 2 * margin) / bh)));
+    this.x = (box.minX + box.maxX) / 2 - w / 2 / this.scale;
+    this.y = (box.minY + box.maxY) / 2 - h / 2 / this.scale;
+  }
+}
+
+// ───────────── 命中測試 ─────────────
+
+function distToSeg(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
+}
+
+/** 點到繪圖元素的距離（mm）；文字用外框，內部為 0。 */
+export function primDistance(p: Prim, q: Vec2): number {
+  if (p.t === 'poly') {
+    let d = Infinity;
+    for (let i = 0; i + 1 < p.pts.length; i++) d = Math.min(d, distToSeg(q, p.pts[i]!, p.pts[i + 1]!));
+    if (p.closed && p.pts.length > 2) d = Math.min(d, distToSeg(q, p.pts[p.pts.length - 1]!, p.pts[0]!));
+    if (p.fill !== 'none' && p.closed && insidePoly(p.pts, q)) return 0;
+    return d;
+  }
+  if (p.t === 'circle') return p.fill !== 'none' ? Math.max(0, Math.hypot(q.x - p.c.x, q.y - p.c.y) - p.r) : Math.abs(Math.hypot(q.x - p.c.x, q.y - p.c.y) - p.r);
+  const w = textWidth(p.text, p.size);
+  const h = p.size;
+  // 文字外框（未旋轉時 w × h，旋轉 90° 時對調）；錨點依對齊
+  const bw = p.angle === 90 ? h : w;
+  const bh = p.angle === 90 ? w : h;
+  let x0: number;
+  let y0: number;
+  if (p.angle === 90) {
+    x0 = p.v === 'bottom' ? p.at.x - bw : p.v === 'top' ? p.at.x : p.at.x - bw / 2;
+    y0 = p.h === 'left' ? p.at.y - bh : p.h === 'right' ? p.at.y : p.at.y - bh / 2;
+  } else {
+    x0 = p.h === 'left' ? p.at.x : p.h === 'right' ? p.at.x - bw : p.at.x - bw / 2;
+    y0 = p.v === 'top' ? p.at.y : p.v === 'bottom' ? p.at.y - bh : p.at.y - bh / 2;
+  }
+  const dx = Math.max(x0 - q.x, 0, q.x - (x0 + bw));
+  const dy = Math.max(y0 - q.y, 0, q.y - (y0 + bh));
+  return Math.hypot(dx, dy);
+}
+
+function insidePoly(pts: Vec2[], q: Vec2): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i]!;
+    const b = pts[j]!;
+    if (a.y > q.y !== b.y > q.y && q.x < ((b.x - a.x) * (q.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+const LAYER_PRIORITY: Record<string, number> = { junction: 0, noconnect: 0, label: 1, field: 2, pin: 3, symbol: 4, sheet: 4, text: 3, wire: 5, bus: 5, graphic: 6, frame: 99 };
+
+/** 在 `q` 附近（容差 `tol` mm）取最合適的文件節點：距離近者優先，距離相近時依圖層優先序（接點、標籤在導線之上）。 */
+export function hitTest(scene: Scene, q: Vec2, tol: number): SList | undefined {
+  let best: { node: SList; score: number } | undefined;
+  for (const p of scene.prims) {
+    if (!p.src || p.layer === 'frame') continue;
+    const d = primDistance(p, q);
+    if (d > tol) continue;
+    const score = d + (LAYER_PRIORITY[p.layer] ?? 5) * 1e-3;
+    if (!best || score < best.score) best = { node: p.src, score };
+  }
+  return best?.node;
+}
+
+/** 框選：外框完全在 `box` 內的元素所屬的節點。 */
+export function boxSelect(scene: Scene, box: { minX: number; minY: number; maxX: number; maxY: number }): SList[] {
+  const inside = new Map<SList, boolean>();
+  for (const p of scene.prims) {
+    if (!p.src || p.layer === 'frame') continue;
+    let pts: Vec2[];
+    if (p.t === 'poly') pts = p.pts;
+    else if (p.t === 'circle') pts = [{ x: p.c.x - p.r, y: p.c.y - p.r }, { x: p.c.x + p.r, y: p.c.y + p.r }];
+    else pts = [p.at];
+    const ok = pts.every((q) => q.x >= box.minX && q.x <= box.maxX && q.y >= box.minY && q.y <= box.maxY);
+    inside.set(p.src, (inside.get(p.src) ?? true) && ok);
+  }
+  return [...inside].filter(([, ok]) => ok).map(([n]) => n);
+}
+
+/** 節點在畫面上的外框（供縮放到某個物件）。 */
+export function nodeBounds(scene: Scene, node: SList): { minX: number; minY: number; maxX: number; maxY: number } | undefined {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const add = (x: number, y: number): void => {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  };
+  for (const p of scene.prims) {
+    if (p.src !== node) continue;
+    if (p.t === 'poly') p.pts.forEach((q) => add(q.x, q.y));
+    else if (p.t === 'circle') {
+      add(p.c.x - p.r, p.c.y - p.r);
+      add(p.c.x + p.r, p.c.y + p.r);
+    } else add(p.at.x, p.at.y);
+  }
+  if (minX > maxX) {
+    const a = getAt(node);
+    return { minX: a.x - 5, minY: a.y - 5, maxX: a.x + 5, maxY: a.y + 5 };
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+// ───────────── 工具互動 ─────────────
+
+export type ToolId = 'select' | 'wire' | 'bus' | 'label' | 'global' | 'hier' | 'directive' | 'power' | 'noconnect' | 'junction' | 'text' | 'sheet' | 'symbol' | 'busentry';
+
+export interface ToolParams {
+  text: string;
+  shape: LabelShape;
+  powerName: string;
+  symbol?: { libId: string; libSymbol?: SList; unit?: number };
+  sheetName: string;
+  sheetFile: string;
+}
+
+/** 目前選到的（節點、所在圖紙）。 */
+export interface Picked {
+  node: SList;
+  inst: SheetInst;
+}
+
+/**
+ * 互動控制：把世界座標的點擊、移動轉成對 `SchEditor` 的操作。
+ * 每次改變文件後呼叫 `onChange`（呼叫端重畫與重建連通圖）。
+ */
+export class Interaction {
+  tool: ToolId = 'select';
+  params: ToolParams = { text: 'NET', shape: 'bidirectional', powerName: 'GND', sheetName: 'Sheet', sheetFile: 'sheet.kicad_sch' };
+  readonly selection = new Selection<SList>();
+  /** 畫線中的點（世界座標，已吸附）。 */
+  path: Vec2[] = [];
+  /** 工具的預覽點（游標）。 */
+  cursor: Vec2 = { x: 0, y: 0 };
+  private sheetCorner?: Vec2;
+  private drag?: { from: Vec2; moved: boolean };
+  /** 拖曳中的位移（預覽用）。 */
+  dragOffset: Vec2 = { x: 0, y: 0 };
+
+  constructor(
+    readonly state: ProjectState,
+    private onChange: () => void,
+  ) {}
+
+  private ed(): SchEditor {
+    return this.state.editorFor();
+  }
+
+  setTool(t: ToolId): void {
+    this.cancel();
+    this.tool = t;
+  }
+
+  /** 取消進行中的繪製。 */
+  cancel(): void {
+    this.path = [];
+    this.sheetCorner = undefined;
+    this.drag = undefined;
+    this.dragOffset = { x: 0, y: 0 };
+  }
+
+  move(world: Vec2): void {
+    this.cursor = snapPoint(world);
+    if (this.drag) {
+      this.drag.moved = true;
+      this.dragOffset = { x: snapTo(world.x - this.drag.from.x), y: snapTo(world.y - this.drag.from.y) };
+    }
+  }
+
+  /** 左鍵按下。`hit` 是點擊位置命中的節點（選取工具用）。 */
+  down(world: Vec2, hit: SList | undefined, mods: { shift?: boolean } = {}): void {
+    const p = snapPoint(world);
+    this.cursor = p;
+    if (this.tool !== 'select') return;
+    if (hit) {
+      if (mods.shift) this.selection.toggle(hit);
+      else if (!this.selection.has(hit)) this.selection.select(hit);
+      this.drag = { from: world, moved: false };
+    } else if (!mods.shift) this.selection.clear();
+  }
+
+  /** 左鍵放開：選取工具結束拖曳（有位移就移動選取物件）。 */
+  up(): void {
+    if (this.tool !== 'select' || !this.drag) return;
+    const off = this.dragOffset;
+    const moved = this.drag.moved && (off.x !== 0 || off.y !== 0);
+    this.drag = undefined;
+    this.dragOffset = { x: 0, y: 0 };
+    if (!moved) return;
+    this.moveSelection(off.x, off.y);
+  }
+
+  /** 以目前選取的符號為主拉伸導線，其餘直接平移。 */
+  moveSelection(dx: number, dy: number): void {
+    const items = this.selection.items();
+    if (items.length === 0) return;
+    const ed = this.ed();
+    ed.tx('move', () => {
+      const symbols = items.filter((n) => n.head === 'symbol');
+      const rest = items.filter((n) => n.head !== 'symbol');
+      if (symbols.length > 0) ed.drag(symbols, dx, dy);
+      if (rest.length > 0) ed.move(rest, dx, dy);
+      if (ed.autoJunction) ed.updateJunctions({ remove: false });
+    });
+    this.changed();
+  }
+
+  /** 點擊（工具放置）。選取工具不處理（見 `down`）。 */
+  click(world: Vec2): void {
+    const p = snapPoint(world);
+    this.cursor = p;
+    const ed = this.ed();
+    const prm = this.params;
+    switch (this.tool) {
+      case 'wire':
+      case 'bus': {
+        const last = this.path[this.path.length - 1];
+        if (last && last.x === p.x && last.y === p.y) return this.finish();
+        this.path.push(p);
+        break;
+      }
+      case 'label':
+        ed.addLabel({ kind: 'local', text: prm.text, at: p });
+        this.changed();
+        break;
+      case 'global':
+        ed.addLabel({ kind: 'global', text: prm.text, at: p, shape: prm.shape });
+        this.changed();
+        break;
+      case 'hier':
+        ed.addLabel({ kind: 'hierarchical', text: prm.text, at: p, shape: prm.shape });
+        this.changed();
+        break;
+      case 'directive':
+        ed.addLabel({ kind: 'netclass', text: prm.text, at: p, netclass: prm.text });
+        this.changed();
+        break;
+      case 'power':
+        ed.addPower(prm.powerName, p, prm.powerName === 'PWR_FLAG' ? { style: 'flag' } : {});
+        this.changed();
+        break;
+      case 'noconnect':
+        ed.addNoConnect(p);
+        this.changed();
+        break;
+      case 'junction':
+        ed.addJunction(p);
+        this.changed();
+        break;
+      case 'text':
+        ed.addText(prm.text, p);
+        this.changed();
+        break;
+      case 'busentry':
+        ed.addBusEntry(p);
+        this.changed();
+        break;
+      case 'symbol':
+        if (prm.symbol) {
+          const n = ed.placeSymbol({ libId: prm.symbol.libId, libSymbol: prm.symbol.libSymbol, at: p, unit: prm.symbol.unit });
+          this.selection.select(n);
+          this.changed();
+        }
+        break;
+      case 'sheet':
+        if (!this.sheetCorner) this.sheetCorner = p;
+        else {
+          const a = this.sheetCorner;
+          this.sheetCorner = undefined;
+          const at = { x: Math.min(a.x, p.x), y: Math.min(a.y, p.y) };
+          const size = { x: Math.max(Math.abs(p.x - a.x), 10.16), y: Math.max(Math.abs(p.y - a.y), 5.08) };
+          const r = ed.addSheet({ name: prm.sheetName, file: prm.sheetFile, at, size, createChild: !this.state.byFile.has(prm.sheetFile) });
+          if (r.child) this.state.registerChild(prm.sheetFile, r.child);
+          this.selection.select(r.node);
+          this.changed();
+        }
+        break;
+      default:
+    }
+  }
+
+  /** 結束畫線（雙擊、Enter）。 */
+  finish(): void {
+    if ((this.tool === 'wire' || this.tool === 'bus') && this.path.length >= 2) {
+      const ed = this.ed();
+      if (this.tool === 'wire') ed.addWirePath(this.path);
+      else ed.addBusPath(this.path);
+      this.path = [];
+      this.changed();
+    } else this.path = [];
+  }
+
+  deleteSelection(): void {
+    const items = this.selection.items();
+    if (items.length === 0) return;
+    this.ed().delete(items);
+    this.selection.clear();
+    this.changed();
+  }
+
+  rotateSelection(deg = 90): void {
+    const items = this.selection.items();
+    if (items.length === 0) return;
+    this.ed().rotate(items, deg);
+    this.changed();
+  }
+
+  mirrorSelection(axis: 'x' | 'y'): void {
+    const items = this.selection.items();
+    if (items.length === 0) return;
+    this.ed().mirror(items, axis);
+    this.changed();
+  }
+
+  /** 編輯屬性面板的欄位：`文字` 改標籤／文字內容，其他是欄位名稱。 */
+  setField(node: SList, name: string, value: string): void {
+    if (name === '文字') this.ed().setText(node, value);
+    else this.ed().setProperty(node, name, value);
+    this.changed();
+  }
+
+  /** 復原／重做目前圖紙的文件。 */
+  undo(): boolean {
+    const ok = this.ed().undo();
+    if (ok) this.changed(true);
+    return ok;
+  }
+
+  redo(): boolean {
+    const ok = this.ed().redo();
+    if (ok) this.changed(true);
+    return ok;
+  }
+
+  private changed(prune = false): void {
+    if (prune) this.selection.clear();
+    this.state.rebuild();
+    this.onChange();
+  }
+
+  /** 供外部（對話框的結果）通知變更。 */
+  notify(): void {
+    this.changed();
+  }
+}
+
+// ───────────── 屬性面板 ─────────────
+
+export interface PropRow {
+  name: string;
+  value: string;
+  editable: boolean;
+}
+
+export interface PropInfo {
+  title: string;
+  rows: PropRow[];
+}
+
+/** 選取節點的屬性列表（符號欄位、標籤文字、導線座標…）。 */
+export function describeProps(node: SList): PropInfo {
+  const at = getAt(node);
+  switch (node.head) {
+    case 'symbol':
+      return {
+        title: `符號 ${node.text('lib_id') ?? ''}`,
+        rows: [
+          ...node.children('property').map((p) => ({ name: p.argText(0) ?? '', value: p.argText(1) ?? '', editable: true })),
+          { name: 'unit', value: String(node.num('unit', 1)), editable: false },
+          { name: '位置', value: `${at.x}, ${at.y}  ${at.angle}°`, editable: false },
+        ],
+      };
+    case 'label':
+    case 'global_label':
+    case 'hierarchical_label':
+      return { title: { label: '區域標籤', global_label: '全域標籤', hierarchical_label: '階層標籤' }[node.head]!, rows: [{ name: '文字', value: node.argText(0) ?? '', editable: true }, { name: '形狀', value: node.text('shape') ?? '', editable: false }, { name: '位置', value: `${at.x}, ${at.y}  ${at.angle}°`, editable: false }] };
+    case 'text':
+    case 'text_box':
+      return { title: '文字', rows: [{ name: '文字', value: node.argText(0) ?? '', editable: true }, { name: '位置', value: `${at.x}, ${at.y}`, editable: false }] };
+    case 'wire':
+    case 'bus': {
+      const p = readPts(node.child('pts'));
+      return { title: node.head === 'wire' ? '導線' : '匯流排', rows: [{ name: '起點', value: p[0] ? `${p[0].x}, ${p[0].y}` : '', editable: false }, { name: '終點', value: p[1] ? `${p[1].x}, ${p[1].y}` : '', editable: false }] };
+    }
+    case 'sheet':
+      return {
+        title: '階層圖紙',
+        rows: node.children('property').map((p) => ({ name: p.argText(0) ?? '', value: p.argText(1) ?? '', editable: true })).concat(node.children('pin').map((p) => ({ name: `腳位 ${p.argText(0) ?? ''}`, value: p.argText(1) ?? '', editable: false }))),
+      };
+    default:
+      return { title: node.head, rows: [{ name: '位置', value: `${at.x}, ${at.y}`, editable: false }] };
+  }
+}
+
+/** 取得符號的腳位座標（顯示腳位提示用）。 */
+export function pinsOf(state: ProjectState, node: SList): { number: string; name: string; at: Vec2 }[] {
+  return symbolPinPositions(state.current.doc, node).map((p) => ({ number: p.pin.number, name: p.pin.name, at: p.at }));
+}
+
+export { buildScene };

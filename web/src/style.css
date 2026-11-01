@@ -1,0 +1,520 @@
+:root {
+  --bg: #1d2533;
+  --panel: rgba(24, 29, 40, 0.92);
+  --win: #f6f7f9;
+  --win-dark: #2b3242;
+  --title: #e9ecf2;
+  --title-focus: #3b6fd8;
+  --text: #e8ecf4;
+  --muted: #9aa4b5;
+  --accent: #4c8dff;
+  --danger: #e5484d;
+  --ok: #30a46c;
+  --radius: 8px;
+  --taskbar-h: 44px;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  font-size: 14px;
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: radial-gradient(circle at 20% 10%, #33507e 0%, transparent 45%), radial-gradient(circle at 80% 90%, #4d2f6b 0%, transparent 40%), var(--bg);
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---- 登入 ---- */
+.login {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 300px;
+  padding: 28px;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+
+.login-card h1 {
+  margin: 0 0 8px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.login-logo {
+  font-size: 44px;
+  text-align: center;
+}
+
+.login-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.login-card input {
+  padding: 8px 10px;
+  border: 1px solid #3a4457;
+  border-radius: 6px;
+  background: #121722;
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+
+.login-card input:focus {
+  outline: 2px solid var(--accent);
+  border-color: transparent;
+}
+
+.login-error {
+  min-height: 1.2em;
+  color: #ff8b8e;
+  font-size: 13px;
+}
+
+button.primary {
+  padding: 9px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+button.primary:disabled {
+  opacity: 0.6;
+}
+
+/* ---- 桌面 ---- */
+.desktop {
+  position: absolute;
+  inset: 0 0 var(--taskbar-h) 0;
+  z-index: 0; /* 獨立的堆疊環境：視窗的 z-index 不會蓋過工作列 */
+}
+
+.desktop-icons {
+  position: absolute;
+  inset: 12px;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.desktop-icon {
+  pointer-events: auto;
+  width: 84px;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: default;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.desktop-icon:hover,
+.desktop-icon:focus {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  outline: none;
+}
+
+.icon-glyph {
+  font-size: 32px;
+}
+
+.icon-label {
+  font-size: 12px;
+  text-align: center;
+  word-break: break-word;
+}
+
+.win-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.win-layer.dragging iframe {
+  pointer-events: none;
+}
+
+/* ---- 視窗 ---- */
+.win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--win);
+  color: #1d2330;
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  pointer-events: auto;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+
+.win.focused {
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+
+.win.minimized {
+  display: none;
+}
+
+.win.maximized {
+  border-radius: 0;
+}
+
+.win-titlebar {
+  flex: none;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 10px;
+  background: var(--title);
+  cursor: default;
+  touch-action: none;
+}
+
+.win.focused .win-titlebar {
+  background: var(--title-focus);
+  color: #fff;
+}
+
+.win-title {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.win-buttons {
+  display: flex;
+}
+
+.win-btn {
+  width: 32px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.win-btn:hover {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.win-btn.close:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+.win-body {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+
+.win-body iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+.win-error {
+  padding: 16px;
+}
+
+/* App 需要的服務啟動中／啟動失敗的畫面 */
+.win-startup {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  text-align: center;
+}
+
+.win-startup-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #c9cfda;
+  border-top-color: #3b6fd8;
+  border-radius: 50%;
+  animation: win-spin 0.9s linear infinite;
+}
+
+.win-startup.failed .win-startup-spinner {
+  display: none;
+}
+
+.win-startup-text.error {
+  color: #d13438;
+}
+
+@keyframes win-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .win-startup-spinner {
+    animation-duration: 3s;
+  }
+}
+
+.win-resize {
+  position: absolute;
+  touch-action: none;
+}
+
+.win-resize-e {
+  top: 32px;
+  right: 0;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.win-resize-s {
+  left: 0;
+  right: 10px;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.win-resize-se {
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+}
+
+.win.maximized .win-resize {
+  display: none;
+}
+
+/* ---- 工作列 ---- */
+.taskbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--taskbar-h);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  z-index: 100000;
+}
+
+.offline .taskbar {
+  border-top-color: var(--danger);
+}
+
+.start-btn {
+  width: 40px;
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.start-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tasks {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+}
+
+.task:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.task.active {
+  background: rgba(76, 141, 255, 0.35);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.task.minimized {
+  opacity: 0.6;
+}
+
+.task-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tray {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tray-clock {
+  color: var(--text);
+  font-size: 14px;
+}
+
+/* ---- 選單 ---- */
+.start-menu,
+.menu {
+  position: absolute;
+  min-width: 200px;
+  padding: 6px;
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  z-index: 100001;
+  display: flex;
+  flex-direction: column;
+}
+
+.start-menu {
+  left: 8px;
+  bottom: calc(var(--taskbar-h) + 6px);
+  width: 260px;
+}
+
+.start-user {
+  padding: 8px 10px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.menu-item {
+  text-align: left;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus {
+  background: rgba(76, 141, 255, 0.3);
+  outline: none;
+}
+
+.menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* ---- 通知 ---- */
+.toasts {
+  position: absolute;
+  right: 12px;
+  bottom: calc(var(--taskbar-h) + 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 100002;
+}
+
+.toast {
+  width: 300px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+.toast-ok {
+  border-left-color: var(--ok);
+}
+
+.toast-error {
+  border-left-color: var(--danger);
+}
+
+.toast-title {
+  font-weight: 600;
+}
+
+.toast-body {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  word-break: break-word;
+}

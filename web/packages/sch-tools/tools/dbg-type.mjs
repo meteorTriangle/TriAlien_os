@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadProject } from './ercdiff-lib.mjs';
+import { buildGraph, runErc, ercToKicadJson, ercSettingsFromProject } from '../index.ts';
+const [dir, rootFile, type] = process.argv.slice(2);
+const { design, context, project } = loadProject(dir, rootFile);
+const g = buildGraph(design);
+const mine = ercToKicadJson(runErc(g, { context, settings: ercSettingsFromProject(project) }));
+const oracle = JSON.parse(fs.readFileSync(path.join(dir, 'erc-oracle.json'), 'utf8'));
+const f = (j) => j.sheets.flatMap((s) => s.violations.filter((v) => v.type === type).map((v) => `${s.path} ${v.items.map((i) => i.uuid.slice(0, 8) + '@' + i.pos.x + ',' + i.pos.y).join(' ')}`));
+console.log('ORACLE\n' + f(oracle).join('\n') + '\nOURS\n' + f(mine).join('\n'));

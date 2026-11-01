@@ -1,0 +1,87 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', sans-serif;
+  font-size: 13px;
+  --bg: #fff;
+  --fg: #1d2330;
+  --bar: #f4f6fa;
+  --line: #dde2ea;
+}
+
+:root[data-theme='dark'] {
+  --bg: #14171b;
+  --fg: #e6edf3;
+  --bar: #1d2127;
+  --line: #333a43;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#app {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 6px 8px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar label,
+.bar fieldset {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.bar fieldset {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 6px;
+  margin: 0;
+}
+
+.bar input[type='number'] {
+  width: 4.6em;
+}
+
+.bar button.on {
+  outline: 2px solid #3b82f6;
+}
+
+#view {
+  position: relative;
+  min-height: 0;
+}
+
+.status {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--bar);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.status progress {
+  width: 140px;
+}
+
+.drop #view {
+  outline: 3px dashed #3b82f6;
+  outline-offset: -3px;
+}

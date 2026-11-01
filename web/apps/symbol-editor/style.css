@@ -1,0 +1,340 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+.layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 290px;
+}
+
+.side-left,
+.side-right {
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg-alt);
+}
+
+.side-left {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+
+.side-right {
+  border-left: 1px solid var(--line);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+}
+
+.grow {
+  flex: 1;
+}
+
+.side-left > input[type='search'] {
+  margin: 0 8px 6px;
+}
+
+.tree {
+  flex: 1;
+  overflow: auto;
+  padding: 0 4px 8px;
+}
+
+.tree .lib {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.tree .lib.current {
+  background: var(--hover);
+}
+
+.tree .lib.table {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.tree .sym {
+  padding: 2px 6px 2px 22px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree .sym.derived {
+  padding-left: 34px;
+  color: var(--muted);
+}
+
+.tree .sym:hover {
+  background: var(--hover);
+}
+
+.tree .sym.current {
+  background: var(--sel);
+}
+
+.mid {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 230px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+}
+
+.toolbar label.inline,
+label.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-right: 1px solid var(--line);
+  background: var(--bg-alt);
+}
+
+.palette .tool {
+  width: 64px;
+  padding: 4px 2px;
+  text-align: center;
+}
+
+.palette .tool.active {
+  background: var(--sel);
+  border-color: var(--sel-line);
+}
+
+.canvas-wrap {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  outline: none;
+  touch-action: none;
+}
+
+.canvas.crosshair {
+  cursor: crosshair;
+}
+
+.bottom-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--line);
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px 0;
+  background: var(--bg-alt);
+}
+
+.tab {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.tab.active {
+  background: var(--bg);
+  border-bottom-color: var(--bg);
+  font-weight: 600;
+}
+
+.bottom {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pin-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+.table-scroll {
+  flex: 1;
+  overflow: auto;
+}
+
+table.pins {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+
+table.pins th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-alt);
+  text-align: left;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+table.pins th.sortable {
+  cursor: pointer;
+}
+
+table.pins td {
+  padding: 1px 3px;
+  border-bottom: 1px solid var(--line);
+}
+
+table.pins tr.sel td {
+  background: var(--sel);
+}
+
+table.pins input[type='text'],
+table.pins select {
+  width: 100%;
+  padding: 1px 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12px;
+}
+
+table.pins input[type='text']:focus,
+table.pins select:focus,
+table.pins input[type='text']:hover {
+  border-color: var(--sel-line);
+  background: var(--bg);
+}
+
+.pad {
+  padding: 4px 8px;
+}
+
+.issue {
+  padding: 3px 8px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+
+.issue.error b {
+  color: var(--danger);
+}
+
+.issue.warning b {
+  color: #b7791f;
+}
+
+.issue.info b {
+  color: var(--muted);
+}
+
+.sec {
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sec h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+}
+
+.row.wrap {
+  flex-wrap: wrap;
+}
+
+.row .lbl {
+  width: 64px;
+  flex: none;
+}
+
+.row input[type='text'],
+.row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 0;
+}
+
+.field .fname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.title {
+  margin-right: 6px;
+}
+
+dialog.dlg.wide {
+  width: min(760px, 92vw);
+}
+
+textarea.paste {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 12px;
+  resize: vertical;
+}
+
+.paste-info {
+  min-height: 2.4em;
+  margin: 6px 0;
+}
+
+.dlg .row input[type='text'] {
+  flex: none;
+}

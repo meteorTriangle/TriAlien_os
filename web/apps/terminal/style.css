@@ -1,0 +1,162 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+html,
+body {
+  background: #1d2028;
+}
+
+.term {
+  --t-fg: #d6d9e0;
+  --t-bg: #1d2028;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  padding: 4px 6px;
+  background: var(--t-bg);
+  color: var(--t-fg);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.2;
+  cursor: text;
+}
+
+.term.bell {
+  background: #2a2e3a;
+}
+
+.row {
+  white-space: pre;
+  height: 1.2em;
+  overflow: hidden;
+}
+
+.screen {
+  overflow: hidden;
+}
+
+.probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+  top: 0;
+  left: 0;
+}
+
+/* 隱藏的輸入框：跟著游標移動，讓輸入法候選視窗出現在正確位置 */
+.kbd {
+  position: absolute;
+  width: 1ch;
+  height: 1.2em;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  opacity: 0;
+  resize: none;
+  overflow: hidden;
+  font: inherit;
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+  z-index: -1;
+}
+
+.term ::selection {
+  background: rgba(120, 160, 255, 0.4);
+}
+
+.w {
+  display: inline-block;
+  width: 2ch;
+  text-align: center;
+  overflow: hidden;
+  vertical-align: top;
+}
+
+.cur {
+  background: var(--t-fg);
+  color: var(--t-bg);
+}
+
+.cur.blur {
+  background: transparent;
+  color: inherit;
+  outline: 1px solid var(--t-fg);
+  outline-offset: -1px;
+}
+
+.bo {
+  font-weight: 700;
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.it {
+  font-style: italic;
+}
+
+.ul {
+  text-decoration: underline;
+}
+
+.st {
+  text-decoration: line-through;
+}
+
+.ul.st {
+  text-decoration: underline line-through;
+}
+
+.hid {
+  color: transparent !important;
+}
+
+.fi {
+  color: var(--t-bg);
+}
+
+.bi {
+  background: var(--t-fg);
+}
+
+/* 16 色調色盤 */
+.f0 { color: #2e3440; }
+.f1 { color: #e06c75; }
+.f2 { color: #98c379; }
+.f3 { color: #e5c07b; }
+.f4 { color: #61afef; }
+.f5 { color: #c678dd; }
+.f6 { color: #56b6c2; }
+.f7 { color: #d6d9e0; }
+.f8 { color: #5c6370; }
+.f9 { color: #ff7a85; }
+.f10 { color: #b5e890; }
+.f11 { color: #ffd68a; }
+.f12 { color: #82c4ff; }
+.f13 { color: #de9bf0; }
+.f14 { color: #7fd8e3; }
+.f15 { color: #ffffff; }
+.b0 { background: #2e3440; }
+.b1 { background: #e06c75; }
+.b2 { background: #98c379; }
+.b3 { background: #e5c07b; }
+.b4 { background: #61afef; }
+.b5 { background: #c678dd; }
+.b6 { background: #56b6c2; }
+.b7 { background: #d6d9e0; }
+.b8 { background: #5c6370; }
+.b9 { background: #ff7a85; }
+.b10 { background: #b5e890; }
+.b11 { background: #ffd68a; }
+.b12 { background: #82c4ff; }
+.b13 { background: #de9bf0; }
+.b14 { background: #7fd8e3; }
+.b15 { background: #ffffff; }
+
+.empty {
+  color: #c9cdd6;
+}

@@ -1,0 +1,173 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+/* 主題：<html data-theme="light|dark"> 由 @webos/settings 的 Theme 設定。淺色沿用 base.css 的變數。 */
+:root {
+  --canvas-bg: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --fg: #e5e9f0;
+  --muted: #98a2b8;
+  --line: #2f384a;
+  --bg: #11161f;
+  --bg-alt: #1a2130;
+  --hover: #26304a;
+  --sel: #2b3f6b;
+  --sel-line: #6ea0ff;
+  --accent: #5b8def;
+  --canvas-bg: #0d1117;
+  color-scheme: dark;
+}
+
+:root[data-theme='dark'] button,
+:root[data-theme='dark'] select,
+:root[data-theme='dark'] input[type='text'] {
+  border-color: #3a4560;
+  background: var(--bg-alt);
+  color: var(--fg);
+}
+
+:root[data-theme='dark'] button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+:root[data-theme='dark'] button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+select {
+  padding: 3px 6px;
+  border: 1px solid #c9cfda;
+  border-radius: 6px;
+  background: var(--bg-alt);
+}
+
+.toolbar {
+  flex-wrap: wrap;
+}
+
+button.on {
+  background: var(--sel);
+  border-color: var(--sel-line);
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--canvas-bg);
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+canvas.panning {
+  cursor: grabbing;
+}
+
+canvas.boxmode {
+  cursor: crosshair;
+}
+
+.marquee {
+  position: absolute;
+  border: 1px dashed var(--sel-line);
+  background: color-mix(in srgb, var(--sel-line) 18%, transparent);
+  pointer-events: none;
+}
+
+.hud {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 12px;
+  pointer-events: none;
+  white-space: pre;
+}
+
+.statusbar .grow {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusbar .ok {
+  color: var(--ok);
+}
+
+.statusbar .err {
+  color: var(--danger);
+}
+
+progress {
+  width: 120px;
+  height: 10px;
+}
+
+.keys {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: min(420px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+
+.keys h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.keys .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border-top: 1px solid var(--line);
+}
+
+.keys .row .title {
+  flex: 1;
+}
+
+.keys kbd {
+  min-width: 4em;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg-alt);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+}
+
+.keys .note {
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 1.4em;
+}
+
+.keys .note.err {
+  color: var(--danger);
+}

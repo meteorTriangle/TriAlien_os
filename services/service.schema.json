@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://webos.local/schemas/service.schema.json",
+  "title": "WebOS service manifest (service.yaml)",
+  "description": "每個服務一個資料夾 services/<id>/service.yaml。權威的驗證在 service-manager（internal/svcmgr/manifest.go）；本檔供編輯器與 CI 參考，兩者以測試保持同步。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "runtime"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$", "description": "必須與資料夾名稱相同" },
+    "display_name": { "type": "string", "maxLength": 128 },
+    "runtime": { "enum": ["process", "docker", "remote", "systemd"] },
+    "exec": { "type": "string", "description": "process：必須在 ${BIN_DIR} 之下的絕對路徑；systemd：unit 名稱" },
+    "args": { "type": "array", "items": { "type": "string" } },
+    "pass_config": { "type": "boolean", "description": "true 時以 service-manager 自己的 -config 路徑啟動服務" },
+    "env": { "type": "object", "additionalProperties": { "type": "string" }, "description": "不可設定 PATH 與 LD_*" },
+    "user": { "type": "string", "description": "manager 以 root 執行時，服務降權為此使用者" },
+    "socket": { "type": "string", "description": "必須在 ${SOCKET_DIR} 之下，副檔名 .sock（remote 驅動不需要）" },
+    "start_mode": { "enum": ["always", "on_demand", "manual"], "default": "on_demand" },
+    "idle_timeout": { "type": "string", "default": "10m", "description": "Go duration，例如 10m" },
+    "start_timeout": { "type": "string", "default": "20s" },
+    "health": { "enum": ["grpc", "socket"], "default": "grpc" },
+    "memory_mb": { "type": "integer", "minimum": 0, "default": 64, "description": "預估記憶體，供預算檢查" },
+    "memory_limit_mb": { "type": "integer", "minimum": 0, "description": "硬上限；實測 RSS 超過即終止服務" },
+    "cpu_limit": { "type": "number", "minimum": 0 },
+    "depends_on": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$" }, "uniqueItems": true },
+    "used_by_apps": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,62}$" } },
+    "restart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "policy": { "enum": ["on_failure", "always", "never"], "default": "on_failure" },
+        "max_retries": { "type": "integer", "minimum": 0, "default": 5 },
+        "backoff": { "type": "string", "pattern": "^\\S+\\.\\.\\S+$", "default": "1s..60s" }
+      }
+    },
+    "image": { "type": "string", "pattern": "@sha256:[0-9a-f]{64}$", "description": "docker：必須以 digest 固定" },
+    "network": { "enum": ["none"], "description": "docker：只允許 none" },
+    "mounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["host", "container"],
+        "properties": {
+          "host": { "type": "string", "description": "必須在 ${DATA_DIR} 之下" },
+          "container": { "type": "string" },
+          "read_only": { "type": "boolean" }
+        }
+      }
+    },
+    "url": { "type": "string", "description": "remote：unix://、http://127.0.0.1 或 https://" },
+    "privileged": { "const": false, "description": "一律拒絕 true" },
+    "cap_add": { "type": "array", "maxItems": 0, "description": "一律拒絕" }
+  }
+}

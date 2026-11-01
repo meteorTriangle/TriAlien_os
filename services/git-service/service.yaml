@@ -1,0 +1,15 @@
+id: git-service
+display_name: Git 服務
+runtime: process
+exec: ${BIN_DIR}/git-service
+pass_config: true
+socket: ${SOCKET_DIR}/git.sock
+start_mode: always
+start_timeout: 20s
+health: grpc
+memory_mb: 24
+memory_limit_mb: 256
+depends_on: [fs-service, job-service]
+used_by_apps: [git]
+restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
+# start_mode: always：自動同步排程器需要常駐（GIT_API.md §4）；PLAN 原本的 on_demand 見 D21。
