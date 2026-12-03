@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FileInfo } from '../../src/api';
-import { KIND_LABELS, defaultOutputDir, docType, exportTargets, findProject, jobText, parseExportResult, resolverFor, viewSources, violationsText } from './model';
+import { SchematicDoc, newUuid } from '@webos/eda-core';
+import { KIND_LABELS, defaultOutputDir, discoverHierarchy, docType, exportTargets, findProject, jobText, parseExportResult, resolverFor, viewSources, violationsText } from './model';
 
 const f = (name: string, is_dir = false): FileInfo => ({ name, path: `user:/p/${name}`, size: 1, mod_time: '', is_dir });
 
@@ -36,12 +37,49 @@ describe('viewSources / exportTargets', () => {
     expect(viewSources('user:/p/board.kicad_pro', p)).toEqual(['board.kicad_pro', 'board.kicad_sch', 'board.kicad_pcb']);
     expect(viewSources('user:/p/board.kicad_sch', p)).toEqual(['board.kicad_sch']);
   });
+  it('preserves nested hierarchy source paths', () => {
+    p.schematics = ['user:/p/board.kicad_sch', 'user:/p/sheets/power.kicad_sch'];
+    expect(viewSources('user:/p/board.kicad_pro', p)).toEqual(['board.kicad_pro', 'board.kicad_sch', 'sheets/power.kicad_sch', 'board.kicad_pcb']);
+  });
   it('exports schematics and boards only', () => {
     expect(exportTargets(p)).toEqual([
       { path: 'user:/p/board.kicad_sch', type: 'sch' },
       { path: 'user:/p/board.kicad_pcb', type: 'pcb' },
     ]);
     expect(exportTargets(findProject('user:/p/a.kicad_pro', []))).toEqual([]);
+  });
+
+  describe('discoverHierarchy', () => {
+    it('loads all reachable child sheets recursively and only once', async () => {
+      const root = SchematicDoc.create({ uuid: newUuid() });
+      const child = SchematicDoc.create({ uuid: newUuid() });
+      root.addSheet({ at: { x: 10, y: 10 }, size: { x: 20, y: 10 }, name: 'Power', file: 'sheets/power.kicad_sch' });
+      child.addSheet({ at: { x: 10, y: 10 }, size: { x: 20, y: 10 }, name: 'Common', file: 'common.kicad_sch' });
+      const files = new Map([
+        ['user:/p/board.kicad_sch', root.serialize()],
+        ['user:/p/sheets/power.kicad_sch', child.serialize()],
+      ]);
+      const result = await discoverHierarchy('user:/p/board.kicad_sch', async (path) => {
+        const text = files.get(path);
+        if (text === undefined) throw new Error('ENOENT');
+        return text;
+      });
+      expect(result.schematics).toEqual(['user:/p/board.kicad_sch', 'user:/p/sheets/power.kicad_sch']);
+      expect(result.missing).toContain('user:/p/common.kicad_sch');
+    });
+
+    it('reports missing child sheets without aborting the project', async () => {
+      const root = SchematicDoc.create({ uuid: newUuid() });
+      root.addSheet({ at: { x: 10, y: 10 }, size: { x: 20, y: 10 }, name: 'Missing', file: 'missing.kicad_sch' });
+      const result = await discoverHierarchy('user:/p/root.kicad_sch', async (path) => {
+        if (path !== 'user:/p/root.kicad_sch') throw new Error('ENOENT');
+        return root.serialize();
+      });
+      expect(result).toEqual({
+        schematics: ['user:/p/root.kicad_sch'],
+        missing: ['user:/p/missing.kicad_sch'],
+      });
+    });
   });
 });
 

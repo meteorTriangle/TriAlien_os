@@ -1,6 +1,7 @@
 // KiCad 檢視器的純邏輯：專案檔案探索、匯出種類、任務結果解析（不依賴 DOM，可單元測試）。
 import type { FileInfo, JobInfo } from '../../src/api';
 import { baseName, fileUrl, joinPath, parentOf } from '../../src/lib/paths';
+import { SchematicDoc } from '@webos/eda-core';
 
 export type DocType = 'sch' | 'pcb' | 'pro';
 
@@ -44,6 +45,8 @@ export interface Project {
   sch?: string;
   pcb?: string;
   pro?: string;
+  schematics?: string[];
+  missingSheets?: string[];
 }
 
 /** 依資料夾內容找出與 path 同名的原理圖／電路板／專案檔。 */
@@ -66,8 +69,64 @@ export function findProject(path: string, siblings: FileInfo[]): Project {
 /** 要交給 KiCanvas 載入的檔案（檔名，相對於專案資料夾）：開啟專案檔時載入整個專案。 */
 export function viewSources(path: string, project: Project): string[] {
   const t = docType(path);
-  const names = t === 'pro' ? [project.pro, project.sch, project.pcb] : [path];
-  return names.filter((n): n is string => !!n).map(baseName);
+  const names = t === 'pro' ? [project.pro, ...(project.schematics ?? (project.sch ? [project.sch] : [])), project.pcb] : t === 'sch' ? project.schematics ?? [path] : [path];
+  const dirPrefix = `${project.dir}/`;
+  return names
+    .filter((n): n is string => !!n)
+    .map((n) => (n.startsWith(dirPrefix) ? n.slice(dirPrefix.length) : baseName(n)))
+    .filter((n, i, all) => all.indexOf(n) === i);
+}
+
+function relativeSheetPath(dir: string, sheetFile: string): string | null {
+  const segments = sheetFile.split('/');
+  if (segments.some((s) => s === '' && sheetFile !== s) || segments.some((s) => s === '..' || s === '.' || s.includes('\\'))) return null;
+  if (sheetFile.startsWith('/') || !sheetFile.toLowerCase().endsWith('.kicad_sch')) return null;
+  return joinPath(dir, sheetFile);
+}
+
+export interface HierarchyDiscovery {
+  schematics: string[];
+  missing: string[];
+}
+
+/**
+ * 從根圖遞迴載入 Sheetfile 指定的原理圖。每個檔案只讀取一次，並保留
+ * KiCad 文件中的順序，讓 KiCanvas 可以建立真正的階層頁面。
+ */
+export async function discoverHierarchy(rootPath: string, readText: (path: string) => Promise<string>): Promise<HierarchyDiscovery> {
+  const dir = parentOf(rootPath);
+  const schematics: string[] = [];
+  const missing: string[] = [];
+  const visited = new Set<string>();
+  const queue = [rootPath];
+  while (queue.length > 0) {
+    const file = queue.shift()!;
+    if (visited.has(file)) continue;
+    visited.add(file);
+    let text: string;
+    try {
+      text = await readText(file);
+    } catch {
+      missing.push(file);
+      continue;
+    }
+    let doc: SchematicDoc;
+    try {
+      doc = SchematicDoc.parse(text);
+    } catch (error) {
+      throw new Error(`無法解析 ${baseName(file)}：${error instanceof Error ? error.message : String(error)}`);
+    }
+    schematics.push(file);
+    for (const sheet of doc.sheets()) {
+      const child = relativeSheetPath(dir, sheet.file);
+      if (!child) {
+        missing.push(`${file} → ${sheet.file || '(空白 Sheetfile)'}`);
+        continue;
+      }
+      if (!visited.has(child)) queue.push(child);
+    }
+  }
+  return { schematics, missing: [...new Set(missing)] };
 }
 
 /** 可以匯出的檔案（原理圖與電路板）。 */

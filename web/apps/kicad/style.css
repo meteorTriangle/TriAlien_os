@@ -23,6 +23,25 @@
   min-width: 0;
 }
 
+.hierarchy-summary,
+.hierarchy-warning {
+  flex: none;
+  margin-left: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.hierarchy-summary {
+  color: #b9c8ff;
+  background: #314069;
+}
+
+.hierarchy-warning {
+  color: #ffd0d0;
+  background: #683636;
+}
+
 .stage {
   flex: 1;
   min-height: 0;

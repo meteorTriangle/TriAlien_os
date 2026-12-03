@@ -5,11 +5,12 @@ import { fsApi, type JobInfo } from '../../src/api';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { formatBytes } from '../../src/lib/format';
-import { baseName, parentOf } from '../../src/lib/paths';
+import { baseName, joinPath, parentOf } from '../../src/lib/paths';
 import { WebOS } from '../../src/sdk/client';
 import {
   KIND_LABELS,
   defaultOutputDir,
+  discoverHierarchy,
   docType,
   exportTargets,
   findProject,
@@ -75,7 +76,14 @@ async function mountViewer() {
   if (sources.length === 1) {
     embed.setAttribute('src', sources[0]!);
   } else {
-    for (const s of sources) embed.append(h('kicanvas-source' as 'div', { src: s }));
+    for (const s of sources) {
+      if (s.includes('/')) {
+        const text = await webos.fs.readText(joinPath(project.dir, s));
+        embed.append(h('kicanvas-source' as 'div', { name: s }, text));
+      } else {
+        embed.append(h('kicanvas-source' as 'div', { src: s }));
+      }
+    }
   }
   clear(stage);
   stage.append(embed);
@@ -192,6 +200,10 @@ function buildUI() {
       'div',
       { class: 'toolbar' },
       h('span', { class: 'name' }, baseName(path)),
+      project.schematics && project.schematics.length > 1
+        ? h('span', { class: 'hierarchy-summary', title: project.missingSheets?.join('\n') }, `${project.schematics.length} 張階層圖`)
+        : null,
+      project.missingSheets?.length ? h('span', { class: 'hierarchy-warning', title: project.missingSheets.join('\n') }, `缺少 ${project.missingSheets.length} 個子圖`) : null,
       h('span', { class: 'grow' }),
       targets.length ? h('span', { class: 'muted' }, '匯出：') : null,
       targets.length ? targetSel : null,
@@ -218,6 +230,16 @@ async function main() {
   void webos.setTitle(`KiCad — ${baseName(path)}`).catch(() => undefined);
   const siblings = await webos.fs.list(parentOf(path)).catch(() => []);
   project = findProject(path, siblings);
+  if (docType(path) === 'sch' || (docType(path) === 'pro' && project.sch)) {
+    try {
+      const hierarchy = await discoverHierarchy(project.sch ?? path, (p) => webos.fs.readText(p));
+      project.schematics = hierarchy.schematics;
+      project.missingSheets = hierarchy.missing;
+    } catch (e) {
+      app.append(h('div', { class: 'empty error' }, `無法載入階層式原理圖：${errorText(e)}`));
+      return;
+    }
+  }
   buildUI();
   webos.on('job', (data) => onJob(data as JobInfo));
   void mountViewer();
