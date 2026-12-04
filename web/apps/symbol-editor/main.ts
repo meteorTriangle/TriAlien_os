@@ -72,7 +72,8 @@ const libPanel = h('div', { class: 'side-left' });
 let actions: ActionManager;
 let menubar: MenuBar | undefined;
 let dock: Dock;
-const display = { grid: true, units: 'mm' as 'mm' | 'mils' | 'in', hiddenFields: false, electricalTypes: false };
+// 預設單位與 KiCad 10 的符號編輯器相同（mils）
+const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenFields: false, electricalTypes: false };
 
 function build(): void {
   libPanel.append(h('div', { class: 'panel-head' }, h('span', { class: 'grow' }), btn('＋庫', '建立新符號庫（記憶體中，儲存時指定路徑）', () => void newLibrary()), btn('開啟…', '開啟 .kicad_sym 或 sym-lib-table', () => void openDialog())), treeFilter, tree);
@@ -735,6 +736,7 @@ function setupActions(): void {
   a('eeschema.SymbolLibraryControl.exportSymbolView', exportPng, hasSym);
   a('eeschema.InteractiveEdit.symbolProperties', () => dock.show('properties', true), hasSym);
   a('common.Control.quit', () => void quit(), () => webos.embedded);
+  a('common.Control.close', () => void quit(), () => webos.embedded);
 
   // Edit
   a('common.Interactive.undo', undo, () => !!ed()?.canUndo);
@@ -811,6 +813,7 @@ function setupActions(): void {
 function setUnits(u: typeof display.units): void {
   display.units = u;
   statusUnits.textContent = u;
+  for (const o of gridSel.options) o.textContent = fmtLen(Number(o.value)) + (u === 'mils' ? ' mil' : ` ${u}`);
   actions.notify();
   refreshStatus();
 }
@@ -1335,7 +1338,7 @@ async function boot(): Promise<void> {
   setupActions();
   build();
   setTool('select');
-  statusUnits.textContent = display.units;
+  setUnits(display.units);
   resize();
   window.addEventListener('beforeunload', (e) => {
     if (!closing && [...open.values()].some((l) => l.ed.dirty)) e.preventDefault();

@@ -216,6 +216,13 @@ export interface ShortcutDef {
   repeat?: boolean;
   /** 回傳 false 表示沒有處理（事件不會被 preventDefault，並繼續嘗試其他綁定）。 */
   handler?: (ev: KeyEventLike) => void | false;
+  /**
+   * 固定組合鍵（KiCad 用 wx 標準選單快捷鍵的 Quit＝Ctrl+Q、Close＝Ctrl+W）：一律生效、不可自訂、不寫進 user.hotkeys；
+   * 沒有主要鍵且固定鍵是保留鍵時，一樣產生替代鍵。
+   */
+  fixed?: string;
+  /** false：不是 KiCad 動作（user.hotkeys 沒有這一行），匯出時略過、匯入時視為不認識、不可自訂。 */
+  exported?: boolean;
 }
 
 export interface ShortcutsOptions {
@@ -297,7 +304,7 @@ export class Shortcuts {
   register(def: ShortcutDef): () => void {
     if (this.defs.has(def.id)) throw new Error(`shortcut already registered: ${def.id}`);
     if (def.id.endsWith(ALT_SUFFIX)) throw new Error(`invalid shortcut id: ${def.id}`);
-    for (const c of [def.combo, def.combo2 ?? '']) if (c !== '' && !this.parse(c)) throw new Error(`invalid key combo: ${c}`);
+    for (const c of [def.combo, def.combo2 ?? '', def.fixed ?? '']) if (c !== '' && !this.parse(c)) throw new Error(`invalid key combo: ${c}`);
     this.defs.set(def.id, def);
     this.emit();
     return () => {
@@ -362,6 +369,7 @@ export class Shortcuts {
   /** 設定使用者覆寫；null 或空字串＝解除綁定。格式錯誤時丟出錯誤。 */
   setBinding(id: string, combo: string | null, slot: 0 | 1 = 0): void {
     if (!this.defs.has(id)) throw new Error(`unknown shortcut: ${id}`);
+    if (this.defs.get(id)!.exported === false) throw new Error(`shortcut is not customizable: ${id}`);
     const text = combo ?? '';
     if (text !== '' && !this.parse(text)) throw new Error(`invalid key combo: ${text}`);
     this.writeOverrides({ ...this.userOverrides(), [slot === 0 ? id : id + ALT_SUFFIX]: text });
@@ -408,10 +416,10 @@ export class Shortcuts {
     return b[0] ?? '';
   }
 
-  /** 顯示用的所有組合鍵：主要、第二、自動替代鍵（有的才列）。 */
+  /** 顯示用的所有組合鍵：主要、第二、固定、自動替代鍵（有的才列）。 */
   displayAll(id: string): string[] {
     const out: string[] = [];
-    for (const t of [this.binding(id, 0), this.binding(id, 1), this.autoAlternate(id)]) if (t) out.push(formatCombo(t, this.platform, this.ctrlIsMod));
+    for (const t of [this.binding(id, 0), this.binding(id, 1), this.defs.get(id)?.fixed, this.autoAlternate(id)]) if (t) out.push(formatCombo(t, this.platform, this.ctrlIsMod));
     return out;
   }
 
@@ -449,6 +457,7 @@ export class Shortcuts {
   exportHotkeys(): string {
     const text = (t: string | null) => (t ?? '').replace(/(^|\+)Mod(?=\+)/g, '$1Ctrl');
     return this.ids()
+      .filter((id) => this.defs.get(id)!.exported !== false)
       .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
       .map((id) => `${id}\t${text(this.binding(id, 0))}\t${text(this.binding(id, 1))}\n`)
       .join('');
@@ -465,7 +474,7 @@ export class Shortcuts {
       if (line.trim() === '') return;
       const [id, k1 = '', k2 = ''] = line.split('\t');
       const d = this.defs.get(id);
-      if (!d) return void res.unknown.push(id);
+      if (!d || d.exported === false) return void res.unknown.push(id);
       if ((k1 !== '' && !this.parse(k1)) || (k2 !== '' && !this.parse(k2))) return void res.invalid.push(i + 1);
       const set = (key: string, v: string, def: string) => {
         if (this.same(v, def)) delete next[key];
@@ -504,10 +513,10 @@ export class Shortcuts {
     return a === b || (a !== '' && b !== '' && this.idOf(a) === this.idOf(b));
   }
 
-  /** 命令目前會回應的所有組合鍵 id（主要、第二、自動替代鍵）。 */
+  /** 命令目前會回應的所有組合鍵 id（主要、第二、固定、自動替代鍵）。 */
   private bindingIds(id: string): string[] {
     const out: string[] = [];
-    for (const t of [this.binding(id, 0), this.binding(id, 1), this.autoAlternate(id)]) {
+    for (const t of [this.binding(id, 0), this.binding(id, 1), this.defs.get(id)!.fixed ?? null, this.autoAlternate(id)]) {
       const k = this.idOf(t);
       if (k) out.push(k);
     }
@@ -524,14 +533,15 @@ export class Shortcuts {
       takenBy.set(scope, s);
     };
     for (const id of this.defs.keys())
-      for (const t of [this.binding(id, 0), this.binding(id, 1)]) {
+      for (const t of [this.binding(id, 0), this.binding(id, 1), this.defs.get(id)!.fixed ?? null]) {
         const k = this.idOf(t);
         if (k) mark(scopeOf(id), k);
       }
     // 同一個保留鍵（例如多個工具的 Ctrl+N）共用同一個替代鍵，與原本的鍵一樣依範圍分派
     const perKey = new Map<string, string | null>();
     for (const id of this.defs.keys()) {
-      const primary = this.binding(id, 0);
+      // 沒有主要鍵時，以固定鍵（例如 Quit 的 Ctrl+Q）為準
+      const primary = this.binding(id, 0) || (this.defs.get(id)!.fixed ?? '');
       const pk = this.idOf(primary);
       if (!pk || !this.reserved.has(pk) || this.binding(id, 1)) continue;
       if (!perKey.has(pk)) {

@@ -27,7 +27,7 @@ KiCad 的每個工具在 WebOS 中是一個 App（獨立視窗，可同時開多
 
 | KiCad 工具 | WebOS App | Phase | 現況（2026-12-04） |
 |---|---|---|---|
-| KiCad 專案管理器 | `kicad`（取代現在的 KiCanvas 檢視器入口） | 12A | 只有 KiCanvas 檢視＋`kicad-cli` 匯出（Phase 10） |
+| KiCad 專案管理器 | `kicad`（取代現在的 KiCanvas 檢視器入口） | 12A | 開啟 `.kicad_pro`、專案樹、啟動原理圖與符號編輯器、`kicad-cli` 匯出；KiCad 選單、範本、封存未做（`KICAD10_STATUS.md` §1.4） |
 | 原理圖編輯器（Eeschema） | `schematic` | 13B | Phase 13 模型與工具大致完成；UI 未經瀏覽器實測 |
 | 符號編輯器 | `symbol-editor` | 13B | Phase 13 完成（缺口見 PROGRESS） |
 | 模擬器（ngspice） | `simulator` | 13C | 未開始 |
@@ -102,7 +102,7 @@ KiCad 的每個工具在 WebOS 中是一個 App（獨立視窗，可同時開多
 一般視窗模式下，`Ctrl+N`、`Ctrl+T`、`Ctrl+W`、`Ctrl+Shift+N`、`Ctrl+Shift+T`、`Ctrl+Shift+W` 等鍵瀏覽器不讓網頁攔截（`KICAD10_HOTKEYS.md` 標為「保留」）。處理方式：
 1. **全螢幕＋Keyboard Lock**（Chromium：`navigator.keyboard.lock()`，須由 WebOS 頂層視窗呼叫，再把按鍵轉給 App 的 iframe）：與 KiCad 完全相同。WebOS 提供「EDA 全螢幕模式」開關，預設提示使用者。
 2. **一般模式**：保留鍵自動加上替代鍵（規則固定：`Ctrl` → `Ctrl+Alt`，例如 `Ctrl+W` → `Ctrl+Alt+W`；若與其他預設鍵衝突，改用 `Alt+Shift`），選單與快捷鍵清單顯示替代鍵，並標示「瀏覽器保留」。
-3. 標為「攔截」的鍵（`F1`、`F3`、`F5`、`Ctrl+L`、`Ctrl+P`、`PgUp`、`Space`…）一律 `preventDefault()`，Phase 12A 以 Playwright 在 Chromium 與 Firefox 實測每一個鍵，結果回寫 `KICAD10_HOTKEYS.md`。
+3. 標為「攔截」的鍵（`F1`、`F3`、`F5`、`Ctrl+L`、`Ctrl+P`、`PgUp`、`Space`…）一律 `preventDefault()`，Phase 12A 以 Playwright 在 Chromium 與 Firefox 實測每一個鍵，結果回寫 `KICAD10_HOTKEYS.md`（2026-12-04 完成，見該檔 §5）。
 4. WebOS 殼層自己的快捷鍵在 EDA App 取得焦點時讓位（不得吃掉 KiCad 的鍵）；殼層需要的鍵改用 `Super` 或殼層選單。
 
 ### 3.4 驗收

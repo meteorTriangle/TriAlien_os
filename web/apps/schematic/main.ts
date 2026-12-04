@@ -365,7 +365,9 @@ function updateTitle(): void {
 function renderHier(): void {
   clear(hierBox);
   state.design.sheets.forEach((s, i) => {
-    const row = h('div', { class: `sch-hier-row${i === state.currentIndex ? ' cur' : ''}`, tabindex: 0, title: `${s.file}（頁 ${s.page}）` }, `${'　'.repeat(s.depth)}${s.depth === 0 ? '📄' : '📑'} ${s.depth === 0 ? baseName(state.rootPath) : (s.namePath.split('/').filter(Boolean).pop() ?? '')}`);
+    // 與 KiCad 的 Hierarchy Navigator 相同：根圖紙用檔名（不含副檔名）、子圖紙用圖紙名稱，後面加「(page N)」
+    const name = s.depth === 0 ? baseName(state.rootPath).replace(/\.kicad_sch$/i, '') : (s.namePath.split('/').filter(Boolean).pop() ?? '');
+    const row = h('div', { class: `sch-hier-row${i === state.currentIndex ? ' cur' : ''}`, tabindex: 0, title: s.file }, `${'　'.repeat(s.depth)}${s.depth === 0 ? '📄' : '📑'} ${name} (page ${s.page})`);
     const go = (): void => gotoSheet(i);
     row.addEventListener('click', go);
     row.addEventListener('keydown', (e) => (e.key === 'Enter' ? go() : undefined));
@@ -389,11 +391,15 @@ function gotoSheet(i: number, fit = true, record = true): void {
   refresh();
 }
 
-function fitView(): void {
+/**
+ * Zoom to Fit（Home；開檔與換頁時也是）＝整張圖紙，四周留白與 KiCad 相同（縮放再除以 1.1；KiCad 10 實測 A4 在 1023 px 寬的畫布上是 Z 0.87）；
+ * Zoom to Objects（Ctrl+Home）＝全部物件。
+ */
+function fitView(target: 'page' | 'objects' = 'page'): void {
   const r = canvas.getBoundingClientRect();
-  const b = scene?.bounds;
-  if (b) view.fit(b, r.width, r.height);
-  else view.fit({ minX: 0, minY: 0, maxX: scene?.paper[0] ?? 297, maxY: scene?.paper[1] ?? 210 }, r.width, r.height);
+  const paper = { minX: 0, minY: 0, maxX: scene?.paper[0] ?? 297, maxY: scene?.paper[1] ?? 210 };
+  if (target === 'objects' && scene?.bounds) view.fit(scene.bounds, r.width, r.height);
+  else view.fit(paper, r.width, r.height, 0, 1 / 1.1);
   draw();
 }
 
@@ -1067,6 +1073,8 @@ function setupActions(): void {
 
   a('common.Control.save', () => void save());
   a('common.Control.quit', () => void quit(), () => webos.embedded);
+  // KiCad 在專案管理員底下開啟時 File 選單是 Close（Ctrl+W），獨立執行時是 Quit（Ctrl+Q）；兩個鍵都關閉視窗
+  a('common.Control.close', () => void quit(), () => webos.embedded);
   a('common.Interactive.undo', () => {
     it.undo();
     refresh();
@@ -1086,8 +1094,8 @@ function setupActions(): void {
   a('eeschema.InteractiveEdit.mirrorV', edit(() => it.mirrorSelection('x')), hasSel);
   setupSelectionActions(a, hasSel, edit);
 
-  a('common.Control.zoomFitScreen', fitView);
-  a('common.Control.zoomFitObjects', fitView);
+  a('common.Control.zoomFitScreen', () => fitView('page'));
+  a('common.Control.zoomFitObjects', () => fitView('objects'));
   a('common.Control.zoomInCenter', () => zoomBy(1.3));
   a('common.Control.zoomOutCenter', () => zoomBy(1 / 1.3));
   a('common.Control.zoomIn', () => zoomBy(1.3, lastMouse));

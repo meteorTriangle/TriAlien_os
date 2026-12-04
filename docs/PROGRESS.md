@@ -1,8 +1,10 @@
 # 開發進度
 
-## Phase 12A：KiCad 介面框架與專案管理器（v3）— 進行中
+## Phase 12A：KiCad 介面框架與專案管理器（v3）— 進行中（PLAN 列的驗收條件已通過；範圍內尚有未做項目）
 
-v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md](./KICAD10_PARITY.md)；盤點見 [MIGRATION.md](./MIGRATION.md)「v3 盤點」；決策 D12A-1～。
+v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md](./KICAD10_PARITY.md)；盤點見 [MIGRATION.md](./MIGRATION.md)「v3 盤點」；決策 D12A-1～。功能與選單項目的狀態見 [KICAD10_STATUS.md](./KICAD10_STATUS.md)。
+
+**驗收（2026-12-04 收尾）**：PLAN 的 12A 驗收條件全部通過——PARITY §3.4（逐列、KiCad 匯出的自訂 `user.hotkeys` 往返、Chromium＋Firefox 實測）、原理圖與符號編輯器的選單樹與工具列和 `kicad10/` 一致、專案管理器開啟 demo 專案並啟動原理圖與符號編輯器。PARITY §5 的共同條件：第 1 項**未達成**（`KICAD10_STATUS.md` §1.1–1.4 的 12A 項目：✅ 13、🔶 21、❌ 21、🚫 2），第 3 項的並排截圖待使用者確認（WebOS 沒有深色主題，只有淺色一組），第 4、5 項由 13B 起各 Phase 處理（12A 沒有新的檔案格式或輸出）。
 
 | 項目 | 狀態 |
 |---|---|
@@ -10,8 +12,11 @@ v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md]
 | `Shortcuts` 擴充（範圍、第二鍵、KiCad 鍵名與符號鍵、Ctrl＝Cmd、`user.hotkeys` 匯入匯出、保留鍵替代鍵） | ✅ 測試：KiCad 預設檔匯入後匯出逐位元組相同；手冊表格 239 個鍵都在 KiCad 預設中（Close／Quit 除外，D12A-2）；「保留」欄與 `BROWSER_RESERVED` 一致且每個保留鍵都有替代鍵；範圍分派與 Shift 符號鍵。`settings` 41 個測試、前端全部 855 個測試、`tsc` 通過 |
 | 選單樹記錄（`web/packages/kicad-ui/kicad10/`） | ✅ `scripts/kicad10-ui/record.sh` 以 Xvfb＋AT-SPI 從 KiCad 10.0.8 自動讀出 13 個視窗的完整選單樹（專案管理器、原理圖、符號編輯器、模擬器、符號瀏覽器、PCB、封裝編輯器、3D 檢視器、封裝瀏覽器、GerbView、圖框編輯器、圖片轉換器、計算機），可重複執行（D12A-6） |
 | 工具列、右鍵選單、面板、對話框記錄 | 🔶 工具列已記錄（原理圖、符號編輯器，D12A-11）；原理圖 14 種物件的右鍵選單已記錄（D12A-20）；面板、對話框與其他編輯器的右鍵選單在各 Phase 開工時記錄 |
-| 瀏覽器實測保留鍵／攔截鍵 | ⏳ |
-| `@webos/kicad-ui` 第一步：選單列＋動作系統 | ✅ `ActionManager`（以 KiCad 動作名稱登錄全部預設鍵，App 只接上已實作的動作；未實作的鍵仍被吃掉並提示「尚未支援」；Esc／Ctrl+Q 為固定鍵）、`MenuBar`（選單樹直接來自 `kicad10/*.md`，未實作項目顯示但停用；子選單、勾選、快捷鍵欄、方向鍵操作）、原理圖選單的「路徑 → 動作」對照（測試保證路徑與動作名稱都真實存在，且選單上顯示的鍵與 KiCad 預設鍵一致）。8 個測試 |
+| 瀏覽器實測保留鍵／攔截鍵 | ✅ 2026-12-04（D12A-30）：`scripts/e2e/kicad-hotkeys.cjs`；Chromium 147、Firefox 148 各通過編輯器實測 64／64（原理圖 38、符號編輯器 26 列：送達、攔下、觸發該動作、沒有瀏覽器副作用）與按鍵實測 48／48；結果回寫 `KICAD10_HOTKEYS.md` §5（含 headless 的限制） |
+| 快捷鍵逐列驗收（PARITY §3.4） | ✅ 2026-12-04（D12A-28、D12A-29）：`KICAD10_HOTKEYS.md` 加上動作名稱欄，239 列逐列比對動作、預設鍵、範圍，並在原理圖與符號編輯器中實際分派；KiCad 10.0.8 自己寫出的自訂 `user.hotkeys`（`kicad10/custom.hotkeys`）匯入匯出逐位元組相同；Close（Ctrl+W）／Quit（Ctrl+Q）改為真正分派的固定鍵，替代鍵 Ctrl+Alt+W／Ctrl+Alt+Q |
+| `docs/KICAD10_STATUS.md`（PARITY §5） | ✅ 2026-12-04（D12A-31）：§1 功能 150 列（人工）、§2 選單項目約 1,300 列（`status.test.ts` 產生並守住同步） |
+| 與 KiCad 10.0.8 並排截圖（PARITY §5 第 3 項） | 🔶 2026-12-04（D12A-32）：原理圖與符號編輯器各一組，待使用者確認；比對中修正 Zoom to Fit（整張圖紙）、Hierarchy Navigator 的項目格式、符號編輯器預設單位 mils |
+| `@webos/kicad-ui` 第一步：選單列＋動作系統 | ✅ `ActionManager`（以 KiCad 動作名稱登錄全部預設鍵，App 只接上已實作的動作；未實作的鍵仍被吃掉並提示「尚未支援」；Esc／Ctrl+Q／Ctrl+W 為固定鍵）、`MenuBar`（選單樹直接來自 `kicad10/*.md`，未實作項目顯示但停用；子選單、勾選、快捷鍵欄、方向鍵操作）、原理圖選單的「路徑 → 動作」對照（測試保證路徑與動作名稱都真實存在，且選單上顯示的鍵與 KiCad 預設鍵一致）。8 個測試 |
 | 原理圖編輯器改用 KiCad 選單與快捷鍵（R10 部分） | ✅ 上方加入 KiCad 10 的完整選單列；手寫的按鍵處理改為 KiCad 動作（`Ctrl+L` 全域標籤、`G` 改為 KiCad 的拖曳〔尚未支援〕、`Home` 縮放到全部、`F1`／`F2` 在游標處縮放、`X`／`Y` 依 KiCad 語意左右／上下鏡射、`Shift+R` 順時針旋轉、`PgUp`／`PgDn` 換頁、`End` 完成、`Ctrl+F` 搜尋…）；工具列按鈕執行同一個動作並顯示目前的鍵；移除空白鍵拖曳平移（KiCad 的 Space＝相對原點；平移用中鍵／右鍵）。已部署 |
 | KiCad 工具列與自繪圖示 | ✅ 取得 KiCad 10.0.8 原理圖與符號編輯器的預設工具列（`kicad10/toolbars/*.json`，KiCad 自己寫出，含動作名稱；D12A-11）；`Toolbar` 元件（按鈕、分隔線、群組〔顯示最後使用的項目、右下角三角形展開〕、控制項、勾選與停用狀態、提示「名稱 (鍵)」）；自繪 SVG 圖示 80 個，涵蓋原理圖三條工具列的全部動作（D12A-12）。測試：工具列中的動作都存在於 KiCad 動作清單、每個都有自繪圖示且標記合法（無 style 屬性） |
 | 原理圖編輯器改用 KiCad 版面 | ✅ 選單列 → 上方主工具列 → 〔左側面板（屬性／ERC、階層、工具參數）｜左工具列｜畫布｜右工具列〕→ 狀態列（Z、X／Y、單位）；舊的中文工具列移除。新實作的動作：顯示格點（原本的格點被白紙蓋住，已修正）、單位 in／mils／mm（預設 mils，與 KiCad 原理圖相同；`Ctrl+U` 切換）、三種十字游標、顯示／隱藏階層與屬性面板、矩形選取。瀏覽器實測（真 Gateway、CSP）：工具切換、群組展開、單位、面板切換、提示文字都正確，0 個 console 錯誤與 CSP 違規。已部署 |

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ActionManager,
+  FIXED_KEYS,
   SCH_CONTEXT_ACTIONS,
   SCH_CONTEXT_GENERIC,
   SCH_CONTEXT_MENUS,
@@ -46,7 +47,7 @@ describe('recorded KiCad 10 menus', () => {
   for (const [name, menus, map] of editors) {
     it(`the ${name} menu map only uses real menu paths and real KiCad action names`, () => {
       const paths = new Set(menuPaths(menus));
-      const ids = new Set(parseHotkeys(KICAD10_HOTKEYS).map((h) => h.id));
+      const ids = new Set([...parseHotkeys(KICAD10_HOTKEYS).map((h) => h.id), ...Object.keys(FIXED_KEYS)]);
       for (const [p, id] of Object.entries(map)) {
         expect(paths.has(p), p).toBe(true);
         expect(ids.has(id), id).toBe(true);
@@ -54,15 +55,15 @@ describe('recorded KiCad 10 menus', () => {
     });
 
     it(`${name}: menu keys recorded from KiCad agree with the default hotkeys of the mapped action`, () => {
-      const keys = new Map(parseHotkeys(KICAD10_HOTKEYS).map((h) => [h.id, h.key]));
+      const keys = new Map([...parseHotkeys(KICAD10_HOTKEYS).map((h) => [h.id, h.key] as const), ...Object.entries(FIXED_KEYS)]);
       let checked = 0;
       const walk = (items: MenuEntry[], prefix: string): void => {
         for (const e of items) {
           if (e.type === 'menu') walk(e.items, `${prefix}${e.label}/`);
           else if (e.type === 'item' && e.key) {
             const id = map[`${prefix}${e.label.replace(/(\.\.\.|…)$/, '')}`];
-            // Quit 的 Ctrl+Q 是 wx 的標準選單鍵，不在 user.hotkeys（FIXED_KEYS）
-            if (id && id !== 'common.Control.quit') {
+            // Quit／Close 的 Ctrl+Q／Ctrl+W 是 wx 的標準選單鍵，不在 user.hotkeys（FIXED_KEYS）
+            if (id) {
               expect(keys.get(id), `${prefix}${e.label}`).toBe(e.key);
               checked++;
             }
@@ -147,9 +148,30 @@ describe('ActionManager', () => {
     for (const id of [...Object.values(EESCHEMA_MENU_ACTIONS), ...toolbarActions([...EESCHEMA_TOOLBARS.LEFT, ...EESCHEMA_TOOLBARS.RIGHT, ...EESCHEMA_TOOLBARS.TOP_MAIN, ...(EESCHEMA_TOOLBARS.TOP_AUX ?? [])])]) expect(eeschemaIncludes(id), id).toBe(true);
   });
 
+  it('fixed keys (Quit Ctrl+Q, Close Ctrl+W) dispatch, get alternates and never reach user.hotkeys', () => {
+    const { am, unsupported } = mk();
+    const ran: string[] = [];
+    am.implement('common.Control.quit', () => void ran.push('quit'));
+    am.implement('common.Control.close', () => void ran.push('close'));
+    expect(am.handleKeydown(ev('q', { code: 'KeyQ', ctrlKey: true, altKey: true }))).toBe(true);
+    expect(am.handleKeydown(ev('w', { code: 'KeyW', ctrlKey: true, altKey: true }))).toBe(true);
+    // 全螢幕＋Keyboard Lock 時瀏覽器才會把 Ctrl+Q／Ctrl+W 交給網頁
+    am.shortcuts.setKeyboardLocked(true);
+    expect(am.handleKeydown(ev('q', { code: 'KeyQ', ctrlKey: true }))).toBe(true);
+    expect(am.handleKeydown(ev('w', { code: 'KeyW', ctrlKey: true }))).toBe(true);
+    expect(ran).toEqual(['quit', 'close', 'quit', 'close']);
+    expect(unsupported).toEqual([]);
+    // 匯出仍與 KiCad 寫出的檔案相同：quit 的鍵是空的、沒有 close 這一行，也不能自訂
+    expect(am.shortcuts.exportHotkeys()).toBe(KICAD10_HOTKEYS.split('\n').filter((l) => /^(eeschema|common)\./.test(l)).map((l) => l + '\n').join(''));
+    expect(() => am.shortcuts.setBinding('common.Control.close', 'F9')).toThrow(/not customizable/);
+    expect(am.shortcuts.importHotkeys('common.Control.close\tF9\t\n').unknown).toEqual(['common.Control.close']);
+  });
+
   it('keyText shows fixed keys and browser-reserved alternates', () => {
     const { am } = mk();
-    expect(am.keyText('common.Control.quit')).toBe('Ctrl+Q');
+    expect(am.keyText('common.Control.quit')).toBe('Ctrl+Q / Ctrl+Alt+Q');
+    expect(am.keyText('common.Control.close')).toBe('Ctrl+W / Ctrl+Alt+W');
+    expect(am.keyText('common.Interactive.cancel')).toBe('Esc');
     expect(am.keyText('common.Control.save')).toBe('Ctrl+S');
     expect(am.keyText('common.Control.new')).toBe('Ctrl+N / Ctrl+Alt+N');
   });
@@ -264,4 +286,115 @@ describe('schematic context menus (recorded from KiCad 10)', () => {
     expect(SCH_GRID_PRESETS.map((g) => g.mm)).toEqual([2.54, 1.27, 0.635, 0.254]);
     expect(SCH_GRID_PRESETS[1]!.label).toBe('50 mils (1.27 mm)');
   });
+});
+
+// ---- PARITY §3.4：docs/KICAD10_HOTKEYS.md 逐列驗收 ----
+
+/** 美式鍵盤上按下 KiCad 鍵名（例如 'Ctrl+Shift+.'、'~'、'Alt+<'）時瀏覽器送出的 keydown。 */
+function usKeyEvent(text: string): KeyEventLike & { prevented: boolean } {
+  const SHIFT_OF: Record<string, string> = { '`': '~', '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')', '-': '_', '=': '+', '[': '{', ']': '}', '\\': '|', ';': ':', "'": '"', ',': '<', '.': '>', '/': '?' };
+  const CODE_OF: Record<string, string> = { '`': 'Backquote', '-': 'Minus', '=': 'Equal', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', ';': 'Semicolon', "'": 'Quote', ',': 'Comma', '.': 'Period', '/': 'Slash' };
+  const NAMED: Record<string, string> = { Back: 'Backspace', Del: 'Delete', Ins: 'Insert', Return: 'Enter', Esc: 'Escape', Space: ' ', Tab: 'Tab', Home: 'Home', End: 'End', PgUp: 'PageUp', PgDn: 'PageDown', Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight' };
+  const parts = text.endsWith('++') ? [...text.slice(0, -2).split('+').filter(Boolean), '+'] : text.split('+');
+  const last = parts.pop()!;
+  const mods = { ctrlKey: parts.includes('Ctrl'), altKey: parts.includes('Alt'), shiftKey: parts.includes('Shift') };
+  let key: string;
+  let code: string;
+  if (NAMED[last]) [key, code] = [NAMED[last], last === 'Space' ? 'Space' : NAMED[last]];
+  else if (/^F\d+$/.test(last)) [key, code] = [last, last];
+  else if (/^[A-Z]$/.test(last)) [key, code] = [mods.shiftKey ? last : last.toLowerCase(), `Key${last}`];
+  else if (/^\d$/.test(last)) [key, code] = [mods.shiftKey ? SHIFT_OF[last] : last, `Digit${last}`];
+  else if (CODE_OF[last]) [key, code] = [mods.shiftKey ? SHIFT_OF[last] : last, CODE_OF[last]];
+  else {
+    const base = Object.keys(SHIFT_OF).find((b) => SHIFT_OF[b] === last);
+    if (!base) throw new Error(`no US key for ${text}`);
+    [key, code, mods.shiftKey] = [last, CODE_OF[base] ?? `Digit${base}`, true];
+  }
+  return ev(key, { code, ...mods });
+}
+
+describe('docs/KICAD10_HOTKEYS.md row by row (PARITY §3.4)', () => {
+  const docRows = readFileSync(new URL('../../../docs/KICAD10_HOTKEYS.md', import.meta.url), 'utf8')
+    .split('\n')
+    .filter((l) => /^\| .+ \| `/.test(l))
+    .map((l) => {
+      const c = l.slice(2, -2).split(' | ');
+      const key = c[1].replace(/^``\s(.*)\s``$/, '$1').replace(/^`(.*)`$/, '$1').replace('\\|', '|');
+      return { name: c[0], key, scope: c[2], browser: c[3], id: c[4].replace(/^`(.*)`$/, '$1') };
+    });
+  const hotkeys = new Map(parseHotkeys(KICAD10_HOTKEYS).map((h) => [h.id, h]));
+  const SCOPE_OK: Record<string, (id: string) => boolean> = {
+    原理圖: (id) => id.startsWith('eeschema.') && eeschemaIncludes(id),
+    符號編輯器: (id) => id.startsWith('eeschema.') && symeditIncludes(id) && !eeschemaIncludes(id),
+    模擬器: (id) => /^eeschema\.(Simulation|Simulator)\./.test(id),
+    PCB: (id) => id.startsWith('pcbnew.'),
+    封裝編輯器: (id) => id.startsWith('pcbnew.'),
+    'PCB（調校中）': (id) => id.startsWith('pcbnew.'),
+    '3D 檢視器': (id) => id.startsWith('3DViewer.'),
+    共用: (id) => id.startsWith('common.'),
+  };
+
+  it('every row names a distinct KiCad action whose default key is the row key, in the right scope', () => {
+    expect(docRows.length).toBe(239);
+    expect(new Set(docRows.map((r) => r.id)).size).toBe(239);
+    for (const r of docRows) {
+      const h = hotkeys.get(r.id);
+      const keys = [h?.key, h?.key2, FIXED_KEYS[r.id]].filter(Boolean);
+      expect(h || FIXED_KEYS[r.id], `${r.name}: ${r.id}`).toBeTruthy();
+      expect(keys, `${r.name}: ${r.id}`).toContain(r.key);
+      expect(SCOPE_OK[r.scope]?.(r.id), `${r.name}: ${r.id} in ${r.scope}`).toBe(true);
+    }
+  });
+
+  // 實際的編輯器設定：原理圖（原理圖＋共用列）、符號編輯器（符號編輯器＋共用列）。按下該列的鍵（美式鍵盤），被分派到的就是該列的動作
+  const editors = [
+    // 共用鍵被編輯器自己的動作蓋掉（KiCad 錄下的選單也是這樣：原理圖 Place Global Labels Ctrl+L、Place Hierarchical Labels H；
+    // 符號編輯器 New Symbol Ctrl+N、Save Library As Ctrl+Shift+S）。End 同時是 Double-click 與 Finish（KiCad 依目前工具決定），
+    // 這裡登錄在前的 Double-click 先接到；原理圖的 Double-click 在繪圖中就是結束繪製。
+    {
+      name: 'schematic', scopes: EESCHEMA_SCOPES, include: eeschemaIncludes, rows: ['原理圖', '共用'],
+      shadowed: [
+        'H: common.Control.highContrastModeCycle → eeschema.InteractiveDrawing.placeHierarchicalLabel',
+        'Ctrl+L: common.Control.libraryTreeSearch → eeschema.InteractiveDrawing.placeGlobalLabel',
+        'Alt+3: common.Control.show3DViewer → eeschema.InteractiveSelection.SelectNode',
+        'End: common.Interactive.finish → common.Control.cursorDblClick',
+      ],
+    },
+    {
+      name: 'symbol editor', scopes: SYMEDIT_SCOPES, include: symeditIncludes, rows: ['符號編輯器', '共用'],
+      shadowed: [
+        'Ctrl+N: common.Control.new → eeschema.SymbolLibraryControl.newSymbol',
+        'Ctrl+Alt+N: common.Control.new → eeschema.SymbolLibraryControl.newSymbol',
+        'Ctrl+Shift+S: common.Control.saveAs → eeschema.SymbolLibraryControl.saveLibraryAs',
+        'End: common.Interactive.finish → common.Control.cursorDblClick',
+      ],
+    },
+  ];
+  for (const ed of editors) {
+    it(`${ed.name}: pressing each row's key (and the alternate of a reserved key) dispatches that row's action`, () => {
+      let got: string[] = [];
+      const shadowed: string[] = [];
+      const am = new ActionManager({ hotkeys: KICAD10_HOTKEYS, scopes: ed.scopes, include: ed.include, onUnsupported: (id) => void got.push(id) });
+      let n = 0;
+      for (const r of docRows.filter((x) => ed.rows.includes(x.scope))) {
+        const presses = [r.key];
+        const alt = am.shortcuts.autoAlternate(r.id);
+        if (r.browser.includes('保留')) {
+          expect(alt, `${r.name}: alternate`).toBeTruthy();
+          presses.push(alt!);
+        }
+        for (const k of presses) {
+          got = [];
+          const e = usKeyEvent(k);
+          expect(am.handleKeydown(e), `${r.name}: ${k}`).toBe(true);
+          expect(e.prevented, `${r.name}: ${k}`).toBe(true);
+          expect(got.length, `${r.name}: ${k}`).toBe(1);
+          if (got[0] !== r.id) shadowed.push(`${k}: ${r.id} → ${got[0]}`);
+          n++;
+        }
+      }
+      expect(n).toBeGreaterThan(60);
+      expect(shadowed).toEqual(ed.shadowed);
+    });
+  }
 });

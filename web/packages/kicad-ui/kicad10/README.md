@@ -4,7 +4,8 @@ Phase 12A 起所有 EDA App 的介面與快捷鍵以這裡的記錄為準（`doc
 
 | 檔案 | 內容 | 產生方式 |
 |---|---|---|
-| `default.hotkeys` | 全部 864 個 KiCad 動作的內部名稱與預設鍵（KiCad `user.hotkeys` 格式） | KiCad 偏好設定按「確定」時寫出（D12A-1） |
+| `default.hotkeys` | 全部 864 個 KiCad 動作的內部名稱與預設鍵（KiCad `user.hotkeys` 格式） | KiCad 偏好設定按「確定」時寫出（D12A-1）；`scripts/kicad10-ui/hotkeys.sh` |
+| `custom.hotkeys` | 事先放入 `scripts/kicad10-ui/custom-seed.hotkeys` 的 10 個自訂值後，KiCad 寫出的完整檔案（匯入／匯出往返測試，PARITY §3.4） | 同上（D12A-28） |
 | `project-manager.md` | 專案管理器的選單樹 | `scripts/kicad10-ui/record.sh` |
 | `schematic-editor.md`、`symbol-editor.md`、`simulator.md`、`symbol-library-browser.md` | 原理圖相關視窗 | 同上 |
 | `pcb-editor.md`、`footprint-editor.md`、`3d-viewer.md`、`footprint-library-browser.md` | PCB 相關視窗 | 同上 |
@@ -21,7 +22,7 @@ DOCKER_BUILD_NETWORK=host scripts/kicad10-ui/record.sh  # 建置容器解析不�
 
 工具在官方映像上加裝 Xvfb 與 AT-SPI（本機輔助映像 `webos-kicad-ui:10.0.8`，不散佈），以英文介面、預設設定、全新使用者設定（第一次啟動精靈以預設選項完成）依序開啟每個程式與子視窗，從無障礙介面讀出選單樹（名稱、順序、分隔線、子選單、勾選項目、顯示的快捷鍵、目前是否可用）。容器沒有網路、`cap-drop ALL`。
 
-`default.hotkeys` 不由 `record.sh` 產生：在同一個輔助映像中開啟原理圖編輯器 → Preferences → 按 OK，再複製 `~/.config/kicad/10.0/user.hotkeys`。
+`default.hotkeys`、`custom.hotkeys` 由 `scripts/kicad10-ui/hotkeys.sh` 產生：在同一個輔助映像中開啟原理圖編輯器 → Preferences → 按 OK，KiCad 會寫出 `~/.config/kicad/10.0/user.hotkeys`（全部動作；事先放入的部分自訂值會保留）。
 
 ## 右鍵選單
 

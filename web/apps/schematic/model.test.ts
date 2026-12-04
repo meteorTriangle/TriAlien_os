@@ -253,6 +253,10 @@ describe('檢視、命中測試、ERC', () => {
     v.fit({ minX: 0, minY: 0, maxX: 100, maxY: 50 }, 800, 400, 0);
     expect(v.scale).toBeCloseTo(8);
     expect(v.toWorld({ x: 400, y: 200 }).x).toBeCloseTo(50);
+    // KiCad 的 Zoom to Fit：1023×758 px 的畫布上，A4 圖紙畫成 930×658 px（KiCad 10.0.8 截圖實測）
+    v.fit({ minX: 0, minY: 0, maxX: 297, maxY: 210 }, 1023, 758, 0, 1 / 1.1);
+    expect(297 * v.scale).toBeCloseTo(930, -1);
+    expect(210 * v.scale).toBeCloseTo(658, -1);
     expect(snapPoint({ x: 1.3, y: 2.6 })).toEqual({ x: 1.27, y: 2.54 });
   });
 

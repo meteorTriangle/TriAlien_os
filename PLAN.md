@@ -266,7 +266,7 @@ restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
 - 每個 EDA Phase 的驗收都**加上** PARITY §5 的五項共同條件（功能狀態表、選單／工具列／快捷鍵 100% 比對、與 KiCad 10.0.8 並排截圖交使用者確認、檔案往返、`kicad-cli` 差分）。
 - 原規格中仍適用的驗收條件全部保留（以下標「原」）。
 
-### Phase 12A：KiCad 介面框架與專案管理器【v3 新增】
+### Phase 12A：KiCad 介面框架與專案管理器【v3 新增；進行中：下方驗收條件 2026-12-04 已通過，範圍內未做的項目見 `docs/KICAD10_STATUS.md` §1.1–1.4】
 - **先做**：在 KiCad 10.0.8 實際操作，記錄各工具的選單樹、工具列、面板、主要右鍵選單與對話框到 `web/packages/kicad-ui/kicad10/`；建立 `docs/KICAD10_STATUS.md`（PARITY §5）。
 - 新套件 `packages/kicad-ui`（名稱可調整，記入 DECISIONS）：KiCad 式視窗版面（選單列、三條工具列、可停靠面板、訊息面板、狀態列）、動作系統與互動工具框架、可自訂工具列、屬性面板與選取過濾器的共用元件、對話框框架（含對話框內復原）、VFS 檔案對話框。
 - 快捷鍵：擴充 `@webos/settings` 的 `Shortcuts`（範圍、雙鍵、KiCad 動作名稱）；`KICAD10_HOTKEYS.md` 全部預設鍵；`user.hotkeys` 匯入匯出；瀏覽器保留鍵處理（全螢幕 Keyboard Lock＋替代鍵，殼層讓位）。PARITY §3。

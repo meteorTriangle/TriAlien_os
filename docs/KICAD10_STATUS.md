@@ -1,0 +1,1640 @@
+# KiCad 10 對照狀態
+
+> [`KICAD10_PARITY.md`](./KICAD10_PARITY.md) §5 的狀態表，2026-12-04 建立（Phase 12A 收尾），每個 EDA Phase 結束時更新。
+>
+> - §1「功能」逐項對應 PARITY §1–§4，人工維護。
+> - §2「選單項目」由 `web/packages/kicad-ui/status.test.ts` 依 `web/packages/kicad-ui/kicad10/` 的選單記錄、各編輯器的「選單路徑 → 動作」對照與 App 實作的動作**自動產生**；測試確認本檔與產生結果一致（改了選單對照或 App 的動作後執行 `UPDATE_KICAD10_STATUS=1 npx vitest run packages/kicad-ui/status.test.ts`）。
+>
+> 狀態：**✅** 完成（該 Phase 驗收通過）｜**🔶** 部分（有實作，但不完整、與 KiCad 有差異，或尚未經該 Phase 驗收）｜**❌** 未做｜**🚫** 不做，改用替代方案或使用者決定不做（PARITY §6，需使用者核准）。
+>
+> §2 的 🔶＝選單項目已接上 KiCad 動作、App 有實作；功能是否與 KiCad 一致在該 Phase 驗收，驗收後改為 ✅。
+
+## 1. 功能
+
+### 1.1 介面框架（12A，PARITY §2）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| KiCad 10.0.8 介面記錄：13 個視窗的選單樹、原理圖 14 種物件的右鍵選單、原理圖與符號編輯器的工具列、864 個動作 | 12A | 🔶 | `kicad10/`（工具自動產生，D12A-1、6、11、20） | 面板、對話框，以及其他編輯器的工具列與右鍵選單，在各 Phase 開工時記錄 |
+| 動作系統：選單、工具列、快捷鍵共用同一個 KiCad 動作，含啟用與勾選狀態 | 12A | ✅ | `kicad-ui.test.ts`（ActionManager、選單對照） |  |
+| 選單列與 KiCad 記錄相同；未實作的項目照樣列出但停用並提示 | 12A | ✅ | `kicad-ui.test.ts`：路徑與動作名稱都真實存在、選單顯示的鍵＝預設鍵；§2 | 原理圖、符號編輯器 |
+| 工具列（按鈕、群組、控制項、提示） | 12A | ✅ | `kicad-ui.test.ts`（工具列動作與圖示） | 原理圖、符號編輯器 |
+| 【v10】可自訂工具列 | 12A | ❌ |  |  |
+| 右鍵選單依選取內容組成 | 12A | ✅ | 14 種物件與記錄相同（D12A-20～24） | 原理圖；其他編輯器隨各 Phase |
+| 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面 | 12A | 🔶 | D12A-19，瀏覽器實測 | 不能浮動；選取過濾器、搜尋、網路導覽、設計區塊面板未做 |
+| 訊息面板與狀態列欄位（縮放、X／Y、dx／dy／dist、格點、單位、工具提示） | 12A | 🔶 | D12A-24（Z 數值與 KiCad 相同） | 有縮放、X／Y、單位；訊息面板、相對座標、格點欄位未做 |
+| 視窗標題 `<檔名> [<專案>/<路徑>] — <工具>`，未存檔加 `*` | 12A | ❌ |  | 目前是「原理圖 — 檔名 •」 |
+| 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | ❌ |  | 目前的對話框是各 App 自己的 `<dialog>` |
+| VFS 檔案對話框（取代原生檔案對話框，PARITY §6） | 12A | 🔶 |  | 符號編輯器有開啟對話框；版面未比照 KiCad，原理圖的 Open／Save As 未做 |
+| 介面深淺色跟隨 WebOS | 12A | 🔶 | 樣式只用殼層的色彩變數 | WebOS 殼層與 App 目前只有淺色（`settings/theme.ts` 已有，只有 gl-demo 使用）；畫布配色見「色彩主題」 |
+| 色彩主題：KiCad 預設／Classic、KiCad JSON 匯入匯出 | 12A | ❌ |  | 畫布配色寫死 |
+| 字型：KiCad 筆畫字型、TrueType／OpenType（含 CJK、嵌入字型） | 12A | 🔶 | 字寬以 kicad-cli 輸出擬合（`sch-tools/font.ts`） | 以瀏覽器字型近似筆畫字型 |
+| 自繪圖示集（16／24 px、深淺色） | 12A | 🔶 | `kicad-ui.test.ts`：每個工具列動作都有圖示 | 80 個，涵蓋原理圖與符號編輯器的工具列；選單圖示與其他編輯器未做 |
+| 繁中介面 | 12A | 🚫 |  | 使用者決定 KiCad 選單與工具列維持英文（D12A-10） |
+
+### 1.2 快捷鍵（12A，PARITY §3）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 全部 864 個動作與預設鍵、KiCad 鍵名、範圍分派、文字欄位與 IME 不觸發 | 12A | ✅ | `kicad-hotkeys.test.ts`；`kicad-ui.test.ts` 逐列比對 `KICAD10_HOTKEYS.md`（PARITY §3.4） |  |
+| `user.hotkeys` 匯入／匯出 | 12A | ✅ | KiCad 10.0.8 自己寫出的預設檔與自訂檔（`kicad10/custom.hotkeys`）逐位元組往返（D12A-28） | 匯入匯出的介面在偏好設定頁（下一列） |
+| 偏好設定的快捷鍵頁（分組、搜尋、指定、衝突、還原）、`Ctrl+F1` 快捷鍵清單 | 12A | ❌ |  |  |
+| 瀏覽器保留鍵的替代鍵（選單顯示） | 12A | ✅ | 測試：每個保留鍵都有替代鍵；Close／Quit 固定鍵（D12A-28） |  |
+| EDA 全螢幕＋Keyboard Lock | 12A | ❌ |  | `Shortcuts.setKeyboardLocked` 已支援，殼層尚未提供開關 |
+| 「攔截」鍵：Chromium、Firefox 實測 | 12A | ✅ | `scripts/e2e/kicad-hotkeys.cjs`；`KICAD10_HOTKEYS.md` §5 | headless 的限制見該節 |
+| 殼層快捷鍵在 EDA App 取得焦點時讓位 | 12A | ✅ | 同上：按鍵實測中桌面沒有任何反應 |  |
+
+### 1.3 共用操作（12A，PARITY §2.4、§4.1）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 互動工具框架：`Esc` 取消、`End`／`Return` 完成、`Ins` 重複上一個物件 | 12A | 🔶 |  | `Esc`、`End`、雙擊完成已有；`Ins` 未做 |
+| 復原／重做 | 12A | 🔶 | Phase 13 模型測試 | 原理圖、符號編輯器；工具進行中的復原與對話框內復原未做 |
+| 剪下／複製／貼上（KiCad 剪貼簿格式）、`Copy as Text` | 12A | 🔶 | D12A-23 | 原理圖；符號編輯器未做 |
+| `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | ❌ |  |  |
+| 尋找（`Ctrl+F`）、尋找取代（`Ctrl+Alt+F`） | 12A | 🔶 | Phase 13 | 原理圖沿用 Phase 13 的搜尋取代，介面不是 KiCad 的對話框 |
+| 搜尋面板（`Ctrl+G`）、標記導覽（`Ctrl+Shift+F3`） | 12A | ❌ |  |  |
+| 滑鼠：滾輪縮放、中鍵／右鍵拖曳平移 | 12A | 🔶 | D12A-22 | 原理圖、符號編輯器 |
+| 「偏好設定 → 滑鼠與觸控板」全部選項、觸控板手勢 | 12A | ❌ |  |  |
+| 選取：點選、加選、框選 | 12A | 🔶 |  | 左右框選的包含／相交差異未比照 KiCad |
+| 【v10】套索選取、釐清選取選單、選取過濾器、雙擊開屬性 | 12A | ❌ |  |  |
+| 格點：格點清單（右鍵 Grid 子選單）、顯示格點 | 12A | 🔶 | D12A-24 |  |
+| 快速格點（`Alt+1`／`Alt+2`）、格點覆寫（`Ctrl+Shift+G`）、格點原點、吸附切換 | 12A | ❌ |  |  |
+| 單位切換（`Ctrl+U`）、in／mils／mm，預設 mils | 12A | ✅ | 瀏覽器實測（`Ctrl+U` 觸發）；並排截圖（D12A-32） |  |
+| 縮放：Zoom to Fit（整張圖紙，留白與 KiCad 相同）、Zoom to Objects、在游標處縮放、狀態列 Z 值 | 12A | ✅ | `apps/schematic/model.test.ts`（與 KiCad 截圖的像素一致）；D12A-24、32 | 原理圖 |
+| 相對原點（`Space`）、極座標 | 12A | ❌ |  |  |
+| 點編輯器（拖曳頂點、中點、圓心半徑）、弧編輯模式（`Ctrl+Space`） | 12A | ❌ |  | 符號編輯器不能拖曳頂點（Phase 13 缺口） |
+| 測量工具（`Ctrl+Shift+M`） | 12A | ❌ |  |  |
+| 列印 | 12A | 🚫 |  | 替代：產生 PDF 後由 PDF 檢視器列印（PARITY §6，待核准）；尚未接上 |
+| 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 |  | 原理圖畫出內建的圖框與標題欄近似版；不讀 `.kicad_wks`，沒有頁面設定對話框 |
+| 文字變數（`${…}`，專案與系統變數） | 12A | ❌ |  |  |
+| 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | ❌ |  |  |
+| 函式庫表：讀取全域與專案的 `sym-lib-table` | 12A | 🔶 | `apps/schematic/model.test.ts`（`kicad:` 磁碟） | 管理對話框、`fp-lib-table`、`design-block-lib-table` 未做 |
+| KiCad 官方函式庫（部署時下載、唯讀 `kicad:` 磁碟、符號索引） | 12A | ✅ | `internal/kicadlib` 測試；與 KiCad 安裝逐位元組相同（D12A-25、26） |  |
+| 【v9】嵌入檔案 | 12A | 🔶 | eda-core 往返保留 | 沒有管理介面 |
+| Cross-probing（`BroadcastChannel`）、`F8` 更新 PCB、反向註解 | 12A、13B、15 | 🔶 |  | 有訊息格式與原理圖的 Select on PCB；沒有 PCB 端 |
+| 外部改動時提示重新載入 | 12A | 🔶 |  | 存檔時比對修改時間；開啟中的檔案被改動不會提示 |
+| 自動儲存與 `<專案>-backups/` 備份 | 12A | ❌ |  |  |
+
+### 1.4 專案管理器（12A，PARITY §4.1）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 開啟 `.kicad_pro`、專案樹、從專案啟動原理圖與符號編輯器、桌面只有一個 KiCad 入口 | 12A | ✅ | D12A-14、15；以 complex_hierarchy 瀏覽器實測 |  |
+| 最近開啟的專案 | 12A | 🔶 |  | 有清單；不是 KiCad 的 Open Recent 選單 |
+| KiCad 選單列與工具列 | 12A | ❌ |  | 見 §2.1 |
+| 從範本新建專案 | 12A | ❌ |  |  |
+| 封存／解封存（zip） | 12A | ❌ |  |  |
+| `.kicad_prl` 讀寫 | 12A | ❌ |  |  |
+| 專案 Git 整合 | 12A | 🔶 | Phase 21 | Git App 可開專案資料夾；專案管理器內沒有整合 |
+| 輸出（暫以 `kicad-cli`） | 10 | 🔶 | Phase 10 實測 | Phase 18 原生輸出完成前的替代 |
+| 【v9】Jobsets 面板 | 18 | ❌ |  |  |
+| 匯入非 KiCad 專案 | 17 | ❌ |  |  |
+| PCM 入口 | 18A | ❌ |  |  |
+
+### 1.5 原理圖編輯器（13B，PARITY §4.2）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 符號選擇器：搜尋全部官方庫、放置 | 13B | 🔶 | D12A-26，瀏覽器實測 | 預覽、封裝預覽、最近使用、單元與 body style 選擇未做 |
+| 電源符號（全域）；【v10】本地電源符號 | 13B | 🔶 |  | 本地電源符號未做 |
+| 導線、匯流排、匯流排入口、junction、no-connect | 13B | 🔶 | Phase 13 編輯往返 |  |
+| 網路、全域、階層、指示標籤；文字 | 13B | 🔶 | Phase 13 編輯往返 |  |
+| 階層圖紙、圖紙接腳同步 | 13B | 🔶 | Phase 13；D12A-17 |  |
+| 從匯流排展開（`C`） | 13B | ❌ |  |  |
+| 文字方塊、表格、線／矩形／圓／弧／Bezier、圖片（【v10】拖放） | 13B | ❌ |  |  |
+| 【v9】規則區域、【v9／v10】設計區塊 | 13B | ❌ |  |  |
+| 【v10】群組 | 13B | ❌ |  |  |
+| 【v10】交叉跳線顯示（hop-over） | 13B | ❌ |  |  |
+| 【v10】拖曳即時更新 junction、短路警告 | 13B | ❌ |  |  |
+| 線段模式（`Shift+Space`）、姿態切換（`/`） | 13B | ❌ |  |  |
+| 移動（`M`）、拖曳（`G`）、旋轉、鏡射、對齊格點、截斷導線 | 13B | 🔶 | D12A-22 |  |
+| 自動放置欄位（`O`）、清理 | 13B | ❌ |  |  |
+| 屬性面板、屬性對話框、欄位編輯（`U`／`V`／`F`） | 13B | 🔶 | D12A-19、21 |  |
+| 符號欄位表、大量編輯 | 13B | ❌ |  |  |
+| 變更符號／從函式庫更新 | 13B | ❌ |  |  |
+| 交換（`Alt+S`）、【v10】腳位與閘交換 | 13B | ❌ |  |  |
+| 階層導覽（`Ctrl+H`）、上一頁／下一頁、返回／前進／上層、頁碼 | 13B | 🔶 | D12A-17；瀏覽器實測 | 導覽面板的項目格式與 KiCad 相同（D12A-32） |
+| 標註 | 13B | 🔶 | Phase 13 |  |
+| 反向註解、從 PCB 反向註解 | 13B | ❌ |  |  |
+| ERC（數量與 kicad-cli 一致） | 13B | 🔶 | Phase 13：12 個專案 × 2 種設定 | bus 類規則、`lib_symbol_mismatch` 未做；`pin_to_pin` 型別一致率約 85%；腳位衝突矩陣編輯器、排除未做 |
+| 網路類別、匯流排別名、【v9】元件類別 | 13B | ❌ |  |  |
+| 【v10】變體 | 13B | ❌ |  |  |
+| 【v10】跳線 | 13B | ❌ |  |  |
+| DNP、不放入 BOM／電路板／位置檔、不參與模擬 | 13B | 🔶 | D12A-21 |  |
+| 網路高亮（`` ` ``）、網路導覽、下一個網路項目（`Tab`）、選取連線、選取節點 | 13B | ❌ |  |  |
+| 網表輸出 | 13B | 🔶 |  | 全部格式與 kicad-cli 的比對未做 |
+| BOM | 13B | 🔶 | Phase 13：8 專案 × 4 選項與 kicad-cli 位元組相同 | 符號欄位表的 BOM 預設未做 |
+| 繪圖輸出 PDF／SVG | 13B | 🔶 | Phase 13 | 文字與 kicad-cli 不完全相同；DXF、PostScript 未做 |
+| 專案設定（Schematic Setup） | 13B | ❌ |  |  |
+| 舊版 `.lib` 匯入與救援、HTTP 函式庫、封裝指定工具（CvPcb） | 13B | ❌ |  |  |
+| 資料庫函式庫（ODBC） | 13B | 🚫 |  | 替代：eda-service 的 SQLite 來源或 HTTP 函式庫（PARITY §6，待核准） |
+
+### 1.6 符號編輯器（13B，PARITY §4.4）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 圖形、腳位、多單元／De Morgan、衍生符號、欄位、腳位表與貼上腳位表、庫管理 | 13B | 🔶 | Phase 13：144 腳 4 單元 MCU、223 個官方庫載入存檔位元組相同 | 13B 驗收未做 |
+| 符號檢查器 | 13B | 🔶 | D12A-18 |  |
+| 【v10】多個替代 body style | 13B | ❌ |  |  |
+| 【v10】腳位表 CSV 匯入／匯出 | 13B | ❌ |  |  |
+| 【v10】跳線腳位組 | 13B | ❌ |  |  |
+| 圖形頂點拖曳 | 13B | ❌ |  | Phase 13 缺口 |
+| 匯入圖形（DXF／SVG） | 13B | ❌ |  |  |
+| 電源符號（全域／本地） | 13B | ❌ |  |  |
+| 嵌入字型 | 13B | ❌ |  |  |
+| 與原理圖的「從函式庫更新」、`Ctrl+E` 雙向流程 | 13B | ❌ |  |  |
+
+### 1.7 模擬器（13C，PARITY §4.3）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| ngspice（WASM、Worker） | 13C | ❌ |  | 授權與體積先評估 |
+| 分析：OP、DC、AC、TRAN、Noise、S 參數、極零點、FFT | 13C | ❌ |  |  |
+| 探針（`Shift+P`）、調整器（`Shift+T`）、量測、游標、多分頁圖表 | 13C | ❌ |  |  |
+| 工作簿 `.wbk`、模型指定對話框 | 13C | ❌ |  |  |
+
+### 1.8 封裝編輯器（14，PARITY §4.5）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 焊盤、陣列、圖形、courtyard | 14 | ❌ |  |  |
+| 封裝精靈（R／C、SOIC、QFP、QFN、BGA、DIP、排針，IPC-7351） | 14 | ❌ |  |  |
+| 3D 模型管理與預覽 | 14 | 🔶 | Phase 14（`@webos/model3d`：STEP／WRL 轉換、快取、檢視器） | 編輯器內的模型管理介面未做 |
+| padstack、自訂焊盤（`Ctrl+E`）、net tie、私有層 | 14 | ❌ |  |  |
+| 【v10】內層物件、【v10】跳線焊盤組 | 14 | ❌ |  |  |
+| 封裝檢查器、與函式庫比較、錨點、封裝選擇器（含 3D 預覽） | 14 | ❌ |  |  |
+
+### 1.9 PCB 編輯器（15，PARITY §4.6）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 資料模型與連通性（eda-core） | 12 | ✅ | Phase 12：18 塊板的飛線數與 kicad-cli 相同 |  |
+| 電路板檢視 | 10 | 🔶 | Phase 10 | 只有 KiCanvas 檢視 |
+| 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | ❌ |  |  |
+| 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | ❌ |  |  |
+| 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | ❌ |  |  |
+| 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | ❌ |  |  |
+| DRC（全部檢查、【v10】建議修正、排除） | 15 | ❌ |  | 目前只能經 kicad-cli 執行 |
+| 網路檢查器、約束解析、統計、測量、搜尋面板 | 15 | ❌ |  |  |
+| 外觀面板、層透明度、高對比、非作用層模式、網路著色、飛線模式、翻轉視角、草圖走線 | 15 | ❌ |  |  |
+| Teardrop | 15 | ❌ |  |  |
+
+### 1.10 互動式佈線與調校（16，PARITY §4.7）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 單線、差分對、佈線選取項目、從另一端、嘗試完成 | 16 | ❌ |  |  |
+| 模式：高亮衝突、繞行、推擠；姿態、轉角模式、弧形走線 | 16 | ❌ |  |  |
+| 過孔（通孔、盲埋孔、微孔）、選層打孔、換層、via 尺寸、線寬 | 16 | ❌ |  |  |
+| 拖曳、取消佈線、刪除整條、清理走線 | 16 | ❌ |  |  |
+| 長度調校（單線、差分對長度與偏移）、【v10】時域調校、【v10】調校設定檔 | 16 | ❌ |  |  |
+| 4–32 層、盲埋孔與微孔 | 16 | ❌ |  |  |
+| Freerouting（選配） | 16 | ❌ |  |  |
+
+### 1.11 3D 檢視器（14、18，PARITY §4.8）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 模型載入與檢視（STEP／WRL、旋轉、剖面、量測） | 14 | 🔶 | Phase 14 | 超過約 10 MB 的 STEP 轉不了（PARITY §6） |
+| 板子疊層（板厚、銅、阻焊、絲印、表面處理）＋元件模型 | 14、18 | ❌ |  |  |
+| 光線追蹤模式 | 18 | ❌ |  |  |
+| 視角快捷鍵、依類型顯示／隱藏模型、板色預設、匯出圖片、cross-probing | 14、18 | ❌ |  |  |
+| 3Dconnexion SpaceMouse | 18 | 🚫 |  | 替代：WebHID（選配，Chromium，PARITY §6） |
+
+### 1.12 製造輸出與 Jobsets（18，PARITY §4.9）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| 全部輸出（暫以 `kicad-cli`：Gerber、鑽孔、位置、BOM、PDF／SVG、STEP 等） | 10 | 🔶 | Phase 10 | 原生輸出未做 |
+| 原生繪圖輸出（Gerber X2、PDF、SVG、DXF、PostScript） | 18 | ❌ |  |  |
+| 鑽孔、元件位置、IPC-D-356、IPC-2581、ODB++、GenCAD、IDF、VRML、DSN、Hyperlynx、STEP 等、【v10】3D PDF | 18 | ❌ |  |  |
+| 【v9】Jobsets（`.kicad_jobset`） | 18 | ❌ |  |  |
+
+### 1.13 Gerber 檢視器（18，PARITY §4.10）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| Gerber／鑽孔檢視、`.gbrjob`、D-code 列表、X2 屬性、層排序、匯出到 PCB | 18 | ❌ |  |  |
+
+### 1.14 匯入（17，PARITY §4.11）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| EasyEDA（Std／Pro／LCSC） | 17 | ❌ |  |  |
+| Altium、CADSTAR、EAGLE、Fabmaster、【v10】Allegro、【v10】PADS、【v10】gEDA／Lepton、LTspice | 17 | ❌ |  |  |
+| 舊版 KiCad、Specctra SES、網表、DXF／SVG 圖形 | 17 | ❌ |  |  |
+
+### 1.15 其他工具（18A，PARITY §4.12）
+
+| 功能 | Phase | 狀態 | 驗收證據 | 備註 |
+|---|---|---|---|---|
+| PCB 計算機（全部分頁） | 18A | ❌ |  |  |
+| 圖片轉換器（向量化自行實作，不用 potrace） | 18A | ❌ |  |  |
+| 圖框編輯器（`.kicad_wks`） | 18A | ❌ |  |  |
+| PCM（套件庫、安裝函式庫／主題／外掛） | 18A | ❌ |  |  |
+| IPC API、Pyodide 外掛（kipy 相容層） | 18A | ❌ |  |  |
+| SWIG `pcbnew` 模組、需要原生套件的外掛 | 18A | 🚫 |  | 不支援（PARITY §6） |
+
+## 2. 選單項目
+
+<!-- BEGIN GENERATED（web/packages/kicad-ui/status.test.ts，請勿手動編輯） -->
+
+| 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
+|---|---|---|---|---|
+| 2.1 專案管理器 | 12A | 93 | 0 | 93 |
+| 2.2 原理圖編輯器 | 13B | 175 | 49 | 126 |
+| 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 80 | 17 |
+| 2.4 符號編輯器 | 13B | 108 | 35 | 73 |
+| 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
+| 2.6 模擬器 | 13C | 84 | 0 | 84 |
+| 2.7 封裝編輯器 | 14 | 130 | 0 | 130 |
+| 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
+| 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 0 | 205 |
+| 2.11 Gerber 檢視器 | 18 | 87 | 0 | 87 |
+| 2.12 圖框編輯器 | 18A | 81 | 0 | 81 |
+| 2.13 圖片轉換器 | 18A | 55 | 0 | 55 |
+| 2.14 PCB 計算機 | 18A | 55 | 0 | 55 |
+
+### 2.1 專案管理器
+
+Phase 12A；記錄：`kicad10/project-manager.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › New Project... | `Ctrl+N` | ❌ |
+| File › Clone Project from Repository... |  | ❌ |
+| File › Open Demo Project... |  | ❌ |
+| File › Open Project... | `Ctrl+O` | ❌ |
+| File › New Jobset File... |  | ❌ |
+| File › Open Jobset File... |  | ❌ |
+| File › Close Project |  | ❌ |
+| File › Restore Project from Local History... |  | ❌ |
+| File › Save As… | `Ctrl+Shift+S` | ❌ |
+| File › Import Non-KiCad Project... › Altium Project... |  | ❌ |
+| File › Import Non-KiCad Project... › CADSTAR Project... |  | ❌ |
+| File › Import Non-KiCad Project... › EAGLE Project... |  | ❌ |
+| File › Import Non-KiCad Project... › EasyEDA (JLCEDA) Std Backup... |  | ❌ |
+| File › Import Non-KiCad Project... › EasyEDA (JLCEDA) Pro Project... |  | ❌ |
+| File › Import Non-KiCad Project... › PADS Project... |  | ❌ |
+| File › Import Non-KiCad Project... › gEDA / Lepton EDA Project... |  | ❌ |
+| File › Archive Project... |  | ❌ |
+| File › Unarchive Project... |  | ❌ |
+| File › Quit | `Ctrl+Q` | ❌ |
+| Edit › Cut | `Ctrl+X` | ❌ |
+| Edit › Copy | `Ctrl+C` | ❌ |
+| Edit › Paste | `Ctrl+V` | ❌ |
+| View › Panels › Local History |  | ❌ |
+| View › Refresh | `F5` | ❌ |
+| View › Open Text Editor |  | ❌ |
+| View › Browse Project Files |  | ❌ |
+| Tools › Schematic Editor | `Ctrl+E` | ❌ |
+| Tools › Symbol Editor | `Ctrl+L` | ❌ |
+| Tools › PCB Editor | `Ctrl+P` | ❌ |
+| Tools › Footprint Editor | `Ctrl+F` | ❌ |
+| Tools › Gerber Viewer | `Ctrl+G` | ❌ |
+| Tools › Image Converter | `Ctrl+B` | ❌ |
+| Tools › Calculator Tools |  | ❌ |
+| Tools › Drawing Sheet Editor | `Ctrl+Y` | ❌ |
+| Tools › Plugin and Content Manager | `Ctrl+M` | ❌ |
+| Tools › Edit Local File... |  | ❌ |
+| Preferences › Configure Paths… |  | ❌ |
+| Preferences › Manage Symbol Libraries… |  | ❌ |
+| Preferences › Manage Footprint Libraries... |  | ❌ |
+| Preferences › Manage Design Block Libraries... |  | ❌ |
+| Preferences › Preferences... | `Ctrl+,` | ❌ |
+| Preferences › Set Language › Default |  | ❌ |
+| Preferences › Set Language › العربية |  | ❌ |
+| Preferences › Set Language › فارسی |  | ❌ |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
+| Preferences › Set Language › Български |  | ❌ |
+| Preferences › Set Language › Català |  | ❌ |
+| Preferences › Set Language › Čeština |  | ❌ |
+| Preferences › Set Language › Dansk |  | ❌ |
+| Preferences › Set Language › Deutsch |  | ❌ |
+| Preferences › Set Language › Ελληνικά |  | ❌ |
+| Preferences › Set Language › Eesti |  | ❌ |
+| Preferences › Set Language › English |  | ❌ |
+| Preferences › Set Language › Español |  | ❌ |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
+| Preferences › Set Language › Français |  | ❌ |
+| Preferences › Set Language › עברית |  | ❌ |
+| Preferences › Set Language › हिन्दी |  | ❌ |
+| Preferences › Set Language › Hrvatski |  | ❌ |
+| Preferences › Set Language › 한국어 |  | ❌ |
+| Preferences › Set Language › Italiano |  | ❌ |
+| Preferences › Set Language › Latviešu |  | ❌ |
+| Preferences › Set Language › Lietuvių |  | ❌ |
+| Preferences › Set Language › Magyar |  | ❌ |
+| Preferences › Set Language › Nederlands |  | ❌ |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |
+| Preferences › Set Language › 日本語 |  | ❌ |
+| Preferences › Set Language › ქართული |  | ❌ |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |
+| Preferences › Set Language › Polski |  | ❌ |
+| Preferences › Set Language › Português |  | ❌ |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |
+| Preferences › Set Language › Română |  | ❌ |
+| Preferences › Set Language › Русский |  | ❌ |
+| Preferences › Set Language › Српски |  | ❌ |
+| Preferences › Set Language › Slovenčina |  | ❌ |
+| Preferences › Set Language › Slovenščina |  | ❌ |
+| Preferences › Set Language › Suomi |  | ❌ |
+| Preferences › Set Language › Svenska |  | ❌ |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |
+| Preferences › Set Language › தமிழ் |  | ❌ |
+| Preferences › Set Language › తెలుగు |  | ❌ |
+| Preferences › Set Language › Türkçe |  | ❌ |
+| Preferences › Set Language › Українська |  | ❌ |
+| Preferences › Set Language › 简体中文 |  | ❌ |
+| Preferences › Set Language › 繁體中文 |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.2 原理圖編輯器
+
+Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架（`apps/schematic`）。
+
+| 選單項目 | 鍵 | 狀態 | 動作名稱 | 備註 |
+|---|---|---|---|---|
+| File › New... | `Ctrl+N` | ❌ | `common.Control.new` | 尚未實作 |
+| File › Open... | `Ctrl+O` | ❌ | `common.Control.open` | 尚未實作 |
+| File › Open Recent › No Files |  | ❌ |  | 尚未對應動作 |
+| File › Open Recent › Clear Recent Files |  | ❌ |  | 尚未對應動作 |
+| File › Save | `Ctrl+S` | 🔶 | `common.Control.save` |  |
+| File › Save As… | `Ctrl+Shift+S` | ❌ | `common.Control.saveAs` | 尚未實作 |
+| File › Revert |  | ❌ | `common.Control.revert` | 尚未實作 |
+| File › Import › Non-KiCad Schematic... |  | ❌ | `eeschema.EditorControl.importNonKicadSchematic` | 尚未實作 |
+| File › Import › Footprint Assignments... |  | ❌ | `eeschema.EditorControl.importFPAssignments` | 尚未實作 |
+| File › Import › Graphics... |  | ❌ | `eeschema.EditorControl.importGraphics` | 尚未實作 |
+| File › Export › Drawing to Clipboard |  | ❌ | `eeschema.EditorControl.drawSheetOnClipboard` | 尚未實作 |
+| File › Export › Netlist... |  | 🔶 | `eeschema.EditorControl.exportNetlist` |  |
+| File › Export › Symbols... |  | ❌ | `eeschema.EditorControl.exportSymbolsToLibrary` | 尚未實作 |
+| File › Schematic Setup... |  | ❌ | `eeschema.EditorControl.schematicSetup` | 尚未實作 |
+| File › Page Settings... |  | ❌ | `common.Control.pageSettings` | 尚未實作 |
+| File › Print... | `Ctrl+P` | ❌ | `common.Control.print` | 尚未實作 |
+| File › Plot... |  | 🔶 | `common.Control.plot` |  |
+| File › Quit | `Ctrl+Q` | 🔶 | `common.Control.quit` |  |
+| Edit › Undo | `Ctrl+Z` | 🔶 | `common.Interactive.undo` |  |
+| Edit › Redo | `Ctrl+Y` | 🔶 | `common.Interactive.redo` |  |
+| Edit › Cut | `Ctrl+X` | 🔶 | `common.Interactive.cut` |  |
+| Edit › Copy | `Ctrl+C` | 🔶 | `common.Interactive.copy` |  |
+| Edit › Copy as Text | `Ctrl+Shift+C` | 🔶 | `common.Interactive.copyAsText` |  |
+| Edit › Paste | `Ctrl+V` | 🔶 | `common.Interactive.paste` |  |
+| Edit › Paste Special... | `Ctrl+Shift+V` | ❌ | `common.Interactive.pasteSpecial` | 尚未實作 |
+| Edit › Delete | `Del` | 🔶 | `common.Interactive.delete` |  |
+| Edit › Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` |  |
+| Edit › Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` |  |
+| Edit › Find | `Ctrl+F` | 🔶 | `common.Interactive.find` |  |
+| Edit › Find and Replace | `Ctrl+Alt+F` | 🔶 | `common.Interactive.findAndReplace` |  |
+| Edit › Interactive Delete Tool |  | ❌ | `common.Interactive.deleteTool` | 尚未實作 |
+| Edit › Edit Text & Graphics Properties... |  | ❌ | `eeschema.InteractiveEdit.editTextAndGraphics` | 尚未實作 |
+| Edit › Change Symbols... |  | ❌ | `eeschema.InteractiveEdit.changeSymbols` | 尚未實作 |
+| Edit › Edit Sheet Page Number... |  | 🔶 | `eeschema.EditorControl.editPageNumber` |  |
+| Edit › Attributes › Exclude from Simulation |  | 🔶 | `eeschema.EditorControl.setExcludeFromSimulation` |  |
+| Edit › Attributes › Exclude from Bill of Materials |  | 🔶 | `eeschema.EditorControl.setExcludeFromBOM` |  |
+| Edit › Attributes › Exclude from Board |  | 🔶 | `eeschema.EditorControl.setExcludeFromBoard` |  |
+| Edit › Attributes › Exclude from Position Files |  | 🔶 | `eeschema.EditorControl.setExcludeFromPosFiles` |  |
+| Edit › Attributes › Do not Populate |  | 🔶 | `eeschema.EditorControl.setDNP` |  |
+| View › Panels › Properties |  | 🔶 | `common.Control.showProperties` |  |
+| View › Panels › Search | `Ctrl+G` | ❌ | `common.Interactive.search` | 尚未實作 |
+| View › Panels › Hierarchy Navigator | `Ctrl+H` | 🔶 | `eeschema.EditorTool.showHierarchy` |  |
+| View › Panels › Net Navigator |  | ❌ | `eeschema.EditorControl.showNetNavigator` | 尚未實作 |
+| View › Panels › Design Blocks |  | ❌ | `eeschema.SchDesignBlockControl.showDesignBlockPanel` | 尚未實作 |
+| View › Panels › Remote Symbols |  | ❌ |  | 尚未對應動作 |
+| View › Symbol Library Browser |  | ❌ | `common.Control.showSymbolBrowser` | 尚未實作 |
+| View › Zoom In |  | 🔶 | `common.Control.zoomInCenter` |  |
+| View › Zoom Out |  | 🔶 | `common.Control.zoomOutCenter` |  |
+| View › Zoom to Fit | `Home` | 🔶 | `common.Control.zoomFitScreen` |  |
+| View › Zoom to All Objects | `Ctrl+Home` | 🔶 | `common.Control.zoomFitObjects` |  |
+| View › Zoom to Selected Objects |  | ❌ | `common.Control.zoomFitSelection` | 尚未實作 |
+| View › Zoom to Selection Area | `Ctrl+F5` | ❌ | `common.Control.zoomTool` | 尚未實作 |
+| View › Refresh | `F5` | 🔶 | `common.Control.zoomRedraw` |  |
+| View › Navigate Back | `Alt+Left` | 🔶 | `eeschema.NavigateTool.back` |  |
+| View › Navigate Up | `Alt+Up` | 🔶 | `eeschema.NavigateTool.up` |  |
+| View › Navigate Forward | `Alt+Right` | 🔶 | `eeschema.NavigateTool.forward` |  |
+| View › Previous Sheet | `PgUp` | 🔶 | `eeschema.NavigateTool.previous` |  |
+| View › Next Sheet | `PgDn` | 🔶 | `eeschema.NavigateTool.next` |  |
+| View › Show Hidden Pins |  | ❌ | `eeschema.EditorControl.showHiddenPins` | 尚未實作 |
+| View › Show Hidden Fields |  | ❌ | `eeschema.EditorControl.showHiddenFields` | 尚未實作 |
+| View › Show Directive Labels |  | ❌ | `eeschema.EditorControl.showDirectiveLabels` | 尚未實作 |
+| View › Show ERC Errors |  | ❌ | `eeschema.EditorControl.showERCErrors` | 尚未實作 |
+| View › Show ERC Warnings |  | ❌ | `eeschema.EditorControl.showERCWarnings` | 尚未實作 |
+| View › Show ERC Exclusions |  | ❌ | `eeschema.EditorControl.showERCExclusions` | 尚未實作 |
+| View › Mark items excluded from simulation |  | ❌ | `eeschema.EditorControl.markSimExclusions` | 尚未實作 |
+| View › Show OP Voltages |  | ❌ | `eeschema.EditorControl.showOperatingPointVoltages` | 尚未實作 |
+| View › Show OP Currents |  | ❌ | `eeschema.EditorControl.showOperatingPointCurrents` | 尚未實作 |
+| View › Show Pin Alternate Icons |  | ❌ |  | 尚未對應動作 |
+| Place › Place Symbols | `A` | 🔶 | `eeschema.InteractiveDrawing.placeSymbol` |  |
+| Place › Place Power Symbols | `P` | 🔶 | `eeschema.InteractiveDrawing.placePowerSymbol` |  |
+| Place › Draw Wires | `W` | 🔶 | `eeschema.InteractiveDrawingLineWireBus.drawWires` |  |
+| Place › Draw Buses | `B` | 🔶 | `eeschema.InteractiveDrawingLineWireBus.drawBuses` |  |
+| Place › Place Wire to Bus Entries | `Z` | 🔶 | `eeschema.InteractiveDrawing.placeBusWireEntry` |  |
+| Place › Place No Connect Flags | `Q` | 🔶 | `eeschema.InteractiveDrawing.placeNoConnect` |  |
+| Place › Place Junctions | `J` | 🔶 | `eeschema.InteractiveDrawing.placeJunction` |  |
+| Place › Place Net Labels | `L` | 🔶 | `eeschema.InteractiveDrawing.placeLabel` |  |
+| Place › Place Global Labels | `Ctrl+L` | 🔶 | `eeschema.InteractiveDrawing.placeGlobalLabel` |  |
+| Place › Place Directive Labels |  | 🔶 | `eeschema.InteractiveDrawing.placeClassLabel` |  |
+| Place › Draw Rule Areas |  | ❌ | `eeschema.InteractiveDrawing.drawRuleArea` | 尚未實作 |
+| Place › Place Hierarchical Labels | `H` | 🔶 | `eeschema.InteractiveDrawing.placeHierarchicalLabel` |  |
+| Place › Draw Hierarchical Sheets | `S` | 🔶 | `eeschema.InteractiveDrawing.drawSheet` |  |
+| Place › Place Pins from Sheet |  | ❌ | `eeschema.InteractiveDrawing.placeSheetPin` | 尚未實作 |
+| Place › Sync All Sheet Pins... |  | ❌ | `eeschema.InteractiveDrawing.syncAllSheetsPins` | 尚未實作 |
+| Place › Import Sheet... |  | ❌ | `eeschema.InteractiveDrawing.importSheet` | 尚未實作 |
+| Place › Draw Text | `T` | 🔶 | `eeschema.InteractiveDrawing.placeSchematicText` |  |
+| Place › Draw Text Boxes |  | ❌ | `eeschema.InteractiveDrawing.drawTextBox` | 尚未實作 |
+| Place › Draw Tables |  | ❌ | `eeschema.InteractiveDrawing.drawTable` | 尚未實作 |
+| Place › Draw Rectangles |  | ❌ | `eeschema.InteractiveDrawing.drawRectangle` | 尚未實作 |
+| Place › Draw Circles |  | ❌ | `eeschema.InteractiveDrawing.drawCircle` | 尚未實作 |
+| Place › Draw Arcs |  | ❌ | `eeschema.InteractiveDrawing.drawArc` | 尚未實作 |
+| Place › Draw Bezier Curve |  | ❌ | `eeschema.InteractiveDrawing.drawBezier` | 尚未實作 |
+| Place › Draw Lines | `I` | ❌ | `eeschema.InteractiveDrawingLineWireBus.drawLines` | 尚未實作 |
+| Place › Place Images |  | ❌ | `eeschema.InteractiveDrawing.placeImage` | 尚未實作 |
+| Inspect › Show Bus Syntax Help |  | ❌ | `eeschema.InspectionTool.showBusSyntaxHelp` | 尚未實作 |
+| Inspect › Electrical Rules Checker |  | 🔶 | `eeschema.InspectionTool.runERC` |  |
+| Inspect › Previous Marker |  | ❌ | `common.Checker.prevMarker` | 尚未實作 |
+| Inspect › Next Marker |  | ❌ | `common.Checker.nextMarker` | 尚未實作 |
+| Inspect › Exclude Marker |  | ❌ | `common.Checker.excludeMarker` | 尚未實作 |
+| Inspect › Compare Symbol with Library |  | ❌ | `eeschema.InspectionTool.diffSymbol` | 尚未實作 |
+| Inspect › Simulator |  | ❌ | `eeschema.EditorControl.showSimulator` | 尚未實作 |
+| Tools › Update PCB from Schematic… |  | ❌ | `common.Control.updatePcbFromSchematic` | 尚未實作 |
+| Tools › Switch to PCB Editor |  | ❌ | `eeschema.EditorControl.showPcbNew` | 尚未實作 |
+| Tools › Calculator Tools |  | ❌ | `common.Control.showCalculatorTools` | 尚未實作 |
+| Tools › Symbol Editor |  | ❌ | `common.Control.showSymbolEditor` | 尚未實作 |
+| Tools › Update Symbols from Library... |  | ❌ | `eeschema.InteractiveEdit.updateSymbols` | 尚未實作 |
+| Tools › Rescue Symbols... |  | ❌ | `eeschema.EditorControl.rescueSymbols` | 尚未實作 |
+| Tools › Remap Legacy Library Symbols... |  | ❌ | `eeschema.EditorControl.remapSymbols` | 尚未實作 |
+| Tools › Bulk Edit Symbol Fields... |  | ❌ | `eeschema.EditorControl.editSymbolFields` | 尚未實作 |
+| Tools › Bulk Edit Symbol Library Links... |  | ❌ | `eeschema.EditorControl.editSymbolLibraryLinks` | 尚未實作 |
+| Tools › Annotate Schematic... |  | 🔶 | `eeschema.EditorControl.annotate` |  |
+| Tools › Increment Annotations From... |  | ❌ | `eeschema.EditorControl.incrementAnnotations` | 尚未實作 |
+| Tools › Assign Footprints... |  | ❌ | `eeschema.EditorControl.assignFootprints` | 尚未實作 |
+| Tools › Generate Bill of Materials... |  | 🔶 | `eeschema.EditorControl.generateBOM` |  |
+| Tools › Generate Legacy Bill of Materials... |  | ❌ | `eeschema.EditorControl.generateBOMLegacy` | 尚未實作 |
+| Tools › Update Schematic from PCB... |  | ❌ | `common.Control.updateSchematicFromPCB` | 尚未實作 |
+| Tools › Variants › Add Design Variant... |  | ❌ | `eeschema.EditorControl.addVariant` | 尚未實作 |
+| Tools › Variants › Remove Design Variant... |  | ❌ | `eeschema.EditorControl.removeVariant` | 尚未實作 |
+| Tools › Variants › Edit Variant Description... |  | ❌ | `eeschema.EditorControl.editVariantDescription` | 尚未實作 |
+| Tools › Refresh Plugins |  | ❌ | `common.API.pluginsReload` | 尚未實作 |
+| Preferences › Configure Paths… |  | ❌ | `common.SuiteControl.configurePaths` | 尚未實作 |
+| Preferences › Manage Symbol Libraries… |  | ❌ | `common.SuiteControl.showSymbolLibTable` | 尚未實作 |
+| Preferences › Manage Design Block Libraries... |  | ❌ |  | 尚未對應動作 |
+| Preferences › Preferences... | `Ctrl+,` | ❌ | `common.SuiteControl.openPreferences` | 尚未實作 |
+| Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › العربية |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › فارسی |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Български |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Català |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Čeština |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Dansk |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Deutsch |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Ελληνικά |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Eesti |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › English |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Español |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Français |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › עברית |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › हिन्दी |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Hrvatski |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 한국어 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Italiano |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Latviešu |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Lietuvių |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Magyar |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Nederlands |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 日本語 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › ქართული |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Polski |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Português |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Română |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Русский |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Српски |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Slovenčina |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Slovenščina |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Suomi |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Svenska |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › தமிழ் |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › తెలుగు |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Türkçe |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Українська |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 简体中文 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 繁體中文 |  | ❌ |  | 尚未對應動作 |
+| Help › Help |  | ❌ | `common.SuiteControl.help` | 尚未實作 |
+| Help › Getting Started with KiCad |  | ❌ | `common.SuiteControl.gettingStarted` | 尚未實作 |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ | `common.SuiteControl.listHotKeys` | 尚未實作 |
+| Help › Get Involved |  | ❌ | `common.SuiteControl.getInvolved` | 尚未實作 |
+| Help › Donate |  | ❌ | `common.SuiteControl.donate` | 尚未實作 |
+| Help › Report Bug |  | ❌ | `common.SuiteControl.reportBug` | 尚未實作 |
+| Help › About KiCad |  | ❌ | `common.SuiteControl.about` | 尚未實作 |
+
+### 2.3 原理圖右鍵選單（14 種物件的聯集）
+
+Phase 13B；記錄：`kicad10/schematic-context-*.md`。已遷移到 KiCad 框架（`apps/schematic`）。
+
+| 選單項目 | 鍵 | 狀態 | 動作名稱 | 備註 |
+|---|---|---|---|---|
+| Draw Wires | `W` | 🔶 | `eeschema.InteractiveDrawingLineWireBus.drawWires` | 1 種物件 |
+| Draw Buses | `B` | 🔶 | `eeschema.InteractiveDrawingLineWireBus.drawBuses` | 1 種物件 |
+| Leave Sheet |  | 🔶 | `eeschema.NavigateTool.leaveSheet` | 14 種物件 |
+| Paste | `Ctrl+V` | 🔶 | `common.Interactive.paste` | 14 種物件 |
+| Paste Special... | `Ctrl+Shift+V` | ❌ | `common.Interactive.pasteSpecial` | 尚未實作；14 種物件 |
+| Duplicate | `Ctrl+D` | 🔶 | `common.Interactive.duplicate` | 14 種物件 |
+| Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` | 14 種物件 |
+| Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` | 14 種物件 |
+| Zoom › Zoom: 0.05 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 0.07 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 0.10 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 0.15 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 0.20 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 0.30 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 0.50 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 0.70 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 1.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 1.50 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 2.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 3.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 4.50 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 6.50 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 10.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 15.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 20.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 30.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 45.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 65.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Zoom › Zoom: 100.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Grid › Grid Origin... |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Grid › 100 mils (2.54 mm) |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Grid › 50 mils (1.27 mm) |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Grid › 25 mils (0.635 mm) |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Grid › 10 mils (0.254 mm) |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Select/Expand Connection | `Ctrl+4` | ❌ | `eeschema.InteractiveSelection.SelectConnection` | 尚未實作；11 種物件 |
+| Grouping › Group Items |  | ❌ | `common.Interactive.group` | 尚未實作；13 種物件 |
+| Grouping › Ungroup Items |  | ❌ | `common.Interactive.ungroup` | 尚未實作；13 種物件 |
+| Grouping › Add Items |  | ❌ | `common.Interactive.addToGroup` | 尚未實作；13 種物件 |
+| Grouping › Remove Items |  | ❌ | `common.Interactive.removeFromGroup` | 尚未實作；13 種物件 |
+| Select on PCB |  | 🔶 | `eeschema.EditorControl.selectOnPCB` | 4 種物件 |
+| Move | `M` | 🔶 | `eeschema.InteractiveMove.move` | 13 種物件 |
+| Drag | `G` | 🔶 | `eeschema.InteractiveMove.drag` | 13 種物件 |
+| Align Items to Grid |  | 🔶 | `eeschema.AlignToGrid` | 13 種物件 |
+| Transform Selection › Rotate Counterclockwise | `R` | 🔶 | `eeschema.InteractiveEdit.rotateCCW` | 13 種物件 |
+| Transform Selection › Rotate Clockwise | `Shift+R` | 🔶 | `eeschema.InteractiveEdit.rotateCW` | 13 種物件 |
+| Transform Selection › Mirror Vertically | `Y` | 🔶 | `eeschema.InteractiveEdit.mirrorV` | 13 種物件 |
+| Transform Selection › Mirror Horizontally | `X` | 🔶 | `eeschema.InteractiveEdit.mirrorH` | 13 種物件 |
+| Attributes › Exclude from Simulation |  | 🔶 | `eeschema.EditorControl.setExcludeFromSimulation` | 4 種物件 |
+| Attributes › Exclude from Bill of Materials |  | 🔶 | `eeschema.EditorControl.setExcludeFromBOM` | 4 種物件 |
+| Attributes › Exclude from Board |  | 🔶 | `eeschema.EditorControl.setExcludeFromBoard` | 4 種物件 |
+| Attributes › Exclude from Position Files |  | 🔶 | `eeschema.EditorControl.setExcludeFromPosFiles` | 3 種物件 |
+| Attributes › Do not Populate |  | 🔶 | `eeschema.EditorControl.setDNP` | 4 種物件 |
+| Properties… | `E` | 🔶 | `eeschema.InteractiveEdit.properties` | 12 種物件 |
+| Edit Main Fields › Edit Reference Designator... | `U` | 🔶 | `eeschema.InteractiveEdit.editReference` | 2 種物件 |
+| Edit Main Fields › Edit Value… | `V` | 🔶 | `eeschema.InteractiveEdit.editValue` | 2 種物件 |
+| Edit Main Fields › Edit Footprint… | `F` | 🔶 | `eeschema.InteractiveEdit.editFootprint` | 2 種物件 |
+| Autoplace Fields | `O` | ❌ | `eeschema.InteractiveEdit.autoplaceFields` | 尚未實作；8 種物件 |
+| Edit with Symbol Editor | `Ctrl+E` | ❌ | `eeschema.EditorControl.editWithSymbolEditor` | 尚未實作；3 種物件 |
+| Change Symbol... |  | ❌ | `eeschema.InteractiveEdit.changeSymbol` | 尚未實作；3 種物件 |
+| Update Symbol... |  | ❌ | `eeschema.InteractiveEdit.updateSymbol` | 尚未實作；3 種物件 |
+| Show Datasheet | `D` | 🔶 | `common.Control.showDatasheet` | 2 種物件 |
+| Cut | `Ctrl+X` | 🔶 | `common.Interactive.cut` | 13 種物件 |
+| Copy | `Ctrl+C` | 🔶 | `common.Interactive.copy` | 13 種物件 |
+| Delete | `Del` | 🔶 | `common.Interactive.delete` | 13 種物件 |
+| Symbol Unit › A (already placed) |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Symbol Unit › B |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Symbol Unit › C |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Symbol Unit › D |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Symbol Unit › E |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Symbol Unit › Place unit B |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Symbol Unit › Place unit C |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Symbol Unit › Place unit D |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Symbol Unit › Place unit E |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Body Style › Standard |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Body Style › Alternate |  | 🔶 |  | 依目前狀態產生；1 種物件 |
+| Place Junctions | `J` | 🔶 | `eeschema.InteractiveDrawing.placeJunction` | 2 種物件 |
+| Place Net Labels | `L` | 🔶 | `eeschema.InteractiveDrawing.placeLabel` | 2 種物件 |
+| Place Directive Labels |  | 🔶 | `eeschema.InteractiveDrawing.placeClassLabel` | 2 種物件 |
+| Place Global Labels | `Ctrl+L` | 🔶 | `eeschema.InteractiveDrawing.placeGlobalLabel` | 2 種物件 |
+| Place Hierarchical Labels | `H` | 🔶 | `eeschema.InteractiveDrawing.placeHierarchicalLabel` | 2 種物件 |
+| Break |  | 🔶 | `eeschema.InteractiveEdit.breakWire` | 2 種物件 |
+| Slice |  | ❌ | `eeschema.InteractiveEdit.slice` | 尚未實作；2 種物件 |
+| Assign Netclass... |  | ❌ | `eeschema.InteractiveEdit.assignNetclass` | 尚未實作；7 種物件 |
+| Find in Net Navigator |  | ❌ |  | 尚未對應動作；7 種物件 |
+| Unfold from Bus › Bus has no members |  | ❌ |  | 尚未對應動作；1 種物件 |
+| Change To › Change to Directive Label |  | 🔶 | `eeschema.InteractiveEdit.toCLabel` | 4 種物件 |
+| Change To › Change to Hierarchical Label |  | 🔶 | `eeschema.InteractiveEdit.toHLabel` | 4 種物件 |
+| Change To › Change to Global Label |  | 🔶 | `eeschema.InteractiveEdit.toGLabel` | 4 種物件 |
+| Change To › Change to Text |  | 🔶 | `eeschema.InteractiveEdit.toText` | 4 種物件 |
+| Change To › Change to Text Box |  | ❌ | `eeschema.InteractiveEdit.toTextBox` | 尚未實作；5 種物件 |
+| Copy as Text | `Ctrl+Shift+C` | 🔶 | `common.Interactive.copyAsText` | 5 種物件 |
+| Change To › Change to Label |  | 🔶 | `eeschema.InteractiveEdit.toLabel` | 4 種物件 |
+| Enter Sheet |  | 🔶 | `eeschema.NavigateTool.enterSheet` | 1 種物件 |
+| Place Pins from Sheet |  | ❌ | `eeschema.InteractiveDrawing.placeSheetPin` | 尚未實作；1 種物件 |
+| Autoplace All Sheet Pins |  | ❌ | `eeschema.InteractiveDrawing.autoplaceAllSheetPins` | 尚未實作；1 種物件 |
+| Sync Selected Sheet Pins... |  | 🔶 | `eeschema.InteractiveDrawing.syncSheetPins` | 1 種物件 |
+| Edit Sheet Page Number... |  | 🔶 | `eeschema.EditorControl.editPageNumber` | 1 種物件 |
+
+### 2.4 符號編輯器
+
+Phase 13B；記錄：`kicad10/symbol-editor.md`。已遷移到 KiCad 框架（`apps/symbol-editor`）。
+
+| 選單項目 | 鍵 | 狀態 | 動作名稱 | 備註 |
+|---|---|---|---|---|
+| File › New Library… |  | 🔶 | `common.Control.newLibrary` |  |
+| File › Add Library… |  | 🔶 | `common.Control.addLibrary` |  |
+| File › Save Library As... | `Ctrl+Shift+S` | 🔶 | `eeschema.SymbolLibraryControl.saveLibraryAs` |  |
+| File › New Symbol... | `Ctrl+N` | 🔶 | `eeschema.SymbolLibraryControl.newSymbol` |  |
+| File › Edit Library Symbol... | `Ctrl+Shift+E` | ❌ |  | 尚未對應動作 |
+| File › Save | `Ctrl+S` | 🔶 | `common.Control.save` |  |
+| File › Save As… |  | ❌ | `eeschema.SymbolLibraryControl.saveSymbolAs` | 尚未實作 |
+| File › Save Copy As... |  | ❌ | `eeschema.SymbolLibraryControl.saveSymbolCopyAs` | 尚未實作 |
+| File › Save All |  | 🔶 | `common.Control.saveAll` |  |
+| File › Revert |  | 🔶 | `common.Control.revert` |  |
+| File › Import › Symbol... |  | ❌ | `eeschema.SymbolLibraryControl.importSymbol` | 尚未實作 |
+| File › Import › Graphics... |  | ❌ |  | 尚未對應動作 |
+| File › Export › Symbol... |  | ❌ | `eeschema.SymbolLibraryControl.exportSymbol` | 尚未實作 |
+| File › Export › View as PNG... |  | 🔶 | `eeschema.SymbolLibraryControl.exportSymbolView` |  |
+| File › Export › Symbol as SVG... |  | ❌ | `eeschema.SymbolLibraryControl.exportSymbolAsSVG` | 尚未實作 |
+| File › Symbol Properties... |  | 🔶 | `eeschema.InteractiveEdit.symbolProperties` |  |
+| File › Close | `Ctrl+W` | 🔶 | `common.Control.close` |  |
+| Edit › Undo | `Ctrl+Z` | 🔶 | `common.Interactive.undo` |  |
+| Edit › Redo | `Ctrl+Y` | 🔶 | `common.Interactive.redo` |  |
+| Edit › Cut | `Ctrl+X` | ❌ | `common.Interactive.cut` | 尚未實作 |
+| Edit › Copy | `Ctrl+C` | ❌ | `common.Interactive.copy` | 尚未實作 |
+| Edit › Copy as Text | `Ctrl+Shift+C` | ❌ | `common.Interactive.copyAsText` | 尚未實作 |
+| Edit › Paste | `Ctrl+V` | ❌ | `common.Interactive.paste` | 尚未實作 |
+| Edit › Delete | `Del` | 🔶 | `common.Interactive.delete` |  |
+| Edit › Duplicate | `Ctrl+D` | 🔶 | `common.Interactive.duplicate` |  |
+| Edit › Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` |  |
+| Edit › Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` |  |
+| Edit › Find | `Ctrl+F` | ❌ | `common.Interactive.find` | 尚未實作 |
+| Edit › Find and Replace | `Ctrl+Alt+F` | ❌ | `common.Interactive.findAndReplace` | 尚未實作 |
+| Edit › Pin Table... |  | 🔶 | `eeschema.InteractiveEdit.pinTable` |  |
+| Edit › Update Symbol Fields... |  | ❌ | `eeschema.SymbolLibraryControl.updateSymbolFields` | 尚未實作 |
+| View › Panels › Properties |  | 🔶 | `common.Control.showProperties` |  |
+| View › Panels › Library Tree |  | 🔶 | `common.Control.showLibraryTree` |  |
+| View › Symbol Library Browser |  | ❌ | `common.Control.showSymbolBrowser` | 尚未實作 |
+| View › Zoom In |  | 🔶 | `common.Control.zoomInCenter` |  |
+| View › Zoom Out |  | 🔶 | `common.Control.zoomOutCenter` |  |
+| View › Zoom to Fit | `Home` | 🔶 | `common.Control.zoomFitScreen` |  |
+| View › Zoom to Selection Area | `Ctrl+F5` | ❌ | `common.Control.zoomTool` | 尚未實作 |
+| View › Refresh | `F5` | 🔶 | `common.Control.zoomRedraw` |  |
+| View › Show Hidden Pins |  | 🔶 | `eeschema.SymbolLibraryControl.showHiddenPins` |  |
+| View › Show Hidden Fields |  | 🔶 | `eeschema.SymbolLibraryControl.showHiddenFields` |  |
+| View › Show Pin Alternate Icons |  | ❌ | `eeschema.EditorControl.togglePinAltIcons` | 尚未實作 |
+| Place › Draw Pins | `P` | 🔶 | `eeschema.SymbolDrawing.placeSymbolPin` |  |
+| Place › Draw Text |  | 🔶 | `eeschema.SymbolDrawing.placeSymbolText` |  |
+| Place › Draw Text Boxes |  | ❌ | `eeschema.SymbolDrawing.drawSymbolTextBox` | 尚未實作 |
+| Place › Draw Rectangles |  | 🔶 | `eeschema.InteractiveDrawing.drawRectangle` |  |
+| Place › Draw Circles |  | 🔶 | `eeschema.InteractiveDrawing.drawCircle` |  |
+| Place › Draw Arcs |  | 🔶 | `eeschema.InteractiveDrawing.drawArc` |  |
+| Place › Draw Bezier Curve |  | 🔶 | `eeschema.InteractiveDrawing.drawBezier` |  |
+| Place › Draw Lines |  | 🔶 | `eeschema.SymbolDrawing.drawSymbolLines` |  |
+| Place › Draw Polygons |  | 🔶 | `eeschema.SymbolDrawing.drawSymbolPolygon` |  |
+| Inspect › Show Datasheet | `D` | 🔶 | `common.Control.showDatasheet` |  |
+| Inspect › Symbol Checker |  | 🔶 | `eeschema.InspectionTool.checkSymbol` |  |
+| Preferences › Configure Paths… |  | ❌ | `common.SuiteControl.configurePaths` | 尚未實作 |
+| Preferences › Manage Symbol Libraries… |  | ❌ | `common.SuiteControl.showSymbolLibTable` | 尚未實作 |
+| Preferences › Preferences... | `Ctrl+,` | ❌ | `common.SuiteControl.openPreferences` | 尚未實作 |
+| Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › العربية |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › فارسی |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Български |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Català |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Čeština |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Dansk |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Deutsch |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Ελληνικά |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Eesti |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › English |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Español |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Français |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › עברית |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › हिन्दी |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Hrvatski |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 한국어 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Italiano |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Latviešu |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Lietuvių |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Magyar |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Nederlands |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 日本語 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › ქართული |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Polski |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Português |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Română |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Русский |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Српски |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Slovenčina |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Slovenščina |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Suomi |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Svenska |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › தமிழ் |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › తెలుగు |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Türkçe |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Українська |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 简体中文 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 繁體中文 |  | ❌ |  | 尚未對應動作 |
+| Help › Help |  | ❌ | `common.SuiteControl.help` | 尚未實作 |
+| Help › Getting Started with KiCad |  | ❌ | `common.SuiteControl.gettingStarted` | 尚未實作 |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ | `common.SuiteControl.listHotKeys` | 尚未實作 |
+| Help › Get Involved |  | ❌ | `common.SuiteControl.getInvolved` | 尚未實作 |
+| Help › Donate |  | ❌ | `common.SuiteControl.donate` | 尚未實作 |
+| Help › Report Bug |  | ❌ | `common.SuiteControl.reportBug` | 尚未實作 |
+| Help › About KiCad |  | ❌ | `common.SuiteControl.about` | 尚未實作 |
+
+### 2.5 符號瀏覽器
+
+Phase 13B；記錄：`kicad10/symbol-library-browser.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › Close | `Ctrl+W` | ❌ |
+| View › Zoom In |  | ❌ |
+| View › Zoom Out |  | ❌ |
+| View › Zoom to Fit | `Home` | ❌ |
+| View › Refresh | `F5` | ❌ |
+| View › Show Pin Electrical Types |  | ❌ |
+| View › Show Pin Numbers |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.6 模擬器
+
+Phase 13C；記錄：`kicad10/simulator.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › New Analysis Tab... | `Ctrl+N` | ❌ |
+| File › Open Workbook... | `Ctrl+O` | ❌ |
+| File › Save Workbook | `Ctrl+S` | ❌ |
+| File › Save Workbook As... | `Ctrl+Shift+S` | ❌ |
+| File › Export Current Plot as PNG... |  | ❌ |
+| File › Export Current Plot as CSV... |  | ❌ |
+| File › Export Current Plot to Clipboard |  | ❌ |
+| File › Export Current Plot to Schematic |  | ❌ |
+| File › Close | `Ctrl+W` | ❌ |
+| View › Show Simulation Side Panel |  | ❌ |
+| View › Show Simulation Console Panel |  | ❌ |
+| View › Undo Last Zoom |  | ❌ |
+| View › Redo Last Zoom |  | ❌ |
+| View › Zoom In |  | ❌ |
+| View › Zoom Out |  | ❌ |
+| View › Zoom In Horizontally |  | ❌ |
+| View › Zoom Out Horizontally |  | ❌ |
+| View › Zoom In Vertically |  | ❌ |
+| View › Zoom Out Vertically |  | ❌ |
+| View › Zoom to Fit | `Home` | ❌ |
+| View › Show Grid |  | ❌ |
+| View › Show Legend |  | ❌ |
+| View › Dotted Current/Phase |  | ❌ |
+| View › Dark Mode Plots |  | ❌ |
+| Simulation › New Analysis Tab... | `Ctrl+N` | ❌ |
+| Simulation › Edit Analysis Tab... |  | ❌ |
+| Simulation › Run Simulation | `R` | ❌ |
+| Simulation › Probe Schematic... | `Shift+P` | ❌ |
+| Simulation › Add Tuned Value... | `Shift+T` | ❌ |
+| Simulation › User-defined Signals... |  | ❌ |
+| Simulation › Show SPICE Netlist |  | ❌ |
+| Preferences › Preferences... | `Ctrl+,` | ❌ |
+| Preferences › Set Language › Default |  | ❌ |
+| Preferences › Set Language › العربية |  | ❌ |
+| Preferences › Set Language › فارسی |  | ❌ |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
+| Preferences › Set Language › Български |  | ❌ |
+| Preferences › Set Language › Català |  | ❌ |
+| Preferences › Set Language › Čeština |  | ❌ |
+| Preferences › Set Language › Dansk |  | ❌ |
+| Preferences › Set Language › Deutsch |  | ❌ |
+| Preferences › Set Language › Ελληνικά |  | ❌ |
+| Preferences › Set Language › Eesti |  | ❌ |
+| Preferences › Set Language › English |  | ❌ |
+| Preferences › Set Language › Español |  | ❌ |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
+| Preferences › Set Language › Français |  | ❌ |
+| Preferences › Set Language › עברית |  | ❌ |
+| Preferences › Set Language › हिन्दी |  | ❌ |
+| Preferences › Set Language › Hrvatski |  | ❌ |
+| Preferences › Set Language › 한국어 |  | ❌ |
+| Preferences › Set Language › Italiano |  | ❌ |
+| Preferences › Set Language › Latviešu |  | ❌ |
+| Preferences › Set Language › Lietuvių |  | ❌ |
+| Preferences › Set Language › Magyar |  | ❌ |
+| Preferences › Set Language › Nederlands |  | ❌ |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |
+| Preferences › Set Language › 日本語 |  | ❌ |
+| Preferences › Set Language › ქართული |  | ❌ |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |
+| Preferences › Set Language › Polski |  | ❌ |
+| Preferences › Set Language › Português |  | ❌ |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |
+| Preferences › Set Language › Română |  | ❌ |
+| Preferences › Set Language › Русский |  | ❌ |
+| Preferences › Set Language › Српски |  | ❌ |
+| Preferences › Set Language › Slovenčina |  | ❌ |
+| Preferences › Set Language › Slovenščina |  | ❌ |
+| Preferences › Set Language › Suomi |  | ❌ |
+| Preferences › Set Language › Svenska |  | ❌ |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |
+| Preferences › Set Language › தமிழ் |  | ❌ |
+| Preferences › Set Language › తెలుగు |  | ❌ |
+| Preferences › Set Language › Türkçe |  | ❌ |
+| Preferences › Set Language › Українська |  | ❌ |
+| Preferences › Set Language › 简体中文 |  | ❌ |
+| Preferences › Set Language › 繁體中文 |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.7 封裝編輯器
+
+Phase 14；記錄：`kicad10/footprint-editor.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › New Library… |  | ❌ |
+| File › Add Library… |  | ❌ |
+| File › New Footprint | `Ctrl+N` | ❌ |
+| File › Create Footprint... |  | ❌ |
+| File › Edit Library Footprint… | `Ctrl+Shift+E` | ❌ |
+| File › Save | `Ctrl+S` | ❌ |
+| File › Save As… | `Ctrl+Shift+S` | ❌ |
+| File › Revert |  | ❌ |
+| File › Import › Footprint... |  | ❌ |
+| File › Import › Graphics... |  | ❌ |
+| File › Export › Footprint... |  | ❌ |
+| File › Export › View as PNG... |  | ❌ |
+| File › Footprint Properties... |  | ❌ |
+| File › Print... | `Ctrl+P` | ❌ |
+| File › Close | `Ctrl+W` | ❌ |
+| Edit › Undo | `Ctrl+Z` | ❌ |
+| Edit › Redo | `Ctrl+Y` | ❌ |
+| Edit › Cut | `Ctrl+X` | ❌ |
+| Edit › Copy | `Ctrl+C` | ❌ |
+| Edit › Paste | `Ctrl+V` | ❌ |
+| Edit › Delete | `Del` | ❌ |
+| Edit › Duplicate | `Ctrl+D` | ❌ |
+| Edit › Select › Select All | `Ctrl+A` | ❌ |
+| Edit › Select › Unselect All | `Ctrl+Shift+A` | ❌ |
+| Edit › Edit Text & Graphics Properties... |  | ❌ |
+| Edit › Pad Table... |  | ❌ |
+| Edit › Default Pad Properties… |  | ❌ |
+| Edit › Renumber Pads… |  | ❌ |
+| Edit › Grid Origin... |  | ❌ |
+| View › Panels › Properties |  | ❌ |
+| View › Panels › Library Tree |  | ❌ |
+| View › Panels › Appearance |  | ❌ |
+| View › Footprint Library Browser |  | ❌ |
+| View › 3D Viewer | `Alt+3` | ❌ |
+| View › Zoom In |  | ❌ |
+| View › Zoom Out |  | ❌ |
+| View › Zoom to Fit | `Home` | ❌ |
+| View › Zoom to Selection Area | `Ctrl+F5` | ❌ |
+| View › Refresh | `F5` | ❌ |
+| View › Drawing Mode › Sketch Pads |  | ❌ |
+| View › Drawing Mode › Sketch Graphic Items |  | ❌ |
+| View › Drawing Mode › Sketch Text Items |  | ❌ |
+| View › Contrast Mode › Inactive Layer View Mode |  | ❌ |
+| View › Contrast Mode › Decrease Layer Opacity | `{` | ❌ |
+| View › Contrast Mode › Increase Layer Opacity | `}` | ❌ |
+| View › Flip Board View |  | ❌ |
+| Place › Add Pad |  | ❌ |
+| Place › Draw Rule Areas | `Ctrl+Shift+K` | ❌ |
+| Place › Draw Lines | `Ctrl+Shift+L` | ❌ |
+| Place › Draw Arcs | `Ctrl+Shift+A` | ❌ |
+| Place › Draw Rectangles |  | ❌ |
+| Place › Draw Circles | `Ctrl+Shift+C` | ❌ |
+| Place › Draw Polygons | `Ctrl+Shift+P` | ❌ |
+| Place › Draw Bezier Curve | `Ctrl+Shift+B` | ❌ |
+| Place › Place Reference Images |  | ❌ |
+| Place › Draw Text | `Ctrl+Shift+T` | ❌ |
+| Place › Draw Text Boxes |  | ❌ |
+| Place › Draw Tables |  | ❌ |
+| Place › Place Point |  | ❌ |
+| Place › Add Barcode |  | ❌ |
+| Place › Draw Orthogonal Dimensions | `Ctrl+Shift+H` | ❌ |
+| Place › Draw Aligned Dimensions |  | ❌ |
+| Place › Draw Center Dimensions |  | ❌ |
+| Place › Draw Radial Dimensions |  | ❌ |
+| Place › Draw Leaders |  | ❌ |
+| Place › Place the Footprint Anchor | `Ctrl+Shift+N` | ❌ |
+| Place › Grid Origin |  | ❌ |
+| Place › Reset Grid Origin |  | ❌ |
+| Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ |
+| Inspect › Footprint Checker |  | ❌ |
+| Inspect › Show Datasheet | `D` | ❌ |
+| Tools › Load footprint from current PCB |  | ❌ |
+| Tools › Insert footprint into PCB |  | ❌ |
+| Tools › Cleanup Graphics... |  | ❌ |
+| Tools › Repair Footprint |  | ❌ |
+| Preferences › Configure Paths… |  | ❌ |
+| Preferences › Manage Footprint Libraries... |  | ❌ |
+| Preferences › Preferences... | `Ctrl+,` | ❌ |
+| Preferences › Set Language › Default |  | ❌ |
+| Preferences › Set Language › العربية |  | ❌ |
+| Preferences › Set Language › فارسی |  | ❌ |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
+| Preferences › Set Language › Български |  | ❌ |
+| Preferences › Set Language › Català |  | ❌ |
+| Preferences › Set Language › Čeština |  | ❌ |
+| Preferences › Set Language › Dansk |  | ❌ |
+| Preferences › Set Language › Deutsch |  | ❌ |
+| Preferences › Set Language › Ελληνικά |  | ❌ |
+| Preferences › Set Language › Eesti |  | ❌ |
+| Preferences › Set Language › English |  | ❌ |
+| Preferences › Set Language › Español |  | ❌ |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
+| Preferences › Set Language › Français |  | ❌ |
+| Preferences › Set Language › עברית |  | ❌ |
+| Preferences › Set Language › हिन्दी |  | ❌ |
+| Preferences › Set Language › Hrvatski |  | ❌ |
+| Preferences › Set Language › 한국어 |  | ❌ |
+| Preferences › Set Language › Italiano |  | ❌ |
+| Preferences › Set Language › Latviešu |  | ❌ |
+| Preferences › Set Language › Lietuvių |  | ❌ |
+| Preferences › Set Language › Magyar |  | ❌ |
+| Preferences › Set Language › Nederlands |  | ❌ |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |
+| Preferences › Set Language › 日本語 |  | ❌ |
+| Preferences › Set Language › ქართული |  | ❌ |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |
+| Preferences › Set Language › Polski |  | ❌ |
+| Preferences › Set Language › Português |  | ❌ |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |
+| Preferences › Set Language › Română |  | ❌ |
+| Preferences › Set Language › Русский |  | ❌ |
+| Preferences › Set Language › Српски |  | ❌ |
+| Preferences › Set Language › Slovenčina |  | ❌ |
+| Preferences › Set Language › Slovenščina |  | ❌ |
+| Preferences › Set Language › Suomi |  | ❌ |
+| Preferences › Set Language › Svenska |  | ❌ |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |
+| Preferences › Set Language › தமிழ் |  | ❌ |
+| Preferences › Set Language › తెలుగు |  | ❌ |
+| Preferences › Set Language › Türkçe |  | ❌ |
+| Preferences › Set Language › Українська |  | ❌ |
+| Preferences › Set Language › 简体中文 |  | ❌ |
+| Preferences › Set Language › 繁體中文 |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.8 封裝瀏覽器
+
+Phase 14；記錄：`kicad10/footprint-library-browser.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › Close | `Ctrl+W` | ❌ |
+| View › Zoom In |  | ❌ |
+| View › Zoom Out |  | ❌ |
+| View › Zoom to Fit | `Home` | ❌ |
+| View › Refresh | `F5` | ❌ |
+| View › 3D Viewer | `Alt+3` | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.9 3D 檢視器
+
+Phase 14、18；記錄：`kicad10/3d-viewer.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › Export Image... |  | ❌ |
+| File › Close | `Ctrl+W` | ❌ |
+| Edit › Copy 3D image to clipboard |  | ❌ |
+| View › Zoom In |  | ❌ |
+| View › Zoom Out |  | ❌ |
+| View › Zoom to Fit | `Home` | ❌ |
+| View › Refresh | `F5` | ❌ |
+| View › 3D Grid › No 3D Grid |  | ❌ |
+| View › 3D Grid › 3D Grid 10mm |  | ❌ |
+| View › 3D Grid › 3D Grid 5mm |  | ❌ |
+| View › 3D Grid › 3D Grid 2.5mm |  | ❌ |
+| View › 3D Grid › 3D Grid 1mm |  | ❌ |
+| View › View Top | `Z` | ❌ |
+| View › View Bottom | `Shift+Z` | ❌ |
+| View › View Right | `X` | ❌ |
+| View › View Left | `Shift+X` | ❌ |
+| View › View Front | `Y` | ❌ |
+| View › View Back | `Shift+Y` | ❌ |
+| View › Rotate Board › Rotate X Clockwise |  | ❌ |
+| View › Rotate Board › Rotate X Counterclockwise |  | ❌ |
+| View › Rotate Board › Rotate Y Clockwise |  | ❌ |
+| View › Rotate Board › Rotate Y Counterclockwise |  | ❌ |
+| View › Rotate Board › Rotate Z Clockwise | `Shift+R` | ❌ |
+| View › Rotate Board › Rotate Z Counterclockwise | `R` | ❌ |
+| View › Flip Board | `F` | ❌ |
+| View › Move Board › Move Board Left |  | ❌ |
+| View › Move Board › Move Board Right |  | ❌ |
+| View › Move Board › Move Board Up |  | ❌ |
+| View › Move Board › Move Board Down |  | ❌ |
+| View › Show Appearance Manager |  | ❌ |
+| Preferences › Use raytracing |  | ❌ |
+| Preferences › Preferences... | `Ctrl+,` | ❌ |
+| Preferences › Reset to Default Settings |  | ❌ |
+| Preferences › Set Language › Default |  | ❌ |
+| Preferences › Set Language › العربية |  | ❌ |
+| Preferences › Set Language › فارسی |  | ❌ |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
+| Preferences › Set Language › Български |  | ❌ |
+| Preferences › Set Language › Català |  | ❌ |
+| Preferences › Set Language › Čeština |  | ❌ |
+| Preferences › Set Language › Dansk |  | ❌ |
+| Preferences › Set Language › Deutsch |  | ❌ |
+| Preferences › Set Language › Ελληνικά |  | ❌ |
+| Preferences › Set Language › Eesti |  | ❌ |
+| Preferences › Set Language › English |  | ❌ |
+| Preferences › Set Language › Español |  | ❌ |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
+| Preferences › Set Language › Français |  | ❌ |
+| Preferences › Set Language › עברית |  | ❌ |
+| Preferences › Set Language › हिन्दी |  | ❌ |
+| Preferences › Set Language › Hrvatski |  | ❌ |
+| Preferences › Set Language › 한국어 |  | ❌ |
+| Preferences › Set Language › Italiano |  | ❌ |
+| Preferences › Set Language › Latviešu |  | ❌ |
+| Preferences › Set Language › Lietuvių |  | ❌ |
+| Preferences › Set Language › Magyar |  | ❌ |
+| Preferences › Set Language › Nederlands |  | ❌ |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |
+| Preferences › Set Language › 日本語 |  | ❌ |
+| Preferences › Set Language › ქართული |  | ❌ |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |
+| Preferences › Set Language › Polski |  | ❌ |
+| Preferences › Set Language › Português |  | ❌ |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |
+| Preferences › Set Language › Română |  | ❌ |
+| Preferences › Set Language › Русский |  | ❌ |
+| Preferences › Set Language › Српски |  | ❌ |
+| Preferences › Set Language › Slovenčina |  | ❌ |
+| Preferences › Set Language › Slovenščina |  | ❌ |
+| Preferences › Set Language › Suomi |  | ❌ |
+| Preferences › Set Language › Svenska |  | ❌ |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |
+| Preferences › Set Language › தமிழ் |  | ❌ |
+| Preferences › Set Language › తెలుగు |  | ❌ |
+| Preferences › Set Language › Türkçe |  | ❌ |
+| Preferences › Set Language › Українська |  | ❌ |
+| Preferences › Set Language › 简体中文 |  | ❌ |
+| Preferences › Set Language › 繁體中文 |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.10 PCB 編輯器
+
+Phase 15、16；記錄：`kicad10/pcb-editor.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › New... | `Ctrl+N` | ❌ |
+| File › Open... | `Ctrl+O` | ❌ |
+| File › Append Board... |  | ❌ |
+| File › Save | `Ctrl+S` | ❌ |
+| File › Save As… | `Ctrl+Shift+S` | ❌ |
+| File › Revert |  | ❌ |
+| File › Rescue |  | ❌ |
+| File › Import › Netlist... |  | ❌ |
+| File › Import › Specctra Session... |  | ❌ |
+| File › Import › Graphics... |  | ❌ |
+| File › Import › Import Non-KiCad Board File… |  | ❌ |
+| File › Export › Specctra DSN... |  | ❌ |
+| File › Export › GenCAD... |  | ❌ |
+| File › Export › VRML... |  | ❌ |
+| File › Export › IDFv3... |  | ❌ |
+| File › Export › STEP/GLB/BREP/XAO/PLY/STL... |  | ❌ |
+| File › Export › Footprint Association (.cmp) File... |  | ❌ |
+| File › Export › Hyperlynx... |  | ❌ |
+| File › Export › Footprints... |  | ❌ |
+| File › Fabrication Outputs › Gerbers (.gbr)... |  | ❌ |
+| File › Fabrication Outputs › Drill Files (.drl)... |  | ❌ |
+| File › Fabrication Outputs › IPC-2581 File (.xml)... |  | ❌ |
+| File › Fabrication Outputs › ODB++ Output File... |  | ❌ |
+| File › Fabrication Outputs › Component Placement (.pos, .gbr)... |  | ❌ |
+| File › Fabrication Outputs › Footprint Report (.rpt)... |  | ❌ |
+| File › Fabrication Outputs › IPC-D-356 Netlist File… |  | ❌ |
+| File › Fabrication Outputs › Bill of Materials... |  | ❌ |
+| File › Board Setup... |  | ❌ |
+| File › Page Settings... |  | ❌ |
+| File › Print... | `Ctrl+P` | ❌ |
+| File › Plot... |  | ❌ |
+| File › Quit | `Ctrl+Q` | ❌ |
+| Edit › Undo | `Ctrl+Z` | ❌ |
+| Edit › Redo | `Ctrl+Y` | ❌ |
+| Edit › Cut | `Ctrl+X` | ❌ |
+| Edit › Copy | `Ctrl+C` | ❌ |
+| Edit › Paste | `Ctrl+V` | ❌ |
+| Edit › Paste Special... | `Ctrl+Shift+V` | ❌ |
+| Edit › Delete | `Del` | ❌ |
+| Edit › Select › Select All | `Ctrl+A` | ❌ |
+| Edit › Select › Unselect All | `Ctrl+Shift+A` | ❌ |
+| Edit › Find | `Ctrl+F` | ❌ |
+| Edit › Edit Track & Via Properties... |  | ❌ |
+| Edit › Edit Text & Graphics Properties... |  | ❌ |
+| Edit › Edit Teardrops... |  | ❌ |
+| Edit › Change Footprints... |  | ❌ |
+| Edit › Swap Layers... |  | ❌ |
+| Edit › Grid Origin... |  | ❌ |
+| Edit › Fill All Zones | `B` | ❌ |
+| Edit › Unfill All Zones | `Ctrl+B` | ❌ |
+| Edit › Update All Tuning Patterns |  | ❌ |
+| Edit › Interactive Delete Tool |  | ❌ |
+| Edit › Global Deletions... |  | ❌ |
+| View › Panels › Properties |  | ❌ |
+| View › Panels › Search | `Ctrl+G` | ❌ |
+| View › Panels › Appearance |  | ❌ |
+| View › Panels › Net Inspector |  | ❌ |
+| View › Panels › Design Blocks |  | ❌ |
+| View › Footprint Library Browser |  | ❌ |
+| View › 3D Viewer | `Alt+3` | ❌ |
+| View › Zoom In |  | ❌ |
+| View › Zoom Out |  | ❌ |
+| View › Zoom to Fit | `Home` | ❌ |
+| View › Zoom to All Objects | `Ctrl+Home` | ❌ |
+| View › Zoom to Selected Objects |  | ❌ |
+| View › Zoom to Selection Area | `Ctrl+F5` | ❌ |
+| View › Refresh | `F5` | ❌ |
+| View › Drawing Mode › Draw Zone Fills |  | ❌ |
+| View › Drawing Mode › Draw Zone Outlines |  | ❌ |
+| View › Drawing Mode › Sketch Pads |  | ❌ |
+| View › Drawing Mode › Sketch Vias |  | ❌ |
+| View › Drawing Mode › Sketch Tracks | `K` | ❌ |
+| View › Drawing Mode › Sketch Graphic Items |  | ❌ |
+| View › Drawing Mode › Sketch Text Items |  | ❌ |
+| View › Contrast Mode › Inactive Layer View Mode |  | ❌ |
+| View › Contrast Mode › Decrease Layer Opacity | `{` | ❌ |
+| View › Contrast Mode › Increase Layer Opacity | `}` | ❌ |
+| View › Flip Board View |  | ❌ |
+| Place › Place Footprints | `A` | ❌ |
+| Place › Place Vias | `Ctrl+Shift+X` | ❌ |
+| Place › Draw Filled Zones | `Ctrl+Shift+Z` | ❌ |
+| Place › Draw Rule Areas | `Ctrl+Shift+K` | ❌ |
+| Place › Draw Microwave Shapes › Draw Microwave Lines |  | ❌ |
+| Place › Draw Microwave Shapes › Draw Microwave Gaps |  | ❌ |
+| Place › Draw Microwave Shapes › Draw Microwave Stubs |  | ❌ |
+| Place › Draw Microwave Shapes › Draw Microwave Arc Stubs |  | ❌ |
+| Place › Draw Microwave Shapes › Draw Microwave Polygonal Shapes |  | ❌ |
+| Place › Draw Lines | `Ctrl+Shift+L` | ❌ |
+| Place › Draw Arcs | `Ctrl+Shift+A` | ❌ |
+| Place › Draw Rectangles |  | ❌ |
+| Place › Draw Circles | `Ctrl+Shift+C` | ❌ |
+| Place › Draw Polygons | `Ctrl+Shift+P` | ❌ |
+| Place › Draw Bezier Curve | `Ctrl+Shift+B` | ❌ |
+| Place › Place Reference Images |  | ❌ |
+| Place › Draw Text | `Ctrl+Shift+T` | ❌ |
+| Place › Draw Text Boxes |  | ❌ |
+| Place › Draw Tables |  | ❌ |
+| Place › Place Point |  | ❌ |
+| Place › Add Barcode |  | ❌ |
+| Place › Draw Dimensions › Draw Orthogonal Dimensions | `Ctrl+Shift+H` | ❌ |
+| Place › Draw Dimensions › Draw Aligned Dimensions |  | ❌ |
+| Place › Draw Dimensions › Draw Center Dimensions |  | ❌ |
+| Place › Draw Dimensions › Draw Radial Dimensions |  | ❌ |
+| Place › Draw Dimensions › Draw Leaders |  | ❌ |
+| Place › Add Board Characteristics |  | ❌ |
+| Place › Add Stackup Table |  | ❌ |
+| Place › Drill/Place File Origin |  | ❌ |
+| Place › Reset Drill Origin |  | ❌ |
+| Place › Grid Origin |  | ❌ |
+| Place › Reset Grid Origin |  | ❌ |
+| Place › Auto-Place Footprints › Place Off-Board Footprints |  | ❌ |
+| Place › Auto-Place Footprints › Place Selected Footprints |  | ❌ |
+| Route › Set Layer Pair... |  | ❌ |
+| Route › Route Single Track | `X` | ❌ |
+| Route › Route Differential Pair | `6` | ❌ |
+| Route › Tune Length of a Single Track | `7` | ❌ |
+| Route › Tune Length of a Differential Pair | `8` | ❌ |
+| Route › Tune Skew of a Differential Pair | `9` | ❌ |
+| Route › Interactive Router Settings… | `Ctrl+<` | ❌ |
+| Inspect › Show Board Statistics |  | ❌ |
+| Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ |
+| Inspect › Design Rules Checker |  | ❌ |
+| Inspect › Previous Marker |  | ❌ |
+| Inspect › Next Marker |  | ❌ |
+| Inspect › Exclude Marker |  | ❌ |
+| Inspect › Clearance Resolution |  | ❌ |
+| Inspect › Constraints Resolution |  | ❌ |
+| Inspect › Show Footprint Associations |  | ❌ |
+| Inspect › Compare Footprint with Library |  | ❌ |
+| Tools › Update PCB from Schematic… |  | ❌ |
+| Tools › Switch to Schematic Editor |  | ❌ |
+| Tools › Calculator Tools |  | ❌ |
+| Tools › DRC Rule Editor |  | ❌ |
+| Tools › Footprint Editor |  | ❌ |
+| Tools › Update Footprints from Library... |  | ❌ |
+| Tools › Migrate 3D Models... |  | ❌ |
+| Tools › Zone Manager... |  | ❌ |
+| Tools › Cleanup Tracks & Vias... |  | ❌ |
+| Tools › Remove Unused Pads... |  | ❌ |
+| Tools › Cleanup Graphics... |  | ❌ |
+| Tools › Repair Board |  | ❌ |
+| Tools › Collect And Embed 3D Models |  | ❌ |
+| Tools › Geographical Reannotate... |  | ❌ |
+| Tools › Update Schematic from PCB... |  | ❌ |
+| Tools › Scripting Console |  | ❌ |
+| Tools › Multi-Channel › Generate Placement Rule Areas... |  | ❌ |
+| Tools › Multi-Channel › Repeat Layout... |  | ❌ |
+| Tools › External Plugins › Refresh Plugins |  | ❌ |
+| Tools › External Plugins › Open Plugin Directory |  | ❌ |
+| Preferences › Configure Paths… |  | ❌ |
+| Preferences › Manage Footprint Libraries... |  | ❌ |
+| Preferences › Manage Design Block Libraries... |  | ❌ |
+| Preferences › Preferences... | `Ctrl+,` | ❌ |
+| Preferences › Set Language › Default |  | ❌ |
+| Preferences › Set Language › العربية |  | ❌ |
+| Preferences › Set Language › فارسی |  | ❌ |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
+| Preferences › Set Language › Български |  | ❌ |
+| Preferences › Set Language › Català |  | ❌ |
+| Preferences › Set Language › Čeština |  | ❌ |
+| Preferences › Set Language › Dansk |  | ❌ |
+| Preferences › Set Language › Deutsch |  | ❌ |
+| Preferences › Set Language › Ελληνικά |  | ❌ |
+| Preferences › Set Language › Eesti |  | ❌ |
+| Preferences › Set Language › English |  | ❌ |
+| Preferences › Set Language › Español |  | ❌ |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
+| Preferences › Set Language › Français |  | ❌ |
+| Preferences › Set Language › עברית |  | ❌ |
+| Preferences › Set Language › हिन्दी |  | ❌ |
+| Preferences › Set Language › Hrvatski |  | ❌ |
+| Preferences › Set Language › 한국어 |  | ❌ |
+| Preferences › Set Language › Italiano |  | ❌ |
+| Preferences › Set Language › Latviešu |  | ❌ |
+| Preferences › Set Language › Lietuvių |  | ❌ |
+| Preferences › Set Language › Magyar |  | ❌ |
+| Preferences › Set Language › Nederlands |  | ❌ |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |
+| Preferences › Set Language › 日本語 |  | ❌ |
+| Preferences › Set Language › ქართული |  | ❌ |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |
+| Preferences › Set Language › Polski |  | ❌ |
+| Preferences › Set Language › Português |  | ❌ |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |
+| Preferences › Set Language › Română |  | ❌ |
+| Preferences › Set Language › Русский |  | ❌ |
+| Preferences › Set Language › Српски |  | ❌ |
+| Preferences › Set Language › Slovenčina |  | ❌ |
+| Preferences › Set Language › Slovenščina |  | ❌ |
+| Preferences › Set Language › Suomi |  | ❌ |
+| Preferences › Set Language › Svenska |  | ❌ |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |
+| Preferences › Set Language › தமிழ் |  | ❌ |
+| Preferences › Set Language › తెలుగు |  | ❌ |
+| Preferences › Set Language › Türkçe |  | ❌ |
+| Preferences › Set Language › Українська |  | ❌ |
+| Preferences › Set Language › 简体中文 |  | ❌ |
+| Preferences › Set Language › 繁體中文 |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.11 Gerber 檢視器
+
+Phase 18；記錄：`kicad10/gerber-viewer.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › Open Autodetected File(s)... |  | ❌ |
+| File › Open Gerber Plot File(s)... |  | ❌ |
+| File › Open Excellon Drill File(s)... |  | ❌ |
+| File › Open Gerber Job File... |  | ❌ |
+| File › Open Zip Archive File... |  | ❌ |
+| File › Clear All Layers |  | ❌ |
+| File › Reload All Layers |  | ❌ |
+| File › Export to PCB Editor... |  | ❌ |
+| File › Print... | `Ctrl+P` | ❌ |
+| File › Quit | `Ctrl+Q` | ❌ |
+| View › Zoom In |  | ❌ |
+| View › Zoom Out |  | ❌ |
+| View › Zoom to Fit | `Home` | ❌ |
+| View › Zoom to Selection Area | `Ctrl+F5` | ❌ |
+| View › Refresh | `F5` | ❌ |
+| View › Show Grid |  | ❌ |
+| View › Polar Coordinates |  | ❌ |
+| View › Units › Inches |  | ❌ |
+| View › Units › Mils |  | ❌ |
+| View › Units › Millimeters |  | ❌ |
+| View › Sketch Flashed Items | `F` | ❌ |
+| View › Sketch Lines | `L` | ❌ |
+| View › Sketch Polygons | `P` | ❌ |
+| View › Show DCodes | `D` | ❌ |
+| View › Ghost Negative Objects |  | ❌ |
+| View › Show with Forced Opacity Mode |  | ❌ |
+| View › Show in XOR Mode |  | ❌ |
+| View › Inactive Layer View Mode |  | ❌ |
+| View › Flip Gerber View |  | ❌ |
+| View › Show Layers Manager |  | ❌ |
+| Tools › List DCodes... |  | ❌ |
+| Tools › Show Source... |  | ❌ |
+| Tools › Measure Tool | `Ctrl+Shift+M` | ❌ |
+| Tools › Clear Current Layer... |  | ❌ |
+| Preferences › Preferences... | `Ctrl+,` | ❌ |
+| Preferences › Set Language › Default |  | ❌ |
+| Preferences › Set Language › العربية |  | ❌ |
+| Preferences › Set Language › فارسی |  | ❌ |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
+| Preferences › Set Language › Български |  | ❌ |
+| Preferences › Set Language › Català |  | ❌ |
+| Preferences › Set Language › Čeština |  | ❌ |
+| Preferences › Set Language › Dansk |  | ❌ |
+| Preferences › Set Language › Deutsch |  | ❌ |
+| Preferences › Set Language › Ελληνικά |  | ❌ |
+| Preferences › Set Language › Eesti |  | ❌ |
+| Preferences › Set Language › English |  | ❌ |
+| Preferences › Set Language › Español |  | ❌ |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
+| Preferences › Set Language › Français |  | ❌ |
+| Preferences › Set Language › עברית |  | ❌ |
+| Preferences › Set Language › हिन्दी |  | ❌ |
+| Preferences › Set Language › Hrvatski |  | ❌ |
+| Preferences › Set Language › 한국어 |  | ❌ |
+| Preferences › Set Language › Italiano |  | ❌ |
+| Preferences › Set Language › Latviešu |  | ❌ |
+| Preferences › Set Language › Lietuvių |  | ❌ |
+| Preferences › Set Language › Magyar |  | ❌ |
+| Preferences › Set Language › Nederlands |  | ❌ |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |
+| Preferences › Set Language › 日本語 |  | ❌ |
+| Preferences › Set Language › ქართული |  | ❌ |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |
+| Preferences › Set Language › Polski |  | ❌ |
+| Preferences › Set Language › Português |  | ❌ |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |
+| Preferences › Set Language › Română |  | ❌ |
+| Preferences › Set Language › Русский |  | ❌ |
+| Preferences › Set Language › Српски |  | ❌ |
+| Preferences › Set Language › Slovenčina |  | ❌ |
+| Preferences › Set Language › Slovenščina |  | ❌ |
+| Preferences › Set Language › Suomi |  | ❌ |
+| Preferences › Set Language › Svenska |  | ❌ |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |
+| Preferences › Set Language › தமிழ் |  | ❌ |
+| Preferences › Set Language › తెలుగు |  | ❌ |
+| Preferences › Set Language › Türkçe |  | ❌ |
+| Preferences › Set Language › Українська |  | ❌ |
+| Preferences › Set Language › 简体中文 |  | ❌ |
+| Preferences › Set Language › 繁體中文 |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.12 圖框編輯器
+
+Phase 18A；記錄：`kicad10/drawing-sheet-editor.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › New... | `Ctrl+N` | ❌ |
+| File › Open... | `Ctrl+O` | ❌ |
+| File › Save | `Ctrl+S` | ❌ |
+| File › Save As… | `Ctrl+Shift+S` | ❌ |
+| File › Print... | `Ctrl+P` | ❌ |
+| File › Close | `Ctrl+W` | ❌ |
+| File › Quit | `Ctrl+Q` | ❌ |
+| Edit › Undo | `Ctrl+Z` | ❌ |
+| Edit › Redo | `Ctrl+Y` | ❌ |
+| Edit › Cut | `Ctrl+X` | ❌ |
+| Edit › Copy | `Ctrl+C` | ❌ |
+| Edit › Paste | `Ctrl+V` | ❌ |
+| Edit › Delete | `Del` | ❌ |
+| Edit › Select All | `Ctrl+A` | ❌ |
+| Edit › Unselect All | `Ctrl+Shift+A` | ❌ |
+| View › Zoom In |  | ❌ |
+| View › Zoom Out |  | ❌ |
+| View › Zoom to Fit | `Home` | ❌ |
+| View › Zoom to Selection Area | `Ctrl+F5` | ❌ |
+| View › Refresh | `F5` | ❌ |
+| View › Page Preview Settings... |  | ❌ |
+| Place › Draw Lines |  | ❌ |
+| Place › Draw Rectangles |  | ❌ |
+| Place › Draw Text |  | ❌ |
+| Place › Place Bitmaps |  | ❌ |
+| Place › Append Existing Drawing Sheet... |  | ❌ |
+| Place › Reset Grid Origin |  | ❌ |
+| Inspect › Show Design Inspector |  | ❌ |
+| Preferences › Preferences... | `Ctrl+,` | ❌ |
+| Preferences › Set Language › Default |  | ❌ |
+| Preferences › Set Language › العربية |  | ❌ |
+| Preferences › Set Language › فارسی |  | ❌ |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
+| Preferences › Set Language › Български |  | ❌ |
+| Preferences › Set Language › Català |  | ❌ |
+| Preferences › Set Language › Čeština |  | ❌ |
+| Preferences › Set Language › Dansk |  | ❌ |
+| Preferences › Set Language › Deutsch |  | ❌ |
+| Preferences › Set Language › Ελληνικά |  | ❌ |
+| Preferences › Set Language › Eesti |  | ❌ |
+| Preferences › Set Language › English |  | ❌ |
+| Preferences › Set Language › Español |  | ❌ |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
+| Preferences › Set Language › Français |  | ❌ |
+| Preferences › Set Language › עברית |  | ❌ |
+| Preferences › Set Language › हिन्दी |  | ❌ |
+| Preferences › Set Language › Hrvatski |  | ❌ |
+| Preferences › Set Language › 한국어 |  | ❌ |
+| Preferences › Set Language › Italiano |  | ❌ |
+| Preferences › Set Language › Latviešu |  | ❌ |
+| Preferences › Set Language › Lietuvių |  | ❌ |
+| Preferences › Set Language › Magyar |  | ❌ |
+| Preferences › Set Language › Nederlands |  | ❌ |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |
+| Preferences › Set Language › 日本語 |  | ❌ |
+| Preferences › Set Language › ქართული |  | ❌ |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |
+| Preferences › Set Language › Polski |  | ❌ |
+| Preferences › Set Language › Português |  | ❌ |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |
+| Preferences › Set Language › Română |  | ❌ |
+| Preferences › Set Language › Русский |  | ❌ |
+| Preferences › Set Language › Српски |  | ❌ |
+| Preferences › Set Language › Slovenčina |  | ❌ |
+| Preferences › Set Language › Slovenščina |  | ❌ |
+| Preferences › Set Language › Suomi |  | ❌ |
+| Preferences › Set Language › Svenska |  | ❌ |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |
+| Preferences › Set Language › தமிழ் |  | ❌ |
+| Preferences › Set Language › తెలుగు |  | ❌ |
+| Preferences › Set Language › Türkçe |  | ❌ |
+| Preferences › Set Language › Українська |  | ❌ |
+| Preferences › Set Language › 简体中文 |  | ❌ |
+| Preferences › Set Language › 繁體中文 |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.13 圖片轉換器
+
+Phase 18A；記錄：`kicad10/image-converter.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › Open... | `Ctrl+O` | ❌ |
+| File › Quit | `Ctrl+Q` | ❌ |
+| Preferences › Preferences... | `Ctrl+,` | ❌ |
+| Preferences › Set Language › Default |  | ❌ |
+| Preferences › Set Language › العربية |  | ❌ |
+| Preferences › Set Language › فارسی |  | ❌ |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
+| Preferences › Set Language › Български |  | ❌ |
+| Preferences › Set Language › Català |  | ❌ |
+| Preferences › Set Language › Čeština |  | ❌ |
+| Preferences › Set Language › Dansk |  | ❌ |
+| Preferences › Set Language › Deutsch |  | ❌ |
+| Preferences › Set Language › Ελληνικά |  | ❌ |
+| Preferences › Set Language › Eesti |  | ❌ |
+| Preferences › Set Language › English |  | ❌ |
+| Preferences › Set Language › Español |  | ❌ |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
+| Preferences › Set Language › Français |  | ❌ |
+| Preferences › Set Language › עברית |  | ❌ |
+| Preferences › Set Language › हिन्दी |  | ❌ |
+| Preferences › Set Language › Hrvatski |  | ❌ |
+| Preferences › Set Language › 한국어 |  | ❌ |
+| Preferences › Set Language › Italiano |  | ❌ |
+| Preferences › Set Language › Latviešu |  | ❌ |
+| Preferences › Set Language › Lietuvių |  | ❌ |
+| Preferences › Set Language › Magyar |  | ❌ |
+| Preferences › Set Language › Nederlands |  | ❌ |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |
+| Preferences › Set Language › 日本語 |  | ❌ |
+| Preferences › Set Language › ქართული |  | ❌ |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |
+| Preferences › Set Language › Polski |  | ❌ |
+| Preferences › Set Language › Português |  | ❌ |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |
+| Preferences › Set Language › Română |  | ❌ |
+| Preferences › Set Language › Русский |  | ❌ |
+| Preferences › Set Language › Српски |  | ❌ |
+| Preferences › Set Language › Slovenčina |  | ❌ |
+| Preferences › Set Language › Slovenščina |  | ❌ |
+| Preferences › Set Language › Suomi |  | ❌ |
+| Preferences › Set Language › Svenska |  | ❌ |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |
+| Preferences › Set Language › தமிழ் |  | ❌ |
+| Preferences › Set Language › తెలుగు |  | ❌ |
+| Preferences › Set Language › Türkçe |  | ❌ |
+| Preferences › Set Language › Українська |  | ❌ |
+| Preferences › Set Language › 简体中文 |  | ❌ |
+| Preferences › Set Language › 繁體中文 |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+### 2.14 PCB 計算機
+
+Phase 18A；記錄：`kicad10/pcb-calculator.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+
+| 選單項目 | 鍵 | 狀態 |
+|---|---|---|
+| File › Close | `Ctrl+W` | ❌ |
+| File › Quit | `Ctrl+Q` | ❌ |
+| Preferences › Preferences... | `Ctrl+,` | ❌ |
+| Preferences › Set Language › Default |  | ❌ |
+| Preferences › Set Language › العربية |  | ❌ |
+| Preferences › Set Language › فارسی |  | ❌ |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
+| Preferences › Set Language › Български |  | ❌ |
+| Preferences › Set Language › Català |  | ❌ |
+| Preferences › Set Language › Čeština |  | ❌ |
+| Preferences › Set Language › Dansk |  | ❌ |
+| Preferences › Set Language › Deutsch |  | ❌ |
+| Preferences › Set Language › Ελληνικά |  | ❌ |
+| Preferences › Set Language › Eesti |  | ❌ |
+| Preferences › Set Language › English |  | ❌ |
+| Preferences › Set Language › Español |  | ❌ |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
+| Preferences › Set Language › Français |  | ❌ |
+| Preferences › Set Language › עברית |  | ❌ |
+| Preferences › Set Language › हिन्दी |  | ❌ |
+| Preferences › Set Language › Hrvatski |  | ❌ |
+| Preferences › Set Language › 한국어 |  | ❌ |
+| Preferences › Set Language › Italiano |  | ❌ |
+| Preferences › Set Language › Latviešu |  | ❌ |
+| Preferences › Set Language › Lietuvių |  | ❌ |
+| Preferences › Set Language › Magyar |  | ❌ |
+| Preferences › Set Language › Nederlands |  | ❌ |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |
+| Preferences › Set Language › 日本語 |  | ❌ |
+| Preferences › Set Language › ქართული |  | ❌ |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |
+| Preferences › Set Language › Polski |  | ❌ |
+| Preferences › Set Language › Português |  | ❌ |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |
+| Preferences › Set Language › Română |  | ❌ |
+| Preferences › Set Language › Русский |  | ❌ |
+| Preferences › Set Language › Српски |  | ❌ |
+| Preferences › Set Language › Slovenčina |  | ❌ |
+| Preferences › Set Language › Slovenščina |  | ❌ |
+| Preferences › Set Language › Suomi |  | ❌ |
+| Preferences › Set Language › Svenska |  | ❌ |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |
+| Preferences › Set Language › தமிழ் |  | ❌ |
+| Preferences › Set Language › తెలుగు |  | ❌ |
+| Preferences › Set Language › Türkçe |  | ❌ |
+| Preferences › Set Language › Українська |  | ❌ |
+| Preferences › Set Language › 简体中文 |  | ❌ |
+| Preferences › Set Language › 繁體中文 |  | ❌ |
+| Help › Help |  | ❌ |
+| Help › Getting Started with KiCad |  | ❌ |
+| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
+| Help › Get Involved |  | ❌ |
+| Help › Donate |  | ❌ |
+| Help › Report Bug |  | ❌ |
+| Help › About KiCad |  | ❌ |
+
+<!-- END GENERATED -->

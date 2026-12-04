@@ -1,0 +1,10 @@
+eeschema.InteractiveDrawingLineWireBus.drawWires	Ctrl+Alt+Q	Shift+W
+pcbnew.InteractiveRouter.SingleTrack		
+common.Control.save	Ctrl+S	F12
+eeschema.InteractiveEdit.rotateCCW	Alt+R	
+common.Control.zoomRedraw	Shift+F11	
+eeschema.InteractiveDrawing.placeJunction	Alt+PgDn	
+common.Interactive.duplicate	Ctrl+D	Ctrl+Shift+Ins
+pcbnew.Control.layerNext	Ctrl+Shift+=	
+3DViewer.Control.viewTop	Ctrl+Shift+Z	Shift+Tab
+common.Control.quit	Ctrl+Alt+End	

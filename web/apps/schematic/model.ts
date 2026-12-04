@@ -382,10 +382,11 @@ export class Viewport {
   }
 
   /** 讓 `box`（mm）完整出現在 `w × h` 像素的畫面中央。 */
-  fit(box: { minX: number; minY: number; maxX: number; maxY: number }, w: number, h: number, margin = 24): void {
+  /** 把 box 置中並縮放到剛好放進 w×h（扣掉四周 margin px），再乘上 factor（KiCad 的 Zoom to Fit 是 1/1.1）。 */
+  fit(box: { minX: number; minY: number; maxX: number; maxY: number }, w: number, h: number, margin = 24, factor = 1): void {
     const bw = Math.max(box.maxX - box.minX, 1);
     const bh = Math.max(box.maxY - box.minY, 1);
-    this.scale = Math.max(0.2, Math.min(200, Math.min((w - 2 * margin) / bw, (h - 2 * margin) / bh)));
+    this.scale = Math.max(0.2, Math.min(200, Math.min((w - 2 * margin) / bw, (h - 2 * margin) / bh) * factor));
     this.x = (box.minX + box.maxX) / 2 - w / 2 / this.scale;
     this.y = (box.minY + box.maxY) / 2 - h / 2 / this.scale;
   }

@@ -4,7 +4,7 @@ import hotkeys from './kicad10/default.hotkeys?raw';
 /** KiCad 10.0.8 全部動作的預設快捷鍵（user.hotkeys 格式）。 */
 export const KICAD10_HOTKEYS: string = hotkeys;
 
-export { ActionManager, FIXED_KEYS, parseHotkeys } from './actions';
+export { ACTION_EVENT, ActionManager, FIXED_KEYS, parseHotkeys, type ActionEventDetail } from './actions';
 export type { ActionImpl, ActionManagerOptions } from './actions';
 export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, eeschemaIncludes } from './eeschema';
 export { Dock, DOCK_MAX_WIDTH, DOCK_MIN_WIDTH, clampWidth, parseDockLayout } from './dock';

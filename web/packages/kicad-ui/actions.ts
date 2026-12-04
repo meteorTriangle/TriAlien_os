@@ -21,12 +21,28 @@ export function parseHotkeys(text: string): { id: string; key: string; key2: str
 }
 
 /**
- * 不在 user.hotkeys 裡、KiCad 固定使用的鍵（D12A-2）：Esc 取消、Ctrl+Q 結束（wx 的標準選單快捷鍵）。不可自訂。
+ * 不在 user.hotkeys 裡、KiCad 固定使用的鍵（D12A-2）：Esc 取消、Ctrl+Q 結束、Ctrl+W 關閉（後兩者是 wx 的標準選單快捷鍵）。
+ * 不可自訂；Ctrl+Q／Ctrl+W 是瀏覽器保留鍵，鍵盤未鎖定時另有替代鍵。
+ * `common.Control.close` 不是 KiCad 的動作名稱（KiCad 的 Close 是 wxID_CLOSE 選單項目），是 WebOS 為它取的名稱，不會寫進 user.hotkeys。
  */
 export const FIXED_KEYS: Readonly<Record<string, string>> = {
   'common.Interactive.cancel': 'Esc',
   'common.Control.quit': 'Ctrl+Q',
+  'common.Control.close': 'Ctrl+W',
 };
+
+/**
+ * 每次分派動作（快捷鍵或選單）時在 window 上送出的事件，detail 為 {@link ActionEventDetail}。
+ * App 不依賴它；給瀏覽器端的驗收測試觀察「按鍵確實觸發了哪個 KiCad 動作」（PARITY §3.4）。
+ */
+export const ACTION_EVENT = 'kicad-action';
+
+export interface ActionEventDetail {
+  id: string;
+  via: 'key' | 'menu';
+  /** 有實作且啟用、已執行。 */
+  ran: boolean;
+}
 
 export interface ActionManagerOptions {
   /** KiCad user.hotkeys 文字（kicad10/default.hotkeys）。 */
@@ -52,12 +68,13 @@ export class ActionManager {
 
   constructor(private opts: ActionManagerOptions) {
     this.shortcuts = new Shortcuts({ ctrlIsMod: true, reserved: BROWSER_RESERVED, settings: opts.settings, settingKey: 'kicad.hotkeys' });
-    const wanted = new Set(opts.scopes);
+    const wanted = (id: string) => opts.scopes.includes(id.split('.')[0]) && (!opts.include || opts.include(id));
     for (const { id, key, key2 } of parseHotkeys(opts.hotkeys)) {
-      const scope = id.split('.')[0];
-      if (!wanted.has(scope) || (opts.include && !opts.include(id))) continue;
-      this.shortcuts.register({ id, combo: key, combo2: key2, scope, handler: () => this.dispatch(id) });
+      if (!wanted(id)) continue;
+      this.shortcuts.register({ id, combo: key, combo2: key2, scope: id.split('.')[0], fixed: FIXED_KEYS[id], handler: () => this.dispatch(id) });
     }
+    for (const [id, fixed] of Object.entries(FIXED_KEYS))
+      if (wanted(id) && !this.shortcuts.def(id)) this.shortcuts.register({ id, combo: '', fixed, exported: false, scope: id.split('.')[0], handler: () => this.dispatch(id) });
     this.shortcuts.setScopes(opts.scopes);
   }
 
@@ -86,21 +103,12 @@ export class ActionManager {
 
   /** 執行動作（選單或程式呼叫）；未實作時通知 onUnsupported，停用時不做事。回傳是否執行。 */
   run(id: string): boolean {
-    const a = this.impls.get(id);
-    if (!a) {
-      this.opts.onUnsupported?.(id);
-      return false;
-    }
-    if (a.enabled && !a.enabled()) return false;
-    a.run();
-    this.emit();
-    return true;
+    return this.exec(id, 'menu');
   }
 
   /** 選單上顯示的快捷鍵：主要鍵，加上第二鍵或瀏覽器保留鍵的替代鍵（以「 / 」分隔）。 */
   keyText(id: string): string {
-    const fixed = FIXED_KEYS[id];
-    if (fixed) return formatCombo(fixed, this.shortcuts.platform, true);
+    if (!this.shortcuts.def(id) && FIXED_KEYS[id]) return formatCombo(FIXED_KEYS[id], this.shortcuts.platform, true);
     return this.shortcuts.displayAll(id).join(' / ');
   }
 
@@ -111,7 +119,7 @@ export class ActionManager {
     const tag = ((ev.target as { tagName?: string } | null)?.tagName ?? '').toUpperCase();
     if ((tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') && (ev.key === 'Tab' || ev.key === 'Enter' || ev.key === ' ')) return false;
     if (ev.key === 'Escape' && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.isComposing) {
-      if (this.run('common.Interactive.cancel')) {
+      if (this.exec('common.Interactive.cancel', 'key')) {
         ev.preventDefault();
         return true;
       }
@@ -139,15 +147,21 @@ export class ActionManager {
 
   private dispatch(id: string): void | false {
     if (this.opts.blocked?.()) return false;
+    // 與 KiCad 相同：快捷鍵屬於這個編輯器，即使尚未實作或停用也吃掉按鍵（避免觸發瀏覽器的預設行為，例如 Ctrl+F）
+    this.exec(id, 'key');
+  }
+
+  private exec(id: string, via: ActionEventDetail['via']): boolean {
     const a = this.impls.get(id);
-    if (!a) {
-      // 與 KiCad 相同：快捷鍵屬於這個編輯器，即使尚未實作也吃掉按鍵（避免觸發瀏覽器的預設行為，例如 Ctrl+F）
-      this.opts.onUnsupported?.(id);
-      return;
+    let ran = false;
+    if (!a) this.opts.onUnsupported?.(id);
+    else if (!a.enabled || a.enabled()) {
+      a.run();
+      this.emit();
+      ran = true;
     }
-    if (a.enabled && !a.enabled()) return;
-    a.run();
-    this.emit();
+    if (typeof globalThis.dispatchEvent === 'function') globalThis.dispatchEvent(new CustomEvent<ActionEventDetail>(ACTION_EVENT, { detail: { id, via, ran } }));
+    return ran;
   }
 
   private emit(): void {

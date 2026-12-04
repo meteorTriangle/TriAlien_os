@@ -26,6 +26,7 @@ export const SYMEDIT_MENU_ACTIONS: Readonly<Record<string, string>> = {
   'File/Export/View as PNG': 'eeschema.SymbolLibraryControl.exportSymbolView',
   'File/Export/Symbol as SVG': 'eeschema.SymbolLibraryControl.exportSymbolAsSVG',
   'File/Symbol Properties': 'eeschema.InteractiveEdit.symbolProperties',
+  'File/Close': 'common.Control.close',
 
   'Edit/Undo': 'common.Interactive.undo',
   'Edit/Redo': 'common.Interactive.redo',
