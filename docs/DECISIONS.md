@@ -442,7 +442,7 @@ API 合約見 [GIT_API.md](./GIT_API.md)。安全底層 `internal/git/safe`（�
 | D12-9 | **腳位名稱 `~` 的意義隨檔案格式版本而變**（以 `kicad-cli` 10.0.8 二分法實測）：版本 **≥ 20250318** 的檔案，`~` 是一般名稱（`Net-(R1-~-Pad1)`、`unconnected-(R1-~-Pad1)`）；**更舊**的檔案讀入時 `~` 視為沒有名稱（`Net-(R1-Pad1)`）。我們在讀入每個 `.kicad_sch` 檔的腳位時依該檔版本正規化（`TILDE_NAME_FORMAT_VERSION`）。 | 這個規則是從 33 個與 kicad-cli 不一致的網路名稱倒推出來的：先以為是「孤立腳位／一般網路」的差異，後來發現是版本——用同一份合成檔只改 `(version …)` 就能切換，二分法的邊界是 20250316 去掉、20250318 保留。 |
 | D12-10 | **原理圖連通性以 `kicad-cli sch export netlist` 為 oracle**，比對的是「腳位集合」與「網路名稱」；測試的比對在 `oracle.test.ts`，語料全專案比對用 `tools/netcmp-all.sh`。 | PLAN §6-4：kicad-cli 只當對照基準，不是執行期依賴。 |
 | D12-11 | 腳位位置、符號的旋轉與鏡射、多單元、body style（de Morgan）、階層式圖紙（同一個子圖紙檔可被多個實例重複使用，每個實例用自己的 `(instances …)` 路徑取得參考編號）、匯流排與群組別名展開、全域／本地／階層標籤、電源符號與隱藏的電源腳位（隱含的全域網路）、no-connect、junction 的規則都實作在 `connectivity/schematic.ts`；名稱優先序與同優先序時的取名（逐字元最小者）依 kicad-cli 實測。 | — |
-| D12-12 | **PCB 連通性**：焊盤形狀（圓、矩形、橢圓、圓角矩形、梯形、自訂多邊形）、走線段與圓弧、過孔（含盲埋孔的層範圍）、銅區的填充多邊形，依層與 net 以並查集（union-find）建銅箔島；**銅區的每一塊填充多邊形各自是一個銅箔島**（不是整塊銅區或整層），與焊盤／走線只看銅箔形狀是否重疊；飛線的節點是同 net 的**所有**島（含沒有焊盤、只有走線或過孔的島），以最小生成樹連接，端點記錄項目 uuid 以便逐條比對。接觸容差預設 0.001 mm。與 `kicad-cli pcb drc` 的 `unconnected_items` 比對（見下）。 | Phase 15 的即時飛線與 DRC 的「未連接」檢查使用。 |
+| D12-12 | **PCB 連通性**：焊盤形狀（圓、矩形、橢圓、圓角矩形、梯形、自訂多邊形）、走線段與圓弧、過孔（含盲埋孔的層範圍）、銅區的填充多邊形、板上帶 net 的銅層圖形（`gr_*`），依層與 net 以並查集（union-find）建銅箔島；**銅區的每一塊填充多邊形各自是一個銅箔島**（不是整塊銅區或整層），與焊盤／走線只看銅箔形狀是否重疊；飛線的節點是同 net 的島（含沒有焊盤、只有走線或過孔的島；但不含只由單一塊填充構成的銅區孤島，與 KiCad 相同），以最小生成樹連接，端點記錄項目 uuid 以便逐條比對。接觸容差預設 0.001 mm。與 `kicad-cli pcb drc` 的 `unconnected_items` 比對（見下）。 | Phase 15 的即時飛線與 DRC 的「未連接」檢查使用。 |
 
 ### 驗收結果
 
@@ -480,19 +480,22 @@ API 合約見 [GIT_API.md](./GIT_API.md)。安全底層 `internal/git/safe`（�
 **4. 連通性與 kicad-cli 的比對**
 
 - **原理圖**：語料中全部 34 個有根原理圖的專案（含階層、匯流排、多單元、群組標籤），共 **5,319 個網路**：**腳位歸屬 100% 一致**（`onlyOracle`＝0、`onlyMine`＝0），名稱 5,318／5,319 一致。
-  - 唯一的差異：`royalblue54L_feather` 的 `/Debugger/SWD_TRG.~{RESET}`（我們給 `/SWD_TRG.~{RESET}`）。這個網路來自子圖紙的**匯流排群組腳位** `SWD_TRG{~{RESET}, SWDIO, SWDCLK}` 展開的成員；我們少了子圖紙路徑前綴。腳位歸屬仍一致。**未解決**（影響 1／5,319 個網路）。
+  - ~~唯一的差異：`royalblue54L_feather` 的 `/Debugger/SWD_TRG.~{RESET}`（我們給 `/SWD_TRG.~{RESET}`）~~ 已修正（2026-12-04），名稱 5,319／5,319 一致。原因不是匯流排群組的展開，而是命名優先權：上層的 bus 只有 sheet pin（沒有 bus 標籤）時，kicad-cli 以子圖紙**階層 bus 標籤**的成員命名，並覆蓋上層以同名區域標籤接到該成員的 net（即使刪掉子圖紙所有同名區域標籤，名稱仍是 `/Debugger/…`）；但另一張子圖紙同一條 bus 上的**區域 bus 標籤**仍優先（`vme-wren` 的 `/io_drivers_fp/F_IO0`）。因此優先權為：區域 bus 標籤成員（4.5）＞階層 bus 標籤成員（4.25）＞一般區域標籤（4）。構造情境「沒有 bus 標籤、兩側各有同名區域標籤」原本列為已知差異，現在也一致。
   - `oracle.test.ts` 內選了 12 個專案（涵蓋階層、bus、多單元、群組標籤）作為回歸測試，其餘用 `tools/netcmp-all.sh`。
 - **PCB**（與 `kicad-cli pcb drc` 的 `unconnected_items` 比對，6 塊板）：
   - 5 塊已佈完線的板（`complex_hierarchy`、`pic_programmer`、`interf_u`、`ecc83-pp`、`StickHub`）：兩邊都是 **0 條**飛線，且每個 net 都是單一銅箔島——證明沒有把已連通的銅箔誤判為斷開。但 0＝0 對「飛線演算法」沒有鑑別力。
   - 唯一有鑑別力的是未佈線的 `multichannel_mixer-unrouted`（80 個 net，仍含部分走線、過孔與銅區）：原本我們 140 條、kicad-cli 148 條。查出兩個原因：(1) kicad-cli 的飛線節點包含**沒有焊盤的島**（孤立走線、孤立過孔），我們只用含焊盤的島（→147）；(2) 我們把一塊銅區所有層的所有填充合成一個島，KiCad 是每塊填充多邊形各自一個（→148）。修正後**總數 148＝148，80 個 net 的數量全部一致**；以項目 uuid 逐條比對，145/148 條的兩端相同，其中 2 條「不同」只是這份檔案的焊盤沒有 uuid 造成的比對假象，真正不同的 1 條在 GND（KiCad 的 C1.2 是通孔焊盤，銅區填充只碰到它的邊緣而不含圓心，KiCad 把它併入大島，我們把另一個小填充島當成獨立節點；規則未查明）。
   - **被否決的假設**：「項目的錨點（焊盤中心）必須落在填充多邊形內才算連接」使結果變差（160–163 條），已移除；「同封裝內同腳號／同 pinfunction 的焊盤視為連通」對 `multichannel`／`tinytapeout` 造成誤減，未採用。
-  - 在 12 塊有 `kicad-cli pcb drc` 輸出的板上：10 塊總數一致（含 `multichannel_mixer-unrouted` 148＝148、`tinytapeout-demo` 1＝1）；**2 塊有殘差**：`One-Air-Max`（USB 連接器 4 個同名 `SHELL` 通孔焊盤，kicad-cli 視為連通、我們多報 2 條）、`CM5_MINIMA_3`（我們多報 1 條 GND）。這些差異（含上面 GND 那 1 條）的原因都未查明，是 Phase 15 即時飛線的已知缺口。回歸測試現在要求 6＋1 塊板的飛線總數與 kicad-cli 完全相等。
+  - 在 12 塊有 `kicad-cli pcb drc` 輸出的板上：10 塊總數一致（含 `multichannel_mixer-unrouted` 148＝148、`tinytapeout-demo` 1＝1）；**2 塊有殘差**：`One-Air-Max`（USB 連接器 4 個同名 `SHELL` 通孔焊盤，kicad-cli 視為連通、我們多報 2 條）、`CM5_MINIMA_3`（我們多報 1 條 GND）。
+  - **殘差已修正（2026-12-04）**，語料中全部 18 塊板的飛線總數與 kicad-cli 相同：
+    - `One-Air-Max`：連接 USB 外殼焊盤的是板上兩個**帶 net 的填滿 `gr_rect`**（F.Cu，KiCad 7+ 的板上銅層圖形可以有 net），不是「同名焊盤」規則。板上帶 net 的銅層圖形（line／rect／circle／arc／poly／bezier；填滿者為多邊形，外框依線寬加粗）現在與走線一樣是導體，也是飛線節點。封裝內的銅層圖形沒有 net，不參與。
+    - `CM5_MINIMA_3`：多出的那條連到一塊沒有接觸任何東西的 GND 填充孤島。KiCad 不把「刻意保留的銅區孤島」放進飛線（connectivity_data.cpp：沒有焊盤、且只由單一 zone layer 構成的 cluster 跳過）；我們比照：沒有焊盤、只由單一塊填充構成的島仍是一個島，但不是飛線節點。只有走線或過孔的孤島仍是節點（與先前的 (1) 一致）。
+  - 回歸測試（oracle.test.ts）要求 9 塊板（加入 `One-Air-Max`、`CM5_MINIMA_3`）的飛線總數與 kicad-cli 完全相等。
 
 **5. 測試**：eda-core 共 9 個測試檔、157 個測試（135 個預設執行、22 個 oracle 需要 `kicad-cli`）；涵蓋往返與未知欄位保留（在清單中間注入未知節點，檢查存活且位置不變）、畸形輸入 fuzz（截斷的每個位置、隨機垃圾、極深巢狀、1 MB 字串）、每個文件類別的建立／修改／復原、座標變換、連通性、Worker 任務。整個前端：45 個測試檔、653 個測試通過；`tsc`、`npm run build` 通過。
 
 ### 已知缺口
 
-- 匯流排群組腳位（`PREFIX{a b c}`）的子圖紙成員命名少了路徑前綴（見上，1／5,319）。
 - 沒有在真實瀏覽器量測 Worker 的解析時間；10 MB 是推算值。
 - `eda-core` 的 Worker（`new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })`）尚未被任何 App 引用，所以 Vite 打包時它是否正確產生 chunk 還沒驗證；Phase 13 第一個使用它的 App 要確認（`@webos/model3d` 的 Vite 外掛已設定 `worker.format = 'es'`，需要加進 `vite.config.ts` 時一併處理）。
 - 符號與封裝的「從函式庫載入」、庫表解析（`LibTable`）只有資料層；實際從 VFS 讀取函式庫、建立 eda-service 的索引（`POST /api/eda/parts/index`）由 Phase 13／14 的 App 負責。

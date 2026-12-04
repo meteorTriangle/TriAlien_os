@@ -87,7 +87,13 @@ interface Driver {
   depth: number;
 }
 
-const PRI = { PIN: 1, SHEET_PIN: 2, HIER_LABEL: 3, LOCAL_LABEL: 4, BUS_MEMBER: 4.5, POWER_PIN: 5, GLOBAL_LABEL: 6 } as const;
+/**
+ * driver 優先權（大者為 net 名稱）。bus 成員：區域 bus 標籤的成員（BUS_MEMBER）> 階層 bus 標籤的成員（HIER_BUS_MEMBER）
+ * > 一般區域標籤。kicad-cli 實測：父圖紙的 bus 只有 sheet pin（沒有標籤）時，成員名稱來自子圖紙的階層 bus 標籤，
+ * 並覆蓋父圖紙上以同名區域標籤接到該成員的 net（royalblue54L_feather 的 `/Debugger/SWD_TRG.~{RESET}`）；
+ * 但另一張子圖紙同一條 bus 上的區域 bus 標籤仍優先（vme-wren 的 `/io_drivers_fp/F_IO0`）。
+ */
+const PRI = { PIN: 1, SHEET_PIN: 2, HIER_LABEL: 3, LOCAL_LABEL: 4, HIER_BUS_MEMBER: 4.25, BUS_MEMBER: 4.5, POWER_PIN: 5, GLOBAL_LABEL: 6 } as const;
 
 interface Sub {
   pins: SchPinRef[];
@@ -451,7 +457,7 @@ export function buildSchConnectivity(root: SchematicDoc, opts: SchConnectivityOp
             for (const m of mem) {
               const global = it.kind === 'global';
               const vs = ensureKey(global ? `G|${m}` : localKey(m));
-              subs[vs]!.drivers.push({ priority: global ? PRI.GLOBAL_LABEL : it.kind === 'hier' ? PRI.HIER_LABEL + 0.5 : PRI.BUS_MEMBER, name: (global ? '' : prefix) + escapeNet(m), text: m, depth: inst.depth });
+              subs[vs]!.drivers.push({ priority: global ? PRI.GLOBAL_LABEL : it.kind === 'hier' ? PRI.HIER_BUS_MEMBER : PRI.BUS_MEMBER, name: (global ? '' : prefix) + escapeNet(m), text: m, depth: inst.depth });
             }
             break;
           }

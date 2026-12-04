@@ -13,6 +13,8 @@ interface GBase {
   stroke: Stroke;
   fill: FillType;
   uuid?: string;
+  /** 板上銅層圖形的 net（KiCad 7+ 的 `gr_*` 可帶 net，參與連通性）；封裝內圖形沒有。 */
+  net?: string;
   node: SList;
 }
 /** 封裝／板上的圖形（座標：封裝內為封裝本地座標，板上 `gr_*` 為板座標）。 */

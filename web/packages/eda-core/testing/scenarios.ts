@@ -127,8 +127,9 @@ export function scenarios(): Scenario[] {
     ['child wire label only', { childWireLabel: 'D0' }, undefined],
     ['root only', { rootWireLabel: 'D0', rootBusLabel: 'D[0..1]' }, undefined],
     ['root bus label, child wire label', { rootBusLabel: 'D[0..1]', childWireLabel: 'D0' }, undefined],
-    // 已知差異：沒有 bus 標籤、兩側各有同名區域標籤時，kicad-cli 取子圖紙的名稱，我們取上層（見 decisions）
-    ['no bus label, same wire label on both sides', { rootWireLabel: 'D0', childWireLabel: 'D0' }, '/child/D0'],
+    // 上層的 bus 只有 sheet pin：成員名稱來自子圖紙的階層 bus 標籤，並覆蓋上層同名的區域標籤（kicad-cli 取 /child/D0）
+    ['no bus label, same wire label on both sides', { rootWireLabel: 'D0', childWireLabel: 'D0' }, undefined],
+    ['no bus label, root wire label only', { rootWireLabel: 'D0' }, undefined],
   ];
   for (const [name, o, known] of busCases) {
     const d = bus(o);

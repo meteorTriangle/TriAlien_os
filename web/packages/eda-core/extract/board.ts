@@ -254,7 +254,11 @@ export function extractBoard(root: SList): BoardShape {
       default:
         if (c.head.startsWith('gr_')) {
           const g = readGraphic(c);
-          if (g) graphics.push(g);
+          if (g) {
+            const net = readNetName(c, netTable);
+            if (net) g.net = net;
+            graphics.push(g);
+          }
         }
     }
   }

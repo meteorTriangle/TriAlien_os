@@ -301,14 +301,48 @@ describe('pcb connectivity', () => {
 
   it('each filled polygon of a zone is its own copper island, per layer and per polygon', () => {
     const b = BoardDoc.parse(`(kicad_pcb
+      (layers (0 "F.Cu" signal) (2 "B.Cu" signal))
       (zone (net "G") (layers "F.Cu" "B.Cu")
         (filled_polygon (layer "F.Cu") (pts (xy 0 0) (xy 10 0) (xy 10 10) (xy 0 10)))
         (filled_polygon (layer "F.Cu") (pts (xy 20 0) (xy 30 0) (xy 30 10) (xy 20 10)))
         (filled_polygon (layer "B.Cu") (pts (xy 0 0) (xy 10 0) (xy 10 10) (xy 0 10)))))`);
-    const c = buildPcbConnectivity(b.shape());
+    let c = buildPcbConnectivity(b.shape());
     expect(c.byNet.get('G')!.length).toBe(3);
-    expect(c.unconnected.length).toBe(2);
     expect(c.islands.flatMap((i) => i.items).map((i) => i.fill).sort()).toEqual([0, 1, 2]);
+    // 只由單一塊填充構成、沒有焊盤的島是「刻意保留的銅區孤島」，KiCad 不給飛線
+    expect(c.unconnected.length).toBe(0);
+    // 過孔把 F.Cu 與 B.Cu 的第一塊接起來，走線碰到 F.Cu 第二塊 → 兩個島都不再是單一填充 → 一條飛線
+    b.addVia({ at: { x: 5, y: 5 }, size: 0.6, drill: 0.3, net: 'G' });
+    b.addSegment({ start: { x: 25, y: 5 }, end: { x: 27, y: 5 }, width: 0.2, layer: 'F.Cu', net: 'G' });
+    c = buildPcbConnectivity(b.shape());
+    expect(c.byNet.get('G')!.length).toBe(2);
+    expect(c.unconnected.length).toBe(1);
+  });
+
+  it('board copper graphics with a net (gr_rect / gr_poly / gr_line, KiCad 7+) conduct like tracks', () => {
+    const board = (gr: string): ReturnType<typeof buildPcbConnectivity> =>
+      buildPcbConnectivity(
+        BoardDoc.parse(`(kicad_pcb (net 0 "") (net 1 "S")
+          (segment (start 0 0) (end 2 0) (width 0.2) (layer "F.Cu") (net 1) (uuid "a"))
+          (segment (start 0 5) (end 2 5) (width 0.2) (layer "F.Cu") (net 1) (uuid "b"))
+          ${gr})`).shape(),
+      );
+    expect(board('').unconnected.length).toBe(1);
+    // 填滿的矩形同時蓋住兩段走線的端點 → 相連
+    const rect = board('(gr_rect (start 1 -1) (end 3 6) (stroke (width 0.1) (type solid)) (fill yes) (layer "F.Cu") (net 1) (uuid "r"))');
+    expect(rect.byNet.get('S')!.length).toBe(1);
+    expect(rect.islands[0]!.items.map((i) => i.kind).sort()).toEqual(['shape', 'track', 'track']);
+    // 沒有填滿的矩形只有外框；外框碰不到走線 → 三個島（矩形本身也是沒有焊盤的節點，與孤立走線相同）
+    const open = board('(gr_rect (start 2.3 -1) (end 3 6) (stroke (width 0.1) (type solid)) (fill no) (layer "F.Cu") (net 1))');
+    expect(open.byNet.get('S')!.length).toBe(3);
+    expect(open.unconnected.length).toBe(2);
+    // 有線寬的線段、多邊形
+    expect(board('(gr_line (start 2 0) (end 2 5) (stroke (width 0.3) (type solid)) (layer "F.Cu") (net 1))').unconnected.length).toBe(0);
+    expect(board('(gr_poly (pts (xy 1.9 -0.5) (xy 2.5 -0.5) (xy 2.5 5.5) (xy 1.9 5.5)) (stroke (width 0) (type solid)) (fill yes) (layer "F.Cu") (net 1))').unconnected.length).toBe(0);
+    // 不同層、沒有 net、非銅層的圖形不參與
+    expect(board('(gr_line (start 2 0) (end 2 5) (stroke (width 0.3) (type solid)) (layer "B.Cu") (net 1))').byNet.get('S')!.length).toBe(3);
+    expect(board('(gr_line (start 2 0) (end 2 5) (stroke (width 0.3) (type solid)) (layer "F.Cu"))').unconnected.length).toBe(1);
+    expect(board('(gr_line (start 2 0) (end 2 5) (stroke (width 0.3) (type solid)) (layer "F.SilkS") (net 1))').unconnected.length).toBe(1);
   });
 
   it('empty boards and nets with many islands', () => {

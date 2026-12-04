@@ -142,6 +142,8 @@ describe.skipIf(!cli || !corpus)('kicad-cli oracle: schematic connectivity (nets
     'video/video',
     'cm5_minima/CM5_MINIMA_3',
     'simulation/subsheets/mainsheet',
+    'royalblue54L_feather/RoyalBlue54L-Feather', // 匯流排群組成員的名稱取自子圖紙的階層 bus 標籤
+    'vme-wren/vme-wren', // 另一張子圖紙同一條 bus 上的區域 bus 標籤優先於階層 bus 標籤
   ];
   for (const rel of projects) {
     it(rel, () => {
@@ -167,7 +169,7 @@ describe.skipIf(!cli || !corpus)('kicad-cli oracle: schematic connectivity (nets
 });
 
 describe.skipIf(!cli || !corpus)('kicad-cli oracle: PCB unconnected items on demo boards', () => {
-  for (const rel of ['complex_hierarchy/complex_hierarchy', 'pic_programmer/pic_programmer', 'interf_u/interf_u', 'ecc83/ecc83-pp', 'stickhub/StickHub', 'multichannel/multichannel_mixer-unrouted', 'tiny_tapeout/tinytapeout-demo']) {
+  for (const rel of ['complex_hierarchy/complex_hierarchy', 'pic_programmer/pic_programmer', 'interf_u/interf_u', 'ecc83/ecc83-pp', 'stickhub/StickHub', 'multichannel/multichannel_mixer-unrouted', 'tiny_tapeout/tinytapeout-demo', 'openair-max/One-Air-Max', 'cm5_minima/CM5_MINIMA_3']) {
     it(rel, () => {
       const src = path.join(corpus!, 'demos', rel + '.kicad_pcb');
       const dir = workDir('oracle-pcb-' + path.basename(rel));
@@ -201,6 +203,6 @@ describe.skipIf(!cli)('kicad-cli oracle: connectivity rules on small constructed
         expect(cmp.nameDiffs.map((d) => d[0]), s.name).toEqual([s.knownNameDiff]);
       } else expect(cmp.nameDiffs, s.name).toEqual([]);
     });
-    expect(known).toBe(1);
+    expect(known).toBe(0);
   }, T);
 });

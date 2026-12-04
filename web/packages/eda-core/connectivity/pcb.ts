@@ -1,15 +1,17 @@
 import type { Vec2 } from '../geom/vec';
 import { arcToPolyline } from '../geom/arc';
 import { padOutline } from '../geom/pad';
-import { pointPolygonDistance, segmentPolygonDistance, segmentSegmentDistance } from '../geom/polygon';
+import { circlePolygon, pointPolygonDistance, segmentPolygonDistance, segmentSegmentDistance } from '../geom/polygon';
 import type { BoardShape } from '../extract/board';
+import { copperish } from '../extract/footprint';
 import { UnionFind } from './union-find';
 
-export type CopperKind = 'pad' | 'track' | 'via' | 'zone';
+/** `shape`：板上帶 net 的銅層圖形（`gr_line`／`gr_rect`／`gr_poly`…）。 */
+export type CopperKind = 'pad' | 'track' | 'via' | 'zone' | 'shape';
 
 export interface CopperItemRef {
   kind: CopperKind;
-  /** 在 `BoardShape` 對應陣列（pads 為封裝內順序的全域編號）的索引。 */
+  /** 在 `BoardShape` 對應陣列（pads 為封裝內順序的全域編號；shape 為 `graphics`）的索引。 */
   index: number;
   /** 焊盤：`REF.PAD`；其他：uuid（若有）。 */
   id: string;
@@ -46,7 +48,7 @@ export interface PcbConnectivity {
   islands: CopperIsland[];
   byNet: Map<string, CopperIsland[]>;
   /**
-   * 飛線：同一個 net 內**所有**銅箔島（含只有走線或過孔、沒有焊盤的島）為節點，
+   * 飛線：同一個 net 內的銅箔島（含只有走線或過孔、沒有焊盤的島；但不含只由單一塊銅區填充構成的孤島）為節點，
    * 以各島最近的錨點（焊盤中心、走線端點、過孔中心、銅區填充的頂點）連成的最小生成樹。
    * 與 kicad-cli 的 DRC `unconnected_items` 逐條對照過（見 oracle.test.ts）。
    */
@@ -211,6 +213,45 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
     items.push({ kind: 'via', index, id: v.uuid ?? `via${index}`, net: v.net, layers: new Set(layers), at: v.at, isPad: false, uuid: v.uuid, anchors: [v.at] });
     for (const l of layers) add(v.net, segShape(id, l, v.at, v.at, v.size / 2));
   });
+  // 板上帶 net 的銅層圖形（KiCad 7+）：與走線一樣是導體。填滿的圖形是多邊形，外框以線寬加粗。
+  board.graphics.forEach((g, index) => {
+    const net = g.net;
+    if (!net || !copperish(g.layer) || g.kind === 'text') return;
+    const r = g.stroke.width / 2;
+    let outline: Vec2[];
+    let closed = true;
+    switch (g.kind) {
+      case 'line':
+        outline = [g.start, g.end];
+        closed = false;
+        break;
+      case 'arc':
+        outline = arcToPolyline({ start: g.start, mid: g.mid, end: g.end }, arcDev);
+        closed = false;
+        break;
+      case 'bezier':
+        outline = g.pts;
+        closed = false;
+        break;
+      case 'rect':
+        outline = [g.start, { x: g.end.x, y: g.start.y }, g.end, { x: g.start.x, y: g.end.y }];
+        break;
+      case 'circle':
+        outline = circlePolygon(g.center, Math.hypot(g.end.x - g.center.x, g.end.y - g.center.y), 48);
+        break;
+      case 'poly':
+        outline = g.pts;
+        break;
+    }
+    if (outline.length === 0) return;
+    const id = items.length;
+    const anchors = g.kind === 'line' || g.kind === 'arc' ? [g.start, g.end] : [outline[0]!];
+    items.push({ kind: 'shape', index, id: g.uuid ?? `shape${index}`, net, layers: new Set([g.layer]), at: outline[0]!, isPad: false, uuid: g.uuid, anchors });
+    if (closed && g.fill !== 'none' && outline.length >= 3) add(net, polyShape(id, g.layer, outline));
+    const n = closed ? outline.length : outline.length - 1;
+    for (let i = 0; i < n; i++) add(net, segShape(id, g.layer, outline[i]!, outline[(i + 1) % outline.length]!, r));
+    if (outline.length === 1) add(net, segShape(id, g.layer, outline[0]!, outline[0]!, r));
+  });
   // KiCad 以「每一塊填充多邊形」為一個連通單元（不是整塊銅區或整層），且與焊盤／走線只看銅箔形狀是否重疊。
   board.zones.forEach((z, index) => {
     const net = z.net;
@@ -306,7 +347,10 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
   const unconnected: RatsnestEdge[] = [];
   const itemsOfIsland: Item[][] = islands.map(() => []);
   items.forEach((it, i) => itemsOfIsland[rootToIsland.get(uf.find(i))!]!.push(it));
-  for (const [net, list] of byNet) {
+  // KiCad 不把「刻意保留的銅區孤島」（沒有焊盤、只由單一塊填充構成的島）放進飛線（connectivity_data.cpp）。
+  const isKeptZoneIsland = (isl: CopperIsland): boolean => isl.pads.length === 0 && isl.items.length === 1 && isl.items[0]!.kind === 'zone';
+  for (const [net, all] of byNet) {
+    const list = all.filter((isl) => !isKeptZoneIsland(isl));
     if (list.length < 2) continue;
     // 節點很多時降低每個島的候選錨點數（飛線數量永遠是「島數 − 1」，只影響端點的精確度）
     const cap = list.length <= 40 ? 48 : list.length <= 150 ? 16 : 6;
