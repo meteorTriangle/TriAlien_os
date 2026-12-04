@@ -1,24 +1,6 @@
 /* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
 @import '../shared/base.css';
-
-.sch-toolbar {
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.sch-name {
-  margin: 0 6px;
-  font-weight: 600;
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sch-tool.active {
-  background: var(--sel);
-  border-color: var(--sel-line);
-}
+@import '../../packages/kicad-ui/style.css';
 
 .sch-main {
   flex: 1;
@@ -28,7 +10,7 @@
 
 .sch-side {
   flex: none;
-  width: 230px;
+  width: 260px;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--line);
@@ -36,10 +18,14 @@
   overflow: auto;
 }
 
-.sch-side.right {
-  width: 300px;
-  border-right: 0;
-  border-left: 1px solid var(--line);
+.sch-panel-foot {
+  margin-top: auto;
+  padding: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.sch-small-btn {
+  font-size: 12px;
 }
 
 .sch-stage {

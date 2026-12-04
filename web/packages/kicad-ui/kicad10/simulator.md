@@ -1,0 +1,108 @@
+#  [Unsaved] — SPICE Simulator
+
+> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定、剛開啟未載入文件）以 AT-SPI 自動產生，請勿手動編輯。
+> ☐／☑：勾選項目與預設狀態；（停用）：此狀態下不可用（多半是因為沒有開啟文件或沒有選取）；`鍵`：選單上顯示的快捷鍵。
+
+## 選單
+
+- **File**
+  - New Analysis Tab... `Ctrl+N`
+  - ---
+  - Open Workbook... `Ctrl+O`
+  - Save Workbook `Ctrl+S`
+  - Save Workbook As... `Ctrl+Shift+S`
+  - ---
+  - Export Current Plot as PNG...
+  - Export Current Plot as CSV...
+  - ---
+  - Export Current Plot to Clipboard
+  - Export Current Plot to Schematic
+  - ---
+  - Close `Ctrl+W`
+- **View**
+  - ☐ Show Simulation Side Panel
+  - ☐ Show Simulation Console Panel
+  - ---
+  - Undo Last Zoom
+  - Redo Last Zoom
+  - ---
+  - Zoom In
+  - Zoom Out
+  - Zoom In Horizontally
+  - Zoom Out Horizontally
+  - Zoom In Vertically
+  - Zoom Out Vertically
+  - Zoom to Fit `Home`
+  - ---
+  - ☐ Show Grid
+  - ☐ Show Legend
+  - ☐ Dotted Current/Phase
+  - ☐ Dark Mode Plots
+- **Simulation**
+  - New Analysis Tab... `Ctrl+N`
+  - Edit Analysis Tab...
+  - Run Simulation `R`
+  - ---
+  - Probe Schematic... `Shift+P`
+  - Add Tuned Value... `Shift+T`
+  - ---
+  - User-defined Signals...
+  - Show SPICE Netlist
+- **Preferences**
+  - Preferences... `Ctrl+,`
+  - ---
+  - **Set Language**
+    - ☐ Default
+    - ☐ العربية
+    - ☐ فارسی
+    - ☐ Bahasa Indonesia
+    - ☐ Български
+    - ☐ Català
+    - ☐ Čeština
+    - ☐ Dansk
+    - ☐ Deutsch
+    - ☐ Ελληνικά
+    - ☐ Eesti
+    - ☐ English
+    - ☐ Español
+    - ☐ Español (Latinoamericano)
+    - ☐ Français
+    - ☐ עברית
+    - ☐ हिन्दी
+    - ☐ Hrvatski
+    - ☐ 한국어
+    - ☐ Italiano
+    - ☐ Latviešu
+    - ☐ Lietuvių
+    - ☐ Magyar
+    - ☐ Nederlands
+    - ☐ Norsk Bokmål
+    - ☐ 日本語
+    - ☐ ქართული
+    - ☐ ภาษาไทย
+    - ☐ Polski
+    - ☐ Português
+    - ☐ Português (Brasil)
+    - ☐ Română
+    - ☐ Русский
+    - ☐ Српски
+    - ☐ Slovenčina
+    - ☐ Slovenščina
+    - ☐ Suomi
+    - ☐ Svenska
+    - ☐ Tiếng Việt
+    - ☐ தமிழ்
+    - ☐ తెలుగు
+    - ☐ Türkçe
+    - ☐ Українська
+    - ☐ 简体中文
+    - ☐ 繁體中文
+- **Help**
+  - Help
+  - Getting Started with KiCad
+  - List Hotkeys... `Ctrl+F1`
+  - Get Involved
+  - Donate
+  - Report Bug
+  - ---
+  - About KiCad

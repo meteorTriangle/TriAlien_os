@@ -1,0 +1,226 @@
+# untitled [Unsaved] — Schematic Editor
+
+> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定、剛開啟未載入文件）以 AT-SPI 自動產生，請勿手動編輯。
+> ☐／☑：勾選項目與預設狀態；（停用）：此狀態下不可用（多半是因為沒有開啟文件或沒有選取）；`鍵`：選單上顯示的快捷鍵。
+
+## 選單
+
+- **File**
+  - New... `Ctrl+N`
+  - Open... `Ctrl+O`
+  - **Open Recent**
+    - No Files （停用）
+    - ---
+    - Clear Recent Files
+  - ---
+  - Save `Ctrl+S`
+  - Save As… `Ctrl+Shift+S`
+  - Revert
+  - ---
+  - **Import**
+    - Non-KiCad Schematic...
+    - Footprint Assignments...
+    - Graphics...
+  - **Export**
+    - Drawing to Clipboard
+    - Netlist...
+    - Symbols...
+  - ---
+  - Schematic Setup...
+  - ---
+  - Page Settings...
+  - Print... `Ctrl+P`
+  - Plot...
+  - ---
+  - Quit `Ctrl+Q`
+- **Edit**
+  - Undo `Ctrl+Z`
+  - Redo `Ctrl+Y`
+  - ---
+  - Cut `Ctrl+X`
+  - Copy `Ctrl+C`
+  - Copy as Text `Ctrl+Shift+C`
+  - Paste `Ctrl+V`
+  - Paste Special... `Ctrl+Shift+V`
+  - Delete `Del`
+  - ---
+  - Select All `Ctrl+A`
+  - Unselect All `Ctrl+Shift+A`
+  - ---
+  - Find `Ctrl+F`
+  - Find and Replace `Ctrl+Alt+F`
+  - ---
+  - Interactive Delete Tool
+  - Edit Text & Graphics Properties...
+  - Change Symbols...
+  - Edit Sheet Page Number...
+  - **Attributes**
+    - ☐ Exclude from Simulation
+    - ☐ Exclude from Bill of Materials
+    - ☐ Exclude from Board
+    - ☐ Exclude from Position Files
+    - ☐ Do not Populate
+- **View**
+  - **Panels**
+    - ☐ Properties
+    - ☐ Search `Ctrl+G`
+    - ☐ Hierarchy Navigator `Ctrl+H`
+    - ☐ Net Navigator
+    - ☐ Design Blocks
+    - ☐ Remote Symbols （停用）
+  - ---
+  - Symbol Library Browser
+  - ---
+  - Zoom In
+  - Zoom Out
+  - Zoom to Fit `Home`
+  - Zoom to All Objects `Ctrl+Home`
+  - Zoom to Selected Objects
+  - Zoom to Selection Area `Ctrl+F5`
+  - Refresh `F5`
+  - ---
+  - Navigate Back `Alt+Left`
+  - Navigate Up `Alt+Up`
+  - Navigate Forward `Alt+Right`
+  - Previous Sheet `PgUp`
+  - Next Sheet `PgDn`
+  - ---
+  - ☐ Show Hidden Pins
+  - ☐ Show Hidden Fields
+  - ☐ Show Directive Labels
+  - ☐ Show ERC Errors
+  - ☐ Show ERC Warnings
+  - ☐ Show ERC Exclusions
+  - ☐ Mark items excluded from simulation
+  - ☐ Show OP Voltages
+  - ☐ Show OP Currents
+  - ☐ Show Pin Alternate Icons
+- **Place**
+  - Place Symbols `A`
+  - Place Power Symbols `P`
+  - Draw Wires `W`
+  - Draw Buses `B`
+  - Place Wire to Bus Entries `Z`
+  - Place No Connect Flags `Q`
+  - Place Junctions `J`
+  - Place Net Labels `L`
+  - Place Global Labels `Ctrl+L`
+  - Place Directive Labels
+  - Draw Rule Areas
+  - ---
+  - Place Hierarchical Labels `H`
+  - Draw Hierarchical Sheets `S`
+  - Place Pins from Sheet
+  - Sync All Sheet Pins...
+  - Import Sheet...
+  - ---
+  - Draw Text `T`
+  - Draw Text Boxes
+  - Draw Tables
+  - Draw Rectangles
+  - Draw Circles
+  - Draw Arcs
+  - Draw Bezier Curve
+  - Draw Lines `I`
+  - Place Images
+- **Inspect**
+  - Show Bus Syntax Help
+  - ---
+  - Electrical Rules Checker
+  - Previous Marker
+  - Next Marker
+  - Exclude Marker
+  - ---
+  - Compare Symbol with Library
+  - ---
+  - Simulator
+- **Tools**
+  - Update PCB from Schematic… （停用）
+  - Switch to PCB Editor
+  - Calculator Tools
+  - ---
+  - Symbol Editor
+  - Update Symbols from Library...
+  - ---
+  - Rescue Symbols...
+  - Remap Legacy Library Symbols...
+  - ---
+  - Bulk Edit Symbol Fields...
+  - Bulk Edit Symbol Library Links...
+  - ---
+  - Annotate Schematic...
+  - Increment Annotations From...
+  - ---
+  - Assign Footprints...
+  - Generate Bill of Materials...
+  - Generate Legacy Bill of Materials...
+  - ---
+  - Update Schematic from PCB... （停用）
+  - ---
+  - **Variants**
+    - Add Design Variant...
+    - Remove Design Variant...
+    - Edit Variant Description...
+  - ---
+  - Refresh Plugins
+- **Preferences**
+  - Configure Paths…
+  - Manage Symbol Libraries…
+  - Manage Design Block Libraries...
+  - Preferences... `Ctrl+,`
+  - ---
+  - **Set Language**
+    - ☐ Default
+    - ☐ العربية
+    - ☐ فارسی
+    - ☐ Bahasa Indonesia
+    - ☐ Български
+    - ☐ Català
+    - ☐ Čeština
+    - ☐ Dansk
+    - ☐ Deutsch
+    - ☐ Ελληνικά
+    - ☐ Eesti
+    - ☐ English
+    - ☐ Español
+    - ☐ Español (Latinoamericano)
+    - ☐ Français
+    - ☐ עברית
+    - ☐ हिन्दी
+    - ☐ Hrvatski
+    - ☐ 한국어
+    - ☐ Italiano
+    - ☐ Latviešu
+    - ☐ Lietuvių
+    - ☐ Magyar
+    - ☐ Nederlands
+    - ☐ Norsk Bokmål
+    - ☐ 日本語
+    - ☐ ქართული
+    - ☐ ภาษาไทย
+    - ☐ Polski
+    - ☐ Português
+    - ☐ Português (Brasil)
+    - ☐ Română
+    - ☐ Русский
+    - ☐ Српски
+    - ☐ Slovenčina
+    - ☐ Slovenščina
+    - ☐ Suomi
+    - ☐ Svenska
+    - ☐ Tiếng Việt
+    - ☐ தமிழ்
+    - ☐ తెలుగు
+    - ☐ Türkçe
+    - ☐ Українська
+    - ☐ 简体中文
+    - ☐ 繁體中文
+- **Help**
+  - Help
+  - Getting Started with KiCad
+  - List Hotkeys... `Ctrl+F1`
+  - Get Involved
+  - Donate
+  - Report Bug
+  - ---
+  - About KiCad

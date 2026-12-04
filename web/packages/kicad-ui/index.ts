@@ -1,0 +1,18 @@
+// @webos/kicad-ui：KiCad 10 式介面框架（Phase 12A）。規格見 docs/KICAD10_PARITY.md。
+import hotkeys from './kicad10/default.hotkeys?raw';
+
+/** KiCad 10.0.8 全部動作的預設快捷鍵（user.hotkeys 格式）。 */
+export const KICAD10_HOTKEYS: string = hotkeys;
+
+export { ActionManager, FIXED_KEYS, parseHotkeys } from './actions';
+export type { ActionImpl, ActionManagerOptions } from './actions';
+export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS } from './eeschema';
+export { ICONS, fallbackIcon, iconElement } from './icons';
+export { actionLabel, registerLabels, registerMenuLabels } from './labels';
+export { Toolbar } from './toolbar';
+export type { ToolbarOrientation } from './toolbar';
+export { parseToolbars, toolbarActions } from './toolbar-data';
+export type { ToolbarItem, ToolbarSet } from './toolbar-data';
+export { MenuBar, UNSUPPORTED_TITLE } from './menubar';
+export { menuPaths, normLabel, parseMenuMarkdown } from './menu-data';
+export type { MenuEntry } from './menu-data';

@@ -1,0 +1,115 @@
+# Gerber Viewer
+
+> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定、剛開啟未載入文件）以 AT-SPI 自動產生，請勿手動編輯。
+> ☐／☑：勾選項目與預設狀態；（停用）：此狀態下不可用（多半是因為沒有開啟文件或沒有選取）；`鍵`：選單上顯示的快捷鍵。
+
+## 選單
+
+- **File**
+  - Open Autodetected File(s)...
+  - Open Gerber Plot File(s)...
+  - **Open Recent Gerber File**
+  - Open Excellon Drill File(s)...
+  - **Open Recent Drill File**
+  - Open Gerber Job File...
+  - **Open Recent Job File**
+  - Open Zip Archive File...
+  - **Open Recent Zip File**
+  - ---
+  - Clear All Layers
+  - Reload All Layers
+  - ---
+  - Export to PCB Editor...
+  - ---
+  - Print... `Ctrl+P`
+  - ---
+  - Quit `Ctrl+Q`
+- **View**
+  - Zoom In
+  - Zoom Out
+  - Zoom to Fit `Home`
+  - Zoom to Selection Area `Ctrl+F5`
+  - Refresh `F5`
+  - ---
+  - ☐ Show Grid
+  - ☐ Polar Coordinates
+  - **Units**
+    - ☐ Inches
+    - ☐ Mils
+    - ☐ Millimeters
+  - ---
+  - ☐ Sketch Flashed Items `F`
+  - ☐ Sketch Lines `L`
+  - ☐ Sketch Polygons `P`
+  - ☐ Show DCodes `D`
+  - ☐ Ghost Negative Objects
+  - ☐ Show with Forced Opacity Mode
+  - ☐ Show in XOR Mode
+  - ☐ Inactive Layer View Mode
+  - ☐ Flip Gerber View
+  - ---
+  - ☐ Show Layers Manager
+- **Tools**
+  - List DCodes...
+  - Show Source...
+  - Measure Tool `Ctrl+Shift+M`
+  - ---
+  - Clear Current Layer...
+- **Preferences**
+  - Preferences... `Ctrl+,`
+  - ---
+  - **Set Language**
+    - ☐ Default
+    - ☐ العربية
+    - ☐ فارسی
+    - ☐ Bahasa Indonesia
+    - ☐ Български
+    - ☐ Català
+    - ☐ Čeština
+    - ☐ Dansk
+    - ☐ Deutsch
+    - ☐ Ελληνικά
+    - ☐ Eesti
+    - ☐ English
+    - ☐ Español
+    - ☐ Español (Latinoamericano)
+    - ☐ Français
+    - ☐ עברית
+    - ☐ हिन्दी
+    - ☐ Hrvatski
+    - ☐ 한국어
+    - ☐ Italiano
+    - ☐ Latviešu
+    - ☐ Lietuvių
+    - ☐ Magyar
+    - ☐ Nederlands
+    - ☐ Norsk Bokmål
+    - ☐ 日本語
+    - ☐ ქართული
+    - ☐ ภาษาไทย
+    - ☐ Polski
+    - ☐ Português
+    - ☐ Português (Brasil)
+    - ☐ Română
+    - ☐ Русский
+    - ☐ Српски
+    - ☐ Slovenčina
+    - ☐ Slovenščina
+    - ☐ Suomi
+    - ☐ Svenska
+    - ☐ Tiếng Việt
+    - ☐ தமிழ்
+    - ☐ తెలుగు
+    - ☐ Türkçe
+    - ☐ Українська
+    - ☐ 简体中文
+    - ☐ 繁體中文
+- **Help**
+  - Help
+  - Getting Started with KiCad
+  - List Hotkeys... `Ctrl+F1`
+  - Get Involved
+  - Donate
+  - Report Bug
+  - ---
+  - About KiCad

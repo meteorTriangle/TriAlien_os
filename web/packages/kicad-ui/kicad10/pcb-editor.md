@@ -1,0 +1,274 @@
+# PCB Editor
+
+> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定、剛開啟未載入文件）以 AT-SPI 自動產生，請勿手動編輯。
+> ☐／☑：勾選項目與預設狀態；（停用）：此狀態下不可用（多半是因為沒有開啟文件或沒有選取）；`鍵`：選單上顯示的快捷鍵。
+
+## 選單
+
+- **File**
+  - New... `Ctrl+N`
+  - Open... `Ctrl+O`
+  - **Open Recent**
+  - Append Board...
+  - ---
+  - Save `Ctrl+S`
+  - Save As… `Ctrl+Shift+S`
+  - Revert
+  - ---
+  - Rescue
+  - ---
+  - **Import**
+    - Netlist...
+    - Specctra Session...
+    - Graphics...
+    - Import Non-KiCad Board File…
+  - **Export**
+    - Specctra DSN...
+    - GenCAD...
+    - VRML...
+    - IDFv3...
+    - STEP/GLB/BREP/XAO/PLY/STL...
+    - Footprint Association (.cmp) File...
+    - Hyperlynx...
+    - ---
+    - Footprints...
+  - **Fabrication Outputs**
+    - Gerbers (.gbr)...
+    - Drill Files (.drl)...
+    - IPC-2581 File (.xml)...
+    - ODB++ Output File...
+    - Component Placement (.pos, .gbr)...
+    - Footprint Report (.rpt)...
+    - IPC-D-356 Netlist File…
+    - Bill of Materials...
+  - ---
+  - Board Setup...
+  - ---
+  - Page Settings...
+  - Print... `Ctrl+P`
+  - Plot...
+  - ---
+  - Quit `Ctrl+Q`
+- **Edit**
+  - Undo `Ctrl+Z`
+  - Redo `Ctrl+Y`
+  - ---
+  - Cut `Ctrl+X`
+  - Copy `Ctrl+C`
+  - Paste `Ctrl+V`
+  - Paste Special... `Ctrl+Shift+V`
+  - Delete `Del`
+  - ---
+  - **Select**
+    - Select All `Ctrl+A`
+    - Unselect All `Ctrl+Shift+A`
+  - ---
+  - Find `Ctrl+F`
+  - ---
+  - Edit Track & Via Properties...
+  - Edit Text & Graphics Properties...
+  - Edit Teardrops...
+  - Change Footprints...
+  - Swap Layers...
+  - Grid Origin...
+  - ---
+  - Fill All Zones `B`
+  - Unfill All Zones `Ctrl+B`
+  - Update All Tuning Patterns
+  - ---
+  - Interactive Delete Tool
+  - Global Deletions...
+- **View**
+  - **Panels**
+    - ☐ Properties
+    - ☐ Search `Ctrl+G`
+    - ☐ Appearance
+    - ☐ Net Inspector
+    - ☐ Design Blocks
+  - ---
+  - Footprint Library Browser
+  - 3D Viewer `Alt+3`
+  - ---
+  - Zoom In
+  - Zoom Out
+  - Zoom to Fit `Home`
+  - Zoom to All Objects `Ctrl+Home`
+  - Zoom to Selected Objects
+  - Zoom to Selection Area `Ctrl+F5`
+  - Refresh `F5`
+  - ---
+  - **Drawing Mode**
+    - ☐ Draw Zone Fills
+    - ☐ Draw Zone Outlines
+    - ---
+    - ☐ Sketch Pads
+    - ☐ Sketch Vias
+    - ☐ Sketch Tracks `K`
+    - ---
+    - ☐ Sketch Graphic Items
+    - ☐ Sketch Text Items
+  - **Contrast Mode**
+    - ☐ Inactive Layer View Mode
+    - Decrease Layer Opacity `{`
+    - Increase Layer Opacity `}`
+  - ☐ Flip Board View
+- **Place**
+  - Place Footprints `A`
+  - Place Vias `Ctrl+Shift+X`
+  - Draw Filled Zones `Ctrl+Shift+Z`
+  - Draw Rule Areas `Ctrl+Shift+K`
+  - **Draw Microwave Shapes**
+    - Draw Microwave Lines
+    - Draw Microwave Gaps
+    - Draw Microwave Stubs
+    - Draw Microwave Arc Stubs
+    - Draw Microwave Polygonal Shapes
+  - ---
+  - Draw Lines `Ctrl+Shift+L`
+  - Draw Arcs `Ctrl+Shift+A`
+  - Draw Rectangles
+  - Draw Circles `Ctrl+Shift+C`
+  - Draw Polygons `Ctrl+Shift+P`
+  - Draw Bezier Curve `Ctrl+Shift+B`
+  - Place Reference Images
+  - Draw Text `Ctrl+Shift+T`
+  - Draw Text Boxes
+  - Draw Tables
+  - Place Point
+  - Add Barcode
+  - ---
+  - **Draw Dimensions**
+    - Draw Orthogonal Dimensions `Ctrl+Shift+H`
+    - Draw Aligned Dimensions
+    - Draw Center Dimensions
+    - Draw Radial Dimensions
+    - Draw Leaders
+  - ---
+  - Add Board Characteristics
+  - Add Stackup Table
+  - ---
+  - Drill/Place File Origin
+  - Reset Drill Origin
+  - Grid Origin
+  - Reset Grid Origin
+  - ---
+  - **Auto-Place Footprints**
+    - Place Off-Board Footprints
+    - Place Selected Footprints
+- **Route**
+  - Set Layer Pair...
+  - ---
+  - Route Single Track `X`
+  - Route Differential Pair `6`
+  - ---
+  - Tune Length of a Single Track `7`
+  - Tune Length of a Differential Pair `8`
+  - Tune Skew of a Differential Pair `9`
+  - ---
+  - Interactive Router Settings… `Ctrl+<`
+- **Inspect**
+  - Show Board Statistics
+  - Measure Tool `Ctrl+Shift+M`
+  - ---
+  - Design Rules Checker
+  - Previous Marker
+  - Next Marker
+  - Exclude Marker
+  - ---
+  - Clearance Resolution
+  - Constraints Resolution
+  - Show Footprint Associations
+  - Compare Footprint with Library
+- **Tools**
+  - Update PCB from Schematic… （停用）
+  - Switch to Schematic Editor
+  - Calculator Tools
+  - ---
+  - DRC Rule Editor
+  - ---
+  - Footprint Editor
+  - Update Footprints from Library...
+  - Migrate 3D Models...
+  - ---
+  - Zone Manager...
+  - ---
+  - Cleanup Tracks & Vias...
+  - Remove Unused Pads...
+  - Cleanup Graphics...
+  - Repair Board
+  - ---
+  - Collect And Embed 3D Models
+  - ---
+  - Geographical Reannotate...
+  - Update Schematic from PCB... （停用）
+  - ---
+  - Scripting Console
+  - **Multi-Channel**
+    - Generate Placement Rule Areas...
+    - Repeat Layout...
+  - ---
+  - **External Plugins**
+    - Refresh Plugins
+    - Open Plugin Directory
+    - ---
+- **Preferences**
+  - Configure Paths…
+  - Manage Footprint Libraries...
+  - Manage Design Block Libraries...
+  - Preferences... `Ctrl+,`
+  - ---
+  - **Set Language**
+    - ☐ Default
+    - ☐ العربية
+    - ☐ فارسی
+    - ☐ Bahasa Indonesia
+    - ☐ Български
+    - ☐ Català
+    - ☐ Čeština
+    - ☐ Dansk
+    - ☐ Deutsch
+    - ☐ Ελληνικά
+    - ☐ Eesti
+    - ☐ English
+    - ☐ Español
+    - ☐ Español (Latinoamericano)
+    - ☐ Français
+    - ☐ עברית
+    - ☐ हिन्दी
+    - ☐ Hrvatski
+    - ☐ 한국어
+    - ☐ Italiano
+    - ☐ Latviešu
+    - ☐ Lietuvių
+    - ☐ Magyar
+    - ☐ Nederlands
+    - ☐ Norsk Bokmål
+    - ☐ 日本語
+    - ☐ ქართული
+    - ☐ ภาษาไทย
+    - ☐ Polski
+    - ☐ Português
+    - ☐ Português (Brasil)
+    - ☐ Română
+    - ☐ Русский
+    - ☐ Српски
+    - ☐ Slovenčina
+    - ☐ Slovenščina
+    - ☐ Suomi
+    - ☐ Svenska
+    - ☐ Tiếng Việt
+    - ☐ தமிழ்
+    - ☐ తెలుగు
+    - ☐ Türkçe
+    - ☐ Українська
+    - ☐ 简体中文
+    - ☐ 繁體中文
+- **Help**
+  - Help
+  - Getting Started with KiCad
+  - List Hotkeys... `Ctrl+F1`
+  - Get Involved
+  - Donate
+  - Report Bug
+  - ---
+  - About KiCad

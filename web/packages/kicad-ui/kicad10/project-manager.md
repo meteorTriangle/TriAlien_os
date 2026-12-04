@@ -1,0 +1,123 @@
+# KiCad 10.0
+
+> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定、剛開啟未載入文件）以 AT-SPI 自動產生，請勿手動編輯。
+> ☐／☑：勾選項目與預設狀態；（停用）：此狀態下不可用（多半是因為沒有開啟文件或沒有選取）；`鍵`：選單上顯示的快捷鍵。
+
+## 選單
+
+- **File**
+  - New Project... `Ctrl+N`
+  - Clone Project from Repository...
+  - Open Demo Project...
+  - Open Project... `Ctrl+O`
+  - **Open Recent**
+  - ---
+  - New Jobset File...
+  - Open Jobset File...
+  - ---
+  - Close Project
+  - ---
+  - Restore Project from Local History...
+  - ---
+  - Save As… `Ctrl+Shift+S`
+  - ---
+  - **Import Non-KiCad Project...**
+    - Altium Project...
+    - CADSTAR Project...
+    - EAGLE Project...
+    - EasyEDA (JLCEDA) Std Backup...
+    - EasyEDA (JLCEDA) Pro Project...
+    - PADS Project...
+    - gEDA / Lepton EDA Project...
+  - ---
+  - Archive Project...
+  - Unarchive Project...
+  - ---
+  - Quit `Ctrl+Q`
+- **Edit**
+  - Cut `Ctrl+X`
+  - Copy `Ctrl+C`
+  - Paste `Ctrl+V`
+- **View**
+  - **Panels**
+    - ☐ Local History
+  - ---
+  - Refresh `F5`
+  - ---
+  - Open Text Editor
+  - Browse Project Files
+- **Tools**
+  - Schematic Editor `Ctrl+E`
+  - Symbol Editor `Ctrl+L`
+  - PCB Editor `Ctrl+P`
+  - Footprint Editor `Ctrl+F`
+  - ---
+  - Gerber Viewer `Ctrl+G`
+  - Image Converter `Ctrl+B`
+  - Calculator Tools
+  - Drawing Sheet Editor `Ctrl+Y`
+  - Plugin and Content Manager `Ctrl+M`
+  - ---
+  - Edit Local File...
+- **Preferences**
+  - Configure Paths…
+  - Manage Symbol Libraries…
+  - Manage Footprint Libraries...
+  - Manage Design Block Libraries...
+  - Preferences... `Ctrl+,`
+  - ---
+  - **Set Language**
+    - ☐ Default
+    - ☐ العربية
+    - ☐ فارسی
+    - ☐ Bahasa Indonesia
+    - ☐ Български
+    - ☐ Català
+    - ☐ Čeština
+    - ☐ Dansk
+    - ☐ Deutsch
+    - ☐ Ελληνικά
+    - ☐ Eesti
+    - ☐ English
+    - ☐ Español
+    - ☐ Español (Latinoamericano)
+    - ☐ Français
+    - ☐ עברית
+    - ☐ हिन्दी
+    - ☐ Hrvatski
+    - ☐ 한국어
+    - ☐ Italiano
+    - ☐ Latviešu
+    - ☐ Lietuvių
+    - ☐ Magyar
+    - ☐ Nederlands
+    - ☐ Norsk Bokmål
+    - ☐ 日本語
+    - ☐ ქართული
+    - ☐ ภาษาไทย
+    - ☐ Polski
+    - ☐ Português
+    - ☐ Português (Brasil)
+    - ☐ Română
+    - ☐ Русский
+    - ☐ Српски
+    - ☐ Slovenčina
+    - ☐ Slovenščina
+    - ☐ Suomi
+    - ☐ Svenska
+    - ☐ Tiếng Việt
+    - ☐ தமிழ்
+    - ☐ తెలుగు
+    - ☐ Türkçe
+    - ☐ Українська
+    - ☐ 简体中文
+    - ☐ 繁體中文
+- **Help**
+  - Help
+  - Getting Started with KiCad
+  - List Hotkeys... `Ctrl+F1`
+  - Get Involved
+  - Donate
+  - Report Bug
+  - ---
+  - About KiCad

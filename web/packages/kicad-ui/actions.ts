@@ -1,0 +1,151 @@
+// KiCad 動作：以 KiCad 10.0.8 的動作名稱登錄全部預設快捷鍵（kicad10/default.hotkeys），App 只為已實作的動作接上處理函式。
+import { BROWSER_RESERVED, Shortcuts, formatCombo, type KeyEventLike, type Settings } from '@webos/settings';
+
+export interface ActionImpl {
+  run(): void;
+  /** 目前是否可執行（選單項目的啟用狀態）；預設可執行。 */
+  enabled?(): boolean;
+  /** 勾選項目的狀態。 */
+  checked?(): boolean;
+}
+
+/** 解析 KiCad `user.hotkeys`：每行「動作名稱 TAB 主要鍵 TAB 第二鍵」。 */
+export function parseHotkeys(text: string): { id: string; key: string; key2: string }[] {
+  return text
+    .split(/\r?\n/)
+    .filter((l) => l.trim() !== '')
+    .map((l) => {
+      const [id, key = '', key2 = ''] = l.split('\t');
+      return { id, key, key2 };
+    });
+}
+
+/**
+ * 不在 user.hotkeys 裡、KiCad 固定使用的鍵（D12A-2）：Esc 取消、Ctrl+Q 結束（wx 的標準選單快捷鍵）。不可自訂。
+ */
+export const FIXED_KEYS: Readonly<Record<string, string>> = {
+  'common.Interactive.cancel': 'Esc',
+  'common.Control.quit': 'Ctrl+Q',
+};
+
+export interface ActionManagerOptions {
+  /** KiCad user.hotkeys 文字（kicad10/default.hotkeys）。 */
+  hotkeys: string;
+  /** 要登錄的動作名稱前綴（第一段），例如 ['eeschema', 'common']；依序為範圍優先序（前者優先）。 */
+  scopes: string[];
+  settings?: Settings;
+  /** 按下了尚未實作的動作的快捷鍵（或點了選單），供 App 顯示提示。 */
+  onUnsupported?(id: string): void;
+  /** 回傳 true 時暫停所有快捷鍵（例如對話框開啟中）。 */
+  blocked?(): boolean;
+}
+
+export class ActionManager {
+  readonly shortcuts: Shortcuts;
+  private impls = new Map<string, ActionImpl>();
+  private listeners = new Set<() => void>();
+
+  constructor(private opts: ActionManagerOptions) {
+    this.shortcuts = new Shortcuts({ ctrlIsMod: true, reserved: BROWSER_RESERVED, settings: opts.settings, settingKey: 'kicad.hotkeys' });
+    const wanted = new Set(opts.scopes);
+    for (const { id, key, key2 } of parseHotkeys(opts.hotkeys)) {
+      const scope = id.split('.')[0];
+      if (!wanted.has(scope)) continue;
+      this.shortcuts.register({ id, combo: key, combo2: key2, scope, handler: () => this.dispatch(id) });
+    }
+    this.shortcuts.setScopes(opts.scopes);
+  }
+
+  /** 接上動作的實作；回傳解除的函式。未登錄的 id（例如沒有快捷鍵資料的動作）也可以實作，只是沒有快捷鍵。 */
+  implement(id: string, impl: ActionImpl | (() => void)): () => void {
+    this.impls.set(id, typeof impl === 'function' ? { run: impl } : impl);
+    this.emit();
+    return () => {
+      this.impls.delete(id);
+      this.emit();
+    };
+  }
+
+  implemented(id: string): boolean {
+    return this.impls.has(id);
+  }
+
+  enabled(id: string): boolean {
+    const a = this.impls.get(id);
+    return !!a && (a.enabled?.() ?? true);
+  }
+
+  checked(id: string): boolean {
+    return this.impls.get(id)?.checked?.() ?? false;
+  }
+
+  /** 執行動作（選單或程式呼叫）；未實作時通知 onUnsupported，停用時不做事。回傳是否執行。 */
+  run(id: string): boolean {
+    const a = this.impls.get(id);
+    if (!a) {
+      this.opts.onUnsupported?.(id);
+      return false;
+    }
+    if (a.enabled && !a.enabled()) return false;
+    a.run();
+    this.emit();
+    return true;
+  }
+
+  /** 選單上顯示的快捷鍵：主要鍵，加上第二鍵或瀏覽器保留鍵的替代鍵（以「 / 」分隔）。 */
+  keyText(id: string): string {
+    const fixed = FIXED_KEYS[id];
+    if (fixed) return formatCombo(fixed, this.shortcuts.platform, true);
+    return this.shortcuts.displayAll(id).join(' / ');
+  }
+
+  /** 分派 keydown；回傳是否已處理。 */
+  handleKeydown(ev: KeyEventLike): boolean {
+    if (this.opts.blocked?.()) return false;
+    // 焦點在按鈕／連結上時，Tab／Enter／Space 保留給鍵盤操作（KiCad 的 Tab＝下一個網路項目、Return＝點擊、Space＝相對原點）
+    const tag = ((ev.target as { tagName?: string } | null)?.tagName ?? '').toUpperCase();
+    if ((tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') && (ev.key === 'Tab' || ev.key === 'Enter' || ev.key === ' ')) return false;
+    if (ev.key === 'Escape' && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.isComposing) {
+      if (this.run('common.Interactive.cancel')) {
+        ev.preventDefault();
+        return true;
+      }
+      return false;
+    }
+    return this.shortcuts.handleKeydown(ev);
+  }
+
+  attach(target: Window | HTMLElement): () => void {
+    const fn = (ev: Event) => void this.handleKeydown(ev as KeyboardEvent);
+    target.addEventListener('keydown', fn);
+    return () => target.removeEventListener('keydown', fn);
+  }
+
+  /** 動作狀態可能改變（執行過動作、實作變更）時通知；選單與工具列據此更新。 */
+  onChange(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  /** 外部狀態改變（例如選取改變）時呼叫，讓選單與工具列更新啟用狀態。 */
+  notify(): void {
+    this.emit();
+  }
+
+  private dispatch(id: string): void | false {
+    if (this.opts.blocked?.()) return false;
+    const a = this.impls.get(id);
+    if (!a) {
+      // 與 KiCad 相同：快捷鍵屬於這個編輯器，即使尚未實作也吃掉按鍵（避免觸發瀏覽器的預設行為，例如 Ctrl+F）
+      this.opts.onUnsupported?.(id);
+      return;
+    }
+    if (a.enabled && !a.enabled()) return;
+    a.run();
+    this.emit();
+  }
+
+  private emit(): void {
+    for (const fn of [...this.listeners]) fn();
+  }
+}

@@ -267,13 +267,13 @@ restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
 - 原規格中仍適用的驗收條件全部保留（以下標「原」）。
 
 ### Phase 12A：KiCad 介面框架與專案管理器【v3 新增】
-- **先做**：在 KiCad 10.0.8 實際操作，記錄各工具的選單樹、工具列、面板、主要右鍵選單與對話框到 `docs/kicad10-ui/`；建立 `docs/KICAD10_STATUS.md`（PARITY §5）。
+- **先做**：在 KiCad 10.0.8 實際操作，記錄各工具的選單樹、工具列、面板、主要右鍵選單與對話框到 `web/packages/kicad-ui/kicad10/`；建立 `docs/KICAD10_STATUS.md`（PARITY §5）。
 - 新套件 `packages/kicad-ui`（名稱可調整，記入 DECISIONS）：KiCad 式視窗版面（選單列、三條工具列、可停靠面板、訊息面板、狀態列）、動作系統與互動工具框架、可自訂工具列、屬性面板與選取過濾器的共用元件、對話框框架（含對話框內復原）、VFS 檔案對話框。
 - 快捷鍵：擴充 `@webos/settings` 的 `Shortcuts`（範圍、雙鍵、KiCad 動作名稱）；`KICAD10_HOTKEYS.md` 全部預設鍵；`user.hotkeys` 匯入匯出；瀏覽器保留鍵處理（全螢幕 Keyboard Lock＋替代鍵，殼層讓位）。PARITY §3。
 - 共用操作：滑鼠與觸控板設定、格點／快速格點／格點覆寫、單位、相對座標、選取（框選、套索、釐清選單）、點編輯器、測量、尋找／搜尋面板、色彩主題（KiCad JSON 匯入匯出）、偏好設定頁（共用部分）、函式庫表管理、自繪圖示集（16／24 px、深淺色）、繁中／英文介面。
 - 專案管理器 App（取代 `apps/kicad` 的入口）：專案樹、範本、封存、啟動各工具、cross-probing 通道（`BroadcastChannel`）。
 - **把現有的 `apps/schematic`、`apps/symbol-editor` 遷移到框架上**（不重寫模型層 `sch-tools`／`sym-editor`）。
-- **驗收**：PARITY §3.4 全部通過；原理圖與符號編輯器的選單樹、工具列與 `docs/kicad10-ui/` 一致（尚未實作的項目為停用狀態）；Chromium 與 Firefox 實測快捷鍵；專案管理器開啟 KiCad demo 專案並啟動各工具。
+- **驗收**：PARITY §3.4 全部通過；原理圖與符號編輯器的選單樹、工具列與 `web/packages/kicad-ui/kicad10/` 一致（尚未實作的項目為停用狀態）；Chromium 與 Firefox 實測快捷鍵；專案管理器開啟 KiCad demo 專案並啟動各工具。
 
 ### Phase 13：符號編輯器與原理圖補完【v1 範圍已完成；原理圖 UI 未經瀏覽器實測】
 - 已完成的內容與驗收見 `docs/PROGRESS.md`，不重做。KiCad 10 對齊的補完移到 Phase 13B。

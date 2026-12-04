@@ -23,6 +23,7 @@ import {
   type Scene,
   type SearchField,
 } from '@webos/sch-tools';
+import { ActionManager, EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, KICAD10_HOTKEYS, MenuBar, Toolbar, actionLabel } from '@webos/kicad-ui';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { baseName } from '../../src/lib/paths';
@@ -63,28 +64,44 @@ const paramsBox = h('div', { class: 'sch-params' });
 const propsBox = h('div', { class: 'sch-props' });
 const ercBox = h('div', { class: 'sch-erc' });
 const rightTabs = h('div', { class: 'sch-tabs' });
-const toolButtons = new Map<ToolId, HTMLButtonElement>();
+const statusZoom = h('span', { class: 'muted' }, '');
+const statusUnits = h('span', { class: 'muted' }, '');
+/** KiCad 左工具列的顯示選項（與 KiCad 原理圖編輯器的預設相同：顯示格點、mils、小十字游標）。 */
+const display = { grid: true, units: 'mils' as 'in' | 'mils' | 'mm', crosshair: 'small' as 'small' | 'full' | '45', hierarchy: true, properties: true };
+let leftPanel: HTMLElement;
 let tab: 'props' | 'erc' = 'props';
 let ercItems: ReturnType<ProjectState['runErc']>['items'] = [];
 let ercMarks: { sheet: number; pos: Vec2 }[] = [];
 let probeHighlight: SList[] = [];
+let actions: ActionManager;
+let menubar: MenuBar | undefined;
+/** 游標最後的畫布座標（px），供「在游標處縮放」（F1／F2）使用。 */
+let lastMouse: Vec2 | null = null;
 
+/** 工具 → KiCad 10 的動作名稱（快捷鍵與選單都由動作決定）。 */
 const TOOLS: [ToolId, string, string][] = [
-  ['select', '選取', 'Esc'],
-  ['wire', '導線', 'W'],
-  ['bus', '匯流排', 'B'],
-  ['busentry', '匯流排入口', ''],
-  ['label', '區域標籤', 'L'],
-  ['global', '全域標籤', 'G'],
-  ['hier', '階層標籤', 'H'],
-  ['directive', 'Netclass 旗標', ''],
-  ['power', '電源符號', 'P'],
-  ['noconnect', '不連接標記', 'Q'],
-  ['junction', '接點', 'J'],
-  ['text', '文字', 'T'],
-  ['sheet', '階層圖紙', ''],
-  ['symbol', '放置符號', 'A'],
+  ['select', '選取', 'common.InteractiveSelection'],
+  ['wire', '導線', 'eeschema.InteractiveDrawingLineWireBus.drawWires'],
+  ['bus', '匯流排', 'eeschema.InteractiveDrawingLineWireBus.drawBuses'],
+  ['busentry', '匯流排入口', 'eeschema.InteractiveDrawing.placeBusWireEntry'],
+  ['label', '區域標籤', 'eeschema.InteractiveDrawing.placeLabel'],
+  ['global', '全域標籤', 'eeschema.InteractiveDrawing.placeGlobalLabel'],
+  ['hier', '階層標籤', 'eeschema.InteractiveDrawing.placeHierarchicalLabel'],
+  ['directive', 'Netclass 旗標', 'eeschema.InteractiveDrawing.placeClassLabel'],
+  ['power', '電源符號', 'eeschema.InteractiveDrawing.placePowerSymbol'],
+  ['noconnect', '不連接標記', 'eeschema.InteractiveDrawing.placeNoConnect'],
+  ['junction', '接點', 'eeschema.InteractiveDrawing.placeJunction'],
+  ['text', '文字', 'eeschema.InteractiveDrawing.placeSchematicText'],
+  ['sheet', '階層圖紙', 'eeschema.InteractiveDrawing.drawSheet'],
+  ['symbol', '放置符號', 'eeschema.InteractiveDrawing.placeSymbol'],
 ];
+
+/** 依目前單位顯示長度（內部為 mm）。 */
+function fmtLen(mm: number): string {
+  if (display.units === 'mils') return (mm / 0.0254).toFixed(0);
+  if (display.units === 'in') return (mm / 25.4).toFixed(4);
+  return mm.toFixed(2);
+}
 
 function setMessage(text: string, error = false): void {
   statusMsg.textContent = text;
@@ -174,23 +191,24 @@ function draw(): void {
   ctx.fillStyle = '#f5f4ef';
   ctx.fillRect(0, 0, w, hgt);
   if (!scene) return;
-  // 格點（放大到看得到時）
-  if (view.scale > 6) {
-    const g = 2.54;
-    ctx.fillStyle = '#c9c7bd';
-    const x0 = Math.floor(view.x / g) * g;
-    const y0 = Math.floor(view.y / g) * g;
-    for (let x = x0; x < view.x + w / view.scale; x += g) for (let y = y0; y < view.y + hgt / view.scale; y += g) {
-      const v = view.toScreen({ x, y });
-      ctx.fillRect(v.x, v.y, 1, 1);
-    }
-  }
   const sel = new Set(it.selection.items());
   const probe = new Set(probeHighlight);
   const [pw, ph] = scene.paper;
   const a = view.toScreen({ x: 0, y: 0 });
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(a.x, a.y, pw * view.scale, ph * view.scale);
+  // 格點（KiCad 原理圖預設 50 mil；太密時加倍間距直到看得到）
+  if (display.grid) {
+    let g = 1.27;
+    while (g * view.scale < 8) g *= 2;
+    ctx.fillStyle = '#b8b6ad';
+    const x0 = Math.floor(view.x / g) * g;
+    const y0 = Math.floor(view.y / g) * g;
+    for (let x = x0; x < view.x + w / view.scale; x += g) for (let y = y0; y < view.y + hgt / view.scale; y += g) {
+      const v = view.toScreen({ x, y });
+      ctx.fillRect(Math.round(v.x), Math.round(v.y), 1, 1);
+    }
+  }
   const drag = it.dragOffset;
   for (const p of scene.prims) {
     const hl = p.src && sel.has(p.src) ? SEL : p.src && probe.has(p.src) ? PROBE : undefined;
@@ -223,17 +241,31 @@ function draw(): void {
     });
     ctx.stroke();
   }
-  if (it.tool !== 'select') {
+  if (it.tool !== 'select' || display.crosshair !== 'small') {
     const c = view.toScreen(it.cursor);
     ctx.strokeStyle = '#4c8dff';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(c.x - 8, c.y);
-    ctx.lineTo(c.x + 8, c.y);
-    ctx.moveTo(c.x, c.y - 8);
-    ctx.lineTo(c.x, c.y + 8);
+    if (display.crosshair === 'full') {
+      ctx.moveTo(0, c.y);
+      ctx.lineTo(w, c.y);
+      ctx.moveTo(c.x, 0);
+      ctx.lineTo(c.x, hgt);
+    } else if (display.crosshair === '45') {
+      const d = Math.max(w, hgt);
+      ctx.moveTo(c.x - d, c.y - d);
+      ctx.lineTo(c.x + d, c.y + d);
+      ctx.moveTo(c.x - d, c.y + d);
+      ctx.lineTo(c.x + d, c.y - d);
+    } else {
+      ctx.moveTo(c.x - 8, c.y);
+      ctx.lineTo(c.x + 8, c.y);
+      ctx.moveTo(c.x, c.y - 8);
+      ctx.lineTo(c.x, c.y + 8);
+    }
     ctx.stroke();
   }
+  statusZoom.textContent = `Z ${(view.scale / 3.78).toFixed(2)}`;
   if (rubber) {
     const r = rubber;
     ctx.strokeStyle = '#4c8dff';
@@ -633,7 +665,6 @@ async function save(): Promise<void> {
 
 let rubber: { x0: number; y0: number; x1: number; y1: number } | null = null;
 let panning: { x: number; y: number } | null = null;
-let spaceDown = false;
 
 const evPos = (e: MouseEvent | WheelEvent): Vec2 => {
   const r = canvas.getBoundingClientRect();
@@ -641,9 +672,9 @@ const evPos = (e: MouseEvent | WheelEvent): Vec2 => {
 };
 
 function syncToolUi(): void {
-  for (const [id, b] of toolButtons) b.classList.toggle('active', id === it.tool);
   renderParams();
   draw();
+  actions?.notify();
 }
 
 function setTool(t: ToolId): void {
@@ -663,7 +694,7 @@ function wireCanvas(): void {
     canvas.focus();
     canvas.setPointerCapture(e.pointerId);
     const p = evPos(e);
-    if (e.button === 1 || e.button === 2 || spaceDown) {
+    if (e.button === 1 || e.button === 2) {
       panning = p;
       return;
     }
@@ -680,8 +711,9 @@ function wireCanvas(): void {
   });
   canvas.addEventListener('pointermove', (e) => {
     const p = evPos(e);
+    lastMouse = p;
     const w = view.toWorld(p);
-    statusCursor.textContent = `${w.x.toFixed(2)}, ${w.y.toFixed(2)} mm`;
+    statusCursor.textContent = `X ${fmtLen(w.x)}  Y ${fmtLen(w.y)}`;
     if (panning) {
       view.pan(p.x - panning.x, p.y - panning.y);
       panning = p;
@@ -709,51 +741,12 @@ function wireCanvas(): void {
     it.up();
     afterInput();
   });
-  window.addEventListener('keyup', (e) => {
-    if (e.key === ' ') spaceDown = false;
-  });
-  window.addEventListener('keydown', (e) => {
-    const tgt = e.target as HTMLElement;
-    const typing = tgt instanceof HTMLInputElement || tgt instanceof HTMLSelectElement || tgt instanceof HTMLTextAreaElement;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      void save();
-      return;
-    }
-    if (typing || document.querySelector('dialog[open]')) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-      e.preventDefault();
-      if (e.shiftKey) it.redo();
-      else it.undo();
-      return refresh();
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-      e.preventDefault();
-      it.redo();
-      return refresh();
-    }
-    if (e.key === ' ') spaceDown = true;
-    const k = e.key.toLowerCase();
-    const map: Record<string, ToolId> = { w: 'wire', b: 'bus', l: 'label', g: 'global', h: 'hier', p: 'power', q: 'noconnect', t: 'text', a: 'symbol', j: 'junction' };
-    if (e.key === 'Escape') {
-      it.cancel();
-      setTool('select');
-    } else if (e.key === 'Enter') it.finish();
-    else if (e.key === 'Delete' || e.key === 'Backspace') it.deleteSelection();
-    else if (k === 'r') it.rotateSelection();
-    else if (k === 'x') it.mirrorSelection('x');
-    else if (k === 'y') it.mirrorSelection('y');
-    else if (k === 'f') fitView();
-    else if (map[k] && !e.ctrlKey && !e.metaKey) setTool(map[k]!);
-    else return;
-    e.preventDefault();
-    afterInput();
-  });
 }
 
 function afterInput(): void {
   // 文件有變更時 Interaction 會呼叫 refresh；這裡處理沒有變更的情況（選取、畫線中）並通知跨探測
   draw();
+  actions.notify();
   if (webos.embedded && it.selection.size > 0) postXProbe(window.parent, probe.selected(it.selection.items()), location.origin);
 }
 
@@ -783,38 +776,139 @@ function setupProbe(): void {
   if (webos.embedded) postXProbe(window.parent, probe.hello(), location.origin);
 }
 
+// ───────────── KiCad 動作（選單與快捷鍵）─────────────
+
+const MENU_LABEL = new Map(Object.entries(EESCHEMA_MENU_ACTIONS).map(([path, id]) => [id, path.replace(/\//g, ' → ')]));
+
+function setupActions(): void {
+  actions = new ActionManager({
+    hotkeys: KICAD10_HOTKEYS,
+    scopes: EESCHEMA_SCOPES,
+    blocked: () => !!document.querySelector('dialog[open]') || !!menubar?.isOpen,
+    onUnsupported: (id) => {
+      const k = actions.keyText(id);
+      setMessage(`尚未支援：${MENU_LABEL.get(id) ?? id}${k ? `（${k}）` : ''}`);
+    },
+  });
+  const a = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean): void => void actions.implement(id, { run, enabled, checked });
+  const hasSel = () => it.selection.size > 0;
+  const edit = (fn: () => void) => () => {
+    fn();
+    afterInput();
+  };
+  const zoomBy = (factor: number, at?: Vec2 | null) => {
+    const r = canvas.getBoundingClientRect();
+    view.zoomAt(at ?? { x: r.width / 2, y: r.height / 2 }, factor);
+    draw();
+  };
+
+  for (const [tool, , id] of TOOLS) a(id, () => setTool(tool), undefined, () => it.tool === tool);
+  a('common.Interactive.cancel', () => {
+    it.cancel();
+    setTool('select');
+  });
+  a('common.Control.cursorDblClick', edit(() => it.finish()));
+
+  a('common.Control.save', () => void save());
+  a('common.Control.quit', () => void quit(), () => webos.embedded);
+  a('common.Interactive.undo', () => {
+    it.undo();
+    refresh();
+  });
+  a('common.Interactive.redo', () => {
+    it.redo();
+    refresh();
+  });
+  a('common.Interactive.delete', edit(() => it.deleteSelection()), hasSel);
+  a('common.Interactive.unselectAll', edit(() => it.selection.clear()), hasSel);
+  a('common.Interactive.find', searchDialog);
+  a('common.Interactive.findAndReplace', searchDialog);
+  a('eeschema.InteractiveEdit.rotateCCW', edit(() => it.rotateSelection(90)), hasSel);
+  a('eeschema.InteractiveEdit.rotateCW', edit(() => it.rotateSelection(-90)), hasSel);
+  // KiCad：Mirror Horizontally（X）＝左右翻轉＝sch-tools 的 'y'；Mirror Vertically（Y）＝上下翻轉＝'x'
+  a('eeschema.InteractiveEdit.mirrorH', edit(() => it.mirrorSelection('y')), hasSel);
+  a('eeschema.InteractiveEdit.mirrorV', edit(() => it.mirrorSelection('x')), hasSel);
+
+  a('common.Control.zoomFitScreen', fitView);
+  a('common.Control.zoomFitObjects', fitView);
+  a('common.Control.zoomInCenter', () => zoomBy(1.3));
+  a('common.Control.zoomOutCenter', () => zoomBy(1 / 1.3));
+  a('common.Control.zoomIn', () => zoomBy(1.3, lastMouse));
+  a('common.Control.zoomOut', () => zoomBy(1 / 1.3, lastMouse));
+  a('common.Control.zoomRedraw', draw);
+  a('eeschema.NavigateTool.previous', () => gotoSheet(state.currentIndex - 1), () => state.currentIndex > 0);
+  a('eeschema.NavigateTool.next', () => gotoSheet(state.currentIndex + 1), () => state.currentIndex < state.design.sheets.length - 1);
+
+  a('eeschema.EditorControl.annotate', annotateDialog);
+  a('eeschema.InspectionTool.runERC', runErcPanel);
+  a('eeschema.EditorControl.generateBOM', exportDialog);
+  a('eeschema.EditorControl.exportNetlist', exportDialog);
+  a('common.Control.plot', exportDialog);
+
+  // 左工具列：顯示選項
+  const redraw = (fn: () => void) => () => {
+    fn();
+    draw();
+  };
+  a('common.Control.toggleGrid', redraw(() => (display.grid = !display.grid)), undefined, () => display.grid);
+  const units = { 'common.Control.imperialUnits': 'in', 'common.Control.mils': 'mils', 'common.Control.metricUnits': 'mm' } as const;
+  for (const [id, u] of Object.entries(units)) a(id, () => setUnits(u), undefined, () => display.units === u);
+  a('common.Control.toggleUnits', () => setUnits(display.units === 'mm' ? 'mils' : 'mm'));
+  const cross = { 'common.Control.cursorSmallCrosshairs': 'small', 'common.Control.cursorFullCrosshairs': 'full', 'common.Control.cursor45Crosshairs': '45' } as const;
+  for (const [id, c] of Object.entries(cross)) a(id, redraw(() => (display.crosshair = c)), undefined, () => display.crosshair === c);
+  a('eeschema.EditorTool.showHierarchy', () => togglePanel('hierarchy'), undefined, () => display.hierarchy);
+  a('common.Control.showProperties', () => togglePanel('properties'), undefined, () => display.properties);
+  a('common.Interactive.selectSetRect', () => undefined, undefined, () => true);
+  actions.attach(window);
+}
+
+function setUnits(u: typeof display.units): void {
+  display.units = u;
+  statusUnits.textContent = u;
+  actions.notify();
+}
+
+function togglePanel(which: 'hierarchy' | 'properties'): void {
+  display[which] = !display[which];
+  hierBox.hidden = !display.hierarchy;
+  for (const el of [rightTabs, propsBox, ercBox]) el.hidden = !display.properties;
+  leftPanel.hidden = !display.hierarchy && !display.properties;
+  requestAnimationFrame(resize);
+}
+
+async function quit(): Promise<void> {
+  if (state.dirty && !(await confirmDialog('尚未儲存', '有未儲存的變更，仍要關閉嗎？', '關閉', true))) return;
+  closing = true;
+  await webos.close().catch(() => undefined);
+}
+
+let closing = false;
+
 // ───────────── 起動 ─────────────
 
 function buildUi(): void {
-  const btn = (label: string, title: string, fn: () => void, cls = ''): HTMLButtonElement => h('button', { type: 'button', title, class: cls, onclick: fn }, label);
-  const toolbar = h('div', { class: 'toolbar sch-toolbar' }, h('span', { class: 'sch-name' }, baseName(state.rootPath)), btn('儲存', 'Ctrl+S', () => void save(), 'primary'), btn('↶', '復原 Ctrl+Z', () => { it.undo(); refresh(); }, 'icon'), btn('↷', '重做 Ctrl+Y', () => { it.redo(); refresh(); }, 'icon'), h('span', { class: 'sep' }));
-  for (const [id, label, key] of TOOLS) {
-    const b = h('button', { type: 'button', title: `${label}${key ? `（${key}）` : ''}`, class: 'sch-tool', onclick: () => setTool(id) }, label);
-    toolButtons.set(id, b);
-    toolbar.append(b);
-  }
-  toolbar.append(
-    h('span', { class: 'sep' }),
-    btn('⟳', '旋轉 R', () => { it.rotateSelection(); afterInput(); }, 'icon'),
-    btn('⇋', '左右鏡射 Y', () => { it.mirrorSelection('y'); afterInput(); }, 'icon'),
-    btn('⇅', '上下鏡射 X', () => { it.mirrorSelection('x'); afterInput(); }, 'icon'),
-    btn('🗑', '刪除 Del', () => { it.deleteSelection(); afterInput(); }, 'icon'),
-    h('span', { class: 'sep' }),
-    btn('ERC', '電氣規則檢查', runErcPanel),
-    btn('註記', '編號參考編號', annotateDialog),
-    btn('匯出', 'BOM／網表／SVG／PDF', exportDialog),
-    btn('搜尋', '搜尋與取代', searchDialog),
-    btn('接點', '依規則補齊／清除接點', () => {
-      const r = state.editorFor().updateJunctions();
-      it.notify();
-      setMessage(`接點：新增 ${r.added}、刪除 ${r.removed}`);
-    }),
-    h('span', { class: 'grow' }),
-    btn('符合視窗', 'F', fitView),
+  menubar = new MenuBar(EESCHEMA_MENUS, actions, EESCHEMA_MENU_ACTIONS);
+  const variant = (): HTMLElement => {
+    const s = h('select', { class: 'kui-tb-control', disabled: true, title: `${actionLabel('control.currentVariant')}（尚未支援）` }, h('option', {}, '< Default >'));
+    return s;
+  };
+  const top = new Toolbar(EESCHEMA_TOOLBARS.TOP_MAIN, actions, 'horizontal', { 'control.currentVariant': variant, 'control.IPCPlugin': () => null });
+  const leftTb = new Toolbar(EESCHEMA_TOOLBARS.LEFT, actions, 'vertical');
+  const rightTb = new Toolbar(EESCHEMA_TOOLBARS.RIGHT, actions, 'vertical');
+  const junctions = h('button', { type: 'button', class: 'sch-small-btn', title: '依規則補齊／清除接點', onclick: () => {
+    const r = state.editorFor().updateJunctions();
+    it.notify();
+    setMessage(`接點：新增 ${r.added}、刪除 ${r.removed}`);
+  } }, '整理接點');
+  // KiCad 的版面：左側面板（屬性、階層）→ 左工具列 → 畫布 → 右工具列
+  leftPanel = h('div', { class: 'sch-side' }, rightTabs, propsBox, ercBox, hierBox, paramsBox, h('div', { class: 'sch-panel-foot' }, junctions));
+  statusUnits.textContent = display.units;
+  app.append(
+    menubar.el,
+    top.el,
+    h('div', { class: 'sch-main' }, leftPanel, leftTb.el, h('div', { class: 'sch-stage' }, canvas), rightTb.el),
+    h('div', { class: 'statusbar' }, statusMsg, statusZoom, statusCursor, statusUnits),
   );
-  const left = h('div', { class: 'sch-side' }, hierBox, paramsBox);
-  const right = h('div', { class: 'sch-side right' }, rightTabs, propsBox, ercBox);
-  app.append(toolbar, h('div', { class: 'sch-main' }, left, h('div', { class: 'sch-stage' }, canvas), right), h('div', { class: 'statusbar' }, statusMsg, statusCursor));
 }
 
 function makeIo(): FileIO & { writeBytes(p: string, d: Uint8Array): Promise<void> } {
@@ -868,6 +962,7 @@ async function main(): Promise<void> {
     return;
   }
   it = new Interaction(state, refresh);
+  setupActions();
   buildUi();
   wireCanvas();
   setupProbe();
@@ -884,7 +979,7 @@ async function main(): Promise<void> {
   void state.loadSymbolLibraries(io).catch(() => undefined);
   setMessage(webos.embedded ? '' : '示範模式（不在 WebOS 殼層中）：儲存會下載檔案');
   window.addEventListener('beforeunload', (e) => {
-    if (state.dirty) e.preventDefault();
+    if (state.dirty && !closing) e.preventDefault();
   });
 }
 

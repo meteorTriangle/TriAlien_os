@@ -388,3 +388,54 @@ describe('Theme', () => {
     theme.dispose();
   });
 });
+
+describe('Shortcuts (scopes, second key, KiCad conventions)', () => {
+  it('parses bare "+" and KiCad key names, and drops Shift for symbol keys', () => {
+    expect(comboId(parseCombo('+', 'other')!)).toBe('+');
+    expect(comboId(parseCombo('Back', 'other')!)).toBe('backspace');
+    expect(comboId(parseCombo('Ctrl+S', 'mac', true)!)).toBe('meta+s');
+    expect(comboId(parseCombo('Ctrl+S', 'mac')!)).toBe('ctrl+s');
+    expect(comboId(eventCombo(ev('~', { shiftKey: true, code: 'Backquote' })))).toBe('~');
+    expect(comboId(eventCombo(ev('R', { shiftKey: true, code: 'KeyR' })))).toBe('shift+r');
+  });
+
+  it('dispatches the innermost active scope first, then global; inactive scopes never fire', () => {
+    const sc = new Shortcuts({ platform: 'other' });
+    const calls: string[] = [];
+    sc.register({ id: 'global.v', combo: 'V', handler: () => void calls.push('global') });
+    sc.register({ id: 'editor.v', combo: 'V', scope: 'editor', handler: () => void calls.push('editor') });
+    sc.register({ id: 'router.v', combo: 'V', scope: 'router', handler: () => void calls.push('router') });
+    sc.handleKeydown(ev('v'));
+    sc.setScopes(['editor']);
+    sc.handleKeydown(ev('v'));
+    sc.setScopes(['router', 'editor']);
+    sc.handleKeydown(ev('v'));
+    expect(calls).toEqual(['global', 'editor', 'router']);
+    expect(sc.conflicts()).toEqual([]);
+  });
+
+  it('supports a second key per action that can be overridden separately', () => {
+    const sc = new Shortcuts({ platform: 'other' });
+    let n = 0;
+    sc.register({ id: 'a', combo: 'A', combo2: 'Shift+A', handler: () => void n++ });
+    expect(sc.handleKeydown(ev('A', { shiftKey: true }))).toBe(true);
+    sc.setBinding('a', 'Ctrl+K', 1);
+    expect(sc.handleKeydown(ev('A', { shiftKey: true }))).toBe(false);
+    expect(sc.handleKeydown(ev('k', { ctrlKey: true }))).toBe(true);
+    expect(sc.displayAll('a')).toEqual(['A', 'Ctrl+K']);
+    sc.resetBinding('a');
+    expect(sc.binding('a', 1)).toBe('Shift+A');
+    expect(n).toBe(2);
+  });
+
+  it('importHotkeys reports unknown ids and invalid lines without applying them', () => {
+    const sc = new Shortcuts({ platform: 'other' });
+    sc.register({ id: 'x.a', combo: 'A' });
+    sc.register({ id: 'x.b', combo: 'B' });
+    const res = sc.importHotkeys('x.a\tCtrl+A\t\nx.zzz\tQ\t\nx.b\tCtrl+\t\n');
+    expect(res).toEqual({ applied: 1, unknown: ['x.zzz'], invalid: [3] });
+    expect(sc.binding('x.a')).toBe('Ctrl+A');
+    expect(sc.binding('x.b')).toBe('B');
+    expect(sc.exportHotkeys()).toBe('x.a\tCtrl+A\t\nx.b\tB\t\n');
+  });
+});

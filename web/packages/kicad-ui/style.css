@@ -1,0 +1,179 @@
+/* KiCad 式選單列（@webos/kicad-ui）。使用 apps/shared/base.css 的變數。 */
+.kui-menubar {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  height: 26px;
+  padding: 0 2px;
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+}
+
+.kui-menubar-item {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: default;
+}
+
+.kui-menubar-item:hover,
+.kui-menubar-item.open {
+  background: var(--sel);
+}
+
+.kui-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 200px;
+  padding: 4px 0;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  user-select: none;
+}
+
+.kui-menu-row {
+  display: grid;
+  grid-template-columns: 22px 1fr auto 16px;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px 0 4px;
+  white-space: nowrap;
+  cursor: default;
+  outline: none;
+}
+
+.kui-menu-row:focus,
+.kui-menu-row:hover {
+  background: var(--sel);
+}
+
+.kui-menu-row.disabled {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.kui-menu-check {
+  text-align: center;
+}
+
+.kui-menu-key {
+  padding-left: 24px;
+  color: var(--muted);
+}
+
+.kui-menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+
+/* KiCad 式工具列 */
+.kui-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  background: var(--bg-alt);
+  user-select: none;
+}
+
+.kui-toolbar.horizontal {
+  flex-direction: row;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.kui-toolbar.vertical {
+  flex-direction: column;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+
+.kui-tb-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fg);
+  cursor: default;
+}
+
+.kui-tb-btn:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--line);
+}
+
+.kui-tb-btn.checked {
+  background: var(--sel);
+  border-color: var(--sel-line);
+}
+
+.kui-tb-btn:disabled {
+  opacity: 0.35;
+}
+
+.kui-tb-corner {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-bottom: 6px solid var(--muted);
+}
+
+.kui-tb-sep {
+  flex: none;
+  background: var(--line);
+}
+
+.kui-toolbar.horizontal .kui-tb-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+}
+
+.kui-toolbar.vertical .kui-tb-sep {
+  width: 22px;
+  height: 1px;
+  margin: 4px 0;
+}
+
+.kui-tb-spacer {
+  flex: 1;
+}
+
+.kui-tb-flyout {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.kui-tb-control {
+  height: 26px;
+  margin: 0 4px;
+  font: inherit;
+  font-size: 12px;
+}

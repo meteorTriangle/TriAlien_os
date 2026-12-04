@@ -669,3 +669,21 @@ pic_programmer、complex_hierarchy、StickHub、video、kit-dev、multichannel_m
 | D11F-10 | WASM 載入：動態 `import()` 取得 ES 版 glue；瀏覽器用 `clipper2z.wasm?url` 取得雜湊後的資產網址再傳給 `locateFile`，Node（vitest）讓套件自己讀檔，所以測試跑的是真正的 Clipper2。 | `npm run build` 會輸出 `assets/clipper2z-<hash>.wasm`（213 KB），第一次呼叫才載入。 |
 | D11F-11 | 示範 App `gl-demo` 登錄為內建 App（id `gl-demo`，「繪圖示範」）；`vite.config.ts` 的頁面改成 `APP_PAGES` 清單，`apps.ts` 的 `BUILTIN_APPS` 每個 App 一行，新增 App（例如 kicad viewer）各加一筆即可。`?bench=1` 會自動跑量測並把結果放在 `window.__bench`（`n` 參數可指定線段數）。 | 驗收需要可重現的 FPS 量測；不影響一般使用。 |
 | D11F-12 | 專案沒有 `@types/node`，所以測試中用到的 Node API（`node:events`、`node:fs`）以 `packages/node-shims.d.ts` 宣告最小型別。 | 規定不新增依賴。 |
+
+## Phase 12A：KiCad 介面框架（v3）
+
+| # | 決策 | 理由 / 如何回復 |
+|---|---|---|
+| D12A-1 | **KiCad 動作與預設鍵的唯一來源是 KiCad 10.0.8 實際寫出的 `user.hotkeys`**（`web/packages/kicad-ui/kicad10/default.hotkeys`，864 個動作，格式「動作名稱 TAB 主要鍵 TAB 第二鍵」）。取得方式：在 `kicad/kicad:10.0.8` 加裝 Xvfb／xdotool 的本機輔助映像中開啟原理圖編輯器 → 偏好設定 → 確定，KiCad 會寫出所有已登錄動作（含 PCB、3D、GerbView、圖框編輯器）的預設值。手冊表格（`KICAD10_HOTKEYS.md`）保留作為英文名稱與說明的對照。 | 動作名稱與預設鍵是功能性資料，不是程式碼。更新 KiCad 版本時重跑同一程序並比對差異。輔助映像只在開發機使用，不入 repo、不散佈。 |
+| D12A-2 | KiCad 的 `Close`（`Ctrl+W`）與 `Quit`（`Ctrl+Q`）是標準選單項目，**不在** `user.hotkeys`；框架要另外登錄（固定鍵，不可自訂，比照 KiCad）。 | 實測 `user.hotkeys` 沒有這兩個動作，手冊的 Common 表有。 |
+| D12A-3 | `@webos/settings` 的 `Shortcuts` 擴充而非另寫：範圍（`scope`，`setScopes` 由內到外，未指定範圍＝全域、最後才比對；不同範圍的同一鍵不算衝突）、第二組合鍵（`combo2`，覆寫存為 `<id>#2`）、`ctrlIsMod`（KiCad 在 macOS 上 Ctrl＝Cmd）、`user.hotkeys` 匯入匯出（KiCad 自己的預設檔匯入後再匯出逐位元組相同）。KiCad App 的範圍用動作名稱的第一段（`common`、`eeschema`、`pcbnew`、`3DViewer`、`gerbview`、`plEditor`），12A 的工具框架再細分到工具。 | 既有 API 完全相容（未指定範圍時行為不變）；全部前端測試通過。 |
+| D12A-4 | 符號鍵比照 KiCad 以「產生的字元」比對並忽略 Shift（`{`＝Shift+[、`+`＝Shift+=、`~`、`<`）；Shift 加符號鍵時另以實體鍵（`KeyboardEvent.code`）的未加 Shift 字元再比對一次，讓 `Ctrl+Shift+.` 這類綁定可用。`parseCombo` 支援單獨的 `+` 與 KiCad 鍵名 `Back`。 | 非美式鍵盤上符號位置不同，以字元比對與 KiCad 的行為一致。 |
+| D12A-5 | 瀏覽器保留鍵（`BROWSER_RESERVED`：`Ctrl+N/T/W/Q`、`Ctrl+Shift+N/T/W`、`Ctrl+(Shift+)Tab`、`Ctrl+PgUp/PgDn`）在鍵盤未鎖定時自動得到替代鍵：先 `Ctrl+Alt+<鍵>`，被任何範圍占用時改 `Alt+Shift+<鍵>`；**同一個保留鍵的所有動作共用同一個替代鍵**（例如四個工具的 `Ctrl+N`），依範圍分派。實例：`Ctrl+W`（Track Corner Mode 45）→ `Alt+Shift+W`（`Ctrl+Alt+W` 已是 Track Corner Mode 90）。`setKeyboardLocked(true)`（全螢幕＋Keyboard Lock）時不產生替代鍵。 | PARITY §3.3。保留清單是初步判斷，瀏覽器實測後修正並同步更新 `KICAD10_HOTKEYS.md`（有測試保證兩者一致）。 |
+| D12A-6 | **選單樹以 AT-SPI 從 KiCad 10.0.8 自動讀出**（`scripts/kicad10-ui/record.sh`，結果在 `web/packages/kicad-ui/kicad10/*.md`），不手抄、不靠截圖辨識。輔助映像在官方映像上加裝 Xvfb、openbox、AT-SPI、xdotool；容器 `--network none --cap-drop ALL`。第一次啟動精靈的按鈕不在 AT-SPI 中，以點擊相對位置按完（預設選項）。 | 可重複、可比對差異（升級 KiCad 版本時重跑即可）；選單項目名稱、順序、分隔線、勾選狀態與顯示的快捷鍵都是精確資料，可直接作為 12A 的自動比對基準。工具列（AUI）不在 AT-SPI 中，另行記錄。 |
+| D12A-7 | **KiCad 介面資料放在 `web/packages/kicad-ui/kicad10/`**（原本在 `docs/kicad10-ui/`）。 | Docker 建置只複製 `web/`，`.dockerignore` 排除 `docs/`；App 要在建置時以 `?raw` 打包選單樹與快捷鍵，資料必須在 `web/` 內。`record.sh` 直接寫到新位置。 |
+| D12A-8 | **選單項目 → 動作**以「正規化路徑（去掉結尾 `...`／`…`）→ KiCad 動作名稱」的對照表表示（例如 `eeschema.ts` 的 `EESCHEMA_MENU_ACTIONS`），只列能確定的項目；沒列或沒實作的項目顯示但停用、提示「尚未支援」。選單的勾選狀態一律由動作的 `checked()` 決定（記錄中的 ☐／☑ 不可靠：wx 只在選單打開時才更新勾選狀態）。 | AT-SPI 讀不到選單項目背後的動作名稱；以測試確認對照表的路徑都在記錄的選單中、動作名稱都在 `default.hotkeys` 中，且 KiCad 選單上顯示的鍵等於該動作的預設鍵（交叉驗證對照正確）。 |
+| D12A-9 | **未實作但有預設鍵的動作仍然吃掉按鍵**（不讓瀏覽器執行預設行為，例如 `Ctrl+F` 開瀏覽器尋找），並在狀態列提示「尚未支援：<選單路徑>」。例外：焦點在按鈕／連結上時 `Tab`、`Enter`、`Space` 留給鍵盤操作；對話框或選單開啟時暫停全部快捷鍵；選單開啟時鍵盤只操作選單。 | 與 KiCad 相同（快捷鍵屬於編輯器）；同時不破壞側邊面板的鍵盤操作。 |
+| D12A-10 | 原理圖編輯器的選單暫時是英文（KiCad 英文介面原名）；工具列與面板維持現有的中文。繁中選單等 12A 的翻譯檔（PARITY §0.1-3）。 | 先讓結構與 KiCad 一致；翻譯檔自建，不複製 KiCad 的 `.po`。 |
+| D12A-11 | **工具列以 KiCad 自己寫出的 `*-toolbars.json` 為準**（勾選「Customize toolbars」後按 OK 取得預設內容）。半自動：每個編輯器以 `xdotool` 點一次設定頁。曾嘗試全自動（鍵盤走訪頁面樹、AT-SPI 連續查詢），會讓 KiCad 的無障礙橋接卡住（`atspi_error: timeout from dbind`），放棄。 | JSON 含動作名稱、群組、分隔線與控制項（`control.currentVariant` 等），不需要從截圖辨識。程序寫在 `kicad10/README.md`。 |
+| D12A-12 | **圖示**：自繪 24×24 SVG（`kicad-ui/icons.ts`），語意與配色方向接近 KiCad（導線綠、匯流排藍、刪除／錯誤紅、標籤橘、圖紙紫），線條用 `currentColor` 隨主題；不描摹 KiCad 的 GPL 圖示（使用者決定）。以 `innerHTML` 放入 `<svg>`（只有呈現屬性，沒有 `style`，符合嚴格 CSP）。沒有自繪圖示的動作顯示名稱縮寫。 | 測試保證原理圖三條工具列的每個動作都有自繪圖示。之後的編輯器（符號、封裝、PCB…）在遷移時補齊。 |
+| D12A-13 | 工具列中**未實作的工具照樣顯示但停用**（提示「尚未支援」），版面與 KiCad 相同；群組按鈕顯示被勾選或最後使用的項目，點右下角三角形（或右鍵、Alt＋點）展開。原理圖的舊功能「整理接點」不在 KiCad 工具列中，暫放在左側面板底部。 | PARITY §2.2。KiCad 本身在拖曳時自動處理接點，之後實作 KiCad 的行為後移除這個按鈕。 |

@@ -1,5 +1,22 @@
 # 開發進度
 
+## Phase 12A：KiCad 介面框架與專案管理器（v3）— 進行中
+
+v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md](./KICAD10_PARITY.md)；盤點見 [MIGRATION.md](./MIGRATION.md)「v3 盤點」；決策 D12A-1～。
+
+| 項目 | 狀態 |
+|---|---|
+| KiCad 10.0.8 實際動作清單 | ✅ 以 Xvfb 執行 KiCad GUI 取得 `user.hotkeys`（864 個動作），存為 `web/packages/kicad-ui/kicad10/default.hotkeys`（D12A-1） |
+| `Shortcuts` 擴充（範圍、第二鍵、KiCad 鍵名與符號鍵、Ctrl＝Cmd、`user.hotkeys` 匯入匯出、保留鍵替代鍵） | ✅ 測試：KiCad 預設檔匯入後匯出逐位元組相同；手冊表格 239 個鍵都在 KiCad 預設中（Close／Quit 除外，D12A-2）；「保留」欄與 `BROWSER_RESERVED` 一致且每個保留鍵都有替代鍵；範圍分派與 Shift 符號鍵。`settings` 41 個測試、前端全部 855 個測試、`tsc` 通過 |
+| 選單樹記錄（`web/packages/kicad-ui/kicad10/`） | ✅ `scripts/kicad10-ui/record.sh` 以 Xvfb＋AT-SPI 從 KiCad 10.0.8 自動讀出 13 個視窗的完整選單樹（專案管理器、原理圖、符號編輯器、模擬器、符號瀏覽器、PCB、封裝編輯器、3D 檢視器、封裝瀏覽器、GerbView、圖框編輯器、圖片轉換器、計算機），可重複執行（D12A-6） |
+| 工具列、右鍵選單、面板、對話框記錄 | ⏳ 工具列不在 AT-SPI 中，改從 Preferences → Toolbars 或截圖 |
+| 瀏覽器實測保留鍵／攔截鍵 | ⏳ |
+| `@webos/kicad-ui` 第一步：選單列＋動作系統 | ✅ `ActionManager`（以 KiCad 動作名稱登錄全部預設鍵，App 只接上已實作的動作；未實作的鍵仍被吃掉並提示「尚未支援」；Esc／Ctrl+Q 為固定鍵）、`MenuBar`（選單樹直接來自 `kicad10/*.md`，未實作項目顯示但停用；子選單、勾選、快捷鍵欄、方向鍵操作）、原理圖選單的「路徑 → 動作」對照（測試保證路徑與動作名稱都真實存在，且選單上顯示的鍵與 KiCad 預設鍵一致）。8 個測試 |
+| 原理圖編輯器改用 KiCad 選單與快捷鍵（R10 部分） | ✅ 上方加入 KiCad 10 的完整選單列；手寫的按鍵處理改為 KiCad 動作（`Ctrl+L` 全域標籤、`G` 改為 KiCad 的拖曳〔尚未支援〕、`Home` 縮放到全部、`F1`／`F2` 在游標處縮放、`X`／`Y` 依 KiCad 語意左右／上下鏡射、`Shift+R` 順時針旋轉、`PgUp`／`PgDn` 換頁、`End` 完成、`Ctrl+F` 搜尋…）；工具列按鈕執行同一個動作並顯示目前的鍵；移除空白鍵拖曳平移（KiCad 的 Space＝相對原點；平移用中鍵／右鍵）。已部署 |
+| KiCad 工具列與自繪圖示 | ✅ 取得 KiCad 10.0.8 原理圖與符號編輯器的預設工具列（`kicad10/toolbars/*.json`，KiCad 自己寫出，含動作名稱；D12A-11）；`Toolbar` 元件（按鈕、分隔線、群組〔顯示最後使用的項目、右下角三角形展開〕、控制項、勾選與停用狀態、提示「名稱 (鍵)」）；自繪 SVG 圖示 80 個，涵蓋原理圖三條工具列的全部動作（D12A-12）。測試：工具列中的動作都存在於 KiCad 動作清單、每個都有自繪圖示且標記合法（無 style 屬性） |
+| 原理圖編輯器改用 KiCad 版面 | ✅ 選單列 → 上方主工具列 → 〔左側面板（屬性／ERC、階層、工具參數）｜左工具列｜畫布｜右工具列〕→ 狀態列（Z、X／Y、單位）；舊的中文工具列移除。新實作的動作：顯示格點（原本的格點被白紙蓋住，已修正）、單位 in／mils／mm（預設 mils，與 KiCad 原理圖相同；`Ctrl+U` 切換）、三種十字游標、顯示／隱藏階層與屬性面板、矩形選取。瀏覽器實測（真 Gateway、CSP）：工具切換、群組展開、單位、面板切換、提示文字都正確，0 個 console 錯誤與 CSP 違規。已部署 |
+| 面板改 KiCad 式（可停靠）、繁中選單、專案管理器、符號編輯器遷移（R10、R11 其餘） | ⏳ |
+
 ## v2 遷移（CHANGES.md）— 部分完成
 
 詳細盤點見 [MIGRATION.md](./MIGRATION.md)。範圍經使用者確認：先做 Phase 3A 最小可用版與 R1，再做 Phase 10、11。
