@@ -282,3 +282,8 @@
     max-width: 55vw;
   }
 }
+
+/* 右鍵選單本身取得焦點（鍵盤操作）時不畫外框 */
+.kui-menu:focus {
+  outline: none;
+}

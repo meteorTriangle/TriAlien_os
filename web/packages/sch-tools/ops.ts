@@ -10,6 +10,9 @@ import {
   getAt,
   list,
   newUuid,
+  parse,
+  renewUuid,
+  serializeNode,
   readPts,
   round6,
   strokeNode,
@@ -169,19 +172,7 @@ export class SchEditor {
   /** 放置符號：視需要把庫符號嵌入 `lib_symbols`，建立欄位、腳位 uuid 與 instances。 */
   placeSymbol(o: PlaceSymbolInput): SList {
     return this.tx('place symbol', () => {
-      if (o.libSymbol && !this.doc.libSymbolNode(o.libId)) {
-        const copy = o.libSymbol.clone();
-        copy.items[1] = o.libId;
-        let ls = this.doc.root.child('lib_symbols');
-        if (!ls) {
-          const header = new Set(['version', 'generator', 'generator_version', 'uuid', 'paper', 'title_block']);
-          const items = this.doc.root.items;
-          let at = 1;
-          while (at < items.length && items[at] instanceof SList && header.has((items[at] as SList).head)) at++;
-          ls = this.ed.insert(list('lib_symbols'), this.doc.root, at, 'add lib_symbols');
-        }
-        this.ed.insert(copy, ls, undefined, 'embed lib symbol');
-      }
+      if (o.libSymbol) this.embedLibSymbol(o.libId, o.libSymbol);
       const def = this.doc.libSymbolNode(o.libId);
       const prefix = def ? (extractSymbol(def).properties.get('Reference') ?? 'U') : 'U';
       const reference = o.reference === true ? this.nextReference(prefix) : (o.reference ?? `${prefix}?`);
@@ -207,6 +198,22 @@ export class SchEditor {
       for (const [k, v] of Object.entries(o.fields ?? {})) this.setField(node, k, v);
       return node;
     });
+  }
+
+  /** 把庫符號嵌入 `lib_symbols`（以 `libId` 命名；已有同名的不動）。可復原。 */
+  private embedLibSymbol(libId: string, def: SList): void {
+    if (this.doc.libSymbolNode(libId)) return;
+    const copy = def.clone();
+    copy.items[1] = libId;
+    let ls = this.doc.root.child('lib_symbols');
+    if (!ls) {
+      const header = new Set(['version', 'generator', 'generator_version', 'uuid', 'paper', 'title_block']);
+      const items = this.doc.root.items;
+      let at = 1;
+      while (at < items.length && items[at] instanceof SList && header.has((items[at] as SList).head)) at++;
+      ls = this.ed.insert(list('lib_symbols'), this.doc.root, at, 'add lib_symbols');
+    }
+    this.ed.insert(copy, ls, undefined, 'embed lib symbol');
   }
 
   /** 本圖紙內某個參考前綴的下一個可用編號，例如 `R3`。 */
@@ -522,6 +529,214 @@ export class SchEditor {
     this.ed.remove(ex, this.doc.root, 'remove bus alias');
     return true;
   }
+
+  // ───────────── 右鍵選單的編輯（KiCad 的 Attributes、Change To、Break、Align Items to Grid、Duplicate、剪貼簿）─────────────
+
+  /** 設定符號／圖紙的屬性（KiCad 的 Edit → Attributes）；節點沒有該欄位時依 KiCad 的欄位順序插入。 */
+  setAttribute(nodes: SList[], attr: SchAttribute, on: boolean): void {
+    const { field, invert } = ATTRIBUTES[attr];
+    const targets = nodes.filter((n) => attributeApplies(n, attr));
+    if (targets.length === 0) return;
+    this.ed.edit(`set ${attr}`, targets, () => {
+      for (const n of targets) n.set(field, [yesNo(invert ? !on : on)], ATTRIBUTE_ORDER.slice(0, ATTRIBUTE_ORDER.indexOf(field)));
+    });
+  }
+
+  /** 符號的外形（1：Standard，2：Alternate／De Morgan）。舊檔的 `(convert …)` 就地修改。 */
+  setBodyStyle(node: SList, style: number): void {
+    this.ed.edit('set body style', node, () => {
+      if (node.child('convert') && !node.child('body_style')) node.set('convert', [style]);
+      else node.set('body_style', [style], ['lib_id', 'at', 'mirror', 'unit']);
+    });
+  }
+
+  /** 圖紙在這張圖紙實例下的頁碼（`(instances (project … (path … (page …))))`）。 */
+  setSheetPage(sheet: SList, page: string): void {
+    this.ed.edit('set page number', sheet, () => {
+      const paths = sheet.child('instances')?.children('project').flatMap((p) => p.children('path')) ?? [];
+      const pa = paths.find((p) => p.argText(0) === this.instancePath) ?? paths[0];
+      if (pa) pa.set('page', [page]);
+      else sheet.set('instances', [list('project', this.projectName, list('path', this.instancePath, list('page', page)))], ['property', 'pin']);
+    });
+  }
+
+  /**
+   * 換成另一種標籤或文字（KiCad 的 Change To）：保留文字、位置與角度；全域／階層標籤之間保留形狀。回傳新節點。
+   * 方向標籤（`netclass_flag`）沒有文字，換成其他種類時用空字串。
+   */
+  changeLabelKind(node: SList, to: LabelOrText): SList {
+    const at = getAt(node);
+    const text = node.head === 'netclass_flag' ? (node.argText(0) ?? '') : (node.argText(0) ?? '');
+    const raw = node.text('shape');
+    const shape = raw && ['input', 'output', 'bidirectional', 'tri_state', 'passive'].includes(raw) ? (raw as LabelShape) : undefined;
+    return this.tx('change type', () => {
+      const n = to === 'text' ? this.addText(text, at, { angle: at.angle }) : this.addLabel({ kind: to, text, at, angle: at.angle, shape });
+      this.ed.remove(node, this.doc.root, 'delete');
+      return n;
+    });
+  }
+
+  /**
+   * 在 `at` 把導線（或匯流排）斷成兩段（KiCad 的 Break）：`at` 先投影到線上，水平／垂直線再吸附格點。
+   * 斷點落在端點上時不動作，回傳 undefined；否則回傳新的後半段。
+   */
+  breakWire(wire: SList, at: Vec2, grid = GRID): SList | undefined {
+    const pts = readPts(wire.child('pts'));
+    if (pts.length !== 2) return undefined;
+    const [a, b] = pts as [Vec2, Vec2];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    if (l2 === 0) return undefined;
+    const t = Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / l2));
+    let p = { x: a.x + t * dx, y: a.y + t * dy };
+    if (dx === 0) p = { x: a.x, y: snap(p.y, grid) };
+    else if (dy === 0) p = { x: snap(p.x, grid), y: a.y };
+    p = { x: round6(p.x), y: round6(p.y) };
+    const inside = (Math.min(a.x, b.x) <= p.x && p.x <= Math.max(a.x, b.x) && Math.min(a.y, b.y) <= p.y && p.y <= Math.max(a.y, b.y));
+    if (!inside || key(p) === key(a) || key(p) === key(b)) return undefined;
+    return this.tx('break wire', () => {
+      const rest = this.addCopy(wire);
+      setPts(this.ed, wire, [a, p]);
+      setPts(this.ed, rest, [p, b]);
+      return rest;
+    });
+  }
+
+  /** 把物件吸附到格點（KiCad 的 Align Items to Grid）：有 `at` 的物件移動錨點；導線、匯流排、線段的每個端點各自吸附。 */
+  alignToGrid(nodes: SList[], grid = GRID): void {
+    this.tx('align to grid', () => {
+      for (const n of nodes) {
+        const pn = n.child('pts');
+        if (pn && !n.child('at')) {
+          const pts = readPts(pn);
+          const next = pts.map((q) => ({ x: round6(snap(q.x, grid)), y: round6(snap(q.y, grid)) }));
+          if (next.some((q, i) => key(q) !== key(pts[i]!))) setPts(this.ed, n, next);
+          continue;
+        }
+        if (!n.child('at')) continue;
+        const at = getAt(n);
+        const dx = round6(snap(at.x, grid) - at.x);
+        const dy = round6(snap(at.y, grid) - at.y);
+        if (dx !== 0 || dy !== 0) this.move([n], dx, dy);
+      }
+    });
+  }
+
+  /** 複製物件（新的 uuid，放在原位）；已編號的符號改用本圖紙下一個可用編號。回傳複本。 */
+  duplicate(nodes: SList[]): SList[] {
+    return this.tx('duplicate', () => nodes.map((n) => this.renumbered(this.addCopy(n))));
+  }
+
+  /**
+   * 剪貼簿文字（與 KiCad 相同的格式：先 `(lib_symbols …)`，再逐一列出物件），可貼回 KiCad。
+   * 只放頂層物件；用到的庫符號一併放入。
+   */
+  copyText(nodes: SList[]): string {
+    const libs = new Map<string, SList>();
+    for (const n of nodes) {
+      if (n.head !== 'symbol') continue;
+      const name = n.text('lib_name') ?? n.text('lib_id') ?? '';
+      const def = this.doc.libSymbolNode(name);
+      if (def) libs.set(name, def);
+    }
+    const parts: string[] = [];
+    if (libs.size > 0) parts.push(serializeNode(list('lib_symbols', ...[...libs.values()].map((d) => d.clone()))));
+    for (const n of nodes) parts.push(serializeNode(n));
+    return parts.join('\n') + '\n';
+  }
+
+  /**
+   * 貼上 `copyText`（或 KiCad）的剪貼簿文字：嵌入缺少的庫符號，物件換新 uuid、符號改成這張圖紙的實例，
+   * 與既有編號衝突的符號重新編號。`accept` 可排除不接受的物件（例如引用不存在檔案的圖紙）。回傳貼上的物件；
+   * 不是剪貼簿格式時丟出錯誤。
+   */
+  pasteText(text: string, accept: (n: SList) => boolean = () => true): SList[] {
+    let root: SList;
+    try {
+      root = parse(`(clipboard\n${text}\n)`);
+    } catch {
+      throw new Error('剪貼簿內容不是 KiCad 原理圖物件');
+    }
+    const order = new Set<string>(SCH_ITEM_ORDER);
+    const items = root.lists().filter((n) => order.has(n.head) && n.head !== 'group' && accept(n));
+    if (items.length === 0) throw new Error('剪貼簿中沒有可貼上的原理圖物件');
+    return this.tx('paste', () => {
+      for (const def of root.child('lib_symbols')?.children('symbol') ?? []) this.embedLibSymbol(def.argText(0) ?? '', def);
+      return items.map((n) => {
+        const c = this.addCopy(n);
+        if (c.head === 'symbol') {
+          const ref = c.children('property').find((p) => p.argText(0) === 'Reference')?.argText(1) ?? '';
+          this.ed.edit('paste instance', c, () => {
+            c.set('instances', [list('project', this.projectName, list('path', this.instancePath, list('reference', ref), list('unit', c.num('unit', 1))))], ['property', 'pin']);
+          });
+          return this.renumbered(c);
+        }
+        return c;
+      });
+    });
+  }
+
+  /** 加入節點的複本（新的 uuid），放在文件的標準位置。 */
+  private addCopy(node: SList): SList {
+    const c = node.clone();
+    const stack: SList[] = [c];
+    while (stack.length > 0) {
+      const l = stack.pop()!;
+      if (l.compactXY) continue;
+      if (l.child('uuid')) renewUuid(l);
+      for (const x of l.lists()) if (x.head !== 'effects' && x.head !== 'stroke') stack.push(x);
+    }
+    return this.ed.addTop(c, SCH_ITEM_ORDER, SCH_TAIL);
+  }
+
+  /** 符號的編號與本圖紙其他符號衝突時改用下一個可用編號（未編號的 `R?` 不動）。 */
+  private renumbered(node: SList): SList {
+    if (node.head !== 'symbol') return node;
+    const inst = this.doc.symbols().find((s) => s.node === node);
+    const ref = inst?.instances.find((i) => i.path === this.instancePath)?.reference ?? inst?.properties.get('Reference') ?? '';
+    if (!ref || ref.endsWith('?')) return node;
+    const clash = this.doc.symbols().some((s) => s.node !== node && (s.instances.find((i) => i.path === this.instancePath)?.reference ?? s.properties.get('Reference')) === ref);
+    if (clash) this.setField(node, 'Reference', this.nextReference(ref.replace(/\d+$/, '')));
+    return node;
+  }
+}
+
+/** KiCad 的 Edit → Attributes。 */
+export type SchAttribute = 'excludeFromSim' | 'excludeFromBom' | 'excludeFromBoard' | 'excludeFromPosFiles' | 'dnp';
+
+/** 屬性 → 節點欄位；`invert`：欄位為 no 時屬性成立（例如 in_bom no＝Exclude from BOM）。 */
+const ATTRIBUTES: Record<SchAttribute, { field: string; invert: boolean; fallback: boolean }> = {
+  excludeFromSim: { field: 'exclude_from_sim', invert: false, fallback: false },
+  excludeFromBom: { field: 'in_bom', invert: true, fallback: true },
+  excludeFromBoard: { field: 'on_board', invert: true, fallback: true },
+  excludeFromPosFiles: { field: 'in_pos_files', invert: true, fallback: true },
+  dnp: { field: 'dnp', invert: false, fallback: false },
+};
+
+/** 符號與圖紙的屬性欄位在 KiCad 檔案中的順序（新增欄位時插在前一個欄位之後）。 */
+const ATTRIBUTE_ORDER = ['lib_id', 'at', 'mirror', 'size', 'unit', 'body_style', 'convert', 'exclude_from_sim', 'in_bom', 'on_board', 'in_pos_files', 'dnp'];
+
+/** 屬性適用的物件：符號全部；圖紙沒有 Exclude from Position Files。 */
+export function attributeApplies(node: SList, attr: SchAttribute): boolean {
+  return node.head === 'symbol' || (node.head === 'sheet' && attr !== 'excludeFromPosFiles');
+}
+
+/** 節點的屬性是否成立（沒有欄位時用 KiCad 的預設）。 */
+export function attributeOn(node: SList, attr: SchAttribute): boolean {
+  const { field, invert, fallback } = ATTRIBUTES[attr];
+  const v = node.flag(field, fallback);
+  return invert ? !v : v;
+}
+
+/** `changeLabelKind` 的目標種類。 */
+export type LabelOrText = 'local' | 'global' | 'hierarchical' | 'directive' | 'text';
+
+function setPts(ed: EdaEditor, node: SList, pts: readonly Vec2[]): void {
+  ed.edit('edit points', node, () => {
+    const pn = node.child('pts')!;
+    pn.items.splice(1, pn.items.length - 1, ...pts.map((p) => list('xy', round6(p.x), round6(p.y))));
+  });
 }
 
 function pinPoints(doc: SchematicDoc, symNode: SList): Vec2[] {

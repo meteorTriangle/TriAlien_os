@@ -17,5 +17,23 @@ export type { ToolbarOrientation } from './toolbar';
 export { parseToolbars, toolbarActions } from './toolbar-data';
 export type { ToolbarItem, ToolbarSet } from './toolbar-data';
 export { MenuBar, UNSUPPORTED_TITLE } from './menubar';
+export { ContextMenu } from './context-menu';
+export type { DynamicItem } from './popup';
+export {
+  SCH_CONTEXT_ACTIONS,
+  SCH_CONTEXT_DYNAMIC,
+  SCH_CONTEXT_GENERIC,
+  SCH_CONTEXT_MENUS,
+  SCH_GRID_PRESETS,
+  SCH_ZOOM_PRESETS,
+  composeContextMenu,
+  intersectMenus,
+  replaceSubmenu,
+  tidySeparators,
+  unitLetter,
+  unitSubmenu,
+  withoutEntries,
+} from './sch-context';
+export type { SchContextKind } from './sch-context';
 export { menuPaths, normLabel, parseMenuMarkdown } from './menu-data';
 export type { MenuEntry } from './menu-data';

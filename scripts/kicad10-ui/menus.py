@@ -5,6 +5,8 @@
   menus.py list                       列出所有視窗標題
   menus.py open <視窗標題子字串> <選單路徑>  觸發選單項目，例如 "Schematic Editor" "Tools/Symbol Editor"
   menus.py dump <視窗標題子字串> <輸出檔>   把該視窗的選單列寫成 Markdown
+  menus.py popup <標題> <輸出檔>         把目前開著的右鍵（情境）選單寫成 Markdown
+  menus.py canvas <視窗標題子字串>          印出繪圖畫布的範圍「x y 寬 高」（螢幕座標）
 """
 import re
 import sys
@@ -125,6 +127,62 @@ def dump(title, path):
     print(f'{path}: {len(out)} 行')
 
 
+def popup_menu():
+    """目前顯示中的彈出選單（GTK 的彈出選單是應用程式底下的 window → menu）。"""
+    desk = pyatspi.Registry.getDesktop(0)
+    for i in range(desk.childCount):
+        app = desk.getChildAtIndex(i)
+        if app is None:
+            continue
+        for j in range(app.childCount):
+            w = app.getChildAtIndex(j)
+            if w is None or w.getRoleName() != 'window' or not w.getState().contains(pyatspi.STATE_SHOWING):
+                continue
+            for k in range(w.childCount):
+                m = w.getChildAtIndex(k)
+                if m is not None and m.getRoleName() == 'menu' and m.childCount > 0:
+                    return m
+    return None
+
+
+def dump_popup(title, path):
+    for _ in range(20):
+        m = popup_menu()
+        if m is not None:
+            break
+        time.sleep(0.5)
+    else:
+        raise SystemExit(f'{title}：沒有開著的右鍵選單')
+    out = [f'# {title}', '', '> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定）以 AT-SPI 自動產生，請勿手動編輯：在只含該物件的小原理圖（scripts/kicad10-ui/ctxdemo.py）中對物件按右鍵時的情境選單。', '> ☐／☑：勾選項目與當時狀態；（停用）：當時不可用；`鍵`：選單上顯示的快捷鍵。', '', '## 選單', '']
+    emit(m, 0, out)
+    with open(path, 'w', encoding='utf-8') as fp:
+        fp.write('\n'.join(out) + '\n')
+    print(f'{path}: {len(out)} 行')
+
+
+def canvas(title):
+    """編輯器的繪圖畫布：視窗中面積最大的 scroll pane。"""
+    best = None
+
+    def walk(n, d):
+        nonlocal best
+        if d > 12:
+            return
+        if n.getRoleName() == 'scroll pane':
+            e = n.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            if best is None or e.width * e.height > best[2] * best[3]:
+                best = (e.x, e.y, e.width, e.height)
+        for i in range(n.childCount):
+            c = n.getChildAtIndex(i)
+            if c is not None and c.getRoleName() != 'menu bar':
+                walk(c, d + 1)
+
+    walk(find_frame(title), 0)
+    if best is None:
+        raise SystemExit(f'{title}：找不到畫布')
+    print(*best)
+
+
 def open_item(title, path):
     f = find_frame(title)
     node = menubar(f)
@@ -144,5 +202,9 @@ if __name__ == '__main__':
             print(f.getRoleName(), '|', f.name)
     elif cmd == 'dump':
         dump(sys.argv[2], sys.argv[3])
+    elif cmd == 'canvas':
+        canvas(sys.argv[2])
+    elif cmd == 'popup':
+        dump_popup(sys.argv[2], sys.argv[3])
     elif cmd == 'open':
         open_item(sys.argv[2], sys.argv[3])

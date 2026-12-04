@@ -9,7 +9,7 @@ v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md]
 | KiCad 10.0.8 實際動作清單 | ✅ 以 Xvfb 執行 KiCad GUI 取得 `user.hotkeys`（864 個動作），存為 `web/packages/kicad-ui/kicad10/default.hotkeys`（D12A-1） |
 | `Shortcuts` 擴充（範圍、第二鍵、KiCad 鍵名與符號鍵、Ctrl＝Cmd、`user.hotkeys` 匯入匯出、保留鍵替代鍵） | ✅ 測試：KiCad 預設檔匯入後匯出逐位元組相同；手冊表格 239 個鍵都在 KiCad 預設中（Close／Quit 除外，D12A-2）；「保留」欄與 `BROWSER_RESERVED` 一致且每個保留鍵都有替代鍵；範圍分派與 Shift 符號鍵。`settings` 41 個測試、前端全部 855 個測試、`tsc` 通過 |
 | 選單樹記錄（`web/packages/kicad-ui/kicad10/`） | ✅ `scripts/kicad10-ui/record.sh` 以 Xvfb＋AT-SPI 從 KiCad 10.0.8 自動讀出 13 個視窗的完整選單樹（專案管理器、原理圖、符號編輯器、模擬器、符號瀏覽器、PCB、封裝編輯器、3D 檢視器、封裝瀏覽器、GerbView、圖框編輯器、圖片轉換器、計算機），可重複執行（D12A-6） |
-| 工具列、右鍵選單、面板、對話框記錄 | ⏳ 工具列不在 AT-SPI 中，改從 Preferences → Toolbars 或截圖 |
+| 工具列、右鍵選單、面板、對話框記錄 | 🔶 工具列已記錄（原理圖、符號編輯器，D12A-11）；原理圖 14 種物件的右鍵選單已記錄（D12A-20）；面板、對話框與其他編輯器的右鍵選單在各 Phase 開工時記錄 |
 | 瀏覽器實測保留鍵／攔截鍵 | ⏳ |
 | `@webos/kicad-ui` 第一步：選單列＋動作系統 | ✅ `ActionManager`（以 KiCad 動作名稱登錄全部預設鍵，App 只接上已實作的動作；未實作的鍵仍被吃掉並提示「尚未支援」；Esc／Ctrl+Q 為固定鍵）、`MenuBar`（選單樹直接來自 `kicad10/*.md`，未實作項目顯示但停用；子選單、勾選、快捷鍵欄、方向鍵操作）、原理圖選單的「路徑 → 動作」對照（測試保證路徑與動作名稱都真實存在，且選單上顯示的鍵與 KiCad 預設鍵一致）。8 個測試 |
 | 原理圖編輯器改用 KiCad 選單與快捷鍵（R10 部分） | ✅ 上方加入 KiCad 10 的完整選單列；手寫的按鍵處理改為 KiCad 動作（`Ctrl+L` 全域標籤、`G` 改為 KiCad 的拖曳〔尚未支援〕、`Home` 縮放到全部、`F1`／`F2` 在游標處縮放、`X`／`Y` 依 KiCad 語意左右／上下鏡射、`Shift+R` 順時針旋轉、`PgUp`／`PgDn` 換頁、`End` 完成、`Ctrl+F` 搜尋…）；工具列按鈕執行同一個動作並顯示目前的鍵；移除空白鍵拖曳平移（KiCad 的 Space＝相對原點；平移用中鍵／右鍵）。已部署 |
@@ -18,6 +18,7 @@ v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md]
 | KiCad 專案管理器（桌面單一入口） | ✅ 2026-12-04（D12A-14、D12A-15）：`.kicad_pro` 開啟整個專案；原理圖／符號編輯器與檢視器不再列在桌面；檢視器只剩 PCB。已部署，以臨時實例＋Chromium 驗證專案頁與雙擊進入子圖 |
 | 原理圖文字方向與位置、進入階層圖紙 | ✅ 2026-12-04（D12A-16、D12A-17）：6 個 demo 專案與 kicad-cli 比對，方向不符只剩 1 處；雙擊圖紙進入子圖、Alt+Back／Alt+←→ 導覽 |
 | 符號編輯器遷移到 KiCad 框架、可停靠面板 | ✅ 2026-12-04（D12A-18、D12A-19）：選單、三條工具列、KiCad 快捷鍵；Pin Table／Symbol Checker 對話框；Libraries／Properties 與原理圖的 Properties／Hierarchy Navigator 都是可停靠面板。以臨時實例＋Chromium 驗證（P／W／Esc、工具列、Edit → Pin Table、面板移動／關閉／重開、雙擊進入子圖），0 個 console 錯誤 |
+| 原理圖右鍵選單 | ✅ 2026-12-04（D12A-20～D12A-24）：內容與 KiCad 10.0.8 的記錄相同（多選取交集）；Symbol Unit（切換／放置其他單元）、Body Style、Attributes（Exclude from Simulation／BOM／Board／Position Files、DNP）、Properties 對話框、Edit Main Fields、Show Datasheet、Change To（標籤與文字互換）、Break（截斷導線）、Align Items to Grid、Duplicate、Cut／Copy／Paste（KiCad 剪貼簿格式）、Enter Sheet、Sync Selected Sheet Pins、Edit Sheet Page Number、Zoom 與 Grid 子選單；Move（M）／Drag（G）改為 KiCad 的黏著移動；右鍵拖曳平移。以臨時實例＋Chromium 驗證（符號、導線、標籤、圖紙、空白處），0 個 console 錯誤。尚未支援的項目顯示但停用（見 D12A-21） |
 | 繁中選單 | ❌ 不做（使用者決定，D12A-10） |
 
 ## v2 遷移（CHANGES.md）— 部分完成

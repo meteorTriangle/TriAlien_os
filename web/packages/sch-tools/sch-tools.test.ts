@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SchematicDoc, SymbolLibDoc, buildSchConnectivity, expandBusMembers, newUuid, readSymbolInstance } from '@webos/eda-core';
+import { SchematicDoc, SymbolLibDoc, buildSchConnectivity, expandBusMembers, getAt, newUuid, readPts, readSymbolInstance } from '@webos/eda-core';
 import { demoSchematic, demoSymbolLib } from '@webos/eda-core/testing/fixtures';
 import {
   SchEditor,
   XPROBE_PROTO,
+  attributeApplies,
+  attributeOn,
   XProbeSchematic,
   analyzeJunctions,
   applyAnnotation,
@@ -651,5 +653,116 @@ describe('搜尋取代與跨探測', () => {
     postXProbe({ postMessage: (m, o) => sent.push([m, o]) }, px.hello(), 'https://x.test');
     expect(() => postXProbe({ postMessage: () => {} }, px.hello(), '*')).toThrow();
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe('SchEditor: 右鍵選單的編輯', () => {
+  const setup = () => {
+    const doc = SchematicDoc.create({ uuid: newUuid() });
+    const ed = new SchEditor(doc, { projectName: 'p', autoJunction: false });
+    return { doc, ed };
+  };
+  const ref = (n: ReturnType<SchEditor['placeSymbol']>) => readSymbolInstance(n).properties.get('Reference');
+
+  it('attributes toggle the KiCad flags (in_bom no = excluded) and are one undo step', () => {
+    const { doc, ed } = setup();
+    const n = ed.placeSymbol({ libId: 'Device:R', libSymbol: RES()!, at: { x: 50.8, y: 50.8 }, reference: 'R1' });
+    const before = doc.serialize();
+    expect(attributeOn(n, 'excludeFromBom')).toBe(false);
+    ed.setAttribute([n], 'excludeFromBom', true);
+    ed.setAttribute([n], 'dnp', true);
+    expect(n.text('in_bom')).toBe('no');
+    expect(n.text('dnp')).toBe('yes');
+    expect(attributeOn(n, 'excludeFromBom')).toBe(true);
+    ed.undo();
+    ed.undo();
+    expect(doc.serialize()).toBe(before);
+    // 沒有欄位的舊檔：依 KiCad 的順序插入（in_pos_files 在 on_board 之後）
+    n.removeChild('in_pos_files');
+    ed.setAttribute([n], 'excludeFromPosFiles', true);
+    const heads = n.lists().map((l) => l.head);
+    expect(heads.indexOf('in_pos_files')).toBe(heads.indexOf('on_board') + 1);
+    expect(attributeApplies(n, 'excludeFromPosFiles')).toBe(true);
+  });
+
+  it('changes a label into another kind keeping text and position', () => {
+    const { doc, ed } = setup();
+    const l = ed.addLabel({ kind: 'local', text: 'SDA', at: { x: 10.16, y: 20.32 } });
+    const g = ed.changeLabelKind(l, 'global');
+    expect(g.head).toBe('global_label');
+    expect(g.argText(0)).toBe('SDA');
+    expect(getAt(g)).toMatchObject({ x: 10.16, y: 20.32 });
+    expect(doc.labels()).toHaveLength(0);
+    const t = ed.changeLabelKind(g, 'text');
+    expect(t.head).toBe('text');
+    expect(doc.globalLabels()).toHaveLength(0);
+    ed.undo();
+    expect(doc.globalLabels()).toHaveLength(1);
+  });
+
+  it('breaks a wire at the snapped point and refuses the end points', () => {
+    const { doc, ed } = setup();
+    const w = ed.addWire({ x: 0, y: 0 }, { x: 25.4, y: 0 });
+    expect(ed.breakWire(w, { x: 0.2, y: 0 })).toBeUndefined();
+    const rest = ed.breakWire(w, { x: 10.5, y: 0.7 })!;
+    expect(readPts(w.child('pts'))).toEqual([{ x: 0, y: 0 }, { x: 10.16, y: 0 }]);
+    expect(readPts(rest.child('pts'))).toEqual([{ x: 10.16, y: 0 }, { x: 25.4, y: 0 }]);
+    expect(doc.wires()).toHaveLength(2);
+    ed.undo();
+    expect(doc.wires()).toHaveLength(1);
+    expect(readPts(w.child('pts'))).toEqual([{ x: 0, y: 0 }, { x: 25.4, y: 0 }]);
+  });
+
+  it('aligns positions and wire end points to the grid', () => {
+    const { ed } = setup();
+    const l = ed.addLabel({ kind: 'local', text: 'A', at: { x: 10.3, y: 20.0 } });
+    const w = ed.addWire({ x: 0.4, y: 1.1 }, { x: 5.2, y: 1.1 });
+    ed.alignToGrid([l, w]);
+    expect(getAt(l)).toMatchObject({ x: 10.16, y: 20.32 });
+    expect(readPts(w.child('pts'))).toEqual([{ x: 0, y: 1.27 }, { x: 5.08, y: 1.27 }]);
+  });
+
+  it('duplicates with new uuids and the next free reference', () => {
+    const { doc, ed } = setup();
+    const n = ed.placeSymbol({ libId: 'Device:R', libSymbol: RES()!, at: { x: 50.8, y: 50.8 }, reference: 'R1' });
+    const [c] = ed.duplicate([n]);
+    expect(ref(c!)).toBe('R2');
+    expect(c!.text('uuid')).not.toBe(n.text('uuid'));
+    expect(readSymbolInstance(c!).instances[0]?.reference).toBe('R2');
+    const q = ed.placeSymbol({ libId: 'Device:R', at: { x: 60.96, y: 50.8 } });
+    expect(ref(ed.duplicate([q])[0]!)).toBe('R?');
+    expect(doc.symbolNodes()).toHaveLength(4);
+  });
+
+  it('copies in the KiCad clipboard format and pastes into another sheet', () => {
+    const a = setup();
+    const n = a.ed.placeSymbol({ libId: 'Device:R', libSymbol: RES()!, at: { x: 50.8, y: 50.8 }, reference: 'R1' });
+    const w = a.ed.addWire({ x: 0, y: 0 }, { x: 10.16, y: 0 });
+    const text = a.ed.copyText([n, w]);
+    expect(text.trimStart().startsWith('(lib_symbols')).toBe(true);
+    const b = setup();
+    const pasted = b.ed.pasteText(text);
+    expect(pasted.map((x) => x.head)).toEqual(['symbol', 'wire']);
+    expect(b.doc.libSymbolNode('Device:R')).toBeTruthy();
+    const inst = readSymbolInstance(pasted[0]!).instances;
+    expect(inst).toHaveLength(1);
+    expect(inst[0]).toMatchObject({ project: 'p', path: `/${b.doc.uuid}`, reference: 'R1' });
+    // 同一張圖貼上：編號衝突時取下一個
+    expect(ref(a.ed.pasteText(text)[0]!)).toBe('R2');
+    expect(() => b.ed.pasteText('not a schematic')).toThrow();
+    expect(() => b.ed.pasteText('(foo 1)')).toThrow();
+    b.ed.undo();
+    expect(b.doc.symbolNodes()).toHaveLength(0);
+    expect(b.doc.libSymbolNode('Device:R')).toBeUndefined();
+  });
+
+  it('sets body style and sheet page numbers', () => {
+    const { doc, ed } = setup();
+    const n = ed.placeSymbol({ libId: 'Device:R', libSymbol: RES()!, at: { x: 50.8, y: 50.8 }, reference: 'R1' });
+    ed.setBodyStyle(n, 2);
+    expect(n.num('body_style', 1)).toBe(2);
+    const { node: sh } = ed.addSheet({ name: 'S', file: 's.kicad_sch', at: { x: 100, y: 100 } });
+    ed.setSheetPage(sh, '7');
+    expect(doc.sheets()[0]!.instances[0]!.page).toBe('7');
   });
 });

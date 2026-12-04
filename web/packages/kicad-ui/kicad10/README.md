@@ -9,6 +9,7 @@ Phase 12A 起所有 EDA App 的介面與快捷鍵以這裡的記錄為準（`doc
 | `schematic-editor.md`、`symbol-editor.md`、`simulator.md`、`symbol-library-browser.md` | 原理圖相關視窗 | 同上 |
 | `pcb-editor.md`、`footprint-editor.md`、`3d-viewer.md`、`footprint-library-browser.md` | PCB 相關視窗 | 同上 |
 | `gerber-viewer.md`、`drawing-sheet-editor.md`、`image-converter.md`、`pcb-calculator.md` | 其他工具 | 同上 |
+| `schematic-context-<種類>.md` | 原理圖編輯器選取工具的右鍵選單，14 種物件（none＝空白處、symbol、multi-unit-symbol、power-symbol、wire、bus、junction、no-connect、label、global-label、hierarchical-label、directive-label、text、sheet） | 同上（`ctxdemo.py` 產生示範原理圖，D12A-20） |
 | `toolbars/eeschema-toolbars.json`、`toolbars/symbol_editor-toolbars.json` | 預設工具列（左、右、上；含動作名稱、群組、分隔線、控制項），KiCad 自己的格式 | 見下「工具列」 |
 
 ## 重新產生
@@ -22,6 +23,10 @@ DOCKER_BUILD_NETWORK=host scripts/kicad10-ui/record.sh  # 建置容器解析不�
 
 `default.hotkeys` 不由 `record.sh` 產生：在同一個輔助映像中開啟原理圖編輯器 → Preferences → 按 OK，再複製 `~/.config/kicad/10.0/user.hotkeys`。
 
+## 右鍵選單
+
+`record.sh` 會以 `ctxdemo.py` 為每種物件產生只含該物件的示範原理圖（內含需要的符號庫定義），開啟後 Zoom to Objects、在畫布中央按右鍵（空白處的選單按角落），以 `menus.py popup` 讀出彈出選單。動態子選單（Symbol Unit、Body Style、Zoom、Grid）的內容反映示範檔當時的狀態，App 依實際狀態重新產生。
+
 ## 工具列
 
 KiCad 的工具列不在 AT-SPI 中，但 KiCad 10 可以自訂工具列：在某個編輯器的「Preferences → <編輯器> → Toolbars」勾選「Customize toolbars」後按 OK，KiCad 會把**目前（＝預設）的工具列**連同動作名稱寫到 `~/.config/kicad/10.0/toolbars/<編輯器>-toolbars.json`。
@@ -31,5 +36,5 @@ KiCad 的工具列不在 AT-SPI 中，但 KiCad 10 可以自訂工具列：在�
 ## 尚未記錄
 
 - 封裝編輯器、PCB、GerbView、圖框編輯器、3D 檢視器的工具列（各 Phase 開工時）。
-- 右鍵選單、面板、對話框欄位：依各 Phase 需要逐一記錄。
+- 其他編輯器與繪圖工具進行中的右鍵選單、面板、對話框欄位：依各 Phase 需要逐一記錄。
 - 「（停用）」反映的是沒有開啟文件時的狀態，不代表該功能不存在。

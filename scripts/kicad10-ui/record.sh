@@ -5,7 +5,10 @@ set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=$ROOT/web/packages/kicad-ui/kicad10
 mkdir -p "$OUT"
-docker build ${DOCKER_BUILD_NETWORK:+--network "$DOCKER_BUILD_NETWORK"} -q -t webos-kicad-ui:10.0.8 "$ROOT/scripts/kicad10-ui" >/dev/null
+# 已有映像就不重建（要重建時先 docker rmi webos-kicad-ui:10.0.8）
+if ! docker image inspect webos-kicad-ui:10.0.8 >/dev/null 2>&1; then
+  docker build ${DOCKER_BUILD_NETWORK:+--network "$DOCKER_BUILD_NETWORK"} -q -t webos-kicad-ui:10.0.8 "$ROOT/scripts/kicad10-ui" >/dev/null
+fi
 TMP=$(mktemp -d)
 chmod 777 "$TMP"
 docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \

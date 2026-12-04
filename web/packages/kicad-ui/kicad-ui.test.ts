@@ -1,6 +1,18 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ActionManager, EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, ICONS, KICAD10_HOTKEYS, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
+import {
+  ActionManager,
+  SCH_CONTEXT_ACTIONS,
+  SCH_CONTEXT_GENERIC,
+  SCH_CONTEXT_MENUS,
+  SCH_GRID_PRESETS,
+  SCH_ZOOM_PRESETS,
+  composeContextMenu,
+  unitLetter,
+  unitSubmenu,
+  withoutEntries,
+  type SchContextKind,
+  EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, ICONS, KICAD10_HOTKEYS, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
 import type { KeyEventLike } from '@webos/settings';
 
 const dir = new URL('./kicad10/', import.meta.url);
@@ -8,7 +20,7 @@ const ev = (key: string, mods: Partial<KeyEventLike> = {}): KeyEventLike & { pre
 
 describe('recorded KiCad 10 menus', () => {
   it('every recorded window parses into a non-empty menu tree', () => {
-    const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
+    const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md' && !f.startsWith('schematic-context-'));
     expect(files.length).toBe(13);
     for (const f of files) {
       const menus = parseMenuMarkdown(readFileSync(new URL(f, dir), 'utf8'));
@@ -167,5 +179,76 @@ describe('dock layout', () => {
     for (const raw of [null, '', '{bad', '42', '"x"', '{"panels":null}']) expect(parseDockLayout(raw, ['a'])).toEqual({ panels: {}, width: { left: 260, right: 260 } });
     expect(clampWidth(10)).toBe(160);
     expect(clampWidth(300.4)).toBe(300);
+  });
+});
+
+describe('schematic context menus (recorded from KiCad 10)', () => {
+  const kinds = Object.keys(SCH_CONTEXT_MENUS) as SchContextKind[];
+  const paths = (items: MenuEntry[]): string[] => menuPaths(items);
+
+  it('every recorded object kind has a context menu file and it parses', () => {
+    const files = readdirSync(dir).filter((f) => f.startsWith('schematic-context-') && f.endsWith('.md'));
+    expect(files.map((f) => f.slice('schematic-context-'.length, -3)).sort()).toEqual([...kinds].sort());
+    for (const k of kinds) expect(SCH_CONTEXT_MENUS[k].length, k).toBeGreaterThan(5);
+  });
+
+  it('the context map only uses recorded paths and real KiCad action names, and recorded keys match the action defaults', () => {
+    const all = new Set(kinds.flatMap((k) => paths(SCH_CONTEXT_MENUS[k])));
+    const hk = new Map(parseHotkeys(KICAD10_HOTKEYS).map((h) => [h.id, h.key]));
+    for (const [p, id] of Object.entries(SCH_CONTEXT_ACTIONS)) {
+      expect(all.has(p), p).toBe(true);
+      expect(hk.has(id), id).toBe(true);
+    }
+    let checked = 0;
+    const walk = (items: MenuEntry[], prefix: string): void => {
+      for (const e of items) {
+        if (e.type === 'menu') walk(e.items, `${prefix}${e.label}/`);
+        else if (e.type === 'item' && e.key) {
+          const id = SCH_CONTEXT_ACTIONS[`${prefix}${e.label.replace(/(\.\.\.|…)$/, '')}`];
+          if (id) {
+            expect(hk.get(id), `${prefix}${e.label}`).toBe(e.key);
+            checked++;
+          }
+        }
+      }
+    };
+    for (const k of kinds) walk(SCH_CONTEXT_MENUS[k], '');
+    expect(checked).toBeGreaterThan(100);
+  });
+
+  it('chooses the menu by selection: none, one kind, or the common items of several kinds', () => {
+    expect(composeContextMenu([])).toBe(SCH_CONTEXT_MENUS.none);
+    expect(composeContextMenu(['symbol', 'symbol'])).toEqual(SCH_CONTEXT_MENUS.symbol);
+    const mixed = paths(composeContextMenu(['symbol', 'wire']));
+    expect(mixed).toContain('Move');
+    expect(mixed).toContain('Transform Selection/Rotate Clockwise');
+    expect(mixed).not.toContain('Break');
+    expect(mixed).not.toContain('Edit Main Fields/Edit Value');
+    // 沒有記錄的物件：各物件選單的共同項目
+    expect(composeContextMenu([null])).toBe(SCH_CONTEXT_GENERIC);
+    expect(paths(SCH_CONTEXT_GENERIC)).toEqual(expect.arrayContaining(['Move', 'Drag', 'Cut', 'Delete', 'Select All']));
+    const top = SCH_CONTEXT_GENERIC.filter((e) => e.type !== 'separator');
+    expect(SCH_CONTEXT_GENERIC[0]!.type).not.toBe('separator');
+    expect(SCH_CONTEXT_GENERIC[SCH_CONTEXT_GENERIC.length - 1]!.type).not.toBe('separator');
+    expect(top.length).toBeGreaterThan(8);
+  });
+
+  it('a single-unit symbol is the multi-unit menu without Symbol Unit and Body Style', () => {
+    expect(withoutEntries(SCH_CONTEXT_MENUS['multi-unit-symbol'], ['Symbol Unit', 'Body Style'])).toEqual(SCH_CONTEXT_MENUS.symbol);
+  });
+
+  it('builds the Symbol Unit submenu in the recorded KiCad format', () => {
+    const rec = SCH_CONTEXT_MENUS['multi-unit-symbol'].find((e) => e.type === 'menu' && e.label === 'Symbol Unit') as Extract<MenuEntry, { type: 'menu' }>;
+    expect(unitSubmenu(5, new Set([1]))).toEqual(rec.items);
+    expect(unitSubmenu(2, new Set([1, 2])).map((e) => (e.type === 'item' ? e.label : '---'))).toEqual(['A (already placed)', 'B (already placed)']);
+    expect([1, 2, 26, 27, 52, 53, 702].map(unitLetter)).toEqual(['A', 'B', 'Z', 'AA', 'AZ', 'BA', 'ZZ']);
+  });
+
+  it('reads the zoom and grid presets from the recording', () => {
+    expect(SCH_ZOOM_PRESETS.length).toBe(21);
+    expect(SCH_ZOOM_PRESETS[0]).toBe(0.05);
+    expect(SCH_ZOOM_PRESETS[SCH_ZOOM_PRESETS.length - 1]).toBe(100);
+    expect(SCH_GRID_PRESETS.map((g) => g.mm)).toEqual([2.54, 1.27, 0.635, 0.254]);
+    expect(SCH_GRID_PRESETS[1]!.label).toBe('50 mils (1.27 mm)');
   });
 });

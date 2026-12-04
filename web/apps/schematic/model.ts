@@ -20,6 +20,7 @@ import {
   type SchGraph,
   type SheetInst,
 } from '@webos/sch-tools';
+import type { SchContextKind } from '@webos/kicad-ui';
 
 export interface FileIO {
   readText(path: string): Promise<string>;
@@ -309,16 +310,34 @@ function insidePoly(pts: Vec2[], q: Vec2): boolean {
 
 const LAYER_PRIORITY: Record<string, number> = { junction: 0, noconnect: 0, label: 1, field: 2, pin: 3, symbol: 4, sheet: 4, text: 3, wire: 5, bus: 5, graphic: 6, frame: 99 };
 
-/** 在 `q` 附近（容差 `tol` mm）取最合適的文件節點：距離近者優先，距離相近時依圖層優先序（接點、標籤在導線之上）。 */
+/**
+ * 在 `q` 附近（容差 `tol` mm）取最合適的文件節點：距離近者優先，距離相近時依圖層優先序（接點、標籤在導線之上）。
+ * 與 KiCad 相同，符號本體與圖紙在外框內任一點都算命中（視為距離 tol／2：線條正上方的其他物件仍優先）。
+ */
 export function hitTest(scene: Scene, q: Vec2, tol: number): SList | undefined {
   let best: { node: SList; score: number } | undefined;
+  const offer = (node: SList, d: number, layer: string): void => {
+    const score = d + (LAYER_PRIORITY[layer] ?? 5) * 1e-3;
+    if (!best || score < best.score) best = { node, score };
+  };
+  const bodies = new Map<SList, { layer: string; minX: number; minY: number; maxX: number; maxY: number }>();
   for (const p of scene.prims) {
     if (!p.src || p.layer === 'frame') continue;
     const d = primDistance(p, q);
-    if (d > tol) continue;
-    const score = d + (LAYER_PRIORITY[p.layer] ?? 5) * 1e-3;
-    if (!best || score < best.score) best = { node: p.src, score };
+    if (d <= tol) offer(p.src, d, p.layer);
+    if ((p.layer === 'symbol' || p.layer === 'sheet') && p.t !== 'text') {
+      const pts = p.t === 'poly' ? p.pts : [{ x: p.c.x - p.r, y: p.c.y - p.r }, { x: p.c.x + p.r, y: p.c.y + p.r }];
+      const b = bodies.get(p.src) ?? { layer: p.layer, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+      for (const v of pts) {
+        b.minX = Math.min(b.minX, v.x);
+        b.minY = Math.min(b.minY, v.y);
+        b.maxX = Math.max(b.maxX, v.x);
+        b.maxY = Math.max(b.maxY, v.y);
+      }
+      bodies.set(p.src, b);
+    }
   }
+  for (const [node, b] of bodies) if (q.x >= b.minX && q.x <= b.maxX && q.y >= b.minY && q.y <= b.maxY) offer(node, tol / 2, b.layer);
   return best?.node;
 }
 
@@ -432,7 +451,8 @@ export interface ToolParams {
   text: string;
   shape: LabelShape;
   powerName: string;
-  symbol?: { libId: string; libSymbol?: SList; unit?: number };
+  /** `reference`：放置同一個符號的其他單元時沿用的編號；`once`：放一個後回到選取工具（KiCad 的 Place unit）。 */
+  symbol?: { libId: string; libSymbol?: SList; unit?: number; reference?: string; once?: boolean };
   sheetName: string;
   sheetFile: string;
 }
@@ -456,9 +476,16 @@ export class Interaction {
   /** 工具的預覽點（游標）。 */
   cursor: Vec2 = { x: 0, y: 0 };
   private sheetCorner?: Vec2;
-  private drag?: { from: Vec2; moved: boolean };
+  /**
+   * 移動中的選取物件：`sticky` 是 KiCad 的 Move（M）／Drag（G）——物件跟著游標，按一下放下、Esc 取消；
+   * 否則是按住滑鼠拖曳。`mode` 'drag' 時符號拉伸接上的導線，'move' 時不拉伸。`undoOnCancel`：取消時復原
+   * （Duplicate、Paste 後的移動，取消就不留下複本）。
+   */
+  private drag?: { from: Vec2; moved: boolean; sticky?: boolean; mode: 'move' | 'drag'; undoOnCancel?: boolean };
   /** 拖曳中的位移（預覽用）。 */
   dragOffset: Vec2 = { x: 0, y: 0 };
+  /** 吸附格點（mm）；KiCad 原理圖預設 50 mil。 */
+  grid = GRID;
 
   constructor(
     readonly state: ProjectState,
@@ -474,37 +501,64 @@ export class Interaction {
     this.tool = t;
   }
 
-  /** 取消進行中的繪製。 */
+  /** 取消進行中的繪製或移動。 */
   cancel(): void {
+    const undo = this.drag?.sticky && this.drag.undoOnCancel;
     this.path = [];
     this.sheetCorner = undefined;
     this.drag = undefined;
     this.dragOffset = { x: 0, y: 0 };
+    if (undo) this.undo();
+  }
+
+  /** 是否在 Move／Drag（物件跟著游標）中。 */
+  get moving(): boolean {
+    return !!this.drag?.sticky;
+  }
+
+  /** KiCad 的 Move（M）／Drag（G）：選取物件從 `from` 跟著游標移動，`commitMove`（點一下）放下。 */
+  startMove(from: Vec2, mode: 'move' | 'drag', opts: { undoOnCancel?: boolean } = {}): void {
+    if (this.selection.size === 0) return;
+    this.tool = 'select';
+    this.path = [];
+    this.drag = { from, moved: false, sticky: true, mode, undoOnCancel: opts.undoOnCancel };
+    this.dragOffset = { x: 0, y: 0 };
+  }
+
+  commitMove(): void {
+    const d = this.drag;
+    if (!d?.sticky) return;
+    const off = this.dragOffset;
+    this.drag = undefined;
+    this.dragOffset = { x: 0, y: 0 };
+    if (off.x !== 0 || off.y !== 0) this.moveSelection(off.x, off.y, d.mode);
+    else if (d.undoOnCancel) this.onChange();
   }
 
   move(world: Vec2): void {
-    this.cursor = snapPoint(world);
+    this.cursor = snapPoint(world, this.grid);
     if (this.drag) {
       this.drag.moved = true;
-      this.dragOffset = { x: snapTo(world.x - this.drag.from.x), y: snapTo(world.y - this.drag.from.y) };
+      this.dragOffset = { x: snapTo(world.x - this.drag.from.x, this.grid), y: snapTo(world.y - this.drag.from.y, this.grid) };
     }
   }
 
   /** 左鍵按下。`hit` 是點擊位置命中的節點（選取工具用）。 */
   down(world: Vec2, hit: SList | undefined, mods: { shift?: boolean } = {}): void {
-    const p = snapPoint(world);
+    const p = snapPoint(world, this.grid);
     this.cursor = p;
     if (this.tool !== 'select') return;
+    if (this.drag?.sticky) return this.commitMove();
     if (hit) {
       if (mods.shift) this.selection.toggle(hit);
       else if (!this.selection.has(hit)) this.selection.select(hit);
-      this.drag = { from: world, moved: false };
+      this.drag = { from: world, moved: false, mode: 'drag' };
     } else if (!mods.shift) this.selection.clear();
   }
 
   /** 左鍵放開：選取工具結束拖曳（有位移就移動選取物件）。 */
   up(): void {
-    if (this.tool !== 'select' || !this.drag) return;
+    if (this.tool !== 'select' || !this.drag || this.drag.sticky) return;
     const off = this.dragOffset;
     const moved = this.drag.moved && (off.x !== 0 || off.y !== 0);
     this.drag = undefined;
@@ -513,14 +567,14 @@ export class Interaction {
     this.moveSelection(off.x, off.y);
   }
 
-  /** 以目前選取的符號為主拉伸導線，其餘直接平移。 */
-  moveSelection(dx: number, dy: number): void {
+  /** 移動選取物件：`mode` 'drag'（預設，KiCad 的 Drag）時符號拉伸接上的導線；'move'（KiCad 的 Move）全部直接平移。 */
+  moveSelection(dx: number, dy: number, mode: 'move' | 'drag' = 'drag'): void {
     const items = this.selection.items();
     if (items.length === 0) return;
     const ed = this.ed();
     ed.tx('move', () => {
-      const symbols = items.filter((n) => n.head === 'symbol');
-      const rest = items.filter((n) => n.head !== 'symbol');
+      const symbols = mode === 'drag' ? items.filter((n) => n.head === 'symbol') : [];
+      const rest = items.filter((n) => !symbols.includes(n));
       if (symbols.length > 0) ed.drag(symbols, dx, dy);
       if (rest.length > 0) ed.move(rest, dx, dy);
       if (ed.autoJunction) ed.updateJunctions({ remove: false });
@@ -530,7 +584,7 @@ export class Interaction {
 
   /** 點擊（工具放置）。選取工具不處理（見 `down`）。 */
   click(world: Vec2): void {
-    const p = snapPoint(world);
+    const p = snapPoint(world, this.grid);
     this.cursor = p;
     const ed = this.ed();
     const prm = this.params;
@@ -580,7 +634,11 @@ export class Interaction {
         break;
       case 'symbol':
         if (prm.symbol) {
-          const n = ed.placeSymbol({ libId: prm.symbol.libId, libSymbol: prm.symbol.libSymbol, at: p, unit: prm.symbol.unit });
+          const n = ed.placeSymbol({ libId: prm.symbol.libId, libSymbol: prm.symbol.libSymbol, at: p, unit: prm.symbol.unit, reference: prm.symbol.reference });
+          if (prm.symbol.once) {
+            prm.symbol = undefined;
+            this.tool = 'select';
+          }
           this.selection.select(n);
           this.changed();
         }
@@ -664,6 +722,78 @@ export class Interaction {
   /** 供外部（對話框的結果）通知變更。 */
   notify(): void {
     this.changed();
+  }
+}
+
+// ───────────── 右鍵選單 ─────────────
+
+/** 符號的單元數與是否有替代外形（De Morgan）：依 `lib_symbols` 的子符號 `名稱_單元_外形` 與 `(body_styles …)`。 */
+export function symbolUnits(doc: SchematicDoc, node: SList): { units: number; alternate: boolean } {
+  const def = doc.libSymbolNode(node.text('lib_name') ?? node.text('lib_id') ?? '');
+  if (!def) return { units: 1, alternate: false };
+  let units = 1;
+  let alternate = false;
+  for (const sub of def.children('symbol')) {
+    const m = /_(\d+)_(\d+)$/.exec(sub.argText(0) ?? '');
+    if (!m) continue;
+    units = Math.max(units, Number(m[1]));
+    if (Number(m[2]) > 1) alternate = true;
+  }
+  const bs = def.child('body_styles');
+  if (bs && bs.length > 1) alternate = true;
+  return { units, alternate };
+}
+
+/** 符號目前的外形（1：Standard，2：Alternate）。 */
+export const bodyStyleOf = (node: SList): number => (node.child('body_style') ? node.num('body_style', 1) : node.num('convert', 1));
+
+/** 與 `node` 同編號、同符號的單元中，整份設計已放置的單元（KiCad 的「(already placed)」）。 */
+export function placedUnits(state: ProjectState, sheet: SheetInst, node: SList): Set<number> {
+  const libId = node.text('lib_id');
+  const refOf = (n: SList, path: string): string => n.child('instances')?.children('project').flatMap((p) => p.children('path')).find((pa) => pa.argText(0) === path)?.text('reference') ?? n.children('property').find((p) => p.argText(0) === 'Reference')?.argText(1) ?? '';
+  const ref = refOf(node, sheet.instancePath);
+  const out = new Set<number>([node.num('unit', 1)]);
+  if (!ref || ref.endsWith('?')) return out;
+  for (const sh of state.design.sheets) {
+    for (const n of sh.doc.symbolNodes()) {
+      if (n.text('lib_id') === libId && refOf(n, sh.instancePath) === ref) out.add(n.num('unit', 1));
+    }
+  }
+  return out;
+}
+
+/** 物件的右鍵選單種類（kicad-ui 的 SchContextKind）；沒有記錄的物件回傳 null（用各物件選單的共同項目）。 */
+export function contextKindOf(doc: SchematicDoc, node: SList): SchContextKind | null {
+  switch (node.head) {
+    case 'symbol': {
+      const def = doc.libSymbolNode(node.text('lib_name') ?? node.text('lib_id') ?? '');
+      if (def?.has('power') || (node.text('lib_id') ?? '').startsWith('power:')) return 'power-symbol';
+      const u = symbolUnits(doc, node);
+      return u.units > 1 || u.alternate ? 'multi-unit-symbol' : 'symbol';
+    }
+    case 'wire':
+      return 'wire';
+    case 'bus':
+      return 'bus';
+    case 'junction':
+      return 'junction';
+    case 'no_connect':
+      return 'no-connect';
+    case 'label':
+      return 'label';
+    case 'global_label':
+      return 'global-label';
+    case 'hierarchical_label':
+      return 'hierarchical-label';
+    case 'netclass_flag':
+    case 'directive_label':
+      return 'directive-label';
+    case 'text':
+      return 'text';
+    case 'sheet':
+      return 'sheet';
+    default:
+      return null;
   }
 }
 

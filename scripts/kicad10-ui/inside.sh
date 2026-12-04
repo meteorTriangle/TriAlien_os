@@ -59,6 +59,47 @@ sub "Schematic Editor" "Inspect/Simulator" "SPICE Simulator" simulator.md
 sub "Schematic Editor" "View/Symbol Library Browser" "Symbol Library Browser" symbol-library-browser.md
 stop eeschema
 
+# 原理圖編輯器的右鍵（情境）選單：每種物件各開一個只含該物件的小原理圖，Zoom to Objects 後對畫布中心按右鍵
+rm -rf /tmp/ctxdemo && python3 "$HERE/ctxdemo.py" /tmp/ctxdemo
+# $1＝示範檔，$2＝輸出檔，$3＝按右鍵的位置（center＝物件上；corner＝空白處）
+ctx() {
+  eeschema "/tmp/ctxdemo/$1/$1.kicad_sch" >/dev/null 2>&1 &
+  PID=$!
+  t="$1 — Schematic Editor"
+  for _ in $(seq 60); do $M list 2>/dev/null | grep -q -- "$t" && break; sleep 1; done
+  sleep 4
+  if ! c=$($M canvas "$t"); then echo "略過：$2 的右鍵選單（沒有開啟 $1）" >&2; stop eeschema; return 0; fi
+  set -- "$1" "$2" "$3" $c
+  w=$(xdotool search --name "$t" | head -1)
+  xdotool windowactivate --sync "$w"
+  # 點空白處讓畫布取得焦點（不會選到東西），再 Zoom to Objects
+  xdotool mousemove $(($4 + 20)) $(($5 + 20)) click 1
+  sleep 0.5
+  xdotool key Escape ctrl+Home
+  sleep 2
+  if [ "$3" = center ]; then xdotool mousemove $(($4 + $6 / 2)) $(($5 + $7 / 2)); else xdotool mousemove $(($4 + 20)) $(($5 + 20)); fi
+  sleep 0.5
+  xdotool click 3
+  sleep 2
+  $M popup "Schematic Editor — context menu: $2" "$OUT/schematic-context-$2.md" || echo "略過：$2 的右鍵選單" >&2
+  xdotool key Escape
+  stop eeschema
+}
+ctx symbol symbol center
+ctx unit multi-unit-symbol center
+ctx power power-symbol center
+ctx wire wire center
+ctx bus bus center
+ctx junction junction center
+ctx noconnect no-connect center
+ctx label label center
+ctx glabel global-label center
+ctx hlabel hierarchical-label center
+ctx directive directive-label center
+ctx text text center
+ctx sheet sheet center
+ctx empty none corner
+
 launch pcbnew "PCB Editor"
 $M dump "PCB Editor" "$OUT/pcb-editor.md"
 sub "PCB Editor" "Tools/Footprint Editor" "Footprint Editor" footprint-editor.md

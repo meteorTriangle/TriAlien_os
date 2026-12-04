@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SchematicDoc, ProjectDoc, newUuid } from '@webos/eda-core';
+import { SchematicDoc, ProjectDoc, buildSymbol, getAt, newUuid, readPts, symPin } from '@webos/eda-core';
 import { demoSchematic, demoSymbolLib } from '@webos/eda-core/testing/fixtures';
 import { buildScene } from '@webos/sch-tools';
-import { Interaction, ProjectState, SheetHistory, Viewport, boxSelect, childSheetAt, childSheetOf, describeProps, hitTest, loadProject, nodeBounds, primDistance, snapPoint, type FileIO } from './model';
+import { Interaction, ProjectState, SheetHistory, Viewport, bodyStyleOf, boxSelect, childSheetAt, childSheetOf, contextKindOf, describeProps, hitTest, loadProject, nodeBounds, placedUnits, primDistance, snapPoint, symbolUnits, type FileIO } from './model';
 
 class MemIO implements FileIO {
   files = new Map<string, string>();
@@ -308,5 +308,91 @@ describe('階層圖紙導覽', () => {
     expect(h.canForward()).toBe(false);
     h.clamp(1);
     expect(h.goBack(5)).toBe(0);
+  });
+});
+
+describe('右鍵選單與 Move／Drag', () => {
+  const sym = (state: ProjectState, ref: string) => state.current.doc.symbolNodes().find((n) => n.children('property').some((p) => p.argText(0) === 'Reference' && p.argText(1) === ref))!;
+
+  it('maps document nodes to the recorded context menu kinds', async () => {
+    const { state } = await project();
+    const doc = state.current.doc;
+    expect(contextKindOf(doc, sym(state, 'R1'))).toBe('symbol');
+    expect(contextKindOf(doc, sym(state, '#PWR01'))).toBe('power-symbol');
+    expect(contextKindOf(doc, doc.wires()[0]!)).toBe('wire');
+    expect(contextKindOf(doc, doc.globalLabels()[0]!)).toBe('global-label');
+    expect(contextKindOf(doc, doc.labels()[0]!)).toBe('label');
+    expect(contextKindOf(doc, doc.sheetNodes()[0]!)).toBe('sheet');
+    const ed = state.editorFor();
+    expect(contextKindOf(doc, ed.addBusEntry({ x: 10.16, y: 10.16 }))).toBeNull();
+  });
+
+  it('knows units, alternate body styles and which units of a reference are placed', async () => {
+    const { state } = await project();
+    const ed = state.editorFor();
+    const pin = (n: string) => symPin({ number: n, name: n, type: 'passive', at: { x: -5.08, y: 0 }, angle: 0, length: 2.54 });
+    const dual = buildSymbol({ name: 'DUAL', reference: 'U', value: 'DUAL', units: [{ unit: 1, bodyStyle: 1, pins: [pin('1')] }, { unit: 2, bodyStyle: 1, pins: [pin('2')] }, { unit: 1, bodyStyle: 2, pins: [pin('1')] }] });
+    const a = ed.placeSymbol({ libId: 'Demo:DUAL', libSymbol: dual, at: { x: 200.66, y: 50.8 }, reference: 'U5', unit: 1 });
+    const doc = state.current.doc;
+    expect(symbolUnits(doc, a)).toEqual({ units: 2, alternate: true });
+    expect(contextKindOf(doc, a)).toBe('multi-unit-symbol');
+    expect([...placedUnits(state, state.current, a)]).toEqual([1]);
+    ed.placeSymbol({ libId: 'Demo:DUAL', at: { x: 220.98, y: 50.8 }, reference: 'U5', unit: 2 });
+    state.rebuild();
+    expect([...placedUnits(state, state.current, a)].sort()).toEqual([1, 2]);
+    expect(symbolUnits(doc, sym(state, 'R1'))).toEqual({ units: 1, alternate: false });
+    expect(bodyStyleOf(a)).toBe(1);
+    ed.setBodyStyle(a, 2);
+    expect(bodyStyleOf(a)).toBe(2);
+  });
+
+  it('Move (M) follows the cursor without stretching wires; Drag (G) stretches them; a click drops', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => {});
+    const r1 = sym(state, 'R1');
+    const wirePts = () => state.current.doc.wires().map((w) => readPts(w.child('pts')));
+    const before = wirePts();
+    it.selection.select(r1);
+    it.startMove({ x: 50.8, y: 50.8 }, 'move');
+    expect(it.moving).toBe(true);
+    it.move({ x: 50.8 + 5.2, y: 50.8 });
+    expect(it.dragOffset).toEqual({ x: 5.08, y: 0 });
+    it.up(); // 放開滑鼠不會放下（Move 要點一下）
+    expect(it.moving).toBe(true);
+    it.down({ x: 56, y: 50.8 }, undefined);
+    expect(it.moving).toBe(false);
+    expect(getAt(r1).x).toBeCloseTo(55.88);
+    expect(wirePts()).toEqual(before);
+    it.undo();
+    it.selection.select(sym(state, 'R1'));
+    it.startMove({ x: 50.8, y: 50.8 }, 'drag');
+    it.move({ x: 50.8, y: 50.8 + 2.54 });
+    it.down({ x: 0, y: 0 }, undefined);
+    expect(wirePts()).not.toEqual(before);
+  });
+
+  it('cancelling the move after Duplicate removes the copies', async () => {
+    const { state } = await project();
+    let changes = 0;
+    const it = new Interaction(state, () => changes++);
+    const n0 = state.current.doc.symbolNodes().length;
+    const copies = state.editorFor().duplicate([sym(state, 'R1')]);
+    it.notify();
+    it.selection.replace(copies);
+    it.startMove({ x: 0, y: 0 }, 'move', { undoOnCancel: true });
+    expect(state.current.doc.symbolNodes().length).toBe(n0 + 1);
+    it.cancel();
+    expect(it.moving).toBe(false);
+    expect(state.current.doc.symbolNodes().length).toBe(n0);
+  });
+
+  it('snaps to the selected grid', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => {});
+    it.grid = 2.54;
+    it.setTool('label');
+    it.click({ x: 11.0, y: 13.0 });
+    const l = state.current.doc.labels().at(-1)!;
+    expect(getAt(l)).toMatchObject({ x: 10.16, y: 12.7 });
   });
 });

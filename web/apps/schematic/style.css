@@ -230,3 +230,14 @@ dialog.dlg.sch-wide {
 .sch-table tr.click:hover {
   background: var(--hover);
 }
+
+/* 對話框中的勾選項目（base.css 讓對話框的 input 佔滿寬度） */
+dialog.dlg .sch-check {
+  display: flex;
+  padding: 0 10px;
+}
+
+dialog.dlg .sch-check input[type='checkbox'] {
+  width: auto;
+  flex: none;
+}

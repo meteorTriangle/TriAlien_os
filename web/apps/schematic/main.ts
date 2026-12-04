@@ -5,6 +5,8 @@ import {
   ALL_FIELDS,
   XProbeSchematic,
   applyAnnotation,
+  attributeApplies,
+  attributeOn,
   bomToCsv,
   buildBom,
   buildScene,
@@ -20,11 +22,34 @@ import {
   searchDesign,
   sheetPinStatus,
   syncSheetPins,
+  type LabelOrText,
   type Prim,
+  type SchAttribute,
   type Scene,
   type SearchField,
 } from '@webos/sch-tools';
-import { ActionManager, Dock, EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, KICAD10_HOTKEYS, MenuBar, Toolbar, actionLabel } from '@webos/kicad-ui';
+import {
+  ActionManager,
+  ContextMenu,
+  Dock,
+  EESCHEMA_MENUS,
+  EESCHEMA_MENU_ACTIONS,
+  EESCHEMA_SCOPES,
+  EESCHEMA_TOOLBARS,
+  KICAD10_HOTKEYS,
+  MenuBar,
+  SCH_CONTEXT_ACTIONS,
+  SCH_GRID_PRESETS,
+  Toolbar,
+  actionLabel,
+  composeContextMenu,
+  replaceSubmenu,
+  unitLetter,
+  unitSubmenu,
+  withoutEntries,
+  type DynamicItem,
+  type MenuEntry,
+} from '@webos/kicad-ui';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { baseName } from '../../src/lib/paths';
@@ -35,14 +60,18 @@ import {
   ProjectState,
   Viewport,
   SheetHistory,
+  bodyStyleOf,
   boxSelect,
   childSheetAt,
   childSheetOf,
+  contextKindOf,
   describeProps,
   hitTest,
   loadProject,
   nodeBounds,
+  placedUnits,
   stemOf,
+  symbolUnits,
   type FileIO,
   type ToolId,
 } from './model';
@@ -51,6 +80,13 @@ import { checkbox, field, openModal, select } from './ui';
 
 /** 連點判定的間隔（毫秒）。 */
 const DOUBLE_CLICK_MS = 400;
+/** 右鍵按下後移動超過這個距離（px）就是平移畫面，不開右鍵選單。 */
+const CONTEXT_DRAG_PX = 4;
+/**
+ * KiCad 的縮放倍率 Z 1.00 對應的像素／mm：KiCad 10.0.8 實測（Z 1.10 時 A4 圖框 277 mm 寬 1089 px），
+ * 狀態列的 Z 與右鍵選單 Zoom 子選單的倍率都用它換算。
+ */
+const KICAD_ZOOM_PX_PER_MM = 3.574;
 const webos = new WebOS();
 const app = document.getElementById('app')!;
 
@@ -81,6 +117,9 @@ let ercMarks: { sheet: number; pos: Vec2 }[] = [];
 let probeHighlight: SList[] = [];
 let actions: ActionManager;
 let menubar: MenuBar | undefined;
+let ctxMenu: ContextMenu | undefined;
+/** 剪貼簿（瀏覽器不允許讀系統剪貼簿時，貼上用這份）。 */
+let clipboard = '';
 /** 游標最後的畫布座標（px），供「在游標處縮放」（F1／F2）使用。 */
 let lastMouse: Vec2 | null = null;
 
@@ -127,9 +166,14 @@ function resize(): void {
   draw();
 }
 
+/** 欄位（`property`）→ 所屬的符號或圖紙：選取符號時欄位一起高亮、一起跟著移動。 */
+let fieldOwner = new Map<SList, SList>();
+
 function rebuildScene(): void {
   const inst = state.current;
   scene = buildScene(inst.doc, { instancePath: inst.instancePath });
+  fieldOwner = new Map();
+  for (const n of [...inst.doc.symbolNodes(), ...inst.doc.sheetNodes()]) for (const p of n.children('property')) fieldOwner.set(p, n);
 }
 
 function strokeOf(p: Prim, hl: string | undefined): string {
@@ -220,9 +264,9 @@ function draw(): void {
   const a = view.toScreen({ x: 0, y: 0 });
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(a.x, a.y, pw * view.scale, ph * view.scale);
-  // 格點（KiCad 原理圖預設 50 mil；太密時加倍間距直到看得到）
+  // 格點（目前的吸附格點，KiCad 原理圖預設 50 mil；太密時加倍間距直到看得到）
   if (display.grid) {
-    let g = 1.27;
+    let g = it.grid;
     while (g * view.scale < 8) g *= 2;
     ctx.fillStyle = '#b8b6ad';
     const x0 = Math.floor(view.x / g) * g;
@@ -234,7 +278,8 @@ function draw(): void {
   }
   const drag = it.dragOffset;
   for (const p of scene.prims) {
-    const hl = p.src && sel.has(p.src) ? SEL : p.src && probe.has(p.src) ? PROBE : undefined;
+    const src = p.src && (sel.has(p.src) ? p.src : (fieldOwner.get(p.src) ?? p.src));
+    const hl = src && sel.has(src) ? SEL : src && probe.has(src) ? PROBE : undefined;
     drawPrim(p, hl, hl === SEL ? drag : undefined);
   }
   // ERC 標記
@@ -288,7 +333,7 @@ function draw(): void {
     }
     ctx.stroke();
   }
-  statusZoom.textContent = `Z ${(view.scale / 3.78).toFixed(2)}`;
+  statusZoom.textContent = `Z ${(view.scale / KICAD_ZOOM_PX_PER_MM).toFixed(2)}`;
   if (rubber) {
     const r = rubber;
     ctx.strokeStyle = '#4c8dff';
@@ -693,6 +738,8 @@ async function save(): Promise<void> {
 
 let rubber: { x0: number; y0: number; x1: number; y1: number } | null = null;
 let panning: { x: number; y: number } | null = null;
+/** 右鍵按下的位置；放開時沒有拖曳（平移）就開右鍵選單。 */
+let rightDown: { x: number; y: number; dragged: boolean } | null = null;
 
 const evPos = (e: MouseEvent | WheelEvent): Vec2 => {
   const r = canvas.getBoundingClientRect();
@@ -732,10 +779,17 @@ function wireCanvas(): void {
     const clicks = e.button === 0 ? clickCount(e) : 0;
     if (e.button === 1 || e.button === 2) {
       panning = p;
+      rightDown = e.button === 2 ? { x: e.clientX, y: e.clientY, dragged: false } : null;
       return;
     }
     if (e.button !== 0 || !scene) return;
     const w = view.toWorld(p);
+    // Move／Drag 中：點一下放下
+    if (it.moving) {
+      it.down(w, undefined);
+      return afterInput();
+    }
+    const toolBefore = it.tool;
     if (it.tool === 'select') {
       // 雙擊階層圖紙：進入子圖紙（KiCad 的 Enter Sheet）
       if (clicks >= 2) {
@@ -752,6 +806,8 @@ function wireCanvas(): void {
       renderProps();
     } else if (clicks >= 2) it.finish();
     else it.click(w);
+    // 放置符號的其他單元（Place unit）放一個後回到選取工具
+    if (it.tool !== toolBefore) syncToolUi();
     afterInput();
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -760,6 +816,8 @@ function wireCanvas(): void {
     const w = view.toWorld(p);
     statusCursor.textContent = `X ${fmtLen(w.x)}  Y ${fmtLen(w.y)}`;
     if (panning) {
+      if (rightDown && Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y) > CONTEXT_DRAG_PX) rightDown.dragged = true;
+      if (rightDown && !rightDown.dragged) return;
       view.pan(p.x - panning.x, p.y - panning.y);
       panning = p;
       return draw();
@@ -775,6 +833,12 @@ function wireCanvas(): void {
   canvas.addEventListener('pointerup', (e) => {
     canvas.releasePointerCapture(e.pointerId);
     panning = null;
+    const right = rightDown;
+    rightDown = null;
+    if (e.button === 2) {
+      if (right && !right.dragged) openContextMenu(e);
+      return;
+    }
     if (rubber && scene) {
       const a = view.toWorld({ x: Math.min(rubber.x0, rubber.x1), y: Math.min(rubber.y0, rubber.y1) });
       const b = view.toWorld({ x: Math.max(rubber.x0, rubber.x1), y: Math.max(rubber.y0, rubber.y1) });
@@ -793,6 +857,116 @@ function afterInput(): void {
   draw();
   actions.notify();
   if (webos.embedded && it.selection.size > 0) postXProbe(window.parent, probe.selected(it.selection.items()), location.origin);
+}
+
+// ───────────── 右鍵選單 ─────────────
+
+/** 最近一次按右鍵的位置（世界座標）：Break 的斷點。 */
+let ctxWorld: Vec2 | null = null;
+
+/** 游標所在的世界座標（Move、Duplicate、Paste 的基準點）。 */
+function cursorWorld(): Vec2 {
+  if (lastMouse) return view.toWorld(lastMouse);
+  const r = canvas.getBoundingClientRect();
+  return view.toWorld({ x: r.width / 2, y: r.height / 2 });
+}
+
+/**
+ * KiCad 的右鍵：游標下的物件不在選取中就改選它，空白處清除選取；再依選取物件開啟
+ * KiCad 10 記錄的選單（kicad-ui 的 SCH_CONTEXT_MENUS）。繪圖工具中與 Move 中不開（KiCad 這時是工具自己的選單，尚未記錄）。
+ */
+function openContextMenu(e: PointerEvent): void {
+  if (!scene || !ctxMenu || it.tool !== 'select' || it.moving) return;
+  const p = evPos(e);
+  const w = view.toWorld(p);
+  ctxWorld = w;
+  lastMouse = p;
+  const hit = hitTest(scene, w, 4 / view.scale);
+  if (hit) {
+    if (!it.selection.has(hit)) it.selection.select(hit);
+  } else it.selection.clear();
+  renderProps();
+  afterInput();
+  const doc = state.current.doc;
+  const items = it.selection.items();
+  let menu = composeContextMenu(items.map((n) => contextKindOf(doc, n)));
+  const dyn: Record<string, DynamicItem> = {};
+  const drop: string[] = [];
+  const sym = items.length === 1 && items[0]!.head === 'symbol' ? items[0]! : undefined;
+  const info = sym ? symbolUnits(doc, sym) : { units: 1, alternate: false };
+  if (sym && info.units > 1) {
+    const placed = placedUnits(state, state.current, sym);
+    const sub = unitSubmenu(info.units, placed);
+    menu = replaceSubmenu(menu, 'Symbol Unit', sub);
+    const cur = sym.num('unit', 1);
+    const ref = sym.children('property').find((x) => x.argText(0) === 'Reference')?.argText(1) ?? '';
+    for (const entry of sub) {
+      if (entry.type !== 'item') continue;
+      const path = `Symbol Unit/${entry.label}`;
+      const place = /^Place unit (\w+)$/.exec(entry.label);
+      if (place) {
+        const u = Array.from({ length: info.units }, (_, i) => i + 1).find((x) => unitLetter(x) === place[1])!;
+        dyn[path] = {
+          // 同一個編號的其他單元：沿用庫符號（已嵌入）與編號，放一個後回到選取工具
+          enabled: !sym.child('lib_name') && !ref.endsWith('?'),
+          run: () => {
+            it.params.symbol = { libId: sym.text('lib_id') ?? '', unit: u, reference: ref, once: true };
+            setTool('symbol');
+            setMessage(`放置 ${ref}${unitLetter(u)}：點擊放置，Esc 取消`);
+          },
+        };
+      } else {
+        const u = Array.from({ length: info.units }, (_, i) => i + 1).find((x) => entry.label === unitLetter(x) || entry.label.startsWith(`${unitLetter(x)} (`))!;
+        dyn[path] = { checked: u === cur, run: () => editSel(() => state.editorFor().setUnit(sym, u)) };
+      }
+    }
+  } else drop.push('Symbol Unit');
+  if (sym && info.alternate) {
+    const bs = bodyStyleOf(sym);
+    dyn['Body Style/Standard'] = { checked: bs === 1, run: () => editSel(() => state.editorFor().setBodyStyle(sym, 1)) };
+    dyn['Body Style/Alternate'] = { checked: bs === 2, run: () => editSel(() => state.editorFor().setBodyStyle(sym, 2)) };
+  } else drop.push('Body Style');
+  menu = withoutEntries(menu, drop);
+  addViewItems(menu, dyn, p);
+  ctxMenu.open(menu, e.clientX, e.clientY, dyn);
+}
+
+/** Zoom 與 Grid 子選單（每種選單都有）：倍率與格點清單取自記錄，勾選目前的狀態。 */
+function addViewItems(menu: MenuEntry[], dyn: Record<string, DynamicItem>, at: Vec2): void {
+  const sub = (label: string) => menu.find((m): m is Extract<MenuEntry, { type: 'menu' }> => m.type === 'menu' && m.label === label)?.items ?? [];
+  const z = view.scale / KICAD_ZOOM_PX_PER_MM;
+  const zooms = sub('Zoom').flatMap((m) => (m.type === 'item' && /^Zoom: ([\d.]+)$/.test(m.label) ? [{ label: m.label, z: Number(/^Zoom: ([\d.]+)$/.exec(m.label)![1]) }] : []));
+  // KiCad 勾選最接近目前倍率的一項
+  const nearest = zooms.reduce<{ label: string; d: number } | null>((best, x) => {
+    const d = Math.abs(Math.log(x.z / z));
+    return !best || d < best.d ? { label: x.label, d } : best;
+  }, null);
+  for (const x of zooms) {
+    dyn[`Zoom/${x.label}`] = {
+      checked: x.label === nearest?.label,
+      run: () => {
+        view.zoomAt(at, (x.z * KICAD_ZOOM_PX_PER_MM) / view.scale);
+        draw();
+      },
+    };
+  }
+  for (const g of SCH_GRID_PRESETS) {
+    dyn[`Grid/${g.label}`] = {
+      checked: Math.abs(it.grid - g.mm) < 1e-9,
+      run: () => {
+        it.grid = g.mm;
+        setMessage(`格點：${g.label}`);
+        draw();
+      },
+    };
+  }
+}
+
+/** 對文件做一次修改後更新畫面（右鍵選單的動態項目用）。 */
+function editSel(fn: () => void): void {
+  fn();
+  it.notify();
+  afterInput();
 }
 
 // ───────────── 跨探測 ─────────────
@@ -829,7 +1003,7 @@ function setupActions(): void {
   actions = new ActionManager({
     hotkeys: KICAD10_HOTKEYS,
     scopes: EESCHEMA_SCOPES,
-    blocked: () => !!document.querySelector('dialog[open]') || !!menubar?.isOpen,
+    blocked: () => !!document.querySelector('dialog[open]') || !!menubar?.isOpen || !!ctxMenu?.isOpen,
     onUnsupported: (id) => {
       const k = actions.keyText(id);
       setMessage(`尚未支援：${MENU_LABEL.get(id) ?? id}${k ? `（${k}）` : ''}`);
@@ -873,6 +1047,7 @@ function setupActions(): void {
   // KiCad：Mirror Horizontally（X）＝左右翻轉＝sch-tools 的 'y'；Mirror Vertically（Y）＝上下翻轉＝'x'
   a('eeschema.InteractiveEdit.mirrorH', edit(() => it.mirrorSelection('y')), hasSel);
   a('eeschema.InteractiveEdit.mirrorV', edit(() => it.mirrorSelection('x')), hasSel);
+  setupSelectionActions(a, hasSel, edit);
 
   a('common.Control.zoomFitScreen', fitView);
   a('common.Control.zoomFitObjects', fitView);
@@ -923,6 +1098,232 @@ function setupActions(): void {
   actions.attach(window);
 }
 
+type ActionAdder = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean) => void;
+
+/** 選取物件的編輯（右鍵選單與 Edit 選單共用的 KiCad 動作）。 */
+function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn: () => void) => () => void): void {
+  const sel = () => it.selection.items();
+  const one = (head?: string) => (it.selection.size === 1 && (!head || sel()[0]!.head === head) ? sel()[0] : undefined);
+  const symbolField = (n: SList, name: string) => n.children('property').find((p) => p.argText(0) === name)?.argText(1) ?? '';
+  const ed = () => state.editorFor();
+
+  a('common.Interactive.selectAll', edit(() => it.selection.replace([...new Set(scene?.prims.flatMap((p) => (p.src && p.layer !== 'frame' ? [p.src] : [])) ?? [])])), () => !!scene && scene.prims.some((p) => p.src && p.layer !== 'frame'));
+
+  // Move（M）／Drag（G）：選取物件跟著游標，點一下放下，Esc 取消
+  a('eeschema.InteractiveMove.move', edit(() => it.startMove(cursorWorld(), 'move')), hasSel);
+  a('eeschema.InteractiveMove.drag', edit(() => it.startMove(cursorWorld(), 'drag')), hasSel);
+  a('common.Interactive.duplicate', () => {
+    const copies = ed().duplicate(sel());
+    it.notify();
+    it.selection.replace(copies);
+    it.startMove(cursorWorld(), 'move', { undoOnCancel: true });
+    afterInput();
+  }, hasSel);
+  a('eeschema.AlignToGrid', edit(() => {
+    ed().alignToGrid(sel(), it.grid);
+    it.notify();
+  }), hasSel);
+
+  // 剪貼簿：KiCad 的格式（可貼到桌面版 KiCad）；瀏覽器不允許讀系統剪貼簿時用上次複製的內容
+  const copy = (): void => {
+    const items = sel();
+    clipboard = ed().copyText(items);
+    void navigator.clipboard?.writeText(clipboard).catch(() => undefined);
+    setMessage(`已複製 ${items.length} 個物件`);
+  };
+  a('common.Interactive.copy', copy, hasSel);
+  a('common.Interactive.cut', edit(() => {
+    copy();
+    it.deleteSelection();
+  }), hasSel);
+  a('common.Interactive.paste', () => void paste());
+  a('common.Interactive.copyAsText', () => {
+    const texts = sel().flatMap((n) => {
+      if (n.head === 'symbol') return [`${symbolField(n, 'Reference')} ${symbolField(n, 'Value')}`.trim()];
+      if (n.head === 'sheet') return [symbolField(n, 'Sheetname')];
+      const t = n.argText(0);
+      return ['label', 'global_label', 'hierarchical_label', 'text', 'text_box'].includes(n.head) && t ? [t] : [];
+    });
+    if (texts.length === 0) return setMessage('選取的物件沒有文字');
+    void navigator.clipboard?.writeText(texts.join('\n')).then(() => setMessage(`已複製 ${texts.length} 段文字`), () => setMessage('瀏覽器不允許寫入剪貼簿', true));
+  }, hasSel);
+
+  // 屬性
+  a('eeschema.InteractiveEdit.properties', () => {
+    const n = one();
+    if (n) propertiesDialog(n);
+  }, () => it.selection.size === 1);
+  const mainField = (id: string, name: string, title: string) =>
+    a(id, () => {
+      const n = one('symbol');
+      if (!n) return;
+      void promptDialog(title, name, symbolField(n, name)).then((v) => {
+        if (v === null || v === symbolField(n, name)) return;
+        it.setField(n, name, v);
+        afterInput();
+      });
+    }, () => !!one('symbol'));
+  mainField('eeschema.InteractiveEdit.editReference', 'Reference', 'Edit Reference Designator');
+  mainField('eeschema.InteractiveEdit.editValue', 'Value', 'Edit Value');
+  mainField('eeschema.InteractiveEdit.editFootprint', 'Footprint', 'Edit Footprint');
+  a('common.Control.showDatasheet', () => {
+    const n = one('symbol');
+    const url = n ? symbolField(n, 'Datasheet').trim() : '';
+    if (/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener');
+    else setMessage(url && url !== '~' ? `資料手冊：${url}（只能開啟 http(s) 網址）` : '這個符號沒有資料手冊', !!url && url !== '~');
+  }, () => !!one('symbol'));
+
+  // Edit → Attributes（勾選：選取的符號／圖紙全部成立時打勾；點選時全部設定或全部清除）
+  const attrs: [string, SchAttribute][] = [
+    ['eeschema.EditorControl.setExcludeFromSimulation', 'excludeFromSim'],
+    ['eeschema.EditorControl.setExcludeFromBOM', 'excludeFromBom'],
+    ['eeschema.EditorControl.setExcludeFromBoard', 'excludeFromBoard'],
+    ['eeschema.EditorControl.setExcludeFromPosFiles', 'excludeFromPosFiles'],
+    ['eeschema.EditorControl.setDNP', 'dnp'],
+  ];
+  for (const [id, attr] of attrs) {
+    const targets = () => sel().filter((n) => attributeApplies(n, attr));
+    const allOn = () => targets().length > 0 && targets().every((n) => attributeOn(n, attr));
+    a(id, edit(() => {
+      ed().setAttribute(targets(), attr, !allOn());
+      it.notify();
+    }), () => targets().length > 0, allOn);
+  }
+
+  // Change To（標籤與文字互換）
+  const LABELISH = new Set(['label', 'global_label', 'hierarchical_label', 'netclass_flag', 'directive_label', 'text']);
+  const KIND_HEAD: Record<LabelOrText, string> = { local: 'label', global: 'global_label', hierarchical: 'hierarchical_label', directive: 'netclass_flag', text: 'text' };
+  const changeTo: [string, LabelOrText][] = [
+    ['eeschema.InteractiveEdit.toLabel', 'local'],
+    ['eeschema.InteractiveEdit.toCLabel', 'directive'],
+    ['eeschema.InteractiveEdit.toHLabel', 'hierarchical'],
+    ['eeschema.InteractiveEdit.toGLabel', 'global'],
+    ['eeschema.InteractiveEdit.toText', 'text'],
+  ];
+  for (const [id, kind] of changeTo) {
+    const targets = () => sel().filter((n) => LABELISH.has(n.head) && n.head !== KIND_HEAD[kind]);
+    a(id, edit(() => {
+      const made = ed().tx('change type', () => targets().map((n) => ed().changeLabelKind(n, kind)));
+      it.notify();
+      it.selection.replace(made);
+    }), () => targets().length > 0 && sel().every((n) => LABELISH.has(n.head)));
+  }
+
+  // 導線：Break（在按右鍵的位置斷開）
+  a('eeschema.InteractiveEdit.breakWire', edit(() => {
+    const w = one();
+    if (!w) return;
+    const rest = ed().breakWire(w, ctxWorld ?? cursorWorld(), it.grid);
+    if (rest) it.notify();
+    else setMessage('斷點不能在導線的端點上');
+  }), () => !!one() && (one()!.head === 'wire' || one()!.head === 'bus'));
+
+  // 圖紙
+  const sheets = () => sel().filter((n) => n.head === 'sheet');
+  a('eeschema.InteractiveDrawing.syncSheetPins', edit(() => {
+    for (const node of sheets()) {
+      const child = state.design.sheets.find((x) => x.sheetNode === node);
+      if (child) syncSheetPins(state.editorFor(state.current), node, state.editorFor(child), { addPins: true, addLabels: true, fixShapes: true });
+    }
+    it.notify();
+  }), () => sheets().length > 0);
+  a('eeschema.EditorControl.editPageNumber', () => {
+    const node = one('sheet');
+    const child = node && state.design.sheets.find((x) => x.sheetNode === node);
+    if (!node || !child) return;
+    void promptDialog('Edit Sheet Page Number', '頁碼', String(child.page)).then((v) => {
+      if (v === null || v.trim() === '' || v.trim() === String(child.page)) return;
+      ed().setSheetPage(node, v.trim());
+      it.notify();
+      afterInput();
+    });
+  }, () => !!one('sheet'));
+
+  a('eeschema.EditorControl.selectOnPCB', () => postXProbe(window.parent, probe.selected(sel()), location.origin), () => webos.embedded && hasSel());
+}
+
+async function paste(): Promise<void> {
+  let text = '';
+  try {
+    text = (await navigator.clipboard?.readText()) ?? '';
+  } catch {
+    // 瀏覽器不允許讀剪貼簿（iframe 權限、使用者拒絕）：用上次複製的內容
+  }
+  const ed = state.editorFor();
+  let nodes: SList[] = [];
+  for (const t of [text, clipboard]) {
+    if (!t.trim()) continue;
+    try {
+      // 圖紙只接受本專案已載入的子圖檔案
+      nodes = ed.pasteText(t, (n) => n.head !== 'sheet' || state.byFile.has(n.children('property').find((p) => p.argText(0) === 'Sheetfile')?.argText(1) ?? ''));
+      break;
+    } catch (e) {
+      if (t === clipboard || !clipboard.trim()) return setMessage(errorText(e), true);
+    }
+  }
+  if (nodes.length === 0) return setMessage('剪貼簿是空的');
+  it.notify();
+  it.selection.replace(nodes);
+  // 貼上的物件跟著游標（中心對準游標），點一下放下，Esc 取消貼上
+  const b = nodes.map((n) => (scene ? nodeBounds(scene, n) : undefined)).filter((x) => !!x);
+  const from = b.length > 0 ? { x: (Math.min(...b.map((x) => x!.minX)) + Math.max(...b.map((x) => x!.maxX))) / 2, y: (Math.min(...b.map((x) => x!.minY)) + Math.max(...b.map((x) => x!.maxY))) / 2 } : cursorWorld();
+  it.startMove(from, 'move', { undoOnCancel: true });
+  it.move(cursorWorld());
+  afterInput();
+}
+
+/** KiCad 的 Properties（E）：符號、圖紙、標籤、文字的欄位與屬性；其他物件只顯示資訊。 */
+function propertiesDialog(node: SList): void {
+  const info = describeProps(node);
+  const ed = state.editorFor();
+  const body = h('div', { class: 'sch-col' });
+  const apply: (() => void)[] = [];
+  for (const r of info.rows) {
+    const input = h('input', { type: 'text', value: r.value, spellcheck: 'false' });
+    // 圖紙檔名改了會指到別的檔案：唯讀
+    if (!r.editable || (node.head === 'sheet' && r.name === 'Sheetfile')) input.disabled = true;
+    else
+      apply.push(() => {
+        if (input.value === r.value) return;
+        if (r.name === '文字') ed.setText(node, input.value);
+        else ed.setProperty(node, r.name, input.value);
+      });
+    body.append(field(r.name, input));
+  }
+  if (node.head === 'symbol' || node.head === 'sheet') {
+    const names: [SchAttribute, string][] = [
+      ['excludeFromSim', 'Exclude from Simulation'],
+      ['excludeFromBom', 'Exclude from Bill of Materials'],
+      ['excludeFromBoard', 'Exclude from Board'],
+      ['excludeFromPosFiles', 'Exclude from Position Files'],
+      ['dnp', 'Do not Populate'],
+    ];
+    for (const [attr, label] of names) {
+      if (!attributeApplies(node, attr)) continue;
+      const was = attributeOn(node, attr);
+      const c = checkbox(label, was);
+      body.append(c.el);
+      apply.push(() => {
+        if (c.input.checked !== was) ed.setAttribute([node], attr, c.input.checked);
+      });
+    }
+  }
+  const title = { symbol: '符號屬性', sheet: '圖紙屬性', label: '標籤屬性', global_label: '標籤屬性', hierarchical_label: '標籤屬性', text: '文字屬性' }[node.head] ?? info.title;
+  openModal(title, body, [
+    { label: '取消' },
+    {
+      label: '確定',
+      kind: 'primary',
+      onClick: () => {
+        if (apply.length === 0) return;
+        ed.tx('properties', () => apply.forEach((f) => f()));
+        it.notify();
+        afterInput();
+      },
+    },
+  ]);
+}
+
 function setUnits(u: typeof display.units): void {
   display.units = u;
   statusUnits.textContent = u;
@@ -956,6 +1357,11 @@ function buildUi(): void {
     requestAnimationFrame(resize);
   });
   menubar = new MenuBar(EESCHEMA_MENUS, actions, EESCHEMA_MENU_ACTIONS);
+  ctxMenu = new ContextMenu(actions, SCH_CONTEXT_ACTIONS);
+  ctxMenu.onClose(() => {
+    if (!document.querySelector('dialog[open]')) canvas.focus();
+    draw();
+  });
   const variant = (): HTMLElement => {
     const s = h('select', { class: 'kui-tb-control', disabled: true, title: `${actionLabel('control.currentVariant')}（尚未支援）` }, h('option', {}, '< Default >'));
     return s;
@@ -1023,6 +1429,16 @@ async function main(): Promise<void> {
     return;
   }
   it = new Interaction(state, refresh);
+  // 屬性面板跟著選取（右鍵、Change To、Duplicate 等改變選取時）
+  let propsQueued = false;
+  it.selection.on(() => {
+    if (propsQueued) return;
+    propsQueued = true;
+    queueMicrotask(() => {
+      propsQueued = false;
+      renderProps();
+    });
+  });
   setupActions();
   buildUi();
   wireCanvas();
