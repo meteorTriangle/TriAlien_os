@@ -1,11 +1,14 @@
+# R5：on_demand。有開啟中的 pty session 時服務自己持有 lease（self:term-service）回報使用中，
+# 全部 session 關閉後才開始閒置倒數。term 只給 admin 使用，所以不設 used_by_apps（一般使用者不能 acquire）。
 id: term-service
 display_name: 終端機服務
 runtime: process
 exec: ${BIN_DIR}/term-service
 pass_config: true
 socket: ${SOCKET_DIR}/term.sock
-start_mode: always
+start_mode: on_demand
+idle_timeout: 10m
+start_timeout: 10s
 health: socket
 memory_mb: 16
 restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
-# TODO(R5)：改為 on_demand；pty session 開啟中必須回報使用中。目前暫維持 always。

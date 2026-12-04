@@ -63,7 +63,7 @@ export const BUILTIN_APPS: AppDef[] = [
     ],
   },
   { id: 'monitor', title: '系統監控', icon: '📊', url: '/apps/monitor/', fileHandlers: [] },
-  { id: 'terminal', title: '終端機', icon: '🖥️', url: '/apps/terminal/', fileHandlers: [], adminOnly: true },
+  { id: 'terminal', title: '終端機', icon: '🖥️', url: '/apps/terminal/', fileHandlers: [], adminOnly: true, services: ['term-service'] },
   {
     id: 'kicad-viewer',
     title: 'KiCad 檢視器',

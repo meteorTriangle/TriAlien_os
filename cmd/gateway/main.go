@@ -117,34 +117,8 @@ func run(args []string) error {
 	}()
 	defer rsrv.Stop()
 
-	fsConn, err := rpc.Dial(cfg.SocketPath("fs"))
-	if err != nil {
-		return err
-	}
-	defer fsConn.Close()
-	jobConn, err := rpc.Dial(cfg.SocketPath("job"))
-	if err != nil {
-		return err
-	}
-	defer jobConn.Close()
-	sysConn, err := rpc.Dial(cfg.SocketPath("sys"))
-	if err != nil {
-		return err
-	}
-	defer sysConn.Close()
-	termConn, err := rpc.Dial(cfg.SocketPath("term"))
-	if err != nil {
-		return err
-	}
-	defer termConn.Close()
-	// git-service（Phase 21 的憑證與自動同步；延遲連線，服務未啟動時相關端點回 503）。
-	gitSyncConn, err := rpc.Dial(cfg.SocketPath("git"))
-	if err != nil {
-		return err
-	}
-	defer gitSyncConn.Close()
-
-	// service-manager 連線（延遲連線）；on-demand 服務的 socket 路徑一律由它回報。
+	// service-manager 連線（延遲連線）。所有後端服務都經 ServiceClient 呼叫：每次呼叫前 Ensure
+	// （on-demand 服務會被啟動並等到 ready），socket 路徑一律由 manager 依 manifest 回報（R3）。
 	svcConn, err := rpc.Dial(cfg.SocketPath("svcmgr"))
 	if err != nil {
 		return err
@@ -159,9 +133,9 @@ func run(args []string) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	g := &gateway{cfg: cfg, logger: logger, auth: authSvc, vfs: v, bus: bus, reg: reg,
-		fs: fsv1.NewFileServiceClient(fsConn), jobs: jobv1.NewJobServiceClient(jobConn),
-		sys: sysv1.NewSysServiceClient(sysConn), term: termv1.NewTermServiceClient(termConn),
-		svc: svcClient, services: services, gitsync: newGitSyncClients(gitSyncConn, cfg.Git.Webhook.RatePerMin)}
+		fs: fsv1.NewFileServiceClient(services.Lazy("fs-service")), jobs: jobv1.NewJobServiceClient(services.Lazy("job-service")),
+		sys: sysv1.NewSysServiceClient(services.Lazy("sys-service")), term: termv1.NewTermServiceClient(services.Lazy("term-service")),
+		svc: svcClient, services: services, gitsync: newGitSyncClients(services.Lazy(gitServiceID), cfg.Git.Webhook.RatePerMin)}
 	return g.serve(ctx, ln)
 }
 

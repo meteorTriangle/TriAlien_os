@@ -375,7 +375,11 @@ API 合約見 [GIT_API.md](./GIT_API.md)。安全底層 `internal/git/safe`（�
 | D10-6 | CSP：`script-src` 加 `'wasm-unsafe-eval'`（只允許編譯 WebAssembly，不允許 eval，Clipper2 需要）。KiCad 檢視器頁面（`apps/kicad/`）另外放寬 `style-src 'unsafe-inline'`（KiCanvas 用 style 屬性設定畫布尺寸，不放寬畫布為 0×0），不影響 script-src，其他頁面維持嚴格。KiCanvas 內建的 Google Fonts 連結被 CSP 擋下（前端不直連第三方），圖示字型改用本機子集。 | 在瀏覽器實測確認需要。要收緊時可改用 nonce 或 fork KiCanvas。 |
 | DR-1 | App manifest 新增 `services: string[]`：開啟視窗時殼層先對這些服務 `acquire` 並顯示「啟動中」（依 `service.state` 更新文字），就緒後才載入 iframe；失敗時顯示可理解的訊息與「重試」；關閉視窗釋放租約（R6）。 | 前端啟動流程與 service-manager 的 lease 連動。 |
 | DR-2 | 舊的每服務一個 systemd unit（fs／job／sys／term）移除，改為 `webos-manager.service`（After／Requires gateway，停止時由 manager 反向依賴順序停止所有服務）；`install-service.sh` 會先移除舊 unit 並驗證 manifest。`scripts/dev-run.sh` 同樣改成只啟動 gateway 與 service-manager。 | 「不要兩套並存」（CHANGES R2）。 |
-| DR-3 | sys-service 與 term-service 的 manifest 暫為 `always`（R5 尚未做）：Gateway 仍以固定 socket 直連它們，改成 on_demand 需要先讓 Gateway 經 ServiceClient 呼叫並讓 term-service 回報使用中的 pty session。 | 補修順序：R5 排在後面。manifest 內有 TODO。 |
+| DR-3 | ~~sys-service 與 term-service 的 manifest 暫為 `always`~~（已由 DR-4、DR-5 取代）。 | — |
+| DR-4 | R3：Gateway 對 fs／job／sys／term／git 不再以固定 socket 直連，全部經 `ServiceClient.Lazy(id)`：每次呼叫前 `Ensure`（on-demand 服務會被啟動並等到 ready），socket 路徑由 manager 依 manifest 回報。成功 Ensure 後 2 秒內的呼叫不再重複 Ensure（減少每個檔案操作多一次本機 RPC）；服務在這 2 秒內停止時呼叫回 `Unavailable`，下一次呼叫再啟動它。唯一寫死的 socket 是 service-manager 自己（啟動入口）與 Gateway 的 registry socket。 | CHANGES R3。要停用快取時把 `svcmgr.ensureFresh` 設為 0。 |
+| DR-5 | R5：sys／term 改為 `on_demand`（idle 5m／10m）。「使用中」由服務自己回報：`svcmgr.UsageReporter` 以 gRPC 串流攔截器計算進行中的串流 RPC（pty session、Watch；不含 health），計數 > 0 時對自己持有 lease `self:<id>`（心跳 15 秒、TTL 60 秒、manager 重啟時重新取得），歸零時釋放，閒置倒數從此開始。選擇讓服務自己回報（而非 Gateway 代持）：Gateway 當掉或重連時不會誤報，也適用任何呼叫端。 | CHANGES R5、PLAN §5「服務內部的長連線也要算作使用中」。 |
+| DR-6 | 桌面右下角的 CPU／RAM 一直透過 WebSocket 訂閱 sys 的 Watch，所以只要有人開著桌面，sys-service 就算使用中；所有桌面都關閉後經過 5 分鐘才停止。要讓它更常停止，需改成只在系統監控／關於 App 開啟時才訂閱（WebSocket 目前只推送、不接受訂閱訊息）。term-service 只給 admin，不設 `used_by_apps`（一般使用者無法 acquire 它）；終端機 App 宣告 `services: ['term-service']`，開啟時顯示啟動畫面。 | 保留現有的系統匣顯示。 |
+| DR-7 | R4：任務類型可用 `jobs.WithServices(mgr, []服務, logger, handler)` 宣告依賴的服務；執行期間對每個服務持有 lease `job:<任務>:<服務>`（`svcmgr.LeaseHolder`：取得、心跳、遺失時重新取得、結束／失敗／取消時釋放）。任一服務取得失敗時任務失敗，已取得的 lease 會被釋放。`eda.export` 改用同一個 `LeaseHolder`（lease id 不變：`job:<任務>`）。 | CHANGES R4「任務執行期間對相關服務持有 lease」的通用版。 |
 
 ## Phase 11A：PDF 檢視器
 

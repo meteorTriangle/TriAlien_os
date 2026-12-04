@@ -1,11 +1,15 @@
+# R5：on_demand。Gateway 經 ServiceClient 呼叫（Ensure → ready）；有進行中的 Watch 串流時服務自己對
+# service-manager 持有 lease（self:sys-service），所以只有所有桌面都關閉後才會開始閒置倒數（DECISIONS DR-5、DR-6）。
 id: sys-service
 display_name: 系統監控服務
 runtime: process
 exec: ${BIN_DIR}/sys-service
 pass_config: true
 socket: ${SOCKET_DIR}/sys.sock
-start_mode: always
+start_mode: on_demand
+idle_timeout: 5m
+start_timeout: 10s
 health: socket
 memory_mb: 16
+used_by_apps: [monitor, about]
 restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
-# TODO(R5)：改為 on_demand 並設定 idle_timeout；目前 Gateway 仍直接連線，所以暫維持 always。

@@ -13,8 +13,10 @@ import (
 
 	"webos/internal/common"
 	registryv1 "webos/internal/pb/webos/registry/v1"
+	smv1 "webos/internal/pb/webos/servicemanager/v1"
 	termv1 "webos/internal/pb/webos/term/v1"
 	"webos/internal/rpc"
+	"webos/internal/svcmgr"
 	"webos/internal/term"
 )
 
@@ -54,7 +56,15 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	srv := grpc.NewServer(rpc.ServerOptions(logger)...)
+	// R5：有進行中的串流（pty session）時對 service-manager 回報使用中，全部結束後才開始閒置倒數。
+	mgrConn, err := rpc.Dial(cfg.SocketPath("svcmgr"))
+	if err != nil {
+		return err
+	}
+	defer mgrConn.Close()
+	usage := svcmgr.NewUsageReporter(smv1.NewServiceManagerServiceClient(mgrConn), "term-service", logger)
+	defer usage.Close()
+	srv := grpc.NewServer(append(rpc.ServerOptions(logger), grpc.ChainStreamInterceptor(usage.StreamInterceptor()))...)
 	termv1.RegisterTermServiceServer(srv, svc)
 
 	gw, err := rpc.Dial(cfg.SocketPath("gateway"))

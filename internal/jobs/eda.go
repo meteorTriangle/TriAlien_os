@@ -16,6 +16,7 @@ import (
 	edav1 "webos/internal/pb/webos/eda/v1"
 	smv1 "webos/internal/pb/webos/servicemanager/v1"
 	"webos/internal/rpc"
+	"webos/internal/svcmgr"
 )
 
 // EdaExportType 是以 kicad-cli 匯出 KiCad 專案的任務類型。
@@ -59,24 +60,19 @@ func (h *EdaExport) Handle(ctx context.Context, j Job, report Report) (any, erro
 	}
 	principal := common.Principal{UserID: j.Owner, Groups: p.Groups}
 
-	leaseID := "job:" + j.ID
 	report(0, "starting eda-service")
-	info, err := h.acquire(ctx, leaseID, j.Owner)
+	lh := svcmgr.LeaseHolder{Mgr: h.Mgr, Service: EdaServiceID, LeaseID: "job:" + j.ID, Owner: j.Owner,
+		TTL: edaLeaseTTL, Every: h.HeartbeatEvery, Logger: h.Logger}
+	if lh.Every <= 0 {
+		lh.Every = edaHeartbeatEvery
+	}
+	info, release, err := lh.Hold(ctx)
 	if err != nil {
 		return nil, friendly(err)
 	}
-	defer func() {
-		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		if _, err := h.Mgr.Release(rctx, &smv1.ReleaseRequest{LeaseId: leaseID}); err != nil && h.Logger != nil {
-			h.Logger.Warn("release eda lease", "job", j.ID, "err", err)
-		}
-	}()
-	hbCtx, stopHB := context.WithCancel(ctx)
-	defer stopHB()
-	go h.heartbeat(hbCtx, leaseID, j.Owner)
+	defer release()
 
-	cl, err := h.Dial(info.GetInfo().GetSocket())
+	cl, err := h.Dial(info.GetSocket())
 	if err != nil {
 		return nil, fmt.Errorf("connect to eda-service: %w", err)
 	}
@@ -114,36 +110,6 @@ func (h *EdaExport) Handle(ctx context.Context, j Job, report Report) (any, erro
 		res.Outputs = append(res.Outputs, outFile{Path: o.GetPath(), Size: o.GetSize()})
 	}
 	return res, nil
-}
-
-func (h *EdaExport) acquire(ctx context.Context, leaseID, owner string) (*smv1.AcquireResponse, error) {
-	return h.Mgr.Acquire(ctx, &smv1.AcquireRequest{
-		Service: EdaServiceID, LeaseId: leaseID, Owner: owner, TtlSeconds: int32(edaLeaseTTL / time.Second),
-	})
-}
-
-// heartbeat 定期延長 lease；若 service-manager 重啟而遺失 lease（NotFound）就重新取得。
-func (h *EdaExport) heartbeat(ctx context.Context, leaseID, owner string) {
-	every := h.HeartbeatEvery
-	if every <= 0 {
-		every = edaHeartbeatEvery
-	}
-	t := time.NewTicker(every)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-		_, err := h.Mgr.Heartbeat(ctx, &smv1.HeartbeatRequest{LeaseId: leaseID})
-		if status.Code(err) == codes.NotFound {
-			_, err = h.acquire(ctx, leaseID, owner)
-		}
-		if err != nil && ctx.Err() == nil && h.Logger != nil {
-			h.Logger.Warn("eda lease heartbeat failed", "lease", leaseID, "err", err)
-		}
-	}
 }
 
 // friendly 把 gRPC 錯誤轉成任務錯誤訊息（只含 status 訊息，不含內部細節）。

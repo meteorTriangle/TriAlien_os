@@ -7,19 +7,24 @@
 # 用法：scripts/smoke-jobs.sh [bin 目錄，預設 bin]
 set -euo pipefail
 
-BIN=${1:-bin}
+cd "$(dirname "$0")/.."
+BIN=$(cd "${1:-bin}" && pwd)
 T=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$T"' EXIT
-export WEBOS_DATA_DIR=$T/data WEBOS_GATEWAY_LISTEN=127.0.0.1:18082 WEBOS_LOG_LEVEL=warn
+export WEBOS_DATA_DIR=$T/data WEBOS_SOCKET_DIR=$T/run WEBOS_GATEWAY_LISTEN=127.0.0.1:18082 WEBOS_LOG_LEVEL=warn
+export WEBOS_BIN_DIR=$BIN WEBOS_SERVICES_DIR=$T/services
+# 所有服務都由 service-manager 依 manifest 啟動（Gateway 經 ServiceClient 連線，R3）。
+cp -r services "$T/services"
 URL=http://127.0.0.1:18082
 C=(-s -b "$T/cj" -c "$T/cj" -H 'X-Requested-With: webos')
 
 echo 'password-root' | "$BIN/gateway" useradd -groups admin,users root
 "$BIN/gateway" 2>"$T/gw.log" &
 sleep 0.5
-"$BIN/fs-service" 2>"$T/fs.log" &
-"$BIN/job-service" 2>"$T/job.log" &
-JOB=$!
+"$BIN/service-manager" 2>"$T/mgr.log" &
+MGR=$!
+# 只看 service-manager 的子行程（開發機上可能另有正式部署的同名行程）。
+pids() { ps -o pid=,args= --ppid "$MGR" 2>/dev/null | awk -v b="$BIN/$1" '$2==b {print $1}'; }
 for _ in $(seq 50); do curl -sf "$URL/healthz" >/dev/null && break; sleep 0.1; done
 
 step() { printf '%-44s' "$1"; }
@@ -54,17 +59,18 @@ step "cancel"; curl "${C[@]}" -o /dev/null -w '%{http_code}\n' -X POST "$URL/api
 sleep 0.5
 step "ws final state"; grep "\"id\":\"$ID\"" "$T/ws.log" | tail -1 | grep -o '"state":"[a-z]*"'
 
-step "queue 2 x 3s jobs, kill -TERM job-service"
+step "queue 2 x 3s jobs, kill -TERM job-service (manager restarts it)"
 A=$(curl "${C[@]}" -d '{"type":"demo.sleep","params":{"seconds":3}}' "$URL/api/jobs" | sed -E 's/.*"id":"([0-9a-f]+)".*/\1/')
 curl "${C[@]}" -o /dev/null -d '{"type":"demo.sleep","params":{"seconds":3}}' "$URL/api/jobs"
 sleep 0.5
-kill -TERM $JOB; wait $JOB || true
+JOB=$(pids job-service)
+kill -TERM $JOB
+while kill -0 $JOB 2>/dev/null; do sleep 0.05; done
 echo "state after stop: $(sqlite3 "$T/data/jobs.db" "select state from jobs where id='$A'" 2>/dev/null || echo '(sqlite3 cli not installed)')"
-"$BIN/job-service" 2>>"$T/job.log" &
-for _ in $(seq 100); do
+for _ in $(seq 200); do
 	S=$(curl "${C[@]}" "$URL/api/jobs/$A" | grep -o '"state":"[a-z]*"' || true)
 	[[ $S == '"state":"succeeded"' ]] && break; sleep 0.1
 done
-step "job $A after restart"; echo "$S"
+step "job $A after restart"; echo "$S (new pid $(pids job-service), was $JOB)"
 step "registry has job"; curl "${C[@]}" "$URL/api/registry" | grep -o '"name":"job"' || echo missing
 step "ws still connected (no close)"; grep -c '"type":"close"' "$T/ws.log" || true

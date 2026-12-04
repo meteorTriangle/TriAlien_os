@@ -25,13 +25,15 @@ v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md]
 |---|---|
 | R1 manifest 基礎 | ✅ `services/`、`service.schema.json`（與 Go 結構以測試同步）、`service-manager validate`、`make build-manager`／`validate-manifests`、5 個服務的 `service.yaml` |
 | R2 / Phase 3A | ✅ 最小可用版（見下）；⏳ docker／remote／systemd 驅動、systemd scope 資源限制、RPi4 實測 |
-| R3 / R4 / R6 / R8 | 🔶 隨 Phase 10 完成與 eda-service／App 啟動流程相關的部分（見 MIGRATION.md） |
-| R5 sys／term 改 on_demand、R7 服務管理員 App | ⏳ 未做 |
+| R3 Gateway 經 ServiceClient、R4 任務持有 lease、R5 sys／term on_demand | ✅ 2026-12-04（DR-4～DR-7）。Go 全部測試（含 `-race`）、`smoke-fs`／`smoke-jobs`／`smoke-sys-term`（三支腳本改為經 service-manager 啟動服務）通過；已部署 |
+| R6 | ✅ 見 Phase 10 |
+| R8 | 🔶 RPi4 實測未做 |
+| R7 服務管理員 App | ⏳ 未做 |
 | R9 | 無需處理（沒有已開始的原生編輯器程式碼） |
 
 **本機部署（2026-11-01 起改為 Docker Compose）**：`webos-gateway.service` 與 `webos-manager.service` 已停用（`systemctl --user disable`），改由 `docker compose up -d` 執行 `gateway` 與 `manager` 兩個容器（映像基底 `kicad/kicad:10.0.8`，資料目錄仍是 `./data`，帳號與檔案完整保留）。`.env` 為本機專用（已列入 .gitignore）：`WEBOS_BIND=0.0.0.0`、`WEBOS_GATEWAY_TRUST_PROXY=true`、`WEBOS_GATEWAY_TRUST_PROXY_CIDRS=172.30.0.1`（主機上的 cloudflared 從 Docker 橋接閘道位址連入）。舊的 `~/.config/webos/config.yaml` 與 systemd drop-in 已不再使用，可刪除。
 
-**下一步**：Phase 14 其餘（封裝編輯器、3D 模型管理）與 Phase 15（PCB 編輯器核心）；Phase 19／20（Markdown、Office）尚未開始；補完 R5（Gateway 經 ServiceClient 呼叫 sys／term、pty 使用中回報）、R7（服務管理員 App）、R3/R4/R8 其餘。
+**下一步**：Phase 14 其餘（封裝編輯器、3D 模型管理）與 Phase 15（PCB 編輯器核心）；Phase 19／20（Markdown、Office）尚未開始；補完 R7（服務管理員 App）、R8 其餘（RPi4）。
 
 ## Phase 12：eda-core（格式與資料模型）— 已完成（有已知缺口）
 

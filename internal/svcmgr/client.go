@@ -3,6 +3,7 @@ package svcmgr
 import (
 	"context"
 	"sync"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -68,6 +69,59 @@ func (c *ServiceClient) Dial(socket string) (*grpc.ClientConn, error) {
 	}
 	c.conns[socket] = conn
 	return conn, nil
+}
+
+// ensureFresh 是 Lazy 連線在成功 Ensure 後跳過下一次 Ensure 的時間；服務在這段時間內停止時，
+// 呼叫會以 Unavailable 失敗，下一次呼叫（超過此時間）再由 Ensure 重新啟動。
+const ensureFresh = 2 * time.Second
+
+// Lazy 回傳一個 grpc.ClientConnInterface：每次呼叫前先 Ensure 服務（等它 ready），再使用 manager
+// 回報的 socket。可直接傳給產生的 NewXxxClient；建立時不連線，服務停止時下一次呼叫會把它啟動。
+func (c *ServiceClient) Lazy(id string) grpc.ClientConnInterface {
+	return &lazyConn{c: c, id: id}
+}
+
+type lazyConn struct {
+	c  *ServiceClient
+	id string
+
+	mu     sync.Mutex
+	conn   *grpc.ClientConn
+	freshT time.Time
+}
+
+func (l *lazyConn) get(ctx context.Context) (*grpc.ClientConn, error) {
+	l.mu.Lock()
+	if l.conn != nil && time.Since(l.freshT) < ensureFresh {
+		conn := l.conn
+		l.mu.Unlock()
+		return conn, nil
+	}
+	l.mu.Unlock()
+	conn, err := l.c.Conn(ctx, l.id)
+	if err != nil {
+		return nil, FriendlyError(err)
+	}
+	l.mu.Lock()
+	l.conn, l.freshT = conn, time.Now()
+	l.mu.Unlock()
+	return conn, nil
+}
+
+func (l *lazyConn) Invoke(ctx context.Context, method string, args, reply any, opts ...grpc.CallOption) error {
+	conn, err := l.get(ctx)
+	if err != nil {
+		return err
+	}
+	return conn.Invoke(ctx, method, args, reply, opts...)
+}
+
+func (l *lazyConn) NewStream(ctx context.Context, desc *grpc.StreamDesc, method string, opts ...grpc.CallOption) (grpc.ClientStream, error) {
+	conn, err := l.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return conn.NewStream(ctx, desc, method, opts...)
 }
 
 // Close 關閉所有快取的連線。
