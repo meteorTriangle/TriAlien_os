@@ -1,5 +1,8 @@
 import {
   applyT,
+  applyTVec,
+  compose,
+  scaleT,
   arcToPolyline,
   extractSymbol,
   getAt,
@@ -12,15 +15,15 @@ import {
   readTextStyle,
   symbolItems,
   symbolTransform,
-  transformAngle,
   type SList,
+  type TextStyle,
   type SchematicDoc,
   type SymGraphic,
   type SymbolShape,
   type Transform,
   type Vec2,
 } from '@webos/eda-core';
-import { textWidthMm } from './font';
+import { parseMarkup, textWidthMm } from './font';
 
 export type Layer = 'frame' | 'wire' | 'bus' | 'junction' | 'noconnect' | 'label' | 'symbol' | 'pin' | 'field' | 'sheet' | 'text' | 'graphic';
 
@@ -61,6 +64,8 @@ export interface TextPrim extends PrimBase {
   color: string;
   bold: boolean;
   italic: boolean;
+  /** KiCad 標記 `~{…}` 的上劃線（`text` 已去掉標記；字元索引 [起, 迄)）。 */
+  overbars?: [number, number][];
 }
 export type Prim = PolyPrim | CirclePrim | TextPrim;
 
@@ -171,19 +176,24 @@ class Builder {
   }
   text(layer: Layer, at: Vec2, text: string, o: { size: number; angle?: number; h?: TextPrim['h']; v?: TextPrim['v']; color: string; bold?: boolean; italic?: boolean; src?: SList }): void {
     if (text === '') return;
-    this.prims.push({ t: 'text', layer, at, text, size: o.size, angle: o.angle ?? 0, h: o.h ?? 'left', v: o.v ?? 'bottom', color: o.color, bold: o.bold ?? false, italic: o.italic ?? false, src: o.src });
+    let overbars: [number, number][] | undefined;
+    if (text.includes('{')) {
+      const m = parseMarkup(text);
+      text = m.text;
+      if (m.overbars.length > 0) overbars = m.overbars;
+      if (text === '') return;
+    }
+    this.prims.push({ t: 'text', layer, at, text, overbars, size: o.size, angle: o.angle ?? 0, h: o.h ?? 'left', v: o.v ?? 'bottom', color: o.color, bold: o.bold ?? false, italic: o.italic ?? false, src: o.src });
   }
 }
 
 /** 由 `justify` 與文字角度得到畫面上的對齊（KiCad 的文字只有水平／垂直，反向時左右對調）。 */
 function align(justify: string[], angle: number): { h: TextPrim['h']; v: TextPrim['v']; angle: number } {
-  let h: TextPrim['h'] = justify.includes('left') ? 'left' : justify.includes('right') ? 'right' : 'center';
+  const h: TextPrim['h'] = justify.includes('left') ? 'left' : justify.includes('right') ? 'right' : 'center';
   const v: TextPrim['v'] = justify.includes('top') ? 'top' : justify.includes('bottom') ? 'bottom' : 'center';
   const a = norm(angle);
-  const flipped = a >= 180 || (a > 90 && a < 180);
-  const out = a % 180;
-  if (flipped && (a === 180 || a === 270)) h = h === 'left' ? 'right' : h === 'right' ? 'left' : h;
-  return { h, v, angle: out };
+  // 檔案中的 justify 已是畫面上的對齊（KiCad 存檔時已把 180°／270° 的翻轉算進去），角度只取水平／垂直
+  return { h, v, angle: a % 180 };
 }
 
 function textProp(b: Builder, node: SList, text: string, layer: Layer, color: string, opts: RenderOptions, forceHidden?: boolean): void {
@@ -193,6 +203,39 @@ function textProp(b: Builder, node: SList, text: string, layer: Layer, color: st
   const at = getAt(node);
   const al = align(style.justify, at.angle);
   b.text(layer, { x: at.x, y: at.y }, text, { size: style.h, angle: al.angle, h: al.h, v: al.v, color, bold: style.bold, italic: style.italic, src: node });
+}
+
+/**
+ * 符號欄位（KiCad `SCH_FIELD`）：檔案中的位置是畫面上的絕對位置，但角度與對齊是相對於「未旋轉的符號」。
+ * KiCad 以未變換座標算出文字框，再套用符號的變換（旋轉／鏡射），最後把文字畫在變換後文字框的中心；
+ * 顯示角度只有水平或垂直：符號轉了 90°／270° 時，欄位的水平／垂直對調（`GetDrawRotation`）。
+ */
+function symbolField(b: Builder, node: SList, text: string, t: Transform, color: string, opts: RenderOptions): void {
+  const style = readTextStyle(node.child('effects'));
+  if (!opts.showHidden && (style.hidden || node.flag('hide'))) return;
+  const at = getAt(node);
+  symbolText(b, 'field', { x: at.x, y: at.y }, at.angle, text, style, t, color, node);
+}
+
+/**
+ * 依 KiCad 規則畫「屬於符號」的文字（欄位與符號庫中的文字）：`anchor` 是畫面上的錨點，`angle`／`style.justify`
+ * 相對於未旋轉的符號；以未變換座標算文字框，套用符號變換後畫在文字框中心。
+ */
+function symbolText(b: Builder, layer: Layer, anchor: Vec2, angle: number, text: string, style: TextStyle, t: Transform, color: string, src: SList): void {
+  const w = textWidth(text, style.h);
+  const hgt = style.h;
+  const j = style.justify;
+  // 未旋轉文字框中心相對於錨點的偏移（y 向下）
+  const cx = j.includes('left') ? w / 2 : j.includes('right') ? -w / 2 : 0;
+  const cy = j.includes('top') ? hgt / 2 : j.includes('bottom') ? -hgt / 2 : 0;
+  const vert = norm(angle) % 180 === 90;
+  // 文字角度 90（由下往上讀）：(x, y) → (y, −x)
+  const off = vert ? { x: cy, y: -cx } : { x: cx, y: cy };
+  // KiCad 的 TRANSFORM 不含「符號庫 y 向上」的翻轉（實測：justify top 的欄位在未旋轉的符號上往下長）
+  const lin = compose({ ...t, e: 0, f: 0 }, scaleT(1, -1));
+  const d = applyTVec(lin, off);
+  const symVert = Math.abs(t.b) > 0.5; // 符號轉了 90°／270°
+  b.text(layer, { x: anchor.x + d.x, y: anchor.y + d.y }, text, { size: style.h, angle: vert !== symVert ? 90 : 0, h: 'center', v: 'center', color, bold: style.bold, italic: style.italic, src });
 }
 
 function symbolGraphics(b: Builder, g: SymGraphic, t: Transform, src: SList): void {
@@ -222,9 +265,8 @@ function symbolGraphics(b: Builder, g: SymGraphic, t: Transform, src: SList): vo
       b.poly('symbol', flatBezier(g.pts).map(T), { width: stroke, stroke: color, src });
       break;
     case 'text': {
-      const at = T(g.at);
-      const al = align(g.style.justify, transformAngle(t, g.angle));
-      b.text('symbol', at, g.text, { size: g.style.h, angle: al.angle, h: al.h, v: al.v, color: COLORS.body, bold: g.style.bold, italic: g.style.italic, src });
+      if (g.style.hidden) break; // 符號庫中隱藏的文字（KiCad 不顯示）
+      symbolText(b, 'symbol', T(g.at), g.angle, g.text, g.style, t, COLORS.body, src);
       break;
     }
     default:
@@ -252,6 +294,19 @@ function drawPin(b: Builder, shape: SymbolShape, pin: SymbolShape['pins'][number
   const horizontal = Math.abs(dx) >= Math.abs(dy);
   const off = shape.pinNamesOffset;
   const size = 1.27;
+  // pin_names offset 為 0：名稱畫在腳位線「上方」、腳號在「下方」（KiCad sch_painter 的 ABOVE／BELOW；垂直腳位的上方是左側）
+  if (off === 0) {
+    const mx = (tip.x + bodyEnd.x) / 2;
+    const my = (tip.y + bodyEnd.y) / 2;
+    const gap = 0.254;
+    const place = (above: boolean, text: string): void =>
+      horizontal
+        ? b.text('pin', { x: mx, y: my + (above ? -gap : gap) }, text, { size, h: 'center', v: above ? 'bottom' : 'top', color: above ? COLORS.pinName : COLORS.pinNumber, src })
+        : b.text('pin', { x: mx + (above ? -gap : gap), y: my }, text, { size, angle: 90, h: 'center', v: above ? 'bottom' : 'top', color: above ? COLORS.pinName : COLORS.pinNumber, src });
+    if (!shape.pinNamesHidden && pin.name !== '' && pin.name !== '~') place(true, pin.name);
+    if (!shape.pinNumbersHidden && pin.number !== '') place(false, pin.number);
+    return;
+  }
   if (!shape.pinNamesHidden && pin.name !== '' && pin.name !== '~') {
     if (horizontal) {
       const right = dx > 0;
@@ -287,7 +342,7 @@ function drawSymbol(b: Builder, doc: SchematicDoc, node: SList, opts: RenderOpti
       const unit = s.instances.find((i) => i.path === opts.instancePath)?.unit ?? s.unit;
       if (def && extractSymbol(def).unitCount > 1) value += String.fromCharCode(64 + unit);
     } else if (name === 'Reference' && def && extractSymbol(def).unitCount > 1) value += String.fromCharCode(64 + s.unit);
-    textProp(b, prop, value, 'field', name === 'Reference' || name === 'Value' ? COLORS.field : COLORS.field, opts);
+    symbolField(b, prop, value, t, COLORS.field, opts);
   }
 }
 
@@ -481,7 +536,9 @@ function drawSheet(b: Builder, node: SList, opts: RenderOptions): void {
   }
   for (const p of sh.pins) {
     const a = p.angle;
-    const size = 1.27;
+    const size = readTextStyle(p.node.child('effects')).h || 1.27;
+    // KiCad 的階層標籤：文字距連接點「text_offset_ratio（預設 0.15）× 字高 ＋ 字高」
+    const textDist = size * 0.15 + size;
     const half = size / 2;
     const [leftTip, rightTip] = SHAPE_TIPS[p.type] ?? [true, true];
     void leftTip;
@@ -493,7 +550,7 @@ function drawSheet(b: Builder, node: SList, opts: RenderOptions): void {
     const cy = p.at.y + (dy * size) / 2;
     b.poly('sheet', [{ x: cx - half, y: cy - half }, { x: cx + half, y: cy - half }, { x: cx + half, y: cy + half }, { x: cx - half, y: cy + half }], { closed: true, width: DEFAULT_WIRE_W, stroke: COLORS.sheet, src: p.node });
     const vertical = dy !== 0;
-    b.text('sheet', { x: p.at.x + dx * (size + 0.5), y: p.at.y + dy * (size + 0.5) }, p.name, { size, angle: vertical ? 90 : 0, h: dx === 1 ? 'left' : dx === -1 ? 'right' : vertical ? (dy === 1 ? 'right' : 'left') : 'left', v: 'center', color: COLORS.sheetPinName, src: p.node });
+    b.text('sheet', { x: p.at.x + dx * textDist, y: p.at.y + dy * textDist }, p.name, { size, angle: vertical ? 90 : 0, h: dx === 1 ? 'left' : dx === -1 ? 'right' : vertical ? (dy === 1 ? 'right' : 'left') : 'left', v: 'center', color: COLORS.sheetPinName, src: p.node });
   }
 }
 

@@ -181,6 +181,7 @@ export class Desktop {
   private renderIcons() {
     clear(this.icons);
     for (const a of this.apps.values()) {
+      if (a.hidden) continue;
       const icon = h('button', { class: 'desktop-icon', type: 'button', title: a.title }, h('span', { class: 'icon-glyph' }, a.icon), h('span', { class: 'icon-label' }, a.title));
       icon.addEventListener('dblclick', () => this.launch(a.id));
       icon.addEventListener('keydown', (ev) => {
@@ -215,6 +216,7 @@ export class Desktop {
     }
     const menu = h('div', { class: 'start-menu', role: 'menu' }, h('div', { class: 'start-user' }, `${this.me.user_id}${this.me.is_admin ? '（管理員）' : ''}`));
     for (const a of this.apps.values()) {
+      if (a.hidden) continue;
       menu.append(h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: () => (this.closeStart(), this.launch(a.id)) }, `${a.icon}  ${a.title}`));
     }
     menu.append(h('div', { class: 'menu-sep' }), h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: () => this.logout() }, '⏻  登出'));

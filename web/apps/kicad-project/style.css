@@ -1,0 +1,264 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+.name {
+  margin-left: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.path {
+  margin-left: 8px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.warn-chip {
+  flex: none;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #7a2a2a;
+  background: #fde2e2;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.side {
+  flex: 0 0 280px;
+  min-width: 180px;
+  max-width: 45%;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  background: var(--bg-alt);
+  resize: horizontal;
+  overflow: hidden;
+}
+
+.side-head,
+.fab-head {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+
+.tree li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  cursor: default;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.tree li:hover {
+  background: var(--hover);
+}
+
+.tree li.sel {
+  background: var(--sel);
+}
+
+.tree li:focus-visible {
+  outline: 2px solid var(--sel-line);
+  outline-offset: -2px;
+}
+
+.tree .icon {
+  flex: none;
+  width: 18px;
+  text-align: center;
+}
+
+.tree .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  padding: 14px;
+}
+
+button.tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 8px;
+  white-space: normal;
+  text-align: center;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+button.tool:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tool-icon {
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.tool-label {
+  font-weight: 600;
+}
+
+.tool-note {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.fab {
+  margin: 0 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fab-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+
+.fab .muted {
+  padding: 0 10px 10px;
+}
+
+progress {
+  width: 100%;
+  height: 4px;
+  flex: none;
+  border: 0;
+}
+
+.result {
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.result .grow {
+  flex: 1;
+}
+
+.result ul {
+  margin: 0;
+  padding-left: 18px;
+  columns: 2 220px;
+  font-size: 13px;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.link-btn {
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 16px;
+  overflow: auto;
+}
+
+.welcome h1 {
+  margin: 0;
+}
+
+.recent {
+  width: min(560px, 100%);
+}
+
+.recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button.recent-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-bottom: 6px;
+  text-align: left;
+  white-space: normal;
+  background: var(--bg);
+}
+
+button.recent-item .muted {
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.empty {
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .body {
+    flex-direction: column;
+  }
+
+  .side {
+    flex: 0 0 40%;
+    max-width: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    resize: none;
+  }
+}

@@ -76,7 +76,8 @@ function readGraphic(n: SList, unit: number, bodyStyle: number): SymGraphic | un
     case 'bezier':
       return { ...g, kind: 'bezier', pts: ptsOf(n) };
     case 'text':
-      return { ...g, kind: 'text', text: n.argText(0) ?? '', at: pt(n, 'at'), angle: getAt(n).angle, style: readTextStyle(n.child('effects')) };
+      // 符號庫中的文字角度以 0.1° 為單位（KiCad 沿用舊格式）
+      return { ...g, kind: 'text', text: n.argText(0) ?? '', at: pt(n, 'at'), angle: getAt(n).angle / 10, style: readTextStyle(n.child('effects')) };
     case 'text_box':
       return { ...g, kind: 'textbox', text: n.argText(0) ?? '', start: pt(n, 'at'), end: { x: 0, y: 0 }, angle: getAt(n).angle, style: readTextStyle(n.child('effects')) };
     default:

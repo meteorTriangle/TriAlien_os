@@ -17,7 +17,7 @@ export const symRect = (a: Vec2, b: Vec2, width = 0.254, fill: SymFillKind = 'ba
 export const symCircle = (center: Vec2, radius: number, width = 0.254, fill: SymFillKind = 'none'): SList => list('circle', pt2('center', center), list('radius', round6(radius)), strokeNode(width), fillNode(fill));
 export const symArc = (start: Vec2, mid: Vec2, end: Vec2, width = 0.254, fill: SymFillKind = 'none'): SList => list('arc', pt2('start', start), pt2('mid', mid), pt2('end', end), strokeNode(width), fillNode(fill));
 export const symPolyline = (pts: readonly Vec2[], width = 0.254, fill: SymFillKind = 'none'): SList => list('polyline', makePts(pts), strokeNode(width), fillNode(fill));
-export const symText = (text: string, at: Vec2, angle = 0, size = 1.27): SList => list('text', text, list('at', round6(at.x), round6(at.y), angle), effectsNode({ size }));
+export const symText = (text: string, at: Vec2, angle = 0, size = 1.27): SList => list('text', text, list('at', round6(at.x), round6(at.y), angle * 10), effectsNode({ size })); // 符號庫文字角度以 0.1° 為單位
 
 export interface PinSpec {
   number: string;

@@ -1,4 +1,4 @@
-import { textWidthMm } from './font';
+import { layoutText } from './font';
 import type { Scene, Prim } from './render';
 
 const PT = 72 / 25.4;
@@ -50,17 +50,20 @@ function content(scene: Scene): string {
       );
       out.push(p.fill !== 'none' ? 'B' : 'S');
     } else {
-      const w = textWidthMm(p.text, p.size);
-      const dx = p.h === 'left' ? 0 : p.h === 'right' ? -w : -w / 2;
-      // 基線相對於錨點：top → 往下一個字高，center → 約半個字高，bottom → 0（Helvetica 上緣約 0.72 em）
-      const dy = p.v === 'top' ? -p.size * 0.72 : p.v === 'center' ? -p.size * 0.36 : 0;
+      // 與畫布／SVG 相同的版面（layoutText）：Helvetica 字級 em，水平縮放 Tz 到 KiCad 寬度
+      const L = layoutText(p);
       const a = (p.angle * Math.PI) / 180;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
-      // 先在文字座標（右、上為正）平移 (dx, dy)，再旋轉 angle，最後平移到錨點（y 向上）
-      const px = p.at.x + dx * cos - dy * sin;
-      const py = -p.at.y + dx * sin + dy * cos;
-      out.push(`BT /${p.bold ? 'F2' : 'F1'} ${f(p.size * PT)} Tf ${rgb(p.color)} rg ${f(cos)} ${f(sin)} ${f(-sin)} ${f(cos)} ${f(px * PT)} ${f((H + py) * PT)} Tm (${pdfString(p.text)}) Tj ET`);
+      // 文字座標（x 沿文字、y 向下）→ PDF 頁面座標（y 向上）
+      const toPage = (tx: number, ty: number): [number, number] => [p.at.x + tx * cos + ty * sin, H - (p.at.y - tx * sin + ty * cos)];
+      const [px, py] = toPage(L.x, L.baseline);
+      out.push(`BT /${p.bold ? 'F2' : 'F1'} ${f(L.em * PT)} Tf ${f(L.scaleX * 100)} Tz ${rgb(p.color)} rg ${f(cos)} ${f(sin)} ${f(-sin)} ${f(cos)} ${f(px * PT)} ${f(py * PT)} Tm (${pdfString(p.text)}) Tj ET`);
+      for (const [x0, x1, y] of L.overbars) {
+        const [ax, ay] = toPage(x0, y);
+        const [bx, by] = toPage(x1, y);
+        out.push(`${f(p.size * 0.1 * PT)} w ${rgb(p.color)} RG [] 0 d ${f(ax * PT)} ${f(ay * PT)} m ${f(bx * PT)} ${f(by * PT)} l S`);
+      }
     }
   };
   for (const p of scene.prims) draw(p);

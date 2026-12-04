@@ -11,5 +11,5 @@ health: grpc
 memory_mb: 64
 memory_limit_mb: 256
 depends_on: [fs-service]
-used_by_apps: [kicad-viewer]
+used_by_apps: [kicad, kicad-viewer]
 restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }

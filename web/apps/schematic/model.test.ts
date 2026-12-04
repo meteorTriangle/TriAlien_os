@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SchematicDoc, ProjectDoc, newUuid } from '@webos/eda-core';
 import { demoSchematic, demoSymbolLib } from '@webos/eda-core/testing/fixtures';
 import { buildScene } from '@webos/sch-tools';
-import { Interaction, ProjectState, Viewport, boxSelect, describeProps, hitTest, loadProject, nodeBounds, primDistance, snapPoint, type FileIO } from './model';
+import { Interaction, ProjectState, SheetHistory, Viewport, boxSelect, childSheetAt, childSheetOf, describeProps, hitTest, loadProject, nodeBounds, primDistance, snapPoint, type FileIO } from './model';
 
 class MemIO implements FileIO {
   files = new Map<string, string>();
@@ -281,5 +281,32 @@ describe('檢視、命中測試、ERC', () => {
     expect(dangling?.violation.items[0]!.sheet).toBeTruthy();
     // 庫表只有 Demo／Std：demo 符號用 Demo:*，不報庫問題
     expect(res.items.some((i) => i.violation.type === 'lib_symbol_issues')).toBe(false);
+  });
+});
+
+describe('階層圖紙導覽', () => {
+  it('finds the child sheet under a point on the current sheet', async () => {
+    const { state } = await project();
+    const child = childSheetAt(state, { x: 160, y: 125 });
+    expect(child?.doc).toBe(state.design.sheets.find((s) => s.parent)?.doc);
+    expect(childSheetAt(state, { x: 10, y: 10 })).toBeUndefined();
+    expect(childSheetOf(state, state.current.doc.sheetNodes()[0])).toBe(child);
+    // 進入子圖後，子圖上同一點不再是圖紙
+    state.currentIndex = state.design.sheets.indexOf(child!);
+    expect(childSheetAt(state, { x: 160, y: 125 })).toBeUndefined();
+  });
+
+  it('keeps back/forward history like KiCad', () => {
+    const h = new SheetHistory();
+    h.visit(0);
+    h.visit(1);
+    expect(h.goBack(2)).toBe(1);
+    expect(h.goBack(1)).toBe(0);
+    expect(h.canBack()).toBe(false);
+    expect(h.goForward(0)).toBe(1);
+    h.visit(1);
+    expect(h.canForward()).toBe(false);
+    h.clamp(1);
+    expect(h.goBack(5)).toBe(0);
   });
 });

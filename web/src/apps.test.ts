@@ -22,6 +22,13 @@ describe('appsFor', () => {
     expect(appsFor(false).map((a) => a.id)).toEqual(expect.arrayContaining(['files', 'editor', 'viewer', 'monitor', 'gl-demo']));
   });
 
+  it('only one KiCad entry is listed on the desktop', () => {
+    const listed = appsFor(true).filter((a) => !a.hidden);
+    expect(listed.filter((a) => /kicad|schematic|symbol/i.test(a.id)).map((a) => a.id)).toEqual(['kicad']);
+    // 隱藏的 App 仍可由檔案關聯或其他 App 啟動
+    expect(appsFor(true).map((a) => a.id)).toEqual(expect.arrayContaining(['schematic', 'symbol-editor', 'kicad-viewer']));
+  });
+
   it('built-in file associations', () => {
     const assoc = buildAssociations(BUILTIN_APPS, []);
     expect(handlersFor('user:/a.md', assoc)[0].appId).toBe('editor');
@@ -32,6 +39,11 @@ describe('appsFor', () => {
     expect(handlersFor('user:/a.pdf', assoc).map((h) => h.appId)).toEqual(['pdf']);
     expect(handlersFor('user:/A.PDF', assoc)[0].appId).toBe('pdf');
     expect(handlersFor('user:/b.kicad_pcb', assoc)[0].appId).toBe('kicad-viewer');
+    // KiCad：專案檔由專案管理員開啟，原理圖／符號庫直接進編輯器，舊的檢視器只剩預覽
+    expect(handlersFor('user:/p.kicad_pro', assoc)[0].appId).toBe('kicad');
+    expect(handlersFor('user:/p.kicad_sch', assoc)[0].appId).toBe('schematic');
+    expect(handlersFor('user:/p.kicad_sym', assoc)[0].appId).toBe('symbol-editor');
+    expect(handlersFor('user:/p.kicad_sch', assoc).map((h) => h.appId)).toContain('kicad-viewer');
     // 沒有副檔名、隱藏檔也沒有關聯
     expect(handlersFor('user:/Makefile', assoc)).toEqual([]);
     expect(handlersFor('user:/.bashrc', assoc)).toEqual([]);

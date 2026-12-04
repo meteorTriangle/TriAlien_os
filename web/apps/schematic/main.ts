@@ -12,6 +12,7 @@ import {
   exportPdf,
   findReferenceProblems,
   isXProbeMessage,
+  layoutText,
   planAnnotation,
   postXProbe,
   replaceHits,
@@ -33,7 +34,10 @@ import {
   Interaction,
   ProjectState,
   Viewport,
+  SheetHistory,
   boxSelect,
+  childSheetAt,
+  childSheetOf,
   describeProps,
   hitTest,
   loadProject,
@@ -174,11 +178,28 @@ function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
     ctx.save();
     ctx.translate(x, y);
     if (p.angle !== 0) ctx.rotate((-p.angle * Math.PI) / 180);
-    ctx.font = `${p.italic ? 'italic ' : ''}${p.bold ? 'bold ' : ''}${px}px Helvetica, Arial, sans-serif`;
-    ctx.textAlign = p.h === 'left' ? 'left' : p.h === 'right' ? 'right' : 'center';
-    ctx.textBaseline = p.v === 'top' ? 'top' : p.v === 'center' ? 'middle' : 'alphabetic';
+    // 與 SVG／PDF 相同的版面：Helvetica 放大到 KiCad 的字高，水平縮放到 KiCad 的寬度
+    const L = layoutText(p);
+    ctx.scale(s, s);
+    ctx.font = `${p.italic ? 'italic ' : ''}${p.bold ? 'bold ' : ''}${L.em}px Helvetica, Arial, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = hl ?? p.color;
+    ctx.save();
+    ctx.translate(L.x, L.baseline);
+    ctx.scale(L.scaleX, 1);
     ctx.fillText(p.text, 0, 0);
+    ctx.restore();
+    if (L.overbars.length > 0) {
+      ctx.strokeStyle = hl ?? p.color;
+      ctx.lineWidth = p.size * 0.1;
+      ctx.beginPath();
+      for (const [a, b, y] of L.overbars) {
+        ctx.moveTo(a, y);
+        ctx.lineTo(b, y);
+      }
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }
@@ -279,6 +300,7 @@ function draw(): void {
 // ───────────── 狀態變更後的重畫 ─────────────
 
 function refresh(): void {
+  history.clamp(state.design.sheets.length);
   rebuildScene();
   renderHier();
   renderProps();
@@ -305,8 +327,13 @@ function renderHier(): void {
   if (state.dirty) hierBox.append(h('div', { class: 'muted sch-small' }, `未儲存：${state.dirtyDocs().length} 個檔案`));
 }
 
-function gotoSheet(i: number, fit = true): void {
+const history = new SheetHistory();
+
+/** 切換圖紙；`record` 為 false 時不記入導覽歷史（上一頁／下一頁本身）。 */
+function gotoSheet(i: number, fit = true, record = true): void {
   if (i === state.currentIndex && scene) return;
+  if (i < 0 || i >= state.design.sheets.length) return;
+  if (record && scene) history.visit(state.currentIndex);
   state.currentIndex = i;
   it.cancel();
   it.selection.clear();
@@ -701,6 +728,15 @@ function wireCanvas(): void {
     if (e.button !== 0 || !scene) return;
     const w = view.toWorld(p);
     if (it.tool === 'select') {
+      // 雙擊階層圖紙：進入子圖紙（KiCad 的 Enter Sheet）
+      if (e.detail >= 2) {
+        const child = childSheetAt(state, w);
+        if (child) {
+          canvas.releasePointerCapture(e.pointerId);
+          gotoSheet(child.index);
+          return;
+        }
+      }
       const hit = hitTest(scene, w, 4 / view.scale);
       it.down(w, hit, { shift: e.shiftKey });
       if (!hit && !e.shiftKey) rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
@@ -836,6 +872,22 @@ function setupActions(): void {
   a('common.Control.zoomIn', () => zoomBy(1.3, lastMouse));
   a('common.Control.zoomOut', () => zoomBy(1 / 1.3, lastMouse));
   a('common.Control.zoomRedraw', draw);
+  const parentIndex = () => state.current.parent?.index;
+  const selectedChild = () => (it.selection.size === 1 ? childSheetOf(state, it.selection.items()[0]) : undefined);
+  a('eeschema.NavigateTool.enterSheet', () => {
+    const c = selectedChild();
+    if (c) gotoSheet(c.index);
+  }, () => !!selectedChild());
+  a('eeschema.NavigateTool.leaveSheet', () => gotoSheet(parentIndex()!), () => parentIndex() !== undefined);
+  a('eeschema.NavigateTool.up', () => gotoSheet(parentIndex()!), () => parentIndex() !== undefined);
+  a('eeschema.NavigateTool.back', () => {
+    const t = history.goBack(state.currentIndex);
+    if (t !== undefined) gotoSheet(t, true, false);
+  }, () => history.canBack());
+  a('eeschema.NavigateTool.forward', () => {
+    const t = history.goForward(state.currentIndex);
+    if (t !== undefined) gotoSheet(t, true, false);
+  }, () => history.canForward());
   a('eeschema.NavigateTool.previous', () => gotoSheet(state.currentIndex - 1), () => state.currentIndex > 0);
   a('eeschema.NavigateTool.next', () => gotoSheet(state.currentIndex + 1), () => state.currentIndex < state.design.sheets.length - 1);
 

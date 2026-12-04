@@ -178,7 +178,7 @@ export function buildGraphicNode(spec: GraphicSpec): SList {
       return list('bezier', makePts(spec.points), stroke, fill('none'));
     case 'text': {
       const eff = effectsNode({ size: spec.size ?? 1.27, bold: spec.bold, italic: spec.italic, justify: spec.justify, hide: spec.hidden });
-      return list('text', spec.text, list('at', round6(spec.at.x), round6(spec.at.y), spec.angle ?? 0), eff);
+      return list('text', spec.text, list('at', round6(spec.at.x), round6(spec.at.y), (spec.angle ?? 0) * 10), eff); // 符號庫文字角度以 0.1° 為單位
     }
   }
 }
@@ -201,7 +201,7 @@ export function decodeGraphic(n: SList): GraphicSpec | undefined {
     case 'text': {
       const eff = n.child('effects');
       const at = getAt(n);
-      return { kind: 'text', text: n.argText(0) ?? '', at: { x: at.x, y: at.y }, angle: at.angle, size: getFontSize(eff).h, justify: getJustify(eff), hidden: isHidden(n), ...common };
+      return { kind: 'text', text: n.argText(0) ?? '', at: { x: at.x, y: at.y }, angle: at.angle / 10, size: getFontSize(eff).h, justify: getJustify(eff), hidden: isHidden(n), ...common };
     }
     default:
       return undefined;

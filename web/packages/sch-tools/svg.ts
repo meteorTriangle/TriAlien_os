@@ -1,3 +1,4 @@
+import { layoutText } from './font';
 import type { Scene, Prim } from './render';
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -13,11 +14,12 @@ function primToSvg(p: Prim): string {
     return `<path d="${d}" fill="${p.fill}" stroke="${p.stroke}" stroke-width="${n(p.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
   }
   if (p.t === 'circle') return `<circle cx="${n(p.c.x)}" cy="${n(p.c.y)}" r="${n(p.r)}" fill="${p.fill}" stroke="${p.stroke}" stroke-width="${n(p.width)}"/>`;
-  const anchor = p.h === 'left' ? 'start' : p.h === 'right' ? 'end' : 'middle';
-  const base = p.v === 'top' ? 'hanging' : p.v === 'center' ? 'central' : 'alphabetic';
-  const rot = p.angle !== 0 ? ` transform="rotate(${n(-p.angle)} ${n(p.at.x)} ${n(p.at.y)})"` : '';
+  // 以 Helvetica 畫出 KiCad 的字高與寬度（textLength 拉到 KiCad 寬度）；上劃線另畫線段
+  const L = layoutText(p);
+  const rot = p.angle !== 0 ? ` rotate(${n(-p.angle)})` : '';
   const style = `${p.bold ? ' font-weight="bold"' : ''}${p.italic ? ' font-style="italic"' : ''}`;
-  return `<text x="${n(p.at.x)}" y="${n(p.at.y)}" font-size="${n(p.size)}" text-anchor="${anchor}" dominant-baseline="${base}" fill="${p.color}" font-family="Helvetica, Arial, sans-serif"${style}${rot}>${esc(p.text)}</text>`;
+  const bars = L.overbars.map(([a, b, y]) => `<path d="M${n(a)} ${n(y)} L${n(b)} ${n(y)}" stroke="${p.color}" stroke-width="${n(p.size * 0.1)}"/>`).join('');
+  return `<g transform="translate(${n(p.at.x)} ${n(p.at.y)})${rot}"><text x="${n(L.x)}" y="${n(L.baseline)}" font-size="${n(L.em)}" textLength="${n(L.width)}" lengthAdjust="spacingAndGlyphs" fill="${p.color}" font-family="Helvetica, Arial, sans-serif"${style}>${esc(p.text)}</text>${bars}</g>`;
 }
 
 /** 場景 → SVG（單位 mm，viewBox 與圖紙同大）。 */

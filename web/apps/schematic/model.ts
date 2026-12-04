@@ -1,6 +1,6 @@
 // 原理圖編輯器的邏輯層（不依賴 DOM，可在 Node 測試）：專案載入／儲存、檢視座標、命中測試、工具互動。
 import { Selection } from '@webos/cmd';
-import { LibTable, ProjectDoc, SchematicDoc, SymbolLibDoc, getAt, readPts, type SList, type Vec2 } from '@webos/eda-core';
+import { LibTable, ProjectDoc, SchematicDoc, SymbolLibDoc, getAt, readPts, readSheet, type SList, type Vec2 } from '@webos/eda-core';
 import {
   SchEditor,
   buildGraph,
@@ -338,6 +338,66 @@ export function boxSelect(scene: Scene, box: { minX: number; minY: number; maxX:
 }
 
 /** 節點在畫面上的外框（供縮放到某個物件）。 */
+/**
+ * 目前圖紙上位於 `w` 的階層圖紙（KiCad：在圖紙符號內雙擊即進入）所對應的子圖紙實例；
+ * 重疊時取最小的那張。子圖檔案不存在時回傳 undefined。
+ */
+export function childSheetAt(state: ProjectState, w: Vec2): SheetInst | undefined {
+  const cur = state.current;
+  let best: { inst: SheetInst; area: number } | undefined;
+  for (const node of cur.doc.sheetNodes()) {
+    const sh = readSheet(node);
+    const x0 = Math.min(sh.at.x, sh.at.x + sh.size.x);
+    const x1 = Math.max(sh.at.x, sh.at.x + sh.size.x);
+    const y0 = Math.min(sh.at.y, sh.at.y + sh.size.y);
+    const y1 = Math.max(sh.at.y, sh.at.y + sh.size.y);
+    if (w.x < x0 || w.x > x1 || w.y < y0 || w.y > y1) continue;
+    const inst = state.design.sheets.find((s) => s.parent === cur && s.sheetNode === node);
+    const area = (x1 - x0) * (y1 - y0);
+    if (inst && (!best || area < best.area)) best = { inst, area };
+  }
+  return best?.inst;
+}
+
+/** 選取的節點若是階層圖紙，回傳對應的子圖紙實例。 */
+export function childSheetOf(state: ProjectState, node: SList | undefined): SheetInst | undefined {
+  if (!node || node.head !== 'sheet') return undefined;
+  return state.design.sheets.find((s) => s.parent === state.current && s.sheetNode === node);
+}
+
+/** 圖紙導覽歷史（KiCad 的 Navigate Back／Forward）。 */
+export class SheetHistory {
+  private back: number[] = [];
+  private fwd: number[] = [];
+  /** 從 `from` 前往其他圖紙時記錄。 */
+  visit(from: number): void {
+    this.back.push(from);
+    this.fwd = [];
+  }
+  canBack(): boolean {
+    return this.back.length > 0;
+  }
+  canForward(): boolean {
+    return this.fwd.length > 0;
+  }
+  /** 回到上一張；回傳目標索引。 */
+  goBack(cur: number): number | undefined {
+    const t = this.back.pop();
+    if (t !== undefined) this.fwd.push(cur);
+    return t;
+  }
+  goForward(cur: number): number | undefined {
+    const t = this.fwd.pop();
+    if (t !== undefined) this.back.push(cur);
+    return t;
+  }
+  /** 階層重建後，丟掉已不存在的索引。 */
+  clamp(n: number): void {
+    this.back = this.back.filter((i) => i < n);
+    this.fwd = this.fwd.filter((i) => i < n);
+  }
+}
+
 export function nodeBounds(scene: Scene, node: SList): { minX: number; minY: number; maxX: number; maxY: number } | undefined {
   let minX = Infinity;
   let minY = Infinity;

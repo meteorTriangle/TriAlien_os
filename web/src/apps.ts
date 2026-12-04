@@ -27,6 +27,8 @@ export interface AppDef {
   /** 需要的後端服務（service-manager 的服務 id）：開啟視窗時取得租約並等到 ready，關閉時釋放。 */
   services?: string[];
   adminOnly?: boolean; // 只有管理員看得到（伺服器端仍會檢查權限）
+  /** 不在桌面圖示與開始選單列出（由其他 App 或檔案關聯開啟，例如 KiCad 專案管理員底下的各編輯器）。 */
+  hidden?: boolean;
 }
 
 const BUILTIN_PRIORITY = 100;
@@ -65,16 +67,26 @@ export const BUILTIN_APPS: AppDef[] = [
   { id: 'monitor', title: '系統監控', icon: '📊', url: '/apps/monitor/', fileHandlers: [] },
   { id: 'terminal', title: '終端機', icon: '🖥️', url: '/apps/terminal/', fileHandlers: [], adminOnly: true, services: ['term-service'] },
   {
-    id: 'kicad-viewer',
-    title: 'KiCad 檢視器',
+    id: 'kicad',
+    title: 'KiCad',
     icon: '🔌',
-    url: '/apps/kicad/',
-    fileHandlers: byExt(['.kicad_sch', '.kicad_pcb', '.kicad_pro'], 'open', BUILTIN_PRIORITY),
+    url: '/apps/kicad-project/',
+    fileHandlers: byExt(['.kicad_pro'], 'open', BUILTIN_PRIORITY),
     services: ['eda-service'],
   },
-  { id: 'schematic', title: '原理圖編輯器', icon: '🔧', url: '/apps/schematic/', fileHandlers: byExt(['.kicad_sch'], 'edit', BUILTIN_PRIORITY) },
+  { id: 'schematic', title: '原理圖編輯器', icon: '🔧', url: '/apps/schematic/', fileHandlers: byExt(['.kicad_sch'], 'open', BUILTIN_PRIORITY), hidden: true },
+  // 逐步淘汰：只剩電路板仍以它開啟（PCB 編輯器尚未提供），原理圖／專案降為「預覽」。
+  {
+    id: 'kicad-viewer',
+    title: 'KiCad 檢視器',
+    icon: '👁️',
+    url: '/apps/kicad/',
+    fileHandlers: [...byExt(['.kicad_pcb'], 'open', BUILTIN_PRIORITY), ...byExt(['.kicad_sch', '.kicad_pro'], 'preview', BUILTIN_PRIORITY)],
+    services: ['eda-service'],
+    hidden: true,
+  },
   { id: 'gl-demo', title: '繪圖示範', icon: '🎨', url: '/apps/gl-demo/', fileHandlers: [] },
-  { id: 'symbol-editor', title: '符號編輯器', icon: '🔣', url: '/apps/symbol-editor/', fileHandlers: byExt(['.kicad_sym'], 'edit', BUILTIN_PRIORITY) },
+  { id: 'symbol-editor', title: '符號編輯器', icon: '🔣', url: '/apps/symbol-editor/', fileHandlers: byExt(['.kicad_sym'], 'open', BUILTIN_PRIORITY), hidden: true },
   { id: 'git', title: 'Git', icon: '🌿', url: '/apps/git/', fileHandlers: [], services: ['git-service'] },
   { id: 'services', title: '服務管理員', icon: '⚙️', url: '/apps/services/', fileHandlers: [], adminOnly: true },
   { id: 'about', title: '關於 WebOS', icon: 'ℹ️', url: '/apps/about/', fileHandlers: [] },
