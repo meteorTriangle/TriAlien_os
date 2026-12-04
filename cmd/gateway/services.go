@@ -34,15 +34,17 @@ type serviceView struct {
 	LastStartMS int64    `json:"last_start_ms,omitempty"`
 
 	// 以下只有 admin 看得到。
-	StartMode  string   `json:"start_mode,omitempty"`
-	PID        int32    `json:"pid,omitempty"`
-	MemoryMB   *float64 `json:"memory_mb,omitempty"`
-	MemoryEst  int32    `json:"memory_mb_estimate,omitempty"`
-	CPU        *float64 `json:"cpu_percent,omitempty"`
-	Leases     *int32   `json:"leases,omitempty"`
-	Restarts   int32    `json:"restarts,omitempty"`
-	LastError  string   `json:"last_error,omitempty"`
-	IdleStopIn int32    `json:"idle_stop_in_seconds,omitempty"`
+	StartMode   string   `json:"start_mode,omitempty"`
+	PID         int32    `json:"pid,omitempty"`
+	MemoryMB    *float64 `json:"memory_mb,omitempty"`
+	MemoryEst   int32    `json:"memory_mb_estimate,omitempty"`
+	CPU         *float64 `json:"cpu_percent,omitempty"`
+	Leases      *int32   `json:"leases,omitempty"`
+	Restarts    int32    `json:"restarts,omitempty"`
+	LastError   string   `json:"last_error,omitempty"`
+	IdleStopIn  int32    `json:"idle_stop_in_seconds,omitempty"`
+	IdleTimeout string   `json:"idle_timeout,omitempty"`
+	DependsOn   []string `json:"depends_on,omitempty"`
 }
 
 // visibleService 回傳使用者可以看到的服務資訊；不可見時回傳 false。
@@ -62,6 +64,7 @@ func visibleService(p common.Principal, in *smv1.ServiceInfo) (serviceView, bool
 		mem, cpu, leases := in.GetMemoryMbUsed(), in.GetCpuPercent(), in.GetLeases()
 		v.StartMode, v.PID, v.MemoryMB, v.MemoryEst, v.CPU, v.Leases = in.GetStartMode(), in.GetPid(), &mem, in.GetMemoryMbEstimate(), &cpu, &leases
 		v.Restarts, v.LastError, v.IdleStopIn = in.GetRestarts(), in.GetLastError(), in.GetIdleStopInSeconds()
+		v.IdleTimeout, v.DependsOn = in.GetIdleTimeout(), in.GetDependsOn()
 	}
 	return v, true
 }
@@ -220,6 +223,89 @@ func (g *gateway) handleServiceRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// ---- 服務管理員 App（R7，僅 admin；路由以 requireAdmin 包裝）----
+
+// handleServiceControl 手動啟動／停止／重新啟動：POST /api/services/{id}/{start|stop|restart}。
+func (g *gateway) handleServiceControl(action string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !g.requireSvcMgr(w) {
+			return
+		}
+		id := r.PathValue("id")
+		ctx, cancel := context.WithTimeout(r.Context(), serviceCallTimeout)
+		defer cancel()
+		var info *smv1.ServiceInfo
+		var err error
+		switch action {
+		case "start":
+			var resp *smv1.StartResponse
+			if resp, err = g.svc.Start(ctx, &smv1.StartRequest{Service: id}); err == nil {
+				info = resp.GetInfo()
+			}
+		case "stop":
+			var resp *smv1.StopResponse
+			if resp, err = g.svc.Stop(ctx, &smv1.StopRequest{Service: id}); err == nil {
+				info = resp.GetInfo()
+			}
+		case "restart":
+			var resp *smv1.RestartResponse
+			if resp, err = g.svc.Restart(ctx, &smv1.RestartRequest{Service: id}); err == nil {
+				info = resp.GetInfo()
+			}
+		}
+		g.logger.InfoContext(r.Context(), "service admin action", "user", principalFrom(r.Context()).UserID, "action", action, "service", id, "ok", err == nil)
+		if err != nil {
+			g.serviceError(w, r, err)
+			return
+		}
+		v, _ := visibleService(principalFrom(r.Context()), info)
+		writeJSON(w, http.StatusOK, v)
+	}
+}
+
+// handleServicePolicy 修改啟動方式與閒置逾時：PUT /api/services/{id}/policy {"start_mode","idle_timeout"}。
+// service-manager 會保存覆寫，重啟後仍有效。
+func (g *gateway) handleServicePolicy(w http.ResponseWriter, r *http.Request) {
+	if !g.requireSvcMgr(w) {
+		return
+	}
+	var b struct {
+		StartMode   string `json:"start_mode"`
+		IdleTimeout string `json:"idle_timeout"`
+	}
+	if !decodeJSON(w, r, &b) {
+		return
+	}
+	id := r.PathValue("id")
+	resp, err := g.svc.SetPolicy(r.Context(), &smv1.SetPolicyRequest{Service: id, StartMode: b.StartMode, IdleTimeout: b.IdleTimeout})
+	g.logger.InfoContext(r.Context(), "service admin action", "user", principalFrom(r.Context()).UserID, "action", "policy",
+		"service", id, "start_mode", b.StartMode, "idle_timeout", b.IdleTimeout, "ok", err == nil)
+	if err != nil {
+		g.serviceError(w, r, err)
+		return
+	}
+	v, _ := visibleService(principalFrom(r.Context()), resp.GetInfo())
+	writeJSON(w, http.StatusOK, v)
+}
+
+// handleServiceLogs 回傳服務最近的輸出：GET /api/services/{id}/logs?lines=（預設 200）。
+func (g *gateway) handleServiceLogs(w http.ResponseWriter, r *http.Request) {
+	if !g.requireSvcMgr(w) {
+		return
+	}
+	n, _ := strconv.Atoi(r.URL.Query().Get("lines"))
+	resp, err := g.svc.Logs(r.Context(), &smv1.LogsRequest{Service: r.PathValue("id"), Lines: int32(min(max(n, 0), 5000))})
+	if err != nil {
+		g.serviceError(w, r, err)
+		return
+	}
+	lines := resp.GetLines()
+	if lines == nil {
+		lines = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"lines": lines})
 }
 
 // handleEdaInfo 以 ServiceClient（Ensure → 等 ready → 呼叫）查詢 eda-service；socket 路徑來自 manager。

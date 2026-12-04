@@ -76,6 +76,7 @@ export const BUILTIN_APPS: AppDef[] = [
   { id: 'gl-demo', title: '繪圖示範', icon: '🎨', url: '/apps/gl-demo/', fileHandlers: [] },
   { id: 'symbol-editor', title: '符號編輯器', icon: '🔣', url: '/apps/symbol-editor/', fileHandlers: byExt(['.kicad_sym'], 'edit', BUILTIN_PRIORITY) },
   { id: 'git', title: 'Git', icon: '🌿', url: '/apps/git/', fileHandlers: [], services: ['git-service'] },
+  { id: 'services', title: '服務管理員', icon: '⚙️', url: '/apps/services/', fileHandlers: [], adminOnly: true },
   { id: 'about', title: '關於 WebOS', icon: 'ℹ️', url: '/apps/about/', fileHandlers: [] },
 ];
 

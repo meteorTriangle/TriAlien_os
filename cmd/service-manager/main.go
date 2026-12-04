@@ -44,12 +44,29 @@ func main() {
 	}
 }
 
-func loadManifests(cfg common.Config) ([]*svcmgr.Manifest, error) {
+func volumeRoots(cfg common.Config) []string {
 	roots := make([]string, 0, len(cfg.Volumes))
 	for _, v := range cfg.Volumes {
 		roots = append(roots, v.Root)
 	}
-	if err := svcmgr.CheckTrustedDir(cfg.SvcMgr.ServicesDir, roots); err != nil {
+	return roots
+}
+
+// policyPath 回傳 SetPolicy 覆寫的保存位置 <data_dir>/svcmgr/policy.json。目錄的規則與 manifest 目錄相同
+// （不在任何 VFS volume 內、只有 root 或目前使用者可寫），使用者無法經檔案管理員修改服務的啟動方式。
+func policyPath(cfg common.Config) (string, error) {
+	dir := filepath.Join(cfg.DataDir, "svcmgr")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	if err := svcmgr.CheckTrustedDir(dir, volumeRoots(cfg)); err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "policy.json"), nil
+}
+
+func loadManifests(cfg common.Config) ([]*svcmgr.Manifest, error) {
+	if err := svcmgr.CheckTrustedDir(cfg.SvcMgr.ServicesDir, volumeRoots(cfg)); err != nil {
 		return nil, err
 	}
 	return svcmgr.LoadDir(cfg.SvcMgr.ServicesDir, svcmgr.Env{
@@ -105,9 +122,15 @@ func run(args []string) error {
 			return err
 		}
 	}
+	policyFile, err := policyPath(cfg)
+	if err != nil {
+		// 覆寫仍會生效，只是重啟後不保留；不讓 service-manager 因此無法啟動。
+		logger.Warn("service policy overrides will not be persisted", "err", err)
+	}
 	mgr, err := svcmgr.New(ms, svcmgr.Options{
 		ConfigPath: cfgPath, MemoryBudgetMB: cfg.SvcMgr.MemoryBudgetMB,
 		StopGrace: cfg.SvcMgr.StopGrace, Logger: logger,
+		PolicyFile: policyFile,
 	})
 	if err != nil {
 		return err

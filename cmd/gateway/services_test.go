@@ -411,3 +411,56 @@ func TestEdaPartsEndpoints(t *testing.T) {
 	expectStatus(t, e.root.do(http.MethodPost, "/api/eda/parts/index", []byte(`{"parts":[],"x":1}`)), http.StatusBadRequest)
 	expectStatus(t, newClient(t, e.srv).do(http.MethodGet, "/api/eda/parts?q=a", nil), http.StatusUnauthorized)
 }
+
+// R7：服務管理員 App 的管理端點只給 admin；啟動／停止／重新啟動、修改啟動方式、讀取日誌。
+func TestServiceAdminEndpoints(t *testing.T) {
+	e := newSvcEnv(t, 1000)
+	for _, c := range []struct{ method, path string }{
+		{http.MethodPost, "/api/services/eda-service/start"},
+		{http.MethodPost, "/api/services/eda-service/stop"},
+		{http.MethodPost, "/api/services/eda-service/restart"},
+		{http.MethodPut, "/api/services/eda-service/policy"},
+		{http.MethodGet, "/api/services/eda-service/logs"},
+	} {
+		var body any
+		if c.method != http.MethodGet {
+			body = map[string]any{}
+		}
+		expectStatus(t, e.alice.do(c.method, c.path, body), http.StatusForbidden)
+	}
+
+	r := e.root
+	resp := r.do(http.MethodPost, "/api/services/hidden-service/start", map[string]any{})
+	expectStatus(t, resp, http.StatusOK)
+	if v := decode[map[string]any](t, resp); v["state"] != "ready" && v["state"] != "idle" {
+		t.Fatalf("start: %v", v)
+	}
+	if e.drv.starts("hidden-service") != 1 {
+		t.Fatal("service should have been started once")
+	}
+	resp = r.do(http.MethodPost, "/api/services/hidden-service/restart", map[string]any{})
+	expectStatus(t, resp, http.StatusOK)
+	if e.drv.starts("hidden-service") != 2 {
+		t.Fatalf("restart: starts=%d", e.drv.starts("hidden-service"))
+	}
+	resp = r.do(http.MethodPost, "/api/services/hidden-service/stop", map[string]any{})
+	expectStatus(t, resp, http.StatusOK)
+	if v := decode[map[string]any](t, resp); v["state"] != "stopped" {
+		t.Fatalf("stop: %v", v)
+	}
+
+	resp = r.do(http.MethodPut, "/api/services/eda-service/policy", map[string]any{"start_mode": "manual", "idle_timeout": "90s"})
+	expectStatus(t, resp, http.StatusOK)
+	if v := decode[map[string]any](t, resp); v["start_mode"] != "manual" || v["idle_timeout"] != "1m30s" {
+		t.Fatalf("policy: %v", v)
+	}
+	expectStatus(t, r.do(http.MethodPut, "/api/services/eda-service/policy", map[string]any{"start_mode": "sometimes"}), http.StatusBadRequest)
+	expectStatus(t, r.do(http.MethodPut, "/api/services/eda-service/policy", map[string]any{"idle_timeout": "-1s"}), http.StatusBadRequest)
+	expectStatus(t, r.do(http.MethodPost, "/api/services/nope/start", map[string]any{}), http.StatusNotFound)
+
+	resp = r.do(http.MethodGet, "/api/services/eda-service/logs?lines=50", nil)
+	expectStatus(t, resp, http.StatusOK)
+	if l := decode[map[string][]string](t, resp); l["lines"] == nil {
+		t.Fatalf("logs: %v", l)
+	}
+}

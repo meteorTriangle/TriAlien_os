@@ -1,0 +1,204 @@
+/* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
+@import '../shared/base.css';
+
+.budget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: 8px;
+}
+
+.budget-text {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+  min-width: 9em;
+}
+
+.bar {
+  width: 140px;
+  height: 8px;
+  border-radius: 4px;
+  background: #e6e9ef;
+  overflow: hidden;
+}
+
+.bar .fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+
+.bar .fill.warm {
+  background: #e6a23c;
+}
+
+.bar .fill.hot {
+  background: var(--danger);
+}
+
+.split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll {
+  flex: 3;
+  min-height: 0;
+  overflow: auto;
+}
+
+table.svc {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+table.svc th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-alt);
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+table.svc td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+table.svc tr {
+  cursor: default;
+}
+
+table.svc tbody tr:hover {
+  background: var(--hover);
+}
+
+table.svc tr.sel {
+  background: var(--sel);
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.id {
+  color: var(--muted);
+  font-size: 12px;
+  font-family: var(--mono);
+}
+
+.err {
+  color: var(--danger);
+  font-size: 12px;
+  margin-top: 2px;
+  max-width: 40em;
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #e6e9ef;
+  color: var(--muted);
+}
+
+.badge.ok {
+  background: #dff3e7;
+  color: var(--ok);
+}
+
+.badge.idle {
+  background: #e8eefb;
+  color: var(--accent);
+}
+
+.badge.busy {
+  background: #fdf0d8;
+  color: #9a6400;
+}
+
+.badge.bad {
+  background: #fbe3e3;
+  color: var(--danger);
+}
+
+.ops {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+select {
+  padding: 3px 6px;
+  border: 1px solid #c9cfda;
+  border-radius: 6px;
+  background: #fff;
+}
+
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-align: left;
+}
+
+button.link:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  opacity: 1;
+}
+
+.logpane {
+  flex: 2;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.log-title {
+  font-weight: 600;
+}
+
+pre.logs {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.45;
+  background: #1d2330;
+  color: #dde2ea;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.denied {
+  margin: auto;
+  color: var(--muted);
+  font-size: 15px;
+}

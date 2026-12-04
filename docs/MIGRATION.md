@@ -14,14 +14,14 @@
 | 5 WebSocket 與 job-service | 完成 | **R4**：job 持有 lease、`service.state` 事件、對應測試 | ✅ `service.state` 事件；通用的 `jobs.WithServices`（任務宣告依賴服務，執行期間持有 lease，結束／失敗／取消時釋放；DR-7），`eda.export` 改用同一個 `svcmgr.LeaseHolder`；「執行中不被閒置停止」測試 |
 | 6 sys／term | 完成 | **R5**：改 `on_demand`、pty 使用中回報 | ✅ 兩者 `on_demand`（idle 5m／10m）；服務以 `svcmgr.UsageReporter` 自己回報使用中（進行中的串流 RPC → lease `self:<id>`；DR-5）。測試：`TestRealUsageReporterKeepsServiceUntilAllSessionsClose`；`smoke-sys-term.sh` 實測 session 開著超過 2× idle 不停止、關閉後 3.0 秒行程消失。sys 因桌面系統匣常駐訂閱，只在所有桌面關閉後停止（DR-6） |
 | 7 前端桌面殼層 | 完成 | **R6**：App 啟動流程（Acquire／啟動中畫面／Release／心跳／錯誤處理） | 見 PROGRESS.md「Phase 10」 |
-| 8 基礎 App | 完成 | **R7**：服務管理員 App | ⏳ 未做（Gateway `GET /api/services` 已提供列表資料；admin 可看到記憶體／CPU／lease） |
+| 8 基礎 App | 完成 | **R7**：服務管理員 App | ✅ `apps/services`（DR-8）；Gateway 管理端點；`start_mode`／閒置逾時覆寫會保存（DR-9）。瀏覽器實測（真 Gateway＋service-manager、CSP）：啟動、停止（含必需服務警告）、改啟動方式、改閒置逾時（含格式驗證）、日誌、一般使用者被拒；0 個 console 錯誤與 CSP 違規；重啟 service-manager 後覆寫仍有效 |
 | 9 強化與發布 | 部分（有 systemd unit、安裝腳本、smoke 腳本；範本／備份／HTTPS 指南／RPi4 量測未做） | **R8**：unit 加入 service-manager、manifest 目錄權限、RPi4 重新量測 | 🔶 `webos-manager.service` 已加入（After／Requires gateway），舊的 fs／job／sys／term 個別 unit 已移除（避免兩套並存），`install-service.sh` 會移除舊 unit 並先驗證 manifest；manifest 目錄的信任檢查在 service-manager 啟動時強制（root 或目前使用者擁有、非 world-writable、不在任何 VFS volume 內）。⏳ RPi4 實測未做（`scripts/measure-memory.sh` 已備妥，在 RPi4 上執行即可） |
 | 10 KiCad 初步整合 | 未開始 | **R9**：沒有已開始的步驟 3／4，不需處理 | ✅ 見 PROGRESS.md |
 | 11 共用基礎設施 | 未開始 | — | ✅ 見 PROGRESS.md |
 
 ## 補修順序紀錄
 
-R1 → R2（最小可用版）→（R3 部分、R4 部分、R6 前端啟動流程、R8 部分隨 Phase 10 一併完成）→ R3、R4、R5 完成（2026-12-04）。剩餘：R7、R2 的 docker／remote／systemd 驅動與 scope 資源限制、R8 的 RPi4 實測；R9 無需處理。
+R1 → R2（最小可用版）→（R3 部分、R4 部分、R6 前端啟動流程、R8 部分隨 Phase 10 一併完成）→ R3、R4、R5 完成（2026-12-04）。R7 完成（2026-12-04）。剩餘：R2 的 docker／remote／systemd 驅動與 scope 資源限制、R8 的 RPi4 實測；R9 無需處理。
 
 # v3 盤點（`CHANGES.md` v3 接續程序步驟 3）
 

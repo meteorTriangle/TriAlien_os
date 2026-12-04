@@ -69,6 +69,7 @@ type Options struct {
 	SampleInterval time.Duration // 資源取樣間隔（預設 2s）
 	ReapInterval   time.Duration // lease 逾時掃描間隔（預設 1s）
 	StableAfter    time.Duration // 連續執行多久後，失敗計數歸零（預設 30s）
+	PolicyFile     string        // SetPolicy 覆寫的保存位置（JSON）；空字串表示不保存
 	Logger         *slog.Logger
 }
 
@@ -81,8 +82,9 @@ type lease struct {
 }
 
 type service struct {
-	id string
-	m  Manifest // 有效設定（SetPolicy 可修改）
+	id     string
+	m      Manifest       // 有效設定（SetPolicy 可修改）
+	policy policyOverride // 管理員的覆寫（保存於 PolicyFile）
 
 	deps       []*service
 	dependents []*service
@@ -196,6 +198,10 @@ func New(ms []*Manifest, opts Options) (*Manager, error) {
 			ds.dependents = append(ds.dependents, s)
 		}
 		m.order = append(m.order, s)
+	}
+	if err := m.loadPolicies(); err != nil {
+		cancel()
+		return nil, err
 	}
 	return m, nil
 }
@@ -968,9 +974,14 @@ func (m *Manager) SetPolicy(id, startMode string, idle time.Duration) (Info, err
 	m.mu.Lock()
 	if startMode != "" {
 		s.m.StartMode = startMode
+		s.policy.StartMode = startMode
 	}
 	if idle > 0 {
 		s.m.IdleTimeout = Duration(idle)
+		s.policy.IdleTimeout = idle.String()
+	}
+	if err := m.savePoliciesLocked(); err != nil {
+		m.logger.Error("save service policy", "err", err) // 設定已生效，只是重啟後不會保留
 	}
 	m.reconcileLocked(s)
 	if s.state == StateIdle && idle > 0 {
