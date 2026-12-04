@@ -33,6 +33,11 @@ export interface ActionManagerOptions {
   hotkeys: string;
   /** 要登錄的動作名稱前綴（第一段），例如 ['eeschema', 'common']；依序為範圍優先序（前者優先）。 */
   scopes: string[];
+  /**
+   * 只登錄符合的動作（KiCad 每個編輯器只登錄自己的工具：例如符號編輯器與原理圖同屬 `eeschema` 範圍，
+   * 但沒有 W＝畫導線）。沒有指定時登錄範圍內的全部動作。
+   */
+  include?(id: string): boolean;
   settings?: Settings;
   /** 按下了尚未實作的動作的快捷鍵（或點了選單），供 App 顯示提示。 */
   onUnsupported?(id: string): void;
@@ -50,7 +55,7 @@ export class ActionManager {
     const wanted = new Set(opts.scopes);
     for (const { id, key, key2 } of parseHotkeys(opts.hotkeys)) {
       const scope = id.split('.')[0];
-      if (!wanted.has(scope)) continue;
+      if (!wanted.has(scope) || (opts.include && !opts.include(id))) continue;
       this.shortcuts.register({ id, combo: key, combo2: key2, scope, handler: () => this.dispatch(id) });
     }
     this.shortcuts.setScopes(opts.scopes);

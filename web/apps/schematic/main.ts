@@ -24,7 +24,7 @@ import {
   type Scene,
   type SearchField,
 } from '@webos/sch-tools';
-import { ActionManager, EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, KICAD10_HOTKEYS, MenuBar, Toolbar, actionLabel } from '@webos/kicad-ui';
+import { ActionManager, Dock, EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, KICAD10_HOTKEYS, MenuBar, Toolbar, actionLabel } from '@webos/kicad-ui';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { baseName } from '../../src/lib/paths';
@@ -73,8 +73,8 @@ const rightTabs = h('div', { class: 'sch-tabs' });
 const statusZoom = h('span', { class: 'muted' }, '');
 const statusUnits = h('span', { class: 'muted' }, '');
 /** KiCad 左工具列的顯示選項（與 KiCad 原理圖編輯器的預設相同：顯示格點、mils、小十字游標）。 */
-const display = { grid: true, units: 'mils' as 'in' | 'mils' | 'mm', crosshair: 'small' as 'small' | 'full' | '45', hierarchy: true, properties: true };
-let leftPanel: HTMLElement;
+const display = { grid: true, units: 'mils' as 'in' | 'mils' | 'mm', crosshair: 'small' as 'small' | 'full' | '45' };
+let dock: Dock;
 let tab: 'props' | 'erc' = 'props';
 let ercItems: ReturnType<ProjectState['runErc']>['items'] = [];
 let ercMarks: { sheet: number; pos: Vec2 }[] = [];
@@ -318,7 +318,6 @@ function updateTitle(): void {
 
 function renderHier(): void {
   clear(hierBox);
-  hierBox.append(h('div', { class: 'sch-title' }, '階層'));
   state.design.sheets.forEach((s, i) => {
     const row = h('div', { class: `sch-hier-row${i === state.currentIndex ? ' cur' : ''}`, tabindex: 0, title: `${s.file}（頁 ${s.page}）` }, `${'　'.repeat(s.depth)}${s.depth === 0 ? '📄' : '📑'} ${s.depth === 0 ? baseName(state.rootPath) : (s.namePath.split('/').filter(Boolean).pop() ?? '')}`);
     const go = (): void => gotoSheet(i);
@@ -918,8 +917,8 @@ function setupActions(): void {
   a('common.Control.toggleUnits', () => setUnits(display.units === 'mm' ? 'mils' : 'mm'));
   const cross = { 'common.Control.cursorSmallCrosshairs': 'small', 'common.Control.cursorFullCrosshairs': 'full', 'common.Control.cursor45Crosshairs': '45' } as const;
   for (const [id, c] of Object.entries(cross)) a(id, redraw(() => (display.crosshair = c)), undefined, () => display.crosshair === c);
-  a('eeschema.EditorTool.showHierarchy', () => togglePanel('hierarchy'), undefined, () => display.hierarchy);
-  a('common.Control.showProperties', () => togglePanel('properties'), undefined, () => display.properties);
+  a('eeschema.EditorTool.showHierarchy', () => dock.toggle('hierarchy'), undefined, () => dock.isVisible('hierarchy'));
+  a('common.Control.showProperties', () => dock.toggle('properties'), undefined, () => dock.isVisible('properties'));
   a('common.Interactive.selectSetRect', () => undefined, undefined, () => true);
   actions.attach(window);
 }
@@ -928,14 +927,6 @@ function setUnits(u: typeof display.units): void {
   display.units = u;
   statusUnits.textContent = u;
   actions.notify();
-}
-
-function togglePanel(which: 'hierarchy' | 'properties'): void {
-  display[which] = !display[which];
-  hierBox.hidden = !display.hierarchy;
-  for (const el of [rightTabs, propsBox, ercBox]) el.hidden = !display.properties;
-  leftPanel.hidden = !display.hierarchy && !display.properties;
-  requestAnimationFrame(resize);
 }
 
 async function quit(): Promise<void> {
@@ -949,6 +940,21 @@ let closing = false;
 // ───────────── 起動 ─────────────
 
 function buildUi(): void {
+  const junctions = h('button', { type: 'button', class: 'sch-small-btn', title: '依規則補齊／清除接點', onclick: () => {
+    const r = state.editorFor().updateJunctions();
+    it.notify();
+    setMessage(`接點：新增 ${r.added}、刪除 ${r.removed}`);
+  } }, '整理接點');
+  // KiCad 的版面：可停靠面板（屬性、階層）→ 左工具列 → 畫布 → 右工具列 →（停在右側的面板）。
+  // 面板要先建立：選單與工具列建立時就會查詢 View → Panels 的勾選狀態
+  dock = new Dock('webos.schematic.dock', [
+    { id: 'properties', title: 'Properties', el: h('div', { class: 'sch-side' }, rightTabs, propsBox, ercBox, paramsBox, h('div', { class: 'sch-panel-foot' }, junctions)), side: 'left' },
+    { id: 'hierarchy', title: 'Hierarchy Navigator', el: hierBox, side: 'left' },
+  ]);
+  dock.onChange(() => {
+    actions.notify();
+    requestAnimationFrame(resize);
+  });
   menubar = new MenuBar(EESCHEMA_MENUS, actions, EESCHEMA_MENU_ACTIONS);
   const variant = (): HTMLElement => {
     const s = h('select', { class: 'kui-tb-control', disabled: true, title: `${actionLabel('control.currentVariant')}（尚未支援）` }, h('option', {}, '< Default >'));
@@ -957,18 +963,11 @@ function buildUi(): void {
   const top = new Toolbar(EESCHEMA_TOOLBARS.TOP_MAIN, actions, 'horizontal', { 'control.currentVariant': variant, 'control.IPCPlugin': () => null });
   const leftTb = new Toolbar(EESCHEMA_TOOLBARS.LEFT, actions, 'vertical');
   const rightTb = new Toolbar(EESCHEMA_TOOLBARS.RIGHT, actions, 'vertical');
-  const junctions = h('button', { type: 'button', class: 'sch-small-btn', title: '依規則補齊／清除接點', onclick: () => {
-    const r = state.editorFor().updateJunctions();
-    it.notify();
-    setMessage(`接點：新增 ${r.added}、刪除 ${r.removed}`);
-  } }, '整理接點');
-  // KiCad 的版面：左側面板（屬性、階層）→ 左工具列 → 畫布 → 右工具列
-  leftPanel = h('div', { class: 'sch-side' }, rightTabs, propsBox, ercBox, hierBox, paramsBox, h('div', { class: 'sch-panel-foot' }, junctions));
   statusUnits.textContent = display.units;
   app.append(
     menubar.el,
     top.el,
-    h('div', { class: 'sch-main' }, leftPanel, leftTb.el, h('div', { class: 'sch-stage' }, canvas), rightTb.el),
+    h('div', { class: 'kui-workspace' }, dock.left, leftTb.el, h('div', { class: 'sch-stage' }, canvas), rightTb.el, dock.right),
     h('div', { class: 'statusbar' }, statusMsg, statusZoom, statusCursor, statusUnits),
   );
 }

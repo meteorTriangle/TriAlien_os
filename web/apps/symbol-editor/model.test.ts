@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SymbolEditor, type ItemInfo } from '@webos/sym-editor';
-import { Drafter, buildScene, cellPatch, filterRows, fitView, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinRows, sameRef, sceneBBox, sideFor, sideLabel, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt } from './model';
+import { Drafter, TOOL_ACTIONS, buildScene, cellPatch, filterRows, fitView, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinRows, sameRef, sceneBBox, sideFor, sideLabel, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt } from './model';
 
 const style = { width: 0.254, fill: 'background' as const };
 
@@ -44,6 +44,8 @@ describe('view', () => {
     expect(f.cy).toBe(0);
     expect(f.scale).toBeGreaterThan(10);
     expect(fitView({ minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }, 800, 600).scale).toBe(12);
+    // 電源符號大小的外框不會放大到比 12.7 mm 見方的範圍還大
+    expect(fitView({ minX: -0.5, minY: 0, maxX: 0.5, maxY: 2 }, 800, 600).scale).toBeCloseTo((600 - 96) / 12.7, 6);
     expect(snap({ x: 1.3, y: -2.6 }, 1.27)).toEqual({ x: 1.27, y: -2.54 });
     expect(snap({ x: 1.3, y: 2 }, 0)).toEqual({ x: 1.3, y: 2 });
   });
@@ -149,6 +151,17 @@ describe('drawing tools', () => {
     expect(d.click({ x: 3, y: 3 }, style)).toMatchObject({ kind: 'text', at: { x: 3, y: 3 } });
     d.setTool('select');
     expect(d.click({ x: 3, y: 3 }, style)).toBeUndefined();
+  });
+
+  it('Draw Polygons closes the shape and fills it with the background colour by default', () => {
+    const d = new Drafter();
+    d.setTool('polygon');
+    for (const p of [{ x: 0, y: 0 }, { x: 5, y: 0 }]) expect(d.click(p, style)).toBeUndefined();
+    expect(d.finish(style)).toBeUndefined(); // 兩點不成多邊形
+    d.setTool('polygon');
+    for (const p of [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }]) d.click(p, style);
+    expect(d.finish(style)).toEqual({ kind: 'polyline', points: [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }, { x: 0, y: 0 }], stroke: { width: style.width }, fill: 'background' });
+    expect(TOOL_ACTIONS.map(([t]) => t)).toContain('polygon');
   });
 
   it('draws into the engine end to end and undoes', () => {

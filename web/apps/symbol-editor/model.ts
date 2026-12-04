@@ -20,10 +20,13 @@ export const MAX_SCALE = 400;
 export const toScreen = (v: View, p: Vec2): Vec2 => ({ x: v.w / 2 + (p.x - v.cx) * v.scale, y: v.h / 2 - (p.y - v.cy) * v.scale });
 export const toWorld = (v: View, s: Vec2): Vec2 => ({ x: v.cx + (s.x - v.w / 2) / v.scale, y: v.cy - (s.y - v.h / 2) / v.scale });
 
+const FIT_MIN_EXTENT = 12.7;
+
 export function fitView(b: BBox, w: number, h: number, margin = 48): View {
   if (bboxIsEmpty(b)) return { cx: 0, cy: 0, scale: 12, w, h };
-  const bw = Math.max(b.maxX - b.minX, 2.54);
-  const bh = Math.max(b.maxY - b.minY, 2.54);
+  // 很小的符號（電源符號、單腳元件）至少以 12.7 mm 見方的範圍顯示，避免放大到文字蓋滿畫面
+  const bw = Math.max(b.maxX - b.minX, FIT_MIN_EXTENT);
+  const bh = Math.max(b.maxY - b.minY, FIT_MIN_EXTENT);
   const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.min((w - 2 * margin) / bw, (h - 2 * margin) / bh)));
   return { cx: (b.minX + b.maxX) / 2, cy: (b.minY + b.maxY) / 2, scale, w, h };
 }
@@ -330,19 +333,27 @@ export const sameRef = (a: ItemRef, b: ItemRef): boolean => a.symbol === b.symbo
 
 // ---- 繪圖工具 ----
 
-export type Tool = 'select' | 'pin' | 'line' | 'rectangle' | 'circle' | 'arc' | 'polyline' | 'bezier' | 'text';
+export type Tool = 'select' | 'pin' | 'line' | 'rectangle' | 'circle' | 'arc' | 'polyline' | 'polygon' | 'bezier' | 'text' | 'delete';
 
-export const TOOLS: { tool: Tool; label: string; key: string; hint: string }[] = [
-  { tool: 'select', label: '選取', key: 'S', hint: '點選或框選；拖曳移動' },
-  { tool: 'pin', label: '腳位', key: 'P', hint: '點一下放置腳位（R 旋轉朝向）' },
-  { tool: 'line', label: '線', key: 'L', hint: '點兩下：起點、終點' },
-  { tool: 'rectangle', label: '矩形', key: 'B', hint: '點兩下：對角' },
-  { tool: 'circle', label: '圓', key: 'C', hint: '點兩下：圓心、圓周上一點' },
-  { tool: 'arc', label: '弧', key: 'A', hint: '點三下：起點、弧上一點、終點' },
-  { tool: 'polyline', label: '多段線', key: 'W', hint: '連續點擊；雙擊或 Enter 結束' },
-  { tool: 'bezier', label: 'Bezier', key: 'Z', hint: '點四下：起點、兩個控制點、終點' },
-  { tool: 'text', label: '文字', key: 'T', hint: '點一下放置文字' },
+/**
+ * 工具 → KiCad 10 符號編輯器的動作（工具列與選單用 KiCad 的動作名稱與圖示）。
+ * KiCad 的「Draw Lines」就是多段線；`line`（兩點直線）不在 KiCad 的工具列，只保留給程式使用。
+ */
+export const TOOL_ACTIONS: readonly (readonly [Tool, string])[] = [
+  ['select', 'common.InteractiveSelection.selectionTool'],
+  ['pin', 'eeschema.SymbolDrawing.placeSymbolPin'],
+  ['text', 'eeschema.SymbolDrawing.placeSymbolText'],
+  ['rectangle', 'eeschema.InteractiveDrawing.drawRectangle'],
+  ['circle', 'eeschema.InteractiveDrawing.drawCircle'],
+  ['arc', 'eeschema.InteractiveDrawing.drawArc'],
+  ['bezier', 'eeschema.InteractiveDrawing.drawBezier'],
+  ['polyline', 'eeschema.SymbolDrawing.drawSymbolLines'],
+  ['polygon', 'eeschema.SymbolDrawing.drawSymbolPolygon'],
+  ['delete', 'common.Interactive.deleteTool'],
 ];
+
+/** 連續點擊、雙擊（或 Enter）才結束的工具。 */
+const isPath = (t: Tool): boolean => t === 'polyline' || t === 'polygon';
 
 /** 需要幾個點才能完成（polyline 例外：不固定）。 */
 const NEEDED: Partial<Record<Tool, number>> = { line: 2, rectangle: 2, circle: 2, arc: 3, bezier: 4, text: 1 };
@@ -373,8 +384,8 @@ export class Drafter {
   /** 加入一個點；回傳完成的圖形（text 的文字內容由呼叫端填入）。 */
   click(p: Vec2, style: DrawStyle): GraphicSpec | undefined {
     const need = NEEDED[this.tool];
-    if (need === undefined && this.tool !== 'polyline') return undefined;
-    if (this.tool === 'polyline') {
+    if (need === undefined && !isPath(this.tool)) return undefined;
+    if (isPath(this.tool)) {
       const last = this.points[this.points.length - 1];
       if (!last || last.x !== p.x || last.y !== p.y) this.points.push(p);
       return undefined;
@@ -386,9 +397,9 @@ export class Drafter {
     return this.build(pts, style);
   }
 
-  /** 結束多段線（至少 2 點）。 */
+  /** 結束多段線（至少 2 點）或多邊形（至少 3 點）。 */
   finish(style: DrawStyle): GraphicSpec | undefined {
-    if (this.tool !== 'polyline' || this.points.length < 2) {
+    if (!isPath(this.tool) || this.points.length < (this.tool === 'polygon' ? 3 : 2)) {
       this.points = [];
       return undefined;
     }
@@ -403,6 +414,8 @@ export class Drafter {
     switch (this.tool) {
       case 'polyline':
         return pts.length >= 2 ? this.build(pts, style) : undefined;
+      case 'polygon':
+        return pts.length >= 3 ? this.build(pts, style) : pts.length === 2 ? { kind: 'polyline', points: pts, stroke: { width: style.width } } : undefined;
       case 'line':
       case 'rectangle':
       case 'circle':
@@ -436,6 +449,9 @@ export class Drafter {
       }
       case 'polyline':
         return { kind: 'polyline', points: p, stroke, fill: s.fill };
+      case 'polygon':
+        // KiCad 的 Draw Polygons：封閉的多段線（終點回到起點），沒有指定填色時填背景色
+        return { kind: 'polyline', points: [...p, p[0]!], stroke, fill: s.fill === 'none' ? 'background' : s.fill };
       case 'bezier':
         return { kind: 'bezier', points: [p[0]!, p[1]!, p[2]!, p[3]!], stroke };
       case 'text':

@@ -1,5 +1,6 @@
 // 符號編輯器：編輯 .kicad_sym 符號庫。引擎在 @webos/sym-editor（所有修改可復原），本檔只負責畫面與互動。
 // 繪圖用 2D canvas（原因見 docs/fragments/phase13-symbol-editor.md D13S-6）。
+// 介面與 KiCad 10 的符號編輯器一致：選單、三條工具列與快捷鍵來自 @webos/kicad-ui（D12A-18）。
 import './style.css';
 import { fsApi } from '../../src/api';
 import { clear, h } from '../../src/dom';
@@ -9,7 +10,8 @@ import { WebOS } from '../../src/sdk/client';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
 import { LibrarySet, SIDE_ANGLE, STROKE_TYPES, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type FieldInfo, type GraphicSpec, type ItemInfo, type ItemRef, type PinPatch, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { Drafter, PIN_COLUMNS, TOOLS, buildScene, cellPatch, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinRows, sameRef, sceneBBox, sideFor, sideLabel, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
+import { ActionManager, Dock, KICAD10_HOTKEYS, MenuBar, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, Toolbar, actionLabel, symeditIncludes } from '@webos/kicad-ui';
+import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinRows, sameRef, sceneBBox, sideFor, sideLabel, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
 
 const webos = new WebOS();
 const app = document.getElementById('app')!;
@@ -52,37 +54,47 @@ const drawStyle = { width: 0.254, fill: 'none' as 'none' | 'outline' | 'backgrou
 // ---- 版面 ----
 
 const btn = (label: string, title: string, onclick: () => void, cls = ''): HTMLButtonElement => h('button', { type: 'button', title, class: cls, onclick }, label);
-const bUndo = btn('↶', '復原（Ctrl+Z）', () => undo(), 'icon');
-const bRedo = btn('↷', '重做（Ctrl+Y）', () => redo(), 'icon');
-const bSave = btn('儲存', '儲存目前的符號庫（Ctrl+S）', () => void saveLib(curLib), 'primary');
-const titleInfo = h('span', { class: 'muted title' });
 const banner = h('div', { class: 'banner error', hidden: true });
 const tree = h('div', { class: 'tree', role: 'tree' });
-const treeFilter = h('input', { type: 'search', placeholder: '搜尋符號…', 'aria-label': '搜尋符號' });
-const palette = h('div', { class: 'palette', role: 'toolbar', 'aria-label': '繪圖工具' });
+const treeFilter = h('input', { type: 'search', placeholder: 'Filter', 'aria-label': '搜尋符號' });
 const canvas = h('canvas', { class: 'canvas', tabindex: '0', 'aria-label': '符號畫布' });
-const unitSel = h('select', { 'aria-label': '單元', title: '單元' });
-const styleSel = h('select', { 'aria-label': 'body style', title: 'body style' });
+const unitSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Unit', title: 'Unit' });
+const styleSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Body Style', title: 'Body Style' });
 const gridSel = h('select', { 'aria-label': '格點', title: '格點' }, ...['0.635', '1.27', '2.54'].map((g) => h('option', { value: g, selected: g === String(grid) }, `${g} mm`)));
 const fillSel = h('select', { 'aria-label': '新圖形填色', title: '新畫的矩形、圓、弧、多段線的填色' }, ...[['none', '不填'], ['outline', '填線色'], ['background', '填背景色']].map(([v, l]) => h('option', { value: v }, l)));
-const statusL = h('span');
+const statusL = h('span', { class: 'grow' });
 const statusR = h('span', { class: 'muted' });
+const statusUnits = h('span', { class: 'muted' });
 const side = h('div', { class: 'side-right' });
 const bottom = h('div', { class: 'bottom' });
-const tabs = h('div', { class: 'tabs' });
+const libPanel = h('div', { class: 'side-left' });
 
-const toolButtons = new Map<Tool, HTMLButtonElement>();
-for (const t of TOOLS) {
-  const b = h('button', { type: 'button', class: 'tool', title: `${t.label}（${t.key}）：${t.hint}`, onclick: () => setTool(t.tool) }, t.label);
-  toolButtons.set(t.tool, b);
-  palette.append(b);
-}
+let actions: ActionManager;
+let menubar: MenuBar | undefined;
+let dock: Dock;
+const display = { grid: true, units: 'mm' as 'mm' | 'mils' | 'in', hiddenFields: false, electricalTypes: false };
 
 function build(): void {
-  const lib = h('aside', { class: 'side-left' }, h('div', { class: 'panel-head' }, h('b', {}, '符號庫'), h('span', { class: 'grow' }), btn('＋庫', '建立新符號庫（記憶體中，儲存時指定路徑）', () => void newLibrary()), btn('開啟…', '開啟 .kicad_sym 或 sym-lib-table', () => void openDialog())), treeFilter, tree);
-  const center = h('section', { class: 'center' }, h('div', { class: 'toolbar' }, bUndo, bRedo, h('span', { class: 'sep' }), h('label', { class: 'inline' }, '單元 ', unitSel), h('label', { class: 'inline' }, 'Body ', styleSel), h('label', { class: 'inline' }, '格點 ', gridSel), h('label', { class: 'inline' }, '填色 ', fillSel), btn('符合視窗', '縮放至符合符號（F）', () => fit()), btn('貼上腳位表…', '從 Excel／datasheet 貼上腳位表產生符號', () => void pasteDialog()), h('span', { class: 'grow' }), titleInfo, bSave), h('div', { class: 'stage' }, palette, h('div', { class: 'canvas-wrap' }, canvas)), h('div', { class: 'statusbar' }, statusL, h('span', { class: 'grow' }), statusR));
-  tabs.append(h('button', { type: 'button', class: 'tab', onclick: () => setTab('pins') }, '腳位表'), h('button', { type: 'button', class: 'tab', onclick: () => setTab('lint') }, '檢查'));
-  app.append(banner, h('div', { class: 'layout' }, lib, h('div', { class: 'mid' }, center, h('div', { class: 'bottom-wrap' }, tabs, bottom)), side));
+  libPanel.append(h('div', { class: 'panel-head' }, h('span', { class: 'grow' }), btn('＋庫', '建立新符號庫（記憶體中，儲存時指定路徑）', () => void newLibrary()), btn('開啟…', '開啟 .kicad_sym 或 sym-lib-table', () => void openDialog())), treeFilter, tree);
+  dock = new Dock('webos.symbol-editor.dock', [
+    { id: 'libtree', title: 'Libraries', el: libPanel, side: 'left' },
+    { id: 'properties', title: 'Properties', el: side, side: 'left' },
+  ]);
+  dock.onChange(() => {
+    actions.notify();
+    requestAnimationFrame(resize);
+  });
+  menubar = new MenuBar(SYMEDIT_MENUS, actions, SYMEDIT_MENU_ACTIONS);
+  const top = new Toolbar(SYMEDIT_TOOLBARS.TOP_MAIN, actions, 'horizontal', { 'control.UnitSelector': () => unitSel, 'control.BodyStyleSelector': () => styleSel });
+  const leftTb = new Toolbar(SYMEDIT_TOOLBARS.LEFT, actions, 'vertical');
+  const rightTb = new Toolbar(SYMEDIT_TOOLBARS.RIGHT, actions, 'vertical');
+  app.append(
+    menubar.el,
+    top.el,
+    banner,
+    h('div', { class: 'kui-workspace' }, dock.left, leftTb.el, h('div', { class: 'canvas-wrap' }, canvas), rightTb.el, dock.right),
+    h('div', { class: 'statusbar' }, statusL, statusR, h('label', { class: 'inline muted' }, 'Grid ', gridSel), statusUnits),
+  );
   treeFilter.addEventListener('input', () => {
     libFilter = treeFilter.value.trim().toLowerCase();
     renderTree();
@@ -105,7 +117,6 @@ function build(): void {
     drawStyle.fill = fillSel.value as typeof drawStyle.fill;
   });
   setupCanvas();
-  document.addEventListener('keydown', onKey);
   window.addEventListener('resize', () => resize());
   new ResizeObserver(() => resize()).observe(canvas.parentElement!);
 }
@@ -426,7 +437,7 @@ function draw(): void {
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, view.w, view.h);
   // 格點（太密時略過）
-  const g = view.scale * grid >= 6 ? grid : view.scale * grid * 2 >= 6 ? grid * 2 : 0;
+  const g = !display.grid ? 0 : view.scale * grid >= 6 ? grid : view.scale * grid * 2 >= 6 ? grid * 2 : 0;
   if (g > 0) {
     const a = toWorld(view, { x: 0, y: view.h });
     const b = toWorld(view, { x: view.w, y: 0 });
@@ -459,6 +470,7 @@ function draw(): void {
       const s = toScreen(view, i.pin.at);
       c.fillRect(s.x - 2.5, s.y - 2.5, 5, 5);
     }
+    if (display.electricalTypes) drawPinTypes(c, list);
     drawFieldsPreview(c, e);
   }
   if (drafter.active) {
@@ -482,12 +494,29 @@ function draw(): void {
 
 const graphicOpsOf = (g: GraphicSpec): DrawOp[] => graphicOps(g);
 
+/** View → Show Pin Electrical Types：在腳位的連接端外側標出電氣類型。 */
+function drawPinTypes(c: CanvasRenderingContext2D, list: ItemInfo[]): void {
+  c.fillStyle = '#1f5fbf';
+  c.font = `${Math.max(7, 0.9 * view.scale)}px sans-serif`;
+  c.textBaseline = 'middle';
+  for (const i of list) {
+    if (i.kind !== 'pin') continue;
+    const s = toScreen(view, i.pin.at);
+    const a = ((i.pin.angle % 360) + 360) % 360;
+    // 腳位朝向是從連接端指向本體；類型標在連接端的另一側
+    c.textAlign = a === 0 ? 'right' : a === 180 ? 'left' : 'center';
+    const dx = a === 0 ? -6 : a === 180 ? 6 : 0;
+    const dy = a === 90 ? 8 : a === 270 ? -8 : 0;
+    c.fillText(i.pin.type, s.x + dx, s.y + dy);
+  }
+}
+
 /** 欄位文字（Reference／Value）的位置示意。 */
 function drawFieldsPreview(c: CanvasRenderingContext2D, e: SymbolEditor): void {
   for (const f of e.fields(curSym)) {
-    if (f.hidden || f.value === '') continue;
+    if ((f.hidden && !display.hiddenFields) || f.value === '') continue;
     const s = toScreen(view, f.at);
-    c.fillStyle = '#6b7385';
+    c.fillStyle = f.hidden ? '#a3aab8' : '#6b7385';
     c.font = `${Math.max(6, f.size * view.scale * 0.8)}px sans-serif`;
     c.textBaseline = 'middle';
     c.textAlign = f.justify.includes('right') ? 'right' : f.justify.includes('left') ? 'left' : 'center';
@@ -539,6 +568,16 @@ function setupCanvas(): void {
       return;
     }
     if (drafter.tool === 'pin') return void placePin(p);
+    if (drafter.tool === 'delete') {
+      // KiCad 的 Interactive Delete Tool：點到的項目直接刪除
+      const hit = hitTest(shown(), worldOf(ev), 6 / view.scale);
+      const e = ed();
+      if (hit && e) {
+        selection = [];
+        run(() => e.removeItems([hit.ref]));
+      }
+      return;
+    }
     const g = drafter.click(p, drawStyle);
     if (g) void commitGraphic(g);
     else draw();
@@ -550,6 +589,8 @@ function setupCanvas(): void {
       return draw();
     }
     cursor = snap(worldOf(ev), grid);
+    const rc = canvas.getBoundingClientRect();
+    lastMouse = { x: ev.clientX - rc.left, y: ev.clientY - rc.top };
     if (marquee) {
       marquee.b = worldOf(ev);
     } else if (drag) {
@@ -587,7 +628,7 @@ function setupCanvas(): void {
     }
   });
   canvas.addEventListener('dblclick', () => {
-    if (drafter.tool === 'polyline') finishDrawing();
+    if (drafter.tool === 'polyline' || drafter.tool === 'polygon') finishDrawing();
   });
 }
 
@@ -626,8 +667,9 @@ function placePin(p: Vec2): void {
 function setTool(t: Tool): void {
   drafter.setTool(t);
   pinAngleOverride = null;
-  for (const [k, b] of toolButtons) b.classList.toggle('active', k === t);
   canvas.classList.toggle('crosshair', t !== 'select');
+  actions.notify();
+  renderSide();
   refreshStatus();
   draw();
 }
@@ -640,75 +682,207 @@ function selectionCenter(): Vec2 {
   return snap({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }, grid);
 }
 
-function onKey(ev: KeyboardEvent): void {
-  const t = ev.target as HTMLElement | null;
-  const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
-  const mod = ev.ctrlKey || ev.metaKey;
-  if (mod && ev.key.toLowerCase() === 's') {
-    ev.preventDefault();
-    void saveLib(curLib);
-    return;
-  }
-  if (typing) return;
-  const e = ed();
-  if (mod && ev.key.toLowerCase() === 'z') {
-    ev.preventDefault();
-    return ev.shiftKey ? redo() : undo();
-  }
-  if (mod && ev.key.toLowerCase() === 'y') {
-    ev.preventDefault();
-    return redo();
-  }
-  if (!e || !sym()) return;
-  if (mod && ev.key.toLowerCase() === 'd' && selection.length) {
-    ev.preventDefault();
-    const refs = run(() => e.copyItems(selection, { unit, bodyStyle }, { x: grid * 2, y: -grid * 2 }));
-    if (refs) selection = refs;
-    return refresh();
-  }
-  switch (ev.key) {
-    case 'Escape':
-      if (drafter.active) drafter.cancel();
-      else if (drafter.tool !== 'select') setTool('select');
-      else selection = [];
-      return refresh();
-    case 'Enter':
-      if (drafter.tool === 'polyline') finishDrawing();
-      return;
-    case 'Delete':
-    case 'Backspace':
-      if (selection.length) {
-        const refs = selection;
-        selection = [];
-        run(() => e.removeItems(refs));
-      }
-      return;
-    case 'ArrowLeft':
-    case 'ArrowRight':
-    case 'ArrowUp':
-    case 'ArrowDown':
-      if (selection.length) {
-        ev.preventDefault();
-        const dx = ev.key === 'ArrowLeft' ? -grid : ev.key === 'ArrowRight' ? grid : 0;
-        const dy = ev.key === 'ArrowDown' ? -grid : ev.key === 'ArrowUp' ? grid : 0;
-        run(() => e.moveItems(selection, dx, dy));
-      }
-      return;
-  }
-  const k = ev.key.toLowerCase();
-  if (k === 'r') {
-    if (drafter.tool === 'pin') {
-      pinAngleOverride = ((pinAngleOverride ?? 0) + 90) % 360;
+// ---- KiCad 動作（選單、工具列、快捷鍵） ----
+
+const MENU_LABEL = new Map(Object.entries(SYMEDIT_MENU_ACTIONS).map(([path, id]) => [id, path.replace(/\//g, ' → ')]));
+
+function setupActions(): void {
+  actions = new ActionManager({
+    hotkeys: KICAD10_HOTKEYS,
+    scopes: SYMEDIT_SCOPES,
+    include: symeditIncludes,
+    blocked: () => !!document.querySelector('dialog[open]') || !!menubar?.isOpen,
+    onUnsupported: (id) => {
+      const k = actions.keyText(id);
+      message = `尚未支援：${MENU_LABEL.get(id) ?? actionLabel(id)}${k ? `（${k}）` : ''}`;
       refreshStatus();
-    } else if (selection.length) run(() => e.rotateItems(selection, 90, selectionCenter()));
-    return;
-  }
-  if (k === 'x' && selection.length) return void run(() => e.mirrorItems(selection, 'horizontal', selectionCenter().x));
-  if (k === 'y' && selection.length) return void run(() => e.mirrorItems(selection, 'vertical', selectionCenter().y));
-  if (k === 'f') return fit();
-  const tool = TOOLS.find((x) => x.key.toLowerCase() === k);
-  if (tool) setTool(tool.tool);
+    },
+  });
+  const a = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean): void => void actions.implement(id, { run, enabled, checked });
+  const hasSym = (): boolean => !!sym();
+  const hasSel = (): boolean => selection.length > 0;
+  const hasLib = (): boolean => !!curLib;
+  const zoomBy = (f: number, at?: Vec2): void => {
+    view = zoomAt(view, at ?? { x: view.w / 2, y: view.h / 2 }, f);
+    draw();
+  };
+
+  for (const [tool, id] of TOOL_ACTIONS) a(id, () => setTool(tool), tool === 'select' ? undefined : hasSym, () => drafter.tool === tool);
+  a('common.Interactive.cancel', () => {
+    if (drafter.active) drafter.cancel();
+    else if (drafter.tool !== 'select') return setTool('select');
+    else selection = [];
+    refresh();
+  });
+  a('common.Interactive.finish', finishDrawing);
+  a('common.Control.cursorDblClick', finishDrawing);
+  a('common.Control.cursorClick', () => {
+    if (drafter.tool === 'select' || !sym()) return;
+    if (drafter.tool === 'pin') return placePin(cursor);
+    const g = drafter.click(cursor, drawStyle);
+    if (g) void commitGraphic(g);
+    else draw();
+  });
+
+  // File
+  a('common.Control.newLibrary', () => void newLibrary());
+  a('common.Control.addLibrary', () => void openDialog());
+  a('eeschema.SymbolLibraryControl.newSymbol', () => void newSymbol(curLib!), hasLib);
+  a('common.Control.save', () => void saveLib(curLib), hasLib);
+  a('common.Control.saveAll', () => void saveAll(), () => [...open.values()].some((l) => l.ed.dirty || !l.path));
+  a('eeschema.SymbolLibraryControl.saveLibraryAs', () => void saveLibAs(curLib!), hasLib);
+  a('common.Control.revert', () => void revertLib(curLib!), () => !!curLib?.path && curLib.ed.dirty);
+  a('eeschema.SymbolLibraryControl.exportSymbolView', exportPng, hasSym);
+  a('eeschema.InteractiveEdit.symbolProperties', () => dock.show('properties', true), hasSym);
+  a('common.Control.quit', () => void quit(), () => webos.embedded);
+
+  // Edit
+  a('common.Interactive.undo', undo, () => !!ed()?.canUndo);
+  a('common.Interactive.redo', redo, () => !!ed()?.canRedo);
+  a('common.Interactive.delete', () => {
+    const e = ed()!;
+    const refs = selection;
+    selection = [];
+    run(() => e.removeItems(refs));
+  }, hasSel);
+  a('common.Interactive.duplicate', () => {
+    const refs = run(() => ed()!.copyItems(selection, { unit, bodyStyle }, { x: grid * 2, y: -grid * 2 }));
+    if (refs) selection = refs;
+    refresh();
+  }, hasSel);
+  a('common.Interactive.selectAll', () => {
+    selection = shown().map((i) => i.ref);
+    refreshSelection();
+  }, hasSym);
+  a('common.Interactive.unselectAll', () => {
+    selection = [];
+    refreshSelection();
+  }, hasSel);
+  a('eeschema.InteractiveEdit.pinTable', () => openToolDialog('pins'), hasSym);
+  a('eeschema.InteractiveEdit.properties', () => dock.show('properties', true), hasSym);
+  const rotate = (deg: number) => () => {
+    if (drafter.tool === 'pin') {
+      pinAngleOverride = (((pinAngleOverride ?? 0) + deg) % 360 + 360) % 360;
+      return refreshStatus();
+    }
+    if (selection.length) run(() => ed()!.rotateItems(selection, deg, selectionCenter()));
+  };
+  const canTransform = (): boolean => hasSel() || drafter.tool === 'pin';
+  a('eeschema.InteractiveEdit.rotateCCW', rotate(90), canTransform);
+  a('eeschema.InteractiveEdit.rotateCW', rotate(-90), canTransform);
+  // KiCad：Mirror Horizontally（X）＝左右翻轉；Mirror Vertically（Y）＝上下翻轉
+  a('eeschema.InteractiveEdit.mirrorH', () => void run(() => ed()!.mirrorItems(selection, 'horizontal', selectionCenter().x)), hasSel);
+  a('eeschema.InteractiveEdit.mirrorV', () => void run(() => ed()!.mirrorItems(selection, 'vertical', selectionCenter().y)), hasSel);
+  // 方向鍵：有選取時以格點移動（KiCad 在移動工具中的行為），否則不動
+  const nudge = (dx: number, dy: number) => () => {
+    if (selection.length) run(() => ed()!.moveItems(selection, dx * grid, dy * grid));
+  };
+  a('common.Control.cursorLeft', nudge(-1, 0));
+  a('common.Control.cursorRight', nudge(1, 0));
+  a('common.Control.cursorUp', nudge(0, 1));
+  a('common.Control.cursorDown', nudge(0, -1));
+
+  // View
+  a('common.Control.showLibraryTree', () => dock.toggle('libtree'), undefined, () => dock.isVisible('libtree'));
+  a('common.Control.showProperties', () => dock.toggle('properties'), undefined, () => dock.isVisible('properties'));
+  a('common.Control.zoomInCenter', () => zoomBy(1.3));
+  a('common.Control.zoomOutCenter', () => zoomBy(1 / 1.3));
+  a('common.Control.zoomIn', () => zoomBy(1.3, lastMouse ?? undefined));
+  a('common.Control.zoomOut', () => zoomBy(1 / 1.3, lastMouse ?? undefined));
+  a('common.Control.zoomFitScreen', fit);
+  a('common.Control.zoomFitObjects', fit);
+  a('common.Control.zoomRedraw', draw);
+  const toggle = (get: () => boolean, set: (v: boolean) => void) => ({ run: () => (set(!get()), draw()), checked: get });
+  actions.implement('eeschema.SymbolLibraryControl.showHiddenPins', toggle(() => showHiddenPins, (v) => (showHiddenPins = v)));
+  actions.implement('eeschema.SymbolLibraryControl.showHiddenFields', toggle(() => display.hiddenFields, (v) => (display.hiddenFields = v)));
+  actions.implement('eeschema.SymbolLibraryControl.showElectricalTypes', toggle(() => display.electricalTypes, (v) => (display.electricalTypes = v)));
+  actions.implement('common.Control.toggleGrid', toggle(() => display.grid, (v) => (display.grid = v)));
+  const units = { 'common.Control.metricUnits': 'mm', 'common.Control.mils': 'mils', 'common.Control.imperialUnits': 'in' } as const;
+  for (const [id, u] of Object.entries(units)) a(id, () => setUnits(u), undefined, () => display.units === u);
+  a('common.Control.toggleUnits', () => setUnits(display.units === 'mm' ? 'mils' : 'mm'));
+  a('common.Control.cursorSmallCrosshairs', () => undefined, undefined, () => true);
+
+  // Inspect
+  a('common.Control.showDatasheet', showDatasheet, () => !!datasheetUrl());
+  a('eeschema.InspectionTool.checkSymbol', () => openToolDialog('lint'), hasSym);
+  actions.attach(window);
 }
+
+function setUnits(u: typeof display.units): void {
+  display.units = u;
+  statusUnits.textContent = u;
+  actions.notify();
+  refreshStatus();
+}
+
+/** 以目前單位顯示長度（內部一律 mm）。 */
+function fmtLen(mm: number): string {
+  if (display.units === 'mils') return (mm / 0.0254).toFixed(0);
+  if (display.units === 'in') return (mm / 25.4).toFixed(4);
+  return mm.toFixed(2);
+}
+
+let lastMouse: Vec2 | null = null;
+
+function datasheetUrl(): string | null {
+  const e = ed();
+  if (!e || !sym()) return null;
+  const v = e.field(curSym, 'Datasheet')?.value.trim() ?? '';
+  return /^https?:\/\//i.test(v) ? v : null;
+}
+
+function showDatasheet(): void {
+  const u = datasheetUrl();
+  if (u) window.open(u, '_blank', 'noopener,noreferrer');
+}
+
+function exportPng(): void {
+  canvas.toBlob((b) => {
+    if (!b) return;
+    const a = h('a', { href: URL.createObjectURL(b), download: `${curSym || 'symbol'}.png`, hidden: true });
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }, 'image/png');
+}
+
+async function saveAll(): Promise<void> {
+  for (const l of [...open.values()]) if (l.ed.dirty || !l.path) await saveLib(l);
+}
+
+async function saveLibAs(l: OpenLib): Promise<void> {
+  const p = await promptDialog('Save Library As', '新的檔案路徑（例如 user:/libs/MyLib.kicad_sym）', l.path ?? `user:/${l.name}.kicad_sym`, { okLabel: '儲存', validate: (v) => (/^[a-z0-9_-]+:\/.+\.kicad_sym$/i.test(v.trim()) ? null : '路徑格式：<磁碟區>:/…/名稱.kicad_sym') });
+  if (!p) return;
+  l.path = p.trim();
+  l.mtime = '';
+  await saveLib(l);
+}
+
+async function revertLib(l: OpenLib): Promise<void> {
+  if (!l.path || !(await confirmDialog('Revert', `放棄「${l.name}」未儲存的修改，重新讀取檔案？`, '重新讀取', true))) return;
+  try {
+    const st = await fsApi.stat(l.path);
+    const fresh = SymbolEditor.parse(decode(await fsApi.read(l.path)));
+    l.ed = fresh;
+    l.mtime = st.mod_time;
+    libs.close(l.name);
+    libs.adopt(l.name, fresh);
+    selection = [];
+    message = `已重新讀取 ${baseName(l.path)}`;
+    refresh();
+  } catch (e) {
+    showError(e);
+  }
+}
+
+async function quit(): Promise<void> {
+  const dirty = [...open.values()].filter((l) => l.ed.dirty);
+  if (dirty.length && !(await confirmDialog('尚未儲存', `${dirty.map((l) => l.name).join('、')} 有未儲存的修改，仍要關閉嗎？`, '關閉', true))) return;
+  closing = true;
+  await webos.close().catch(() => undefined);
+}
+
+let closing = false;
 
 // ---- 右側：符號屬性與選取項目 ----
 
@@ -735,6 +909,16 @@ function renderSide(): void {
   const e = ed();
   if (!e || !sym()) return void side.append(h('div', { class: 'empty' }, '選取左側的符號，或「＋」新增'));
   const name = curSym;
+  if (['rectangle', 'circle', 'arc', 'polyline', 'polygon', 'bezier', 'line'].includes(drafter.tool)) {
+    const width = h('input', { type: 'text', value: String(drawStyle.width), size: '6', 'aria-label': '線寬' });
+    width.addEventListener('change', () => {
+      const n = Number(width.value);
+      if (Number.isFinite(n) && n >= 0) drawStyle.width = n;
+      else width.value = String(drawStyle.width);
+    });
+    fillSel.value = drawStyle.fill;
+    side.append(h('section', { class: 'sec' }, h('h3', {}, '繪圖預設'), h('div', { class: 'row' }, h('span', { class: 'lbl' }, '線寬 (mm)'), width), h('div', { class: 'row' }, h('span', { class: 'lbl' }, '填色'), fillSel)));
+  }
   const props = e.props(name);
   const derived = e.parentOf(name);
   const sec = (title: string, ...kids: (Node | null)[]) => h('section', { class: 'sec' }, h('h3', {}, title), ...kids);
@@ -871,14 +1055,36 @@ function inspector(e: SymbolEditor, i: ItemInfo): HTMLElement {
 
 // ---- 下方：腳位表、檢查 ----
 
-function setTab(t: 'pins' | 'lint'): void {
-  bottomTab = t;
+/**
+ * KiCad 的 Pin Table 與 Symbol Checker 是對話框。這裡的對話框不阻擋編輯結果：表格中的修改立即套用（可復原），
+ * 關閉後畫面同步更新。
+ */
+let toolDialog: HTMLDialogElement | null = null;
+
+function openToolDialog(kind: 'pins' | 'lint'): void {
+  closeToolDialog();
+  bottomTab = kind;
+  const dlg = h('dialog', { class: 'dlg tool-dlg' });
+  const close = btn('Close', '', () => closeToolDialog(), 'primary');
+  dlg.append(h('div', { class: 'tool-dlg-head' }, h('h2', {}, kind === 'pins' ? `Pin Table — ${curSym}` : `Symbol Checker — ${curSym}`), h('span', { class: 'grow' }), close), bottom);
+  dlg.addEventListener('close', () => {
+    if (toolDialog === dlg) toolDialog = null;
+    dlg.remove();
+    refresh();
+  });
+  document.body.append(dlg);
+  toolDialog = dlg;
   renderBottom();
+  dlg.showModal();
+}
+
+function closeToolDialog(): void {
+  toolDialog?.close();
 }
 
 function renderBottom(): void {
-  [...tabs.children].forEach((b, i) => b.classList.toggle('active', (i === 0) === (bottomTab === 'pins')));
   clear(bottom);
+  if (!toolDialog) return;
   const e = ed();
   if (!e || !sym()) return;
   if (bottomTab === 'lint') return void renderLint(e);
@@ -888,7 +1094,7 @@ function renderBottom(): void {
     pinFilter = v;
     renderBottom();
   }, { placeholder: '篩選腳位…', type: 'search' });
-  const head = h('div', { class: 'pin-tools' }, filter, h('span', { class: 'muted' }, `${rows.length}／${all.length} 腳`), btn('批次…', '對選取的腳位批次改名、編號、類型、單元', () => void batchDialog()), btn('貼上腳位表…', '貼上腳位表產生／取代腳位', () => void pasteDialog()), btn('顯示隱藏腳', '切換畫布上是否顯示隱藏腳位', () => { showHiddenPins = !showHiddenPins; draw(); }), btn('＋腳位', '在目前單元新增一隻腳', () => run(() => void (selection = [e.addPin(curSym, { number: nextPinNumber(items()), name: '', at: { x: 0, y: 0 } }, { unit, bodyStyle })]))));
+  const head = h('div', { class: 'pin-tools' }, filter, h('span', { class: 'muted' }, `${rows.length}／${all.length} 腳`), btn('批次…', '對選取的腳位批次改名、編號、類型、單元', () => void batchDialog()), btn('貼上腳位表…', '貼上腳位表產生／取代腳位', () => void pasteDialog()), btn('＋腳位', '在目前單元新增一隻腳', () => run(() => void (selection = [e.addPin(curSym, { number: nextPinNumber(items()), name: '', at: { x: 0, y: 0 } }, { unit, bodyStyle })]))));
   const table = h('table', { class: 'pins' });
   const thead = h('tr', {}, h('th', {}, ''));
   for (const c of PIN_COLUMNS) {
@@ -953,6 +1159,7 @@ function renderLint(e: SymbolEditor): void {
   const ul = h('div', { class: 'table-scroll lint' });
   for (const i of issues) {
     ul.append(h('div', { class: `issue ${i.severity}`, title: i.code, onclick: () => {
+      closeToolDialog();
       if (i.unit && i.unit > 0) unit = i.unit;
       if (i.pin !== undefined) {
         const m = items().find((x) => x.kind === 'pin' && x.pin.number === i.pin && x.ref.unit === i.unit && x.ref.bodyStyle === i.bodyStyle);
@@ -1076,8 +1283,10 @@ async function pasteDialog(): Promise<void> {
 
 function refreshStatus(): void {
   const pins = items().filter((i) => i.kind === 'pin').length;
-  statusL.textContent = `${curSym ? `${curSym}　` : ''}單元 ${unit}／Body ${bodyStyle}　${pins} 腳　${selection.length ? `選取 ${selection.length}　` : ''}${drafter.tool !== 'select' ? `工具：${TOOLS.find((t) => t.tool === drafter.tool)!.label}${drafter.tool === 'pin' && pinAngleOverride !== null ? `（朝向 ${pinAngleOverride}°）` : ''}　` : ''}${message}`;
-  statusR.textContent = `(${cursor.x.toFixed(2)}, ${cursor.y.toFixed(2)}) mm　${view.scale.toFixed(1)} px/mm`;
+  const toolId = TOOL_ACTIONS.find(([t]) => t === drafter.tool)?.[1];
+  const tool = drafter.tool !== 'select' && toolId ? `${actionLabel(toolId)}${drafter.tool === 'pin' && pinAngleOverride !== null ? `（朝向 ${pinAngleOverride}°）` : ''}　` : '';
+  statusL.textContent = `${curSym ? `${curSym}　` : ''}Unit ${unit}／Body ${bodyStyle}　${pins} pins　${selection.length ? `選取 ${selection.length}　` : ''}${tool}${message}`;
+  statusR.textContent = `X ${fmtLen(cursor.x)}  Y ${fmtLen(cursor.y)}　Z ${(view.scale / 4).toFixed(2)}`;
 }
 
 function refreshSelection(): void {
@@ -1110,11 +1319,8 @@ function refresh(): void {
       return false;
     }
   });
-  bUndo.disabled = !e?.canUndo;
-  bRedo.disabled = !e?.canRedo;
-  bSave.disabled = !curLib;
+  actions.notify();
   const dirty = curLib?.ed.dirty ?? false;
-  titleInfo.textContent = curLib ? `${curLib.name}${dirty ? ' *' : ''}${curLib.path ? '' : '（未儲存）'}` : '';
   void webos.setTitle(`符號編輯器${curLib ? ` — ${curLib.name}${dirty ? ' *' : ''}` : ''}`).catch(() => undefined);
   renderTree();
   renderSide();
@@ -1126,10 +1332,14 @@ function refresh(): void {
 // ---- 啟動 ----
 
 async function boot(): Promise<void> {
+  setupActions();
   build();
   setTool('select');
-  setTab('pins');
+  statusUnits.textContent = display.units;
   resize();
+  window.addEventListener('beforeunload', (e) => {
+    if (!closing && [...open.values()].some((l) => l.ed.dirty)) e.preventDefault();
+  });
   let args: Record<string, string> = {};
   if (webos.embedded) args = await webos.args().catch(() => ({}) as Record<string, string>);
   else {

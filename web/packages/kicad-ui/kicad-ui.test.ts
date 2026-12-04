@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ActionManager, EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, ICONS, KICAD10_HOTKEYS, menuPaths, parseHotkeys, parseMenuMarkdown, parseToolbars, toolbarActions } from './index';
+import { ActionManager, EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, ICONS, KICAD10_HOTKEYS, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
 import type { KeyEventLike } from '@webos/settings';
 
 const dir = new URL('./kicad10/', import.meta.url);
@@ -26,29 +26,41 @@ describe('recorded KiCad 10 menus', () => {
     expect(menuPaths(m)).toEqual(['File/Save', 'File/Export/Netlist', 'View/Show Hidden Pins']);
   });
 
-  it('the schematic menu map only uses real menu paths and real KiCad action names', () => {
-    const paths = new Set(menuPaths(EESCHEMA_MENUS));
-    const ids = new Set(parseHotkeys(KICAD10_HOTKEYS).map((h) => h.id));
-    for (const [p, id] of Object.entries(EESCHEMA_MENU_ACTIONS)) {
-      expect(paths.has(p), p).toBe(true);
-      expect(ids.has(id), id).toBe(true);
-    }
-  });
+  const editors: [string, MenuEntry[], Readonly<Record<string, string>>][] = [
+    ['schematic', EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS],
+    ['symbol editor', SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS],
+  ];
 
-  it('menu keys recorded from KiCad agree with the default hotkeys of the mapped action', () => {
-    const keys = new Map(parseHotkeys(KICAD10_HOTKEYS).map((h) => [h.id, h.key]));
-    const walk = (items: typeof EESCHEMA_MENUS, prefix: string): void => {
-      for (const e of items) {
-        if (e.type === 'menu') walk(e.items, `${prefix}${e.label}/`);
-        else if (e.type === 'item' && e.key) {
-          const id = EESCHEMA_MENU_ACTIONS[`${prefix}${e.label.replace(/(\.\.\.|…)$/, '')}`];
-          // Quit 的 Ctrl+Q 是 wx 的標準選單鍵，不在 user.hotkeys（FIXED_KEYS）
-          if (id && id !== 'common.Control.quit') expect(keys.get(id), `${prefix}${e.label}`).toBe(e.key);
-        }
+  for (const [name, menus, map] of editors) {
+    it(`the ${name} menu map only uses real menu paths and real KiCad action names`, () => {
+      const paths = new Set(menuPaths(menus));
+      const ids = new Set(parseHotkeys(KICAD10_HOTKEYS).map((h) => h.id));
+      for (const [p, id] of Object.entries(map)) {
+        expect(paths.has(p), p).toBe(true);
+        expect(ids.has(id), id).toBe(true);
       }
-    };
-    walk(EESCHEMA_MENUS, '');
-  });
+    });
+
+    it(`${name}: menu keys recorded from KiCad agree with the default hotkeys of the mapped action`, () => {
+      const keys = new Map(parseHotkeys(KICAD10_HOTKEYS).map((h) => [h.id, h.key]));
+      let checked = 0;
+      const walk = (items: MenuEntry[], prefix: string): void => {
+        for (const e of items) {
+          if (e.type === 'menu') walk(e.items, `${prefix}${e.label}/`);
+          else if (e.type === 'item' && e.key) {
+            const id = map[`${prefix}${e.label.replace(/(\.\.\.|…)$/, '')}`];
+            // Quit 的 Ctrl+Q 是 wx 的標準選單鍵，不在 user.hotkeys（FIXED_KEYS）
+            if (id && id !== 'common.Control.quit') {
+              expect(keys.get(id), `${prefix}${e.label}`).toBe(e.key);
+              checked++;
+            }
+          }
+        }
+      };
+      walk(menus, '');
+      expect(checked).toBeGreaterThan(10);
+    });
+  }
 });
 
 describe('ActionManager', () => {
@@ -96,6 +108,20 @@ describe('ActionManager', () => {
     expect(unsupported).toEqual(['eeschema.EditorControl.nextNetItem']);
   });
 
+  it('the symbol editor only registers its own eeschema actions (no W = Draw Wires)', () => {
+    const unsupported: string[] = [];
+    const am = new ActionManager({ hotkeys: KICAD10_HOTKEYS, scopes: SYMEDIT_SCOPES, include: symeditIncludes, onUnsupported: (id) => void unsupported.push(id) });
+    let pins = 0;
+    am.implement('eeschema.SymbolDrawing.placeSymbolPin', () => void pins++);
+    expect(am.handleKeydown(ev('p', { code: 'KeyP' }))).toBe(true);
+    expect(pins).toBe(1);
+    expect(am.handleKeydown(ev('w', { code: 'KeyW' }))).toBe(false);
+    expect(am.handleKeydown(ev('a', { code: 'KeyA' }))).toBe(false);
+    // 符號編輯器有的 KiCad 鍵：R 旋轉、E 屬性、Ctrl+D 複製
+    for (const [k, mods] of [['r', {}], ['e', {}], ['d', { ctrlKey: true }]] as const) expect(am.handleKeydown(ev(k, { code: `Key${k.toUpperCase()}`, ...mods })), k).toBe(true);
+    expect(unsupported).toEqual(['eeschema.InteractiveEdit.rotateCCW', 'eeschema.InteractiveEdit.properties', 'common.Interactive.duplicate']);
+  });
+
   it('keyText shows fixed keys and browser-reserved alternates', () => {
     const { am } = mk();
     expect(am.keyText('common.Control.quit')).toBe('Ctrl+Q');
@@ -116,8 +142,8 @@ describe('recorded KiCad 10 toolbars and icons', () => {
     expect(toolbarActions(EESCHEMA_TOOLBARS.RIGHT)).toContain('eeschema.InteractiveDrawingLineWireBus.drawWires');
   });
 
-  it('every schematic toolbar action has a hand-drawn icon with well-formed markup', () => {
-    for (const id of toolbarActions(all)) {
+  it('every schematic and symbol editor toolbar action has a hand-drawn icon with well-formed markup', () => {
+    for (const id of toolbarActions([...all, ...SYMEDIT_TOOLBARS.LEFT, ...SYMEDIT_TOOLBARS.RIGHT, ...SYMEDIT_TOOLBARS.TOP_MAIN])) {
       const svg = ICONS[id];
       expect(svg, id).toBeTruthy();
       // 每個元素都要自我封閉或有對應的結束標籤；不得有 style 屬性（嚴格 CSP）
@@ -126,5 +152,20 @@ describe('recorded KiCad 10 toolbars and icons', () => {
       expect(open, id).toBe(close);
       expect(svg, id).not.toMatch(/style=/);
     }
+  });
+});
+
+describe('dock layout', () => {
+  it('keeps only known panels with valid sides and clamps widths', () => {
+    const l = parseDockLayout(JSON.stringify({ panels: { tree: { side: 'right', visible: false }, props: { side: 'up', visible: true }, evil: { side: 'left', visible: true } }, width: { left: 5000, right: 'x' } }), ['tree', 'props']);
+    expect(l.panels).toEqual({ tree: { side: 'right', visible: false } });
+    expect(l.width.left).toBe(640);
+    expect(l.width.right).toBe(260);
+  });
+
+  it('falls back to defaults for malformed storage', () => {
+    for (const raw of [null, '', '{bad', '42', '"x"', '{"panels":null}']) expect(parseDockLayout(raw, ['a'])).toEqual({ panels: {}, width: { left: 260, right: 260 } });
+    expect(clampWidth(10)).toBe(160);
+    expect(clampWidth(300.4)).toBe(300);
   });
 });

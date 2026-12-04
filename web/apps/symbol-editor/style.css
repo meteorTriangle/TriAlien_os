@@ -1,28 +1,13 @@
 /* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
 @import '../shared/base.css';
+@import '../../packages/kicad-ui/style.css';
 
-.layout {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 210px minmax(0, 1fr) 290px;
-}
-
-.side-left,
-.side-right {
-  min-height: 0;
-  overflow: auto;
-  background: var(--bg-alt);
-}
-
+/* Libraries 面板（停靠面板的內容） */
 .side-left {
-  border-right: 1px solid var(--line);
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-.side-right {
-  border-left: 1px solid var(--line);
 }
 
 .panel-head {
@@ -86,56 +71,18 @@
   background: var(--sel);
 }
 
-.mid {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) 230px;
-  min-width: 0;
-  min-height: 0;
-}
 
-.center {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-}
 
-.toolbar {
-  flex-wrap: wrap;
-}
 
-.toolbar label.inline,
 label.inline {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
-.stage {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-}
 
-.palette {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  border-right: 1px solid var(--line);
-  background: var(--bg-alt);
-}
 
-.palette .tool {
-  width: 64px;
-  padding: 4px 2px;
-  text-align: center;
-}
 
-.palette .tool.active {
-  background: var(--sel);
-  border-color: var(--sel-line);
-}
 
 .canvas-wrap {
   flex: 1;
@@ -157,30 +104,9 @@ label.inline {
   cursor: crosshair;
 }
 
-.bottom-wrap {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-top: 1px solid var(--line);
-}
 
-.tabs {
-  display: flex;
-  gap: 2px;
-  padding: 4px 6px 0;
-  background: var(--bg-alt);
-}
 
-.tab {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
 
-.tab.active {
-  background: var(--bg);
-  border-bottom-color: var(--bg);
-  font-weight: 600;
-}
 
 .bottom {
   flex: 1;
@@ -315,12 +241,10 @@ table.pins input[type='text']:hover {
   color: var(--muted);
 }
 
-.title {
-  margin-right: 6px;
-}
 
 dialog.dlg.wide {
   width: min(760px, 92vw);
+  max-width: calc(100vw - 32px);
 }
 
 textarea.paste {
@@ -337,4 +261,39 @@ textarea.paste {
 
 .dlg .row input[type='text'] {
   flex: none;
+}
+
+/* Pin Table／Symbol Checker 對話框（KiCad 的同名對話框） */
+dialog.dlg.tool-dlg {
+  width: min(1100px, 94vw);
+  max-width: calc(100vw - 32px);
+  height: min(720px, 86vh);
+  padding: 0;
+}
+
+dialog.dlg.tool-dlg[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.tool-dlg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tool-dlg-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.statusbar label.inline select {
+  font-size: 12px;
+  padding: 0 2px;
+}
+
+dialog.tool-dlg table.pins input[type='checkbox'] {
+  width: auto;
 }

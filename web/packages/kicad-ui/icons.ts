@@ -110,6 +110,27 @@ export const ICONS: Readonly<Record<string, Svg>> = {
   'eeschema.EditorControl.editSymbolFields': rect(2, 3, 18, 15) + line(2, 8, 20, 8) + line(2, 13, 20, 13) + line(9, 3, 9, 18) + pencil(),
   'eeschema.EditorControl.generateBOM': rect(3, 2, 18, 20, K, 'none', 2, 2) + text(12, 10, 'BOM', B, 7) + line(7, 14, 17, 14, K, 1.5) + line(7, 18, 17, 18, K, 1.5),
   'eeschema.EditorControl.showPcbNew': rect(2, 4, 20, 16, G, '#d8efd9', 2, 2) + path('M6 9 H12 L15 12 H19 M6 15 H10', O, 1.8) + dot(6, 9, 1.8, O) + dot(19, 12, 1.8, O),
+
+  // ─── 符號編輯器 ───
+  'eeschema.SymbolLibraryControl.showElectricalTypes': rect(9, 4, 13, 16) + line(1, 9, 9, 9) + line(1, 15, 9, 15) + path('M5 6.5 L8 9 L5 11.5', B, 1.5) + path('M8 12.5 L5 15 L8 17.5', O, 1.5),
+  'eeschema.SymbolLibraryControl.showHiddenPins': opamp() + `<line x1="19" y1="12" x2="23" y2="12" stroke="${B}" stroke-width="2" stroke-dasharray="2 1.5"/>`,
+  'eeschema.SymbolLibraryControl.showHiddenFields': dashed(2, 5, 20, 14, B) + text(12, 16, 'Ref', K, 8),
+  'common.Control.showLibraryTree': rect(2, 2, 7, 5) + path('M5 7 V19 H12 M5 12.5 H12') + rect(13, 10, 9, 5, B, 'none', 1.5) + rect(13, 17, 9, 5, B, 'none', 1.5),
+  'common.InteractiveSelection.selectionTool': path('M6 3 L6 20 L10 16 L13.5 22 L16 21 L12.5 15 L18 15 Z', K, 1.5, '#fff'),
+  'eeschema.SymbolDrawing.placeSymbolPin': line(2, 12, 15, 12, '#a00000', 2.5) + circ(18.5, 12, 3, '#a00000') + text(8, 9, '1', B, 7),
+  'eeschema.SymbolDrawing.placeSymbolText': text(12, 19, 'T', K, 20),
+  'eeschema.SymbolDrawing.drawSymbolTextBox': rect(2, 4, 20, 16) + text(12, 17, 'T', K, 13),
+  'eeschema.SymbolDrawing.drawSymbolLines': path('M3 19 L9 7 L15 15 L21 5'),
+  'eeschema.SymbolDrawing.drawSymbolPolygon': path('M4 19 L7 5 L17 4 L21 14 L12 20 Z', K, 2, '#ffe9b0'),
+  'eeschema.SymbolDrawing.placeSymbolAnchor': circ(12, 12, 5, B) + line(12, 2, 12, 22, B, 1.5) + line(2, 12, 22, 12, B, 1.5),
+  'eeschema.SymbolLibraryControl.newSymbol': opamp() + line(15, 4, 21, 4, G) + line(18, 1, 18, 7, G),
+  'common.Control.saveAll': path('M6 2 H19 L22 5 V18') + path('M2 6 H15 L18 9 V22 H2 Z') + rect(5, 15, 10, 7, K, 'none', 1.5),
+  'eeschema.InteractiveEdit.symbolProperties': opamp() + rect(13, 13, 10, 10, K, '#fff', 1.5) + line(15, 16, 21, 16, B, 1.5) + line(15, 20, 21, 20, B, 1.5),
+  'eeschema.InteractiveEdit.pinTable': rect(2, 3, 20, 18) + line(2, 8, 22, 8) + line(2, 13, 22, 13) + line(2, 18, 22, 18, K, 1) + line(8, 3, 8, 21) + text(5, 7, '#', B, 5),
+  'common.Control.showDatasheet': page() + text(12.5, 18, 'D', B, 9),
+  'eeschema.InspectionTool.checkSymbol': opamp() + circ(18, 17, 5, R, '#fff') + path('M15.5 17 L17.5 19 L21 15', R),
+  'eeschema.SymbolLibraryControl.toggleSyncedPinsMode': line(2, 6, 11, 6, '#a00000') + line(2, 18, 11, 18, '#a00000') + path('M15 6 H18 A3 3 0 0 1 18 12 H15 M15 12 H18 A3 3 0 0 1 18 18 H15', B, 1.5),
+  'eeschema.SymbolLibraryControl.addSymbolToSchematic': opamp() + path('M14 21 H22 M19 18 L22 21 L19 24', G, 2),
 };
 
 /** 沒有自繪圖示的動作：以名稱的前兩個字母產生。 */

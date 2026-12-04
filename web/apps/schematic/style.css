@@ -2,20 +2,11 @@
 @import '../shared/base.css';
 @import '../../packages/kicad-ui/style.css';
 
-.sch-main {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-
+/* Properties 面板（停靠面板的內容） */
 .sch-side {
-  flex: none;
-  width: 260px;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--line);
-  background: var(--bg-alt);
-  overflow: auto;
 }
 
 .sch-panel-foot {
