@@ -41,6 +41,8 @@ make release          # dist/webos-<版本>-linux-{amd64,arm64}.tar.gz 與 SHA25
 | [docs/DEPLOY.md](docs/DEPLOY.md) | 部署 |
 | [docs/SERVICES.md](docs/SERVICES.md) | 服務與 `service.yaml` |
 | [docs/GIT_API.md](docs/GIT_API.md) | Git API 合約 |
+| [docs/KICAD10_PARITY.md](docs/KICAD10_PARITY.md) | EDA 規格：KiCad 10 完整功能、介面與快捷鍵對齊 |
+| [docs/KICAD10_HOTKEYS.md](docs/KICAD10_HOTKEYS.md) | KiCad 10 預設快捷鍵對照表 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 設計決策 |
 | [docs/LICENSES.md](docs/LICENSES.md) | 第三方授權 |
 

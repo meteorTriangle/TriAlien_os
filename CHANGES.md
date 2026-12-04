@@ -1,5 +1,29 @@
 # 需求變更通知（給正在開發中的 agent）
 
+## v3（2026-12-04）：EDA 改為完整 KiCad 10 對齊
+
+**使用者需求**：完整的 KiCad 功能；快捷鍵與介面和 KiCad 一樣；功能追到 KiCad 10（對照基準 10.0.8）。
+
+| # | 變更 | 影響 |
+|---|---|---|
+| C7 | EDA 目標從「原生 PCB 設計全流程」擴大為 **KiCad 10 完整功能**（專案管理器與全部工具、`kicad-cli` 全部輸出、v9／v10 新功能） | 規格在 `docs/KICAD10_PARITY.md`；PLAN.md Phase 13–18 重寫，新增 12A、13B、13C、18A |
+| C8 | **介面與快捷鍵和 KiCad 10 相同**：選單樹、工具列、面板、對話框、滑鼠操作、預設快捷鍵（`docs/KICAD10_HOTKEYS.md`）、`user.hotkeys` 匯入匯出 | 新增 Phase 12A（共用 KiCad 介面框架），所有 EDA App 都建在上面 |
+| C9 | 圖示自繪相似圖示，**不使用** KiCad 的 GPL 圖示；翻譯檔自建 | PLAN §6-6 |
+| C10 | 執行順序固定為 12A → 13B → 14 → 15 → 16 → 18 → 17 → 13C → 18A | 原本 Phase 14 的下一步（封裝編輯器）延後到 12A、13B 之後 |
+| C11 | 每個 EDA Phase 的驗收加上 PARITY §5 的共同條件 | 已完成的 Phase 12、13 不重驗，缺口在 13B 處理 |
+
+### v3 接續程序
+1. **收尾**：完成目前的小工作，`make test` 通過後 commit（訊息註明「v3 變更前快照」）。若正在做 Phase 14 的封裝編輯器，停在可編譯狀態並保留程式碼（之後在 Phase 14 接續，屆時改用 12A 的框架）。
+2. **閱讀**：`docs/KICAD10_PARITY.md` 全文、`docs/KICAD10_HOTKEYS.md`、PLAN.md 的 EDA 共同規則與 Phase 12A–18A。
+3. **盤點**：在 `docs/MIGRATION.md` 新增「v3 盤點」一節：列出現有 EDA 程式（`apps/kicad`、`apps/schematic`、`apps/symbol-editor`、`packages/eda-core`、`sch-tools`、`sym-editor`、`model3d`、`settings` 的 `Shortcuts`）各自要沿用、遷移或替換的部分。
+4. **補修**（依序）：
+   - **R10**：`apps/schematic`、`apps/symbol-editor` 現有的快捷鍵若與 KiCad 10 預設不同，在 12A 一併改成 KiCad 的；不要另外維護一套。
+   - **R11**：現有 App 的選單／工具列／面板在 12A 遷移到 KiCad 介面框架；模型層（`sch-tools`、`sym-editor`、`eda-core`）保留，只改 UI 層。
+5. **接續**：從 Phase 12A 開始。
+
+---
+
+## v2（舊）
 > 新版 `PLAN.md`（v2）已取代舊的 `PLAN.md` 與 `PLAN2.md`。
 > 本文件說明：變了什麼、你目前的程式碼要怎麼改、改完如何接續。
 > **原則：不重做已完成且仍符合新規格的工作；只補修差異。**

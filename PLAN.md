@@ -2,6 +2,7 @@
 
 > 這份文件取代舊的 `PLAN.md`（Stage 1）與 `PLAN2.md`（Stage 2）。
 > 標示 **【v2 新增】**、**【v2 變更】**、**【v2.1 變更】** 的項目是相對舊版的差異（v2.1：Office 改為前端原生，不再使用 OnlyOffice／Collabora）。
+> 【v3 變更，2026-12-04】EDA 目標改為**完整 KiCad 10 功能，介面與快捷鍵和 KiCad 相同**；詳細規格與驗收在 `docs/KICAD10_PARITY.md`（快捷鍵對照 `docs/KICAD10_HOTKEYS.md`），Phase 12A、13B、13C、18A 為新增，Phase 13–18 重寫。
 > **若你是已在開發中的 agent：先讀 `CHANGES.md`，依其中程序盤點與補修，再回到本文件繼續。**
 > 新啟動的 agent：從「1. 給 AI 的工作規則」讀起，依序執行 Phase，一次只做一個。
 
@@ -23,7 +24,7 @@
 
 自製類似 ArozOS 的網頁作業系統：瀏覽器中有桌面、視窗、檔案管理員與各式 App；後端以 Go 實作 Gateway + 微服務。
 - Stage 1：作業系統核心（VFS、驗證、Gateway、服務管理、桌面、基礎 App）。
-- Stage 2：原生 PCB 設計全流程、Gerber／3D 預覽、EasyEDA 匯入、Markdown／資料檢視、Office、圖形化 Git。
+- Stage 2：【v3】**完整 KiCad 10 功能的原生 EDA**（專案管理器、原理圖、符號、封裝、PCB、佈線、模擬、3D、GerbView、製造輸出、匯入器、計算機等工具，介面與快捷鍵和 KiCad 10 相同，見 `docs/KICAD10_PARITY.md`）、Markdown／資料檢視、Office、圖形化 Git。
 - Stage 3：3D CAD 建模（僅方向，見第 9 節）。
 
 ## 3. 環境與限制
@@ -52,7 +53,7 @@
 | job-service | always | 背景任務佇列 |
 | sys-service | on_demand | 系統監控 |
 | term-service | on_demand | 終端機（pty） |
-| eda-service | on_demand | 函式庫索引、easyeda-proxy、kicad-cli 任務 |
+| eda-service | on_demand | 函式庫索引、easyeda-proxy、【v3】PCM 套件代理、kicad-cli 任務 |
 | git-service | always（v2.2：自動同步排程器需要常駐） | Git 操作、憑證、repo 自動同步 |
 | convert-service、freerouting | on_demand（選配，docker） | headless LibreOffice 轉檔（doc／ppt 轉新格式、匯出 PDF）、自動佈線 |
 
@@ -152,6 +153,7 @@ restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
 3. **EasyEDA／LCSC 資料與社群轉換工具**：只參考格式與座標對照，不複製程式碼（部分為 AGPL）；線上資料的使用條款需確認，後端做快取與限速。
 4. **`kicad-cli` 只當對照基準（oracle）**：用於開發機／CI 的差分測試，非執行期必要依賴。
 5. **鎖定一個 KiCad 檔案格式版本**（開發時最新穩定大版本），寫入 `DECISIONS.md`；讀舊版時升級，寫出用鎖定版本。
+6. 【v3】**介面與快捷鍵照 KiCad 10，但不碰 GPL 素材**：選單樹、工具列順序、面板、對話框欄位、快捷鍵、操作行為依「實際操作 KiCad 10.0.8＋官方手冊」重新實作；KiCad 的圖示（GPLv3+）**不使用**，改為自繪相似圖示（使用者決定）；翻譯檔自建，用語比照 KiCad 官方繁中。細則見 `docs/KICAD10_PARITY.md` §0.1。
 6. **渲染**：2D 大量圖元用 WebGL2；3D 用 three.js；STEP 用 OpenCascade WASM（懶載入）。
 7. **前端不直連第三方服務**：一律經 Gateway 代理。
 8. 【v2.1 變更】**Office 相容性目標**：不追求與 MS Office 完全一致；以「好用」與「相容主流辦公軟體（Google Docs／Sheets、LibreOffice／OpenOffice、MS Office 常見功能）」為目標，採前端原生編輯（見 Phase 20），不內建 OnlyOffice／Collabora 等重型 Office 伺服器。
@@ -230,6 +232,7 @@ restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
 
 原本的步驟 3、4（原生原理圖／PCB 編輯器）**併入 Stage 2 的 Phase 13–16**，此處不再實作。
 - **驗收**：對範例專案完成檢視與全部匯出；服務在閒置後自動停止。
+- 【v3】KiCanvas 檢視器在 Phase 12A 後降為 `preview` 角色；原生編輯器通過各自 Phase 的驗收後，`.kicad_sch`／`.kicad_pcb` 的預設開啟方式改為原生編輯器。`kicad-cli` 匯出保留，作為 Phase 18 原生輸出完成前的替代與之後的 oracle。
 
 ## 8. Stage 2：PCB 設計、檢視器、生產力工具
 
@@ -257,44 +260,57 @@ restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
 - 連通性引擎（原理圖 net；PCB 銅箔連通）。
 - **驗收**：官方符號庫、封裝庫與 demo 專案往返無差異（正規化後）；輸出檔經 `kicad-cli` 開啟並成功匯出；解析 10 MB `.kicad_pcb` < 2 秒（Worker）。
 
-### Phase 13：符號編輯器與原理圖補完【已完成；原理圖 UI 未經瀏覽器實測】
-- **符號編輯器**：圖形（線、矩形、圓、弧、多段線、Bezier、文字）；Pin（名稱、編號、電氣類型、圖形樣式、長度、朝向、隱藏、替代名稱）；多單元、多 body style、衍生符號、欄位；Pin 表格批次編輯與貼上腳位表建立大型 MCU 符號；符號庫管理（新增／複製／移動／刪除、跨庫拖放、庫表）。
-- **原理圖補完**：階層式 sheet、各種 label、bus 與 alias、電源符號、no-connect、自動 junction、annotation、ERC（pin 衝突矩陣）、BOM／網表／PDF／SVG 匯出、搜尋取代、cross-probing 介面。
-- **驗收**：建立 100+ pin MCU 符號，真 KiCad 開啟正確；10 個範例專案 ERC 結果與 `kicad-cli sch erc` 一致（差異列清單說明）。
+### 【v3】EDA Phase 的共同規則（Phase 12A–18A）
+- 詳細功能清單、介面與快捷鍵規格、驗收細則：`docs/KICAD10_PARITY.md`（下稱 PARITY）。各 Phase 只寫範圍摘要與 Phase 特有的驗收。
+- **執行順序（使用者 2026-12-04 決定）**：12A → 13B → 14 → 15 → 16 → 18 → 17 → 13C → 18A。19、20 與 EDA 無依賴，順序不變（在 EDA 之後）。
+- 每個 EDA Phase 的驗收都**加上** PARITY §5 的五項共同條件（功能狀態表、選單／工具列／快捷鍵 100% 比對、與 KiCad 10.0.8 並排截圖交使用者確認、檔案往返、`kicad-cli` 差分）。
+- 原規格中仍適用的驗收條件全部保留（以下標「原」）。
+
+### Phase 12A：KiCad 介面框架與專案管理器【v3 新增】
+- **先做**：在 KiCad 10.0.8 實際操作，記錄各工具的選單樹、工具列、面板、主要右鍵選單與對話框到 `docs/kicad10-ui/`；建立 `docs/KICAD10_STATUS.md`（PARITY §5）。
+- 新套件 `packages/kicad-ui`（名稱可調整，記入 DECISIONS）：KiCad 式視窗版面（選單列、三條工具列、可停靠面板、訊息面板、狀態列）、動作系統與互動工具框架、可自訂工具列、屬性面板與選取過濾器的共用元件、對話框框架（含對話框內復原）、VFS 檔案對話框。
+- 快捷鍵：擴充 `@webos/settings` 的 `Shortcuts`（範圍、雙鍵、KiCad 動作名稱）；`KICAD10_HOTKEYS.md` 全部預設鍵；`user.hotkeys` 匯入匯出；瀏覽器保留鍵處理（全螢幕 Keyboard Lock＋替代鍵，殼層讓位）。PARITY §3。
+- 共用操作：滑鼠與觸控板設定、格點／快速格點／格點覆寫、單位、相對座標、選取（框選、套索、釐清選單）、點編輯器、測量、尋找／搜尋面板、色彩主題（KiCad JSON 匯入匯出）、偏好設定頁（共用部分）、函式庫表管理、自繪圖示集（16／24 px、深淺色）、繁中／英文介面。
+- 專案管理器 App（取代 `apps/kicad` 的入口）：專案樹、範本、封存、啟動各工具、cross-probing 通道（`BroadcastChannel`）。
+- **把現有的 `apps/schematic`、`apps/symbol-editor` 遷移到框架上**（不重寫模型層 `sch-tools`／`sym-editor`）。
+- **驗收**：PARITY §3.4 全部通過；原理圖與符號編輯器的選單樹、工具列與 `docs/kicad10-ui/` 一致（尚未實作的項目為停用狀態）；Chromium 與 Firefox 實測快捷鍵；專案管理器開啟 KiCad demo 專案並啟動各工具。
+
+### Phase 13：符號編輯器與原理圖補完【v1 範圍已完成；原理圖 UI 未經瀏覽器實測】
+- 已完成的內容與驗收見 `docs/PROGRESS.md`，不重做。KiCad 10 對齊的補完移到 Phase 13B。
+
+### Phase 13B：原理圖與符號編輯器對齊 KiCad 10【v3 新增】
+- 範圍：PARITY §4.2、§4.4；先補 Phase 13 的已知缺口（瀏覽器實測、`pin_to_pin` 型別一致率、bus 類規則、`lib_symbol_mismatch`、SVG／PDF 文字、頂點拖曳、`transformAngle`、bus entry）。
+- KiCad 10 新功能：變體、跳線、群組、交叉跳線顯示、拖曳即時 junction 與短路警告、本地電源符號、多 body style、腳位表 CSV、設計區塊、pin／gate swap、拖放圖片。
+- **驗收**：原（100+ pin MCU 符號真 KiCad 開啟正確；10 個範例專案 ERC 與 `kicad-cli sch erc` 一致）＋ ERC 全部規則類型的違規**數量與位置**與 kicad-cli 一致（差異逐條說明）；網表全部格式與 kicad-cli 輸出正規化後相同；含變體與跳線的測試專案往返 KiCad 10.0.8 無損。
+
+### Phase 13C：SPICE 模擬器【v3 新增】
+- 範圍：PARITY §4.3（ngspice WASM 於 Worker；授權與 WASM 體積先評估並記錄）。
+- **驗收**：KiCad demo 的模擬範例與 KiCad 10.0.8 結果誤差 < 0.1%；長時間暫態分析可取消、UI 不凍結。
 
 ### Phase 14：封裝編輯器與 3D 模型管理／預覽【進行中：3D 引擎 `@webos/model3d` 已完成；封裝編輯器與模型管理未開始】
-- **封裝編輯器**：Pad（SMD／THT／NPTH；圓、矩形、橢圓、圓角矩形、梯形、自訂多邊形；鑽孔；遮罩／錫膏邊距；熱釋放）；陣列工具；絲印／Fab／Courtyard 圖形；courtyard 自動產生；**封裝精靈**（R/C 0402–2512、SOIC、QFP、QFN、BGA、DIP、排針；IPC-7351 容差）。
-- **3D 模型管理**：STEP/STP、WRL；Worker 轉 GLB 並快取於 `.webos-cache/`；模型庫（上傳、縮圖、搜尋、標籤）；與封裝關聯（offset／rotation／scale）。
-- **3D 預覽**：three.js、軌道旋轉、材質、剖面、量測；與 pad 疊合校正。
-- **驗收**：QFN-48 封裝指定 STEP 後，真 KiCad 3D 檢視位置一致；100 MB STEP 轉換 UI 不凍結；快取命中 < 1 秒。
+- 範圍：原規格（焊盤、陣列、圖形、courtyard 自動產生、封裝精靈 R/C 0402–2512／SOIC／QFP／QFN／BGA／DIP／排針與 IPC-7351 容差、STEP／WRL 模型管理與快取、3D 預覽）＋ PARITY §4.5（padstack、自訂焊盤、net tie、內層物件、跳線焊盤組、封裝檢查器、封裝選擇器）。
+- **驗收**：原（QFN-48 指定 STEP 後與真 KiCad 3D 位置一致；100 MB STEP 轉換 UI 不凍結；快取命中 < 1 秒）＋ 官方封裝庫全部在本編輯器開啟、存檔與原檔 token 樹相同；精靈產生的封裝與 KiCad 官方同尺寸封裝的焊盤幾何一致。
 
 ### Phase 15：PCB 編輯器核心
-- 板設定（層堆疊、`Edge.Cuts`、設計規則、net class、單位與格點）；原理圖同步與反向註解。
-- 編輯：框選／過濾／鎖定、移動／旋轉／翻面／對齊／分佈、複製貼上、陣列、群組、圖形與尺寸標註。
-- 手動佈線（45°／90°／自由角度）、via、即時 ratsnest、net 高亮、cross-probing。
-- zone 填充（Clipper2、熱釋放、孤島移除、優先級、keepout）。
-- DRC（Worker、增量）：間距、線寬、孔徑、環寬、未連接、短路、courtyard／絲印重疊、板邊間距、zone。
-- WebGL2 渲染：層面板、透明度、對比模式、net 著色。
-- **驗收**：2 層、200 元件、1000 pad 測試板「載入→編輯→存檔」，真 KiCad 開啟正確；DRC 與 `kicad-cli pcb drc` 差異在門檻內並記錄；平移縮放 ≥ 30 fps。
+- 範圍：PARITY §4.6（電路板設定全部分頁含調校設定檔與圖形化規則編輯器、放置與排列、PCB 設計區塊、多通道、繪圖含條碼與網紋填充、覆銅與覆銅管理器、DRC 全部檢查與建議修正、網路檢查器、外觀面板、teardrop）；手動佈線的基本功能（單線、過孔、即時飛線）在本 Phase，進階路由在 Phase 16。
+- WebGL2 渲染沿用 `@webos/gl2d`；DRC 在 Worker 且增量。
+- **驗收**：原（2 層、200 元件、1000 pad 測試板「載入→編輯→存檔」真 KiCad 開啟正確；平移縮放 ≥ 30 fps）＋ DRC 在 KiCad demo 全部電路板上與 `kicad-cli pcb drc` 的違規類型、數量、位置一致（差異逐條說明）；覆銅填充結果與 KiCad 10.0.8 的填充多邊形面積誤差 < 0.1%。
 
-### Phase 16：PCB 進階佈線
-- 互動式路由器：walkaround → push-and-shove（feature flag）；差分對、等長（meander）、teardrop；自訂規則（KiCad custom rules 常用子集）；4–8 層與盲埋孔。
-- 選配：Freerouting（匯出 DSN → docker 驅動的 on-demand 服務 → 匯入 SES），預設關閉。
-- **驗收**：密集走線、BGA 逃逸、差分對三案例結果 DRC clean；互動路由單次 < 50 ms（開發機）。
+### Phase 16：PCB 進階佈線與調校
+- 範圍：PARITY §4.7（高亮衝突／繞行／推擠、差分對、轉角模式、弧形走線、全部過孔類型與換層、拖曳、長度與偏移調校、**時域調校**、調校設定檔、最多 32 層）；選配 Freerouting（DSN → docker 驅動的 on-demand 服務 → SES），預設關閉。
+- **驗收**：原（密集走線、BGA 逃逸、差分對三案例 DRC clean；互動路由單次 < 50 ms）＋ 調校後的長度／延遲與 KiCad 10.0.8 對同一走線的計算值一致（誤差 < 0.01 mm／0.1 ps）。
 
-### Phase 17：EasyEDA 原生匯入
-- **來源**：EasyEDA Std 專案／原理圖／PCB JSON；EasyEDA Pro 專案壓縮檔；LCSC 料號（C 開頭）取符號、封裝、3D 模型；單一元件匯入。
-- **架構**：`Reader` → 中介表示 `EdaIR` → `Writer`（寫入 eda-core 模型），日後可擴充 Altium、Eagle。
-- **映射**：層對應、單位與座標（以官方檔案實測確認）、pad 形狀與鑽孔、走線、via、銅區、文字、圓弧（SVG path）、網路名稱、3D 模型偏移。
-- **匯入報告**：成功／降級／不支援清單（JSON + UI），可點擊定位。
-- **後端 easyeda-proxy**（eda-service 內）：CORS、快取、限速、使用條款開關。
-- **驗收**：10 個 EasyEDA Std 範例專案與 20 顆 LCSC 元件匯入，輸出可被真 KiCad 開啟；pad 數量一致、座標誤差 < 0.01 mm；報告完整。
+### Phase 17：匯入器（EasyEDA 與 KiCad 10 全部匯入格式）
+- 範圍：原 EasyEDA 規格全部保留（Std／Pro／LCSC 元件、`Reader → EdaIR → Writer`、映射、匯入報告、eda-service 的 easyeda-proxy）＋ PARITY §4.11（Altium、CADSTAR、EAGLE、Fabmaster、Allegro、PADS、gEDA／Lepton、LTspice、舊版 KiCad、Specctra SES、網表、DXF／SVG）。
+- **驗收**：原（10 個 EasyEDA Std 專案與 20 顆 LCSC 元件；pad 數一致、座標誤差 < 0.01 mm；報告完整）＋ 其他每種格式至少 3 個真實檔案，與 KiCad 10.0.8 匯入同一檔案的結果比對（PARITY §4.11）。
 
-### Phase 18：Gerber Viewer、製造輸出、3D 板預覽
-- **Viewer**：RS-274X 與 X2/X3、Excellon；支援 aperture macro、step & repeat、region、極性、弧插補、單位與格式；多層疊合、板色、單層開關、鏡像、量測、座標顯示、點選資訊（X2 net）、依檔名或 `TF.FileFunction` 辨識層、整包 zip 拖放、版本差異疊合、簡易 DFM。
-- **製造輸出（原生）**：Gerber、鑽孔、pick & place、BOM、IPC-D-356、STEP／GLB；JLCPCB／PCBWay profile。
-- **3D 板預覽**：疊層（板厚、銅、阻焊、絲印貼圖）＋元件 STEP；光影、板色、量測、高度／干涉檢查。
-- **驗收**：10 組真實 Gerber（KiCad、EasyEDA、Altium）渲染與參考 viewer 比對差異在閾值內；原生輸出經兩個以上獨立 viewer 開啟無誤，並與 `kicad-cli` 差分比對。
+### Phase 18：製造輸出、Jobsets、GerbView、3D 檢視器
+- 範圍：PARITY §4.8（3D 檢視器含光線追蹤模式）、§4.9（全部繪圖與製造輸出、3D PDF、Jobsets）、§4.10（原 Gerber Viewer 規格＋ GerbView 功能）；JLCPCB／PCBWay profile 保留。
+- **驗收**：原（10 組真實 Gerber 渲染與參考 viewer 比對差異在閾值內；原生輸出經兩個以上獨立 viewer 開啟無誤並與 `kicad-cli` 差分比對）＋ 全部輸出格式與 `kicad-cli` 10.0.8 差分比對通過；同一份 `.kicad_jobset` 在本系統與 `kicad-cli jobset run` 的產出一致。
+
+### Phase 18A：其他 KiCad 工具【v3 新增】
+- 範圍：PARITY §4.12：PCB 計算機、圖片轉換器（不得用 GPL 的 potrace）、圖框編輯器、外掛與內容管理器（經 eda-service 代理）、IPC API＋Pyodide 腳本（先評估可行性與授權）。
+- **驗收**：PCB 計算機各分頁對同一組輸入與 KiCad 10.0.8 結果一致；圖片轉換器輸出可被 KiCad 開啟；`.kicad_wks` 往返無損；PCM 安裝的函式庫與色彩主題立即可用；完成 PARITY §5 的整體完成條件（`KICAD10_STATUS.md` 沒有 ❌、demo 專案端到端流程）。
 
 ### Phase 19：Markdown 與結構化資料檢視／編輯
 - CodeMirror 6 核心。
@@ -358,6 +374,8 @@ restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
 | PCB 平移縮放（1000 pad） | 開發機 ≥ 60 fps，一般筆電 ≥ 30 fps |
 | 解析 10 MB `.kicad_pcb` | < 2 秒（Worker） |
 | DRC 增量更新（單一走線變動） | < 200 ms |
+| 【v3】EDA 按鍵或點擊到畫面更新 | < 50 ms（開發機） |
+| 【v3】開啟 KiCad demo 專案（原理圖＋PCB，最大者） | < 5 秒可操作（開發機） |
 | STEP 轉 GLB（100 MB） | UI 不凍結，快取命中 < 1 秒 |
 | 50 MB JSON 開啟 | 不凍結，可搜尋 |
 | 後端常駐（所有 on-demand 服務停止） | < 150 MB |
