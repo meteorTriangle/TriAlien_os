@@ -76,7 +76,6 @@ function renderTree(): void {
         role: 'treeitem',
         tabindex: 0,
         class: it.path === selected ? 'sel' : '',
-        style: `padding-left: ${8 + it.depth * 16}px`,
         title: it.path,
         onclick: () => {
           selected = it.path;
@@ -91,6 +90,7 @@ function renderTree(): void {
       h('span', { class: 'icon' }, KIND_ICON[it.kind]),
       h('span', { class: 'label' }, it.name),
     );
+    li.style.paddingLeft = `${8 + it.depth * 16}px`; // CSP 禁止 style 屬性，用 CSSOM
     treeEl.append(li);
   }
 }
@@ -362,4 +362,7 @@ async function main(): Promise<void> {
   await loadProject(path);
 }
 
-void main();
+main().catch((e: unknown) => {
+  clear(app);
+  app.append(h('div', { class: 'empty error' }, `無法開啟專案：${errorText(e)}`));
+});

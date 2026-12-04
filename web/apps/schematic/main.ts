@@ -49,6 +49,8 @@ import {
 import { demoDocument } from './demo';
 import { checkbox, field, openModal, select } from './ui';
 
+/** 連點判定的間隔（毫秒）。 */
+const DOUBLE_CLICK_MS = 400;
 const webos = new WebOS();
 const app = document.getElementById('app')!;
 
@@ -717,10 +719,18 @@ function wireCanvas(): void {
     view.zoomAt(evPos(e), e.deltaY < 0 ? 1.15 : 1 / 1.15);
     draw();
   }, { passive: false });
+  // Chromium 的 pointerdown 的 detail 一律是 0（只有 mousedown／click 才有點擊次數），自己計算連點
+  let lastDown = { t: -Infinity, x: 0, y: 0, n: 0 };
+  const clickCount = (e: PointerEvent): number => {
+    const near = e.timeStamp - lastDown.t < DOUBLE_CLICK_MS && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 5;
+    lastDown = { t: e.timeStamp, x: e.clientX, y: e.clientY, n: near ? lastDown.n + 1 : 1 };
+    return lastDown.n;
+  };
   canvas.addEventListener('pointerdown', (e) => {
     canvas.focus();
     canvas.setPointerCapture(e.pointerId);
     const p = evPos(e);
+    const clicks = e.button === 0 ? clickCount(e) : 0;
     if (e.button === 1 || e.button === 2) {
       panning = p;
       return;
@@ -729,7 +739,7 @@ function wireCanvas(): void {
     const w = view.toWorld(p);
     if (it.tool === 'select') {
       // 雙擊階層圖紙：進入子圖紙（KiCad 的 Enter Sheet）
-      if (e.detail >= 2) {
+      if (clicks >= 2) {
         const child = childSheetAt(state, w);
         if (child) {
           canvas.releasePointerCapture(e.pointerId);
@@ -741,7 +751,7 @@ function wireCanvas(): void {
       it.down(w, hit, { shift: e.shiftKey });
       if (!hit && !e.shiftKey) rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
       renderProps();
-    } else if (e.detail >= 2) it.finish();
+    } else if (clicks >= 2) it.finish();
     else it.click(w);
     afterInput();
   });
