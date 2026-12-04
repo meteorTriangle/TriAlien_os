@@ -36,6 +36,85 @@ export const snapPoint = (p: Vec2, g = GRID): Vec2 => ({ x: Math.round(snapTo(p.
 
 export const dirOf = (path: string): string => path.slice(0, path.lastIndexOf('/') + 1 || path.indexOf(':/') + 2);
 export const joinPath = (dir: string, name: string): string => (dir.endsWith('/') ? dir : dir + '/') + name;
+
+// ───────────── KiCad 官方函式庫 ─────────────
+
+/** kicad-libs 在部署時把官方函式庫下載到唯讀的 kicad volume，配置與 KiCad 的 /usr/share/kicad 相同。 */
+export const KICAD_PATH_VARS: Readonly<Record<string, string>> = {
+  KICAD10_SYMBOL_DIR: 'kicad:/symbols',
+  KICAD10_FOOTPRINT_DIR: 'kicad:/footprints',
+  KICAD10_3DMODEL_DIR: 'kicad:/3dmodels',
+  KICAD10_TEMPLATE_DIR: 'kicad:/template',
+};
+/** 全域庫表（KiCad 第一次執行時從 template 複製的那份；目前所有使用者共用、唯讀）。 */
+export const GLOBAL_SYM_LIB_TABLE = 'kicad:/template/sym-lib-table';
+export const GLOBAL_FP_LIB_TABLE = 'kicad:/template/fp-lib-table';
+/** kicad-libs 產生的符號索引（不必下載整個庫就能列出與搜尋）。 */
+export const SYMBOL_INDEX_PATH = 'kicad:/.webos/symbols-index.json';
+export const kicadSymbolLibPath = (name: string): string => `${KICAD_PATH_VARS.KICAD10_SYMBOL_DIR}/${name}.kicad_sym`;
+
+export interface SymbolLibInfo {
+  nickname: string;
+  descr: string;
+  /** 解析後的 VFS 路徑；URI 用了無法解析的變數或本機絕對路徑時沒有。 */
+  path?: string;
+  source: 'project' | 'global' | 'file';
+}
+
+/** 符號索引中的一個符號。 */
+export interface IndexedSymbol {
+  lib: string;
+  name: string;
+  description: string;
+  keywords: string;
+  units: number;
+  power: boolean;
+}
+
+interface SymbolIndexLib {
+  name: string;
+  symbols: { n: string; d?: string; k?: string; u?: number; p?: boolean }[];
+}
+
+/** 解析 symbols-index.json（format 1）；格式不對回傳空陣列。 */
+export function parseSymbolIndex(text: string): SymbolIndexLib[] {
+  const j = JSON.parse(text) as { format?: unknown; libraries?: unknown };
+  if (j.format !== 1 || !Array.isArray(j.libraries)) return [];
+  const out: SymbolIndexLib[] = [];
+  for (const l of j.libraries as { name?: unknown; symbols?: unknown }[]) {
+    if (typeof l?.name !== 'string' || !Array.isArray(l.symbols)) continue;
+    out.push({ name: l.name, symbols: (l.symbols as SymbolIndexLib['symbols']).filter((x) => typeof x?.n === 'string') });
+  }
+  return out;
+}
+
+/**
+ * 庫表的 URI → VFS 路徑：`${KIPRJMOD}` 是專案目錄、`${KICAD10_*}` 是官方庫，並處理 `.`／`..`。
+ * 其他變數、本機絕對路徑或超出磁碟根目錄時回傳 undefined。
+ */
+export function libUriToPath(uri: string, projectDir: string): string | undefined {
+  const vars: Record<string, string> = { ...KICAD_PATH_VARS, KIPRJMOD: projectDir.replace(/\/+$/, '') };
+  const expanded = uri.replace(/\$\{([A-Za-z0-9_]+)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k]! : m));
+  const m = /^([a-z][a-z0-9_-]*):(\/.*)$/.exec(expanded);
+  if (!m || expanded.includes('${')) return undefined;
+  const segs: string[] = [];
+  for (const seg of m[2]!.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (segs.length === 0) return undefined;
+      segs.pop();
+    } else segs.push(seg);
+  }
+  return `${m[1]}:/${segs.join('/')}`;
+}
+
+async function readLibTable(io: FileIO, path: string): Promise<ReturnType<LibTable['entries']>> {
+  try {
+    return LibTable.parse(await io.readText(path)).entries();
+  } catch {
+    return [];
+  }
+}
 export const stemOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1).replace(/\.kicad_sch$/, '');
 
 /** 已載入的專案：根圖、子圖、專案檔、庫表，以及每個文件各自的編輯器（各自的復原歷史）。 */
@@ -133,27 +212,79 @@ export class ProjectState {
 
   // ───────────── 庫 ─────────────
 
-  /** 專案 `sym-lib-table` 中指到專案目錄（`${KIPRJMOD}`）的符號庫；其他來源的庫只會出現在名稱清單。 */
+  /**
+   * 符號庫：專案 `sym-lib-table` 優先，其次是全域庫表（部署時下載的 KiCad 官方庫，`kicad:/template/sym-lib-table`），
+   * 同名以專案為準（與 KiCad 相同）。官方庫有索引（`symbols-index.json`）的只在選用時才載入；其他庫（通常是專案自己的）立即載入。
+   * 回傳已載入的庫。
+   */
   async loadSymbolLibraries(io: FileIO): Promise<Map<string, SymbolLibDoc>> {
     if (this.libs) return this.libs;
-    this.libs = new Map();
-    const table = await io.readText(joinPath(this.dir, 'sym-lib-table')).catch(() => '');
-    if (table) {
-      for (const e of LibTable.parse(table).entries()) {
-        if (e.disabled) continue;
+    const libs = new Map<string, SymbolLibDoc>();
+    this.libs = libs;
+    const index = await this.loadSymbolIndex(io);
+    const indexed = new Set(index.map((l) => kicadSymbolLibPath(l.name)));
+    const project = await readLibTable(io, joinPath(this.dir, 'sym-lib-table'));
+    const global = await readLibTable(io, GLOBAL_SYM_LIB_TABLE);
+    for (const [entries, source] of [[project, 'project'], [global, 'global']] as const) {
+      for (const e of entries) {
+        if (e.disabled || this.symLibInfo.has(e.name)) continue;
         this.symLibNames.add(e.name);
-        const m = /^\$\{KIPRJMOD\}\/(.+)$/.exec(e.uri);
-        if (!m || !m[1]!.endsWith('.kicad_sym')) continue;
+        const path = libUriToPath(e.uri, this.dir);
+        this.symLibInfo.set(e.name, { nickname: e.name, descr: e.descr, path, source });
+        if (!path || !path.endsWith('.kicad_sym') || indexed.has(path) || source === 'global') continue;
         try {
-          this.libs.set(e.name, SymbolLibDoc.parse(await io.readText(joinPath(this.dir, m[1]!))));
+          libs.set(e.name, SymbolLibDoc.parse(await io.readText(path)));
         } catch {
           // 讀不到或格式錯誤的庫略過
         }
       }
     }
-    const fp = await io.readText(joinPath(this.dir, 'fp-lib-table')).catch(() => '');
-    if (fp) for (const e of LibTable.parse(fp).entries()) if (!e.disabled) this.fpLibNames.add(e.name);
-    return this.libs;
+    for (const t of [joinPath(this.dir, 'fp-lib-table'), GLOBAL_FP_LIB_TABLE]) for (const e of await readLibTable(io, t)) if (!e.disabled) this.fpLibNames.add(e.name);
+    return libs;
+  }
+
+  /** 庫表中的符號庫（暱稱 → 來源與路徑）；先呼叫 loadSymbolLibraries。 */
+  readonly symLibInfo = new Map<string, SymbolLibInfo>();
+
+  /** 取得（必要時載入）一個符號庫；不在庫表中或讀不到時丟錯。 */
+  async symbolLibrary(io: FileIO, nickname: string): Promise<SymbolLibDoc> {
+    const libs = await this.loadSymbolLibraries(io);
+    const got = libs.get(nickname);
+    if (got) return got;
+    const path = this.symLibInfo.get(nickname)?.path;
+    if (!path) throw new Error(`符號庫 ${nickname} 不在庫表中`);
+    const lib = SymbolLibDoc.parse(await io.readText(path));
+    libs.set(nickname, lib);
+    return lib;
+  }
+
+  /** 官方庫的索引中、目前庫表看得到的符號（暱稱以庫表為準；專案改指到別處的暱稱不列）。 */
+  async indexedSymbols(io: FileIO): Promise<IndexedSymbol[]> {
+    await this.loadSymbolLibraries(io);
+    const byPath = new Map<string, string>();
+    for (const info of this.symLibInfo.values()) if (info.path && !byPath.has(info.path)) byPath.set(info.path, info.nickname);
+    const out: IndexedSymbol[] = [];
+    for (const l of await this.loadSymbolIndex(io)) {
+      const nick = byPath.get(kicadSymbolLibPath(l.name));
+      if (nick === undefined) continue;
+      for (const s of l.symbols) out.push({ lib: nick, name: s.n, description: s.d ?? '', keywords: s.k ?? '', units: s.u ?? 1, power: s.p === true });
+    }
+    return out;
+  }
+
+  /** 官方庫是否已下載（有全域庫表）。 */
+  get hasGlobalLibraries(): boolean {
+    return [...this.symLibInfo.values()].some((i) => i.source === 'global');
+  }
+
+  private symbolIndex?: Promise<SymbolIndexLib[]>;
+
+  private loadSymbolIndex(io: FileIO): Promise<SymbolIndexLib[]> {
+    this.symbolIndex ??= io
+      .readText(SYMBOL_INDEX_PATH)
+      .then((t) => parseSymbolIndex(t))
+      .catch(() => []);
+    return this.symbolIndex;
   }
 
   /** 讓使用者從任意 `.kicad_sym` 檔加入一個庫（暱稱用檔名）。 */
@@ -162,6 +293,7 @@ export class ProjectState {
     const nick = path.slice(path.lastIndexOf('/') + 1).replace(/\.kicad_sym$/, '');
     (await this.loadSymbolLibraries(io)).set(nick, lib);
     this.symLibNames.add(nick);
+    this.symLibInfo.set(nick, { nickname: nick, descr: '', path, source: 'file' });
     return nick;
   }
 

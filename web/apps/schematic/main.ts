@@ -35,6 +35,7 @@ import {
   EESCHEMA_MENUS,
   EESCHEMA_MENU_ACTIONS,
   EESCHEMA_SCOPES,
+  eeschemaIncludes,
   EESCHEMA_TOOLBARS,
   KICAD10_HOTKEYS,
   MenuBar,
@@ -498,31 +499,66 @@ function renderProps(): void {
 // ───────────── 符號選擇 ─────────────
 
 async function pickSymbol(): Promise<void> {
+  setMessage('載入符號庫…');
   const libs = await state.loadSymbolLibraries(io);
-  const entries: { libId: string; lib?: string; name: string }[] = [];
-  for (const id of state.embeddedSymbols()) entries.push({ libId: id, name: id });
-  for (const [nick, lib] of libs) for (const n of lib.names()) entries.push({ libId: `${nick}:${n}`, lib: nick, name: `${nick}:${n}` });
-  const q = h('input', { type: 'search', placeholder: '搜尋符號…' });
+  const indexed = await state.indexedSymbols(io);
+  setMessage('');
+  type Entry = { libId: string; lib?: string; name: string; desc: string; text: string; keys: Set<string> };
+  const entries: Entry[] = [];
+  const add = (libId: string, lib: string | undefined, desc = '', keys = ''): void => {
+    entries.push({ libId, lib, name: libId, desc, text: `${libId} ${desc} ${keys}`.toLowerCase(), keys: new Set(keys.toLowerCase().split(/\s+/).filter(Boolean)) });
+  };
+  // 已嵌入的符號排前面；庫中也有的只列庫的那一筆
+  const inLibs = new Set([...[...libs].flatMap(([nick, lib]) => lib.names().map((n) => `${nick}:${n}`)), ...indexed.map((s) => `${s.lib}:${s.name}`)]);
+  for (const id of new Set(state.embeddedSymbols())) if (!inLibs.has(id)) add(id, undefined);
+  for (const [nick, lib] of libs) for (const n of lib.names()) add(`${nick}:${n}`, nick);
+  // 官方庫：從索引列出，選用時才載入整個庫
+  for (const s of indexed) if (!libs.has(s.lib)) add(`${s.lib}:${s.name}`, s.lib, s.description, s.keywords);
+  const q = h('input', { type: 'search', placeholder: '搜尋符號（名稱、說明、關鍵字）…' });
   const list = h('div', { class: 'sch-list' });
   const addLib = h('button', { type: 'button' }, '加入符號庫檔（.kicad_sym）…');
+  const hint = state.hasGlobalLibraries
+    ? h('div', { class: 'muted sch-small' }, `${state.symLibInfo.size} 個符號庫、${entries.length} 個符號`)
+    : h('div', { class: 'muted sch-small' }, 'KiCad 官方函式庫尚未下載（部署時由 kicad-libs 下載到 kicad: 磁碟）；目前只有專案庫與已放置的符號。');
+  let busy = false;
+  const choose = async (e: Entry): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    try {
+      const lib = e.lib ? await state.symbolLibrary(io, e.lib) : undefined;
+      const libSymbol = lib?.resolve(e.libId.slice(e.libId.indexOf(':') + 1));
+      it.params.symbol = { libId: e.libId, libSymbol };
+      it.setTool('symbol');
+      close();
+      syncToolUi();
+    } catch (err) {
+      await alertDialog('無法載入符號庫', errorText(err));
+    } finally {
+      busy = false;
+    }
+  };
   const draw2 = (): void => {
     clear(list);
-    const f = q.value.toLowerCase();
-    for (const e of entries.filter((x) => x.name.toLowerCase().includes(f)).slice(0, 300)) {
-      const row = h('div', { class: 'sch-list-row', tabindex: 0 }, e.name);
-      const choose = (): void => {
-        const lib = e.lib ? libs.get(e.lib) : undefined;
-        const libSymbol = lib?.resolve(e.libId.slice(e.libId.indexOf(':') + 1));
-        it.params.symbol = { libId: e.libId, libSymbol };
-        it.setTool('symbol');
-        close();
-        syncToolUi();
-      };
-      row.addEventListener('click', choose);
-      row.addEventListener('keydown', (ev) => (ev.key === 'Enter' ? choose() : undefined));
+    const terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const whole = terms.join(' ');
+    // 與 KiCad 相同：每個詞都要出現在名稱、說明或關鍵字中。排序：名稱完全相同 → 名稱開頭相同 → 名稱包含 → 關鍵字整字相同 → 其他
+    const rank = (e: Entry): number => {
+      const n = e.libId.slice(e.libId.indexOf(':') + 1).toLowerCase();
+      if (n === whole) return 0;
+      if (n.startsWith(whole)) return 1;
+      if (terms.every((t) => n.includes(t))) return 2;
+      return terms.every((t) => e.keys.has(t)) ? 3 : 4;
+    };
+    const hits = terms.length === 0 ? entries.slice(0, 300) : entries.filter((e) => terms.every((t) => e.text.includes(t)));
+    if (terms.length > 0) hits.sort((a, b) => rank(a) - rank(b));
+    for (const e of hits.slice(0, 300)) {
+      const row = h('div', { class: 'sch-list-row', tabindex: 0, title: e.desc }, h('span', {}, e.name), e.desc ? h('span', { class: 'muted sch-small' }, ` — ${e.desc}`) : '');
+      row.addEventListener('click', () => void choose(e));
+      row.addEventListener('keydown', (ev) => (ev.key === 'Enter' ? void choose(e) : undefined));
       list.append(row);
     }
-    if (!list.firstChild) list.append(h('div', { class: 'muted sch-pad' }, '沒有符合的符號（庫來自專案 sym-lib-table 的 ${KIPRJMOD} 項目，或手動加入）'));
+    if (hits.length > 300) list.append(h('div', { class: 'muted sch-pad' }, `還有 ${hits.length - 300} 個符合的符號，請輸入更多字縮小範圍`));
+    if (!list.firstChild) list.append(h('div', { class: 'muted sch-pad' }, '沒有符合的符號'));
   };
   q.addEventListener('input', draw2);
   addLib.addEventListener('click', () => {
@@ -532,7 +568,7 @@ async function pickSymbol(): Promise<void> {
       try {
         const nick = await state.addSymbolLibraryFile(io, p);
         const lib = (await state.loadSymbolLibraries(io)).get(nick)!;
-        for (const n of lib.names()) entries.push({ libId: `${nick}:${n}`, lib: nick, name: `${nick}:${n}` });
+        for (const n of lib.names()) add(`${nick}:${n}`, nick);
         draw2();
       } catch (e) {
         await alertDialog('無法載入符號庫', errorText(e));
@@ -540,7 +576,7 @@ async function pickSymbol(): Promise<void> {
     })();
   });
   draw2();
-  const close = openModal('選擇符號', h('div', { class: 'sch-col' }, q, list, addLib), [{ label: '取消' }], { wide: true });
+  const close = openModal('選擇符號', h('div', { class: 'sch-col' }, q, hint, list, addLib), [{ label: '取消' }], { wide: true });
   q.focus();
 }
 
@@ -1003,6 +1039,7 @@ function setupActions(): void {
   actions = new ActionManager({
     hotkeys: KICAD10_HOTKEYS,
     scopes: EESCHEMA_SCOPES,
+    include: eeschemaIncludes,
     blocked: () => !!document.querySelector('dialog[open]') || !!menubar?.isOpen || !!ctxMenu?.isOpen,
     onUnsupported: (id) => {
       const k = actions.keyText(id);

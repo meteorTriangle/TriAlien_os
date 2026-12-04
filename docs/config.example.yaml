@@ -32,6 +32,9 @@ volumes:                    # 省略時使用以下預設值
     read_groups: [users]
     write_groups: [users]
     admin_groups: [admin]
+  - name: kicad             # KiCad 官方函式庫（kicad-libs 下載到這裡）；沒有 write_groups＝唯讀
+    root: kicad
+    read_groups: [users, admin]
 jobs:
   concurrency: 2
   retention: 720h           # 已結束（成功／失敗／取消）的任務紀錄保留多久；0 表示永久保留（啟動時與每小時清理一次）

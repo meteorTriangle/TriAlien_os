@@ -19,6 +19,8 @@ v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md]
 | 原理圖文字方向與位置、進入階層圖紙 | ✅ 2026-12-04（D12A-16、D12A-17）：6 個 demo 專案與 kicad-cli 比對，方向不符只剩 1 處；雙擊圖紙進入子圖、Alt+Back／Alt+←→ 導覽 |
 | 符號編輯器遷移到 KiCad 框架、可停靠面板 | ✅ 2026-12-04（D12A-18、D12A-19）：選單、三條工具列、KiCad 快捷鍵；Pin Table／Symbol Checker 對話框；Libraries／Properties 與原理圖的 Properties／Hierarchy Navigator 都是可停靠面板。以臨時實例＋Chromium 驗證（P／W／Esc、工具列、Edit → Pin Table、面板移動／關閉／重開、雙擊進入子圖），0 個 console 錯誤 |
 | 原理圖右鍵選單 | ✅ 2026-12-04（D12A-20～D12A-24）：內容與 KiCad 10.0.8 的記錄相同（多選取交集）；Symbol Unit（切換／放置其他單元）、Body Style、Attributes（Exclude from Simulation／BOM／Board／Position Files、DNP）、Properties 對話框、Edit Main Fields、Show Datasheet、Change To（標籤與文字互換）、Break（截斷導線）、Align Items to Grid、Duplicate、Cut／Copy／Paste（KiCad 剪貼簿格式）、Enter Sheet、Sync Selected Sheet Pins、Edit Sheet Page Number、Zoom 與 Grid 子選單；Move（M）／Drag（G）改為 KiCad 的黏著移動；右鍵拖曳平移。以臨時實例＋Chromium 驗證（符號、導線、標籤、圖紙、空白處），0 個 console 錯誤。尚未支援的項目顯示但停用（見 D12A-21） |
+| 部署時自動下載 KiCad 官方函式庫 | ✅ 2026-12-04（D12A-25、D12A-26）：`kicad-libs`（compose 一次性服務）下載 10.0.8 的符號與封裝庫到 `data/kicad/`（約 25 秒；與 KiCad 安裝的檔案逐位元組相同），唯讀的 `kicad:` 磁碟；原理圖的符號選擇器以索引搜尋 224 個庫、2.3 萬個符號，選用時才載入；放置的官方符號存檔後 kicad-cli 可讀。`WEBOS_KICAD_LIBS=all` 另含 3D 模型、`none` 關閉 |
+| 原理圖 Ctrl+S 不存檔 | ✅ 2026-12-04 修正（D12A-27）：模擬器的 Save Workbook 蓋掉了 Save |
 | 繁中選單 | ❌ 不做（使用者決定，D12A-10） |
 
 ## v2 遷移（CHANGES.md）— 部分完成

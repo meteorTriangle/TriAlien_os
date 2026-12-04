@@ -11,7 +11,7 @@ scripts/install.sh --admin alice      # 建 .env、建置映像、啟動、建�
 # 開啟 http://127.0.0.1:3056
 ```
 
-細節（HTTPS、反向代理、備份還原、kicad-cli 映像）見 [docs/DEPLOY.md](docs/DEPLOY.md)。
+細節（HTTPS、反向代理、備份還原、kicad-cli 映像、部署時自動下載的 KiCad 官方函式庫）見 [docs/DEPLOY.md](docs/DEPLOY.md)。
 
 ## 從原始碼建置
 

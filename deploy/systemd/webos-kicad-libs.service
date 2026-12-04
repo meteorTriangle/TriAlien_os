@@ -1,0 +1,16 @@
+[Unit]
+Description=WebOS kicad-libs（下載 KiCad 官方函式庫到 data/kicad；已是指定版本時立即結束）
+After=webos-gateway.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/TriAlien_os
+Environment=WEBOS_DATA_DIR=%h/TriAlien_os/data
+# WEBOS_KICAD_LIBS=all｜none、WEBOS_KICAD_LIBS_VERSION 寫在這個檔案
+EnvironmentFile=-%h/.config/webos/env
+ExecStart=%h/TriAlien_os/bin/kicad-libs
+NoNewPrivileges=yes
+TimeoutStartSec=2h
+
+[Install]
+WantedBy=default.target

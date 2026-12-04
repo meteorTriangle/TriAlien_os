@@ -3,6 +3,7 @@
 #   docker compose up -d --build              啟動 gateway + service-manager
 #   docker compose --profile https up -d      另外啟動 Caddy，自動取得並更新 HTTPS 憑證（需要 WEBOS_DOMAIN）
 #   docker compose logs -f                    看日誌
+#   docker compose logs kicad-libs            看 KiCad 官方函式庫的下載進度（部署時自動下載，見下方 kicad-libs）
 #   docker compose exec gateway /app/bin/gateway useradd -groups admin,users <帳號>   建立帳號（密碼從 stdin 讀）
 #
 # 兩個容器共用同一個映像與同一個 data 目錄（資料庫、檔案、gRPC Unix socket 在 data/run/）。
@@ -35,6 +36,8 @@ x-webos: &webos
     WEBOS_COOKIE_SECURE: ${WEBOS_COOKIE_SECURE:-false}
     WEBOS_GATEWAY_TRUST_PROXY: ${WEBOS_GATEWAY_TRUST_PROXY:-false}
     WEBOS_GATEWAY_TRUST_PROXY_CIDRS: ${WEBOS_GATEWAY_TRUST_PROXY_CIDRS:-}
+    WEBOS_KICAD_LIBS: ${WEBOS_KICAD_LIBS:-}
+    WEBOS_KICAD_LIBS_VERSION: ${WEBOS_KICAD_LIBS_VERSION:-}
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
@@ -62,6 +65,17 @@ services:
         condition: service_healthy
     # 受管服務（含 kicad-cli 子行程）的總記憶體；service-manager 另有自己的預算（svcmgr.memory_budget_mb）。
     mem_limit: ${WEBOS_MANAGER_MEM:-1536m}
+    networks: [default]
+
+  # 部署時下載 KiCad 官方函式庫（kicad-symbols／kicad-footprints 的 10.0.8 版，約 25 MB 下載、400 MB 解開）到
+  # data/kicad，在檔案管理員中是唯讀的「kicad」磁碟，原理圖編輯器的 ${KICAD10_SYMBOL_DIR} 等變數指向這裡。
+  # WEBOS_KICAD_LIBS：空白＝符號＋封裝；all＝另含 3D 模型（數 GB）；none＝不下載。已是指定版本時立即結束。
+  # 一次性服務：不擋其他服務啟動；下載失敗（例如沒有網路）重試 3 次，之後再執行 docker compose up -d 即可。
+  kicad-libs:
+    <<: *webos
+    command: ["/app/bin/kicad-libs"]
+    restart: on-failure:3
+    mem_limit: 256m
     networks: [default]
 
   # 選用：HTTPS 反向代理（profile "https"）。啟用時請在 .env 設 WEBOS_DOMAIN、WEBOS_GATEWAY_TRUST_PROXY=true、

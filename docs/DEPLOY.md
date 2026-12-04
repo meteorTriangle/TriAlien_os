@@ -13,7 +13,7 @@ scripts/install.sh --admin alice            # 建 .env、建置映像、啟動�
 scripts/install.sh --kicad --lan --admin alice   # 需要 EDA 匯出／DRC／ERC：用內含 kicad-cli 的映像；對區網開放
 ```
 
-完成後開 `http://127.0.0.1:3056`。常用指令：
+完成後開 `http://127.0.0.1:3056`。KiCad 官方符號庫與封裝庫在啟動時於背景下載（見 §2.1）。常用指令：
 
 ```bash
 docker compose ps
@@ -37,10 +37,31 @@ docker compose down                     # 停止（資料目錄保留）
 | `WEBOS_GATEWAY_MEM`／`WEBOS_MANAGER_MEM` | `256m`／`1536m` | 容器記憶體上限 |
 | `WEBOS_GATEWAY_TRUST_PROXY`／`…_CIDRS` | `false`／空 | 信任哪些代理傳來的標頭，見 §5 |
 | `WEBOS_COOKIE_SECURE` | `false` | 經 HTTPS 時設 `true` |
+| `WEBOS_KICAD_LIBS` | 空（＝`symbols,footprints`） | 部署時下載的 KiCad 官方函式庫：`all` 另含 3D 模型（數 GB）、`none` 不下載，見 §2.1 |
+| `WEBOS_KICAD_LIBS_VERSION` | `10.0.8` | 函式庫版本（GitLab 的 tag），預設與映像中的 kicad-cli 相同 |
 
 其餘進階設定（volume、上傳上限、任務保留、記憶體預算…）用 YAML：把檔案掛進兩個容器並以 `-config` 指定，欄位見 [`config.example.yaml`](./config.example.yaml)。
 
 資料目錄的擁有者不是 `WEBOS_UID` 時，容器內服務會寫入失敗；`scripts/install.sh` 會警告。容器以非 root、唯讀根檔案系統、`cap_drop: ALL`、`no-new-privileges` 執行，`/tmp` 是 64 MB 的 tmpfs（大的暫存檔，例如 EDA 匯出的專案暫存，放在 `data/tmp/`）。
+
+### 2.1 KiCad 官方函式庫
+
+`docker compose up -d` 會同時執行一次性的 `kicad-libs` 服務：從 `gitlab.com/kicad/libraries` 下載 `kicad-symbols`、`kicad-footprints`（`WEBOS_KICAD_LIBS=all` 時另含 `kicad-packages3D`）的 `WEBOS_KICAD_LIBS_VERSION` 版，放到 `<資料目錄>/kicad/`，配置與 KiCad 安裝後的 `/usr/share/kicad` 相同：
+
+| 路徑 | 內容 |
+|---|---|
+| `symbols/*.kicad_sym` | 符號庫（repo 中每個符號一個檔，依 KiCad 安裝時的規則合併，與官方安裝的檔案逐位元組相同） |
+| `footprints/*.pretty/` | 封裝庫 |
+| `3dmodels/*.3dshapes/` | 3D 模型（`all` 才有） |
+| `template/sym-lib-table`、`template/fp-lib-table` | 預設的全域庫表（`${KICAD10_SYMBOL_DIR}`、`${KICAD10_FOOTPRINT_DIR}`） |
+| `.webos/manifest.json`、`.webos/symbols-index.json` | 已安裝的版本與 SHA-256、符號索引（原理圖編輯器的符號選擇器用） |
+
+- 第一次約 25 MB 下載、解開後約 400 MB，一分鐘內完成；之後每次 `up` 發現已是同一版本就立即結束。換版本只要改 `WEBOS_KICAD_LIBS_VERSION` 再 `docker compose up -d`。
+- 不擋其他服務啟動；下載失敗（例如沒有網路）重試 3 次後放棄，網路恢復後再執行 `docker compose up -d`。進度：`docker compose logs -f kicad-libs`；已安裝的版本：`docker compose run --rm kicad-libs /app/bin/kicad-libs -status`。
+- 在 WebOS 中是唯讀的 `kicad:` 磁碟（檔案管理員可瀏覽、複製到自己的目錄）；原理圖編輯器把 `${KICAD10_SYMBOL_DIR}` 等變數解析到這裡。
+- 壓縮檔只經 HTTPS 取得；解壓時拒絕路徑穿越、絕對路徑、多個頂層目錄，只留下函式庫檔案與 `LICENSE.md`（連結與其他檔案略過）。
+- 授權：CC-BY-SA 4.0，含設計使用例外（用這些庫做的電路與電路板不受 CC-BY-SA 約束）；`LICENSE.md` 與函式庫放在一起。不需要時設 `WEBOS_KICAD_LIBS=none`，並刪除 `<資料目錄>/kicad/`。
+- 不在備份中（可重新下載）；還原後執行一次 `docker compose up -d` 即可。
 
 ## 3. 升級
 
@@ -61,7 +82,7 @@ scripts/restore.sh /mnt/usb/webos.tar.gz --force   # 停止服務 → 寫回 →
 ```
 
 - **內容**：所有 `*.db`（auth、jobs、eda…）以 `VACUUM INTO` 取得一致快照；`data_dir` 內的檔案（預設 volume `home`、`shared` 在其中，含 `.trash`）；位於 `data_dir` 之外的 volume 根目錄。
-- **不含**：`run/`（socket）、`.webos-cache/`（可重建的轉檔快取）、`tmp/`、`backups/`；符號連結與特殊檔案會略過（結尾訊息會列出筆數）。
+- **不含**：`run/`（socket）、`.webos-cache/`（可重建的轉檔快取）、`tmp/`、`backups/`、`kicad/`（可重新下載的 KiCad 官方函式庫）；符號連結與特殊檔案會略過（結尾訊息會列出筆數）。
 - **還原**：只能在服務停止時執行（偵測到 service-manager socket 還在線上就拒絕）；目標已有資料需要 `--force`，備份中同名的檔案會被覆寫、備份裡沒有的檔案不會被刪除。封存檔內的路徑會檢查，含 `..`、絕對路徑、符號連結或未知 volume 的封存會被拒絕。
 - 備份檔含密碼雜湊與使用者檔案，請妥善保管；備份**沒有加密**。
 - 直接用 CLI：`docker compose exec gateway /app/bin/gateway backup -o /data/backups/x.tar.gz`、`gateway restore [-force] <檔>`。

@@ -22,6 +22,14 @@
 - **授權全文與來源**：建置輸出（有 occt .wasm 時）自動附上 `vendor/licenses/occt-import-js.LGPL-2.1.txt`、`vendor/licenses/opencascade.LGPL-2.1.txt`（以及 `three.MIT.txt`）；對應原始碼取得方式見上表「來源」欄（occt-import-js 與 OpenCascade 的公開倉庫，版本以 `web/package.json` 鎖定的 0.0.23 為準）。介面「關於」類頁面日後應列出此依賴與授權連結。
 - **使用範圍**：只用於讀取使用者自己提供的 STEP 檔；不改動 OpenCascade 的原始碼或重新編譯。若日後需要自行重編（例如把 WASM 記憶體上限提高到 4 GiB），該二進位即成為修改版，必須同時提供對應的完整原始碼與建置方式。
 
+## KiCad 官方函式庫（部署時下載，不入庫、不在映像中）
+
+`kicad-libs`（`cmd/kicad-libs`，compose 的一次性服務）在部署時從 https://gitlab.com/kicad/libraries 下載 `kicad-symbols`、`kicad-footprints`（選用 `kicad-packages3D`）的指定版本到部署者的資料目錄（`data/kicad/`），D12A-25。
+
+- **授權**：CC-BY-SA 4.0，含 KiCad 的設計使用例外（以這些庫產生的電路圖、電路板與製造檔不受 CC-BY-SA 約束）。各庫的 `LICENSE.md` 與庫放在一起（`kicad:/symbols/LICENSE.md`、`kicad:/footprints/LICENSE.md`、`kicad:/3dmodels/LICENSE.md`）。
+- **不散佈**：repo 與映像都不含這些檔案；是每個部署者在自己的機器上下載。部署者以 `WEBOS_KICAD_LIBS=none` 關閉。
+- **轉換**：符號庫依 kicad-symbols 的 `tools/kicad_lib_pack.py` 的規則合併成單檔（我們以 Go 重寫該規則，沒有複製其程式碼；輸出與 KiCad 安裝的檔案逐位元組相同），內容不修改。另產生只含名稱、說明、關鍵字的索引（`kicad:/.webos/symbols-index.json`）。
+
 ## 測試用資料（不入庫）
 
 KiCad 官方 3D 庫（https://gitlab.com/kicad/libraries/kicad-packages3D，CC-BY-SA 4.0 含設計使用例外）的少量 `.step`／`.wrl` 檔僅下載到本機 `~/kicad-corpus/3d/` 供選用的本機測試與效能量測，**不放進版本控制、不隨系統散佈**；單元測試只使用手寫的小型夾具（`web/packages/model3d/fixtures/`）。

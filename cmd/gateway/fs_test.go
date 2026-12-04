@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -229,8 +230,9 @@ func TestFSVolumes(t *testing.T) {
 	resp := e.alice.do(http.MethodGet, "/api/fs/volumes", nil)
 	expectStatus(t, resp, http.StatusOK)
 	got := decode[vols](t, resp).Volumes
-	want := []vfs.VolumeInfo{{Name: "shared", Writable: true, Trash: true}, {Name: "user", Writable: true}}
-	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+	// kicad：官方函式庫，一般使用者唯讀
+	want := []vfs.VolumeInfo{{Name: "kicad"}, {Name: "shared", Writable: true, Trash: true}, {Name: "user", Writable: true}}
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%+v", got)
 	}
 	// 沒有任何權限的使用者得到空陣列（而非 null）。

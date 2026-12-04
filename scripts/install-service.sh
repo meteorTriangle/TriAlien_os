@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # fs／job／sys／term／eda 等服務由 service-manager 依 services/*/service.yaml 啟停，不再各自一個 unit。
-UNITS=(webos-gateway webos-manager)
+# webos-kicad-libs 是一次性的：下載 KiCad 官方函式庫（已是指定版本時立即結束）。
+UNITS=(webos-gateway webos-manager webos-kicad-libs)
 LEGACY_UNITS=(webos-fs webos-job webos-sys webos-term)
 DEST=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 

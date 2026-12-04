@@ -183,6 +183,10 @@ func DefaultConfig() Config {
 	}
 }
 
+// KicadVolume 是 KiCad 官方函式庫的 volume 名稱（kicad-libs 下載到它的根目錄，
+// 配置同 KiCad 的 /usr/share/kicad：symbols、footprints、3dmodels、template）。
+const KicadVolume = "kicad"
+
 // DefaultVolumes 回傳未設定 volumes 時使用的預設值。
 func DefaultVolumes(dataDir string) []VolumeConfig {
 	return []VolumeConfig{
@@ -192,6 +196,8 @@ func DefaultVolumes(dataDir string) []VolumeConfig {
 			ReadGroups: []string{DefaultUserGroup}, WriteGroups: []string{DefaultUserGroup},
 			AdminGroups: []string{AdminGroup},
 		},
+		// 唯讀：內容只由 kicad-libs 寫入
+		{Name: KicadVolume, Root: filepath.Join(dataDir, KicadVolume), ReadGroups: []string{DefaultUserGroup, AdminGroup}},
 	}
 }
 

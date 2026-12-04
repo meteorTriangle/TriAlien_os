@@ -398,7 +398,8 @@ function renderSide() {
   const curVol = splitPath(cwd)?.volume;
   side.append(h('div', { class: 'side-title' }, '磁碟區'));
   for (const v of volumes) {
-    const icon = v.name === 'user' ? '🏠' : v.name === 'shared' ? '👥' : '💽';
+    // kicad：部署時下載的 KiCad 官方函式庫（唯讀）
+    const icon = v.name === 'user' ? '🏠' : v.name === 'shared' ? '👥' : v.name === 'kicad' ? '📚' : '💽';
     side.append(item(icon, v.writable ? v.name : `${v.name}（唯讀）`, `${v.name}:/`, curVol === v.name && !isInTrash(cwd), v.writable));
   }
   const trashVols = volumes.filter((v) => v.trash);

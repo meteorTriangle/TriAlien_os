@@ -4,6 +4,7 @@
 #
 # 用法：scripts/install.sh [選項]
 #   --kicad               使用內含 kicad-cli 的映像（EDA 匯出／DRC／ERC 需要；映像約 3.5 GB）
+#   --kicad-libs PARTS    部署時下載的 KiCad 官方函式庫：symbols,footprints（預設）、all（另含數 GB 的 3D 模型）或 none
 #   --lan                 對區網開放（綁定 0.0.0.0；預設只綁 127.0.0.1，適合放在反向代理後面）
 #   --port N              對外埠（預設 3056）
 #   --https DOMAIN        同時啟動內建的 Caddy，為 DOMAIN 自動取得 HTTPS 憑證（需要 80／443 可從公網連入）
@@ -15,10 +16,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-KICAD=0 LAN=0 PORT="" DOMAIN="" EMAIL="" HOSTNET=0 ADMIN="" START=1 UNINSTALL=0
+KICAD=0 KICAD_LIBS="-" LAN=0 PORT="" DOMAIN="" EMAIL="" HOSTNET=0 ADMIN="" START=1 UNINSTALL=0
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 	--kicad) KICAD=1 ;;
+	--kicad-libs) KICAD_LIBS=${2?--kicad-libs 需要 symbols,footprints、all 或 none}; shift ;;
 	--lan) LAN=1 ;;
 	--port) PORT=${2:?--port 需要數字}; shift ;;
 	--https) DOMAIN=${2:?--https 需要網域}; shift ;;
@@ -27,7 +29,7 @@ while [[ $# -gt 0 ]]; do
 	--admin) ADMIN=${2:?--admin 需要帳號}; shift ;;
 	--no-start) START=0 ;;
 	--uninstall) UNINSTALL=1 ;;
-	-h | --help) sed -n '2,17p' "$0"; exit 0 ;;
+	-h | --help) sed -n '2,18p' "$0"; exit 0 ;;
 	*) echo "未知選項：$1" >&2; exit 2 ;;
 	esac
 	shift
@@ -58,6 +60,7 @@ if [[ ! -f .env ]]; then
 	echo "已建立 .env"
 fi
 ((KICAD)) && setenv WEBOS_RUNTIME_BASE kicad/kicad:10.0.8
+[[ "$KICAD_LIBS" != "-" ]] && setenv WEBOS_KICAD_LIBS "$KICAD_LIBS"
 ((LAN)) && setenv WEBOS_BIND 0.0.0.0
 [[ -n "$PORT" ]] && setenv WEBOS_PORT "$PORT"
 ((HOSTNET)) && setenv WEBOS_BUILD_NETWORK host
@@ -103,6 +106,11 @@ elif ((HAS_USERS)); then
 	echo "尚無任何帳號。建立管理員："
 	echo "  scripts/install.sh --admin <帳號>      或      docker compose exec gateway /app/bin/gateway useradd -groups admin,users <帳號>"
 fi
+
+case "$(grep '^WEBOS_KICAD_LIBS=' .env | cut -d= -f2- || true)" in
+none | off | false | 0) ;;
+*) echo "KiCad 官方函式庫在背景下載（第一次約需一分鐘）：docker compose logs -f kicad-libs" ;;
+esac
 
 PORT_NOW=$(grep '^WEBOS_PORT=' .env | cut -d= -f2- || true)
 if [[ -n "$DOMAIN" ]]; then echo "完成：https://$DOMAIN"; else echo "完成：http://127.0.0.1:${PORT_NOW:-3056}（區網請加 --lan）"; fi

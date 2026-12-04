@@ -37,7 +37,7 @@ type env struct {
 func setup(t *testing.T) *env {
 	t.Helper()
 	root := t.TempDir()
-	for _, d := range []string{"home", "shared"} {
+	for _, d := range []string{"home", "shared", common.KicadVolume} {
 		os.MkdirAll(filepath.Join(root, d), 0o750)
 	}
 	bus := eventbus.New()

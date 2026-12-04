@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { SchematicDoc, ProjectDoc, buildSymbol, getAt, newUuid, readPts, symPin } from '@webos/eda-core';
 import { demoSchematic, demoSymbolLib } from '@webos/eda-core/testing/fixtures';
 import { buildScene } from '@webos/sch-tools';
-import { Interaction, ProjectState, SheetHistory, Viewport, bodyStyleOf, boxSelect, childSheetAt, childSheetOf, contextKindOf, describeProps, hitTest, loadProject, nodeBounds, placedUnits, primDistance, snapPoint, symbolUnits, type FileIO } from './model';
+import { GLOBAL_FP_LIB_TABLE, GLOBAL_SYM_LIB_TABLE, Interaction, ProjectState, SYMBOL_INDEX_PATH, SheetHistory, Viewport, bodyStyleOf, boxSelect, childSheetAt, childSheetOf, contextKindOf, describeProps, hitTest, libUriToPath, loadProject, nodeBounds, parseSymbolIndex, placedUnits, primDistance, snapPoint, symbolUnits, type FileIO } from './model';
 
 class MemIO implements FileIO {
   files = new Map<string, string>();
   writes: string[] = [];
+  reads: string[] = [];
   async readText(path: string): Promise<string> {
+    this.reads.push(path);
     const t = this.files.get(path);
     if (t === undefined) throw new Error('ENOENT ' + path);
     return t;
@@ -394,5 +396,73 @@ describe('右鍵選單與 Move／Drag', () => {
     it.click({ x: 11.0, y: 13.0 });
     const l = state.current.doc.labels().at(-1)!;
     expect(getAt(l)).toMatchObject({ x: 10.16, y: 12.7 });
+  });
+});
+
+describe('KiCad 官方函式庫（kicad: 磁碟）', () => {
+  it('resolves library URIs: ${KIPRJMOD}, ${KICAD10_*}, dot segments; unknown variables and host paths are unresolved', () => {
+    expect(libUriToPath('${KIPRJMOD}/demo.kicad_sym', 'user:/p')).toBe('user:/p/demo.kicad_sym');
+    expect(libUriToPath('${KIPRJMOD}/../libs/./x.kicad_sym', 'user:/p/q/')).toBe('user:/p/libs/x.kicad_sym');
+    expect(libUriToPath('${KIPRJMOD}/x.kicad_sym', 'user:/')).toBe('user:/x.kicad_sym');
+    expect(libUriToPath('${KICAD10_SYMBOL_DIR}/Device.kicad_sym', 'user:/p')).toBe('kicad:/symbols/Device.kicad_sym');
+    expect(libUriToPath('${KICAD10_FOOTPRINT_DIR}/R.pretty', 'user:/p')).toBe('kicad:/footprints/R.pretty');
+    expect(libUriToPath('${KIPRJMOD}/../../x.kicad_sym', 'user:/p')).toBeUndefined();
+    expect(libUriToPath('${KICAD9_SYMBOL_DIR}/Device.kicad_sym', 'user:/p')).toBeUndefined();
+    expect(libUriToPath('/usr/share/kicad/symbols/Device.kicad_sym', 'user:/p')).toBeUndefined();
+    expect(libUriToPath('C:/kicad/Device.kicad_sym', 'user:/p')).toBeUndefined();
+  });
+
+  it('parses only format-1 symbol indexes', () => {
+    expect(parseSymbolIndex('{"format":2,"libraries":[]}')).toEqual([]);
+    expect(parseSymbolIndex('{"format":1,"libraries":[{"name":"A","symbols":[{"n":"X"},{"d":"no name"}]},{"symbols":[]}]}')).toEqual([{ name: 'A', symbols: [{ n: 'X' }] }]);
+  });
+
+  async function withGlobal(projectTable?: string): Promise<{ io: MemIO; state: ProjectState }> {
+    const io = new MemIO();
+    io.files.set('user:/p/demo.kicad_sch', demoSchematic(lib).serialize());
+    io.files.set('user:/p/demo.kicad_sym', lib.serialize());
+    if (projectTable) io.files.set('user:/p/sym-lib-table', projectTable);
+    io.files.set(GLOBAL_SYM_LIB_TABLE, '(sym_lib_table\n\t(version 7)\n\t(lib (name "Device") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Device.kicad_sym") (options "") (descr "Generic symbols"))\n\t(lib (name "Old") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Old.kicad_sym") (options "") (descr "") (disabled))\n)\n');
+    io.files.set(GLOBAL_FP_LIB_TABLE, '(fp_lib_table\n\t(version 7)\n\t(lib (name "Resistor_SMD") (type "KiCad") (uri "${KICAD10_FOOTPRINT_DIR}/Resistor_SMD.pretty") (options "") (descr ""))\n)\n');
+    io.files.set('kicad:/symbols/Device.kicad_sym', lib.serialize());
+    io.files.set(SYMBOL_INDEX_PATH, JSON.stringify({ format: 1, version: '10.0.8', libraries: [{ name: 'Device', symbols: lib.names().map((n) => ({ n, d: `desc ${n}`, k: 'kw', u: 2 })) }, { name: 'Old', symbols: [{ n: 'Gone' }] }] }));
+    const state = await loadProject(io, 'user:/p/demo.kicad_sch');
+    return { io, state };
+  }
+
+  it('lists global libraries from the index and loads them only when a symbol is chosen', async () => {
+    const { io, state } = await withGlobal();
+    const libs = await state.loadSymbolLibraries(io);
+    expect([...libs.keys()]).toEqual([]);
+    expect(io.reads).not.toContain('kicad:/symbols/Device.kicad_sym');
+    expect(state.hasGlobalLibraries).toBe(true);
+    expect([...state.symLibNames]).toEqual(['Device']); // 停用的庫不算
+    expect([...state.fpLibNames]).toEqual(['Resistor_SMD']);
+    expect(state.ercContext().symLibs).toEqual(new Set(['Device']));
+    const syms = await state.indexedSymbols(io);
+    expect(syms.map((x) => x.lib + ':' + x.name)).toEqual(lib.names().map((n) => 'Device:' + n));
+    expect(syms[0]).toMatchObject({ description: `desc ${lib.names()[0]}`, keywords: 'kw', units: 2, power: false });
+    const device = await state.symbolLibrary(io, 'Device');
+    expect(device.resolve('RES')).toBeTruthy();
+    expect(await state.symbolLibrary(io, 'Device')).toBe(device);
+    await expect(state.symbolLibrary(io, 'Nope')).rejects.toThrow();
+  });
+
+  it('the project table wins over the global one for the same nickname', async () => {
+    const table = '(sym_lib_table\n  (version 7)\n  (lib (name "Device")(type "KiCad")(uri "${KIPRJMOD}/demo.kicad_sym")(options "")(descr ""))\n  (lib (name "MyDev")(type "KiCad")(uri "${KICAD10_SYMBOL_DIR}/Device.kicad_sym")(options "")(descr ""))\n)\n';
+    const { io, state } = await withGlobal(table);
+    const libs = await state.loadSymbolLibraries(io);
+    // 專案的 Device 指到專案檔：立即載入；MyDev 指到官方庫：在索引中，延後載入
+    expect([...libs.keys()]).toEqual(['Device']);
+    expect(state.symLibInfo.get('Device')).toMatchObject({ source: 'project', path: 'user:/p/demo.kicad_sym' });
+    const syms = await state.indexedSymbols(io);
+    expect(new Set(syms.map((x) => x.lib))).toEqual(new Set(['MyDev']));
+  });
+
+  it('without downloaded libraries only project libraries are available', async () => {
+    const { io, state } = await project();
+    await state.loadSymbolLibraries(io);
+    expect(state.hasGlobalLibraries).toBe(false);
+    expect(await state.indexedSymbols(io)).toEqual([]);
   });
 });

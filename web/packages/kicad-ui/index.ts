@@ -6,7 +6,7 @@ export const KICAD10_HOTKEYS: string = hotkeys;
 
 export { ActionManager, FIXED_KEYS, parseHotkeys } from './actions';
 export type { ActionImpl, ActionManagerOptions } from './actions';
-export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS } from './eeschema';
+export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, eeschemaIncludes } from './eeschema';
 export { Dock, DOCK_MAX_WIDTH, DOCK_MIN_WIDTH, clampWidth, parseDockLayout } from './dock';
 export type { DockPanelSpec, DockSide } from './dock';
 export { SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, symeditIncludes } from './symedit';

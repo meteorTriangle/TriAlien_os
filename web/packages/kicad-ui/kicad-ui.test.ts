@@ -12,7 +12,7 @@ import {
   unitSubmenu,
   withoutEntries,
   type SchContextKind,
-  EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, ICONS, KICAD10_HOTKEYS, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
+  EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, ICONS, eeschemaIncludes, KICAD10_HOTKEYS, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
 import type { KeyEventLike } from '@webos/settings';
 
 const dir = new URL('./kicad10/', import.meta.url);
@@ -132,6 +132,19 @@ describe('ActionManager', () => {
     // 符號編輯器有的 KiCad 鍵：R 旋轉、E 屬性、Ctrl+D 複製
     for (const [k, mods] of [['r', {}], ['e', {}], ['d', { ctrlKey: true }]] as const) expect(am.handleKeydown(ev(k, { code: `Key${k.toUpperCase()}`, ...mods })), k).toBe(true);
     expect(unsupported).toEqual(['eeschema.InteractiveEdit.rotateCCW', 'eeschema.InteractiveEdit.properties', 'common.Interactive.duplicate']);
+  });
+
+  it('the schematic editor does not register simulator or symbol editor actions (Ctrl+S is Save)', () => {
+    const unsupported: string[] = [];
+    const am = new ActionManager({ hotkeys: KICAD10_HOTKEYS, scopes: EESCHEMA_SCOPES, include: eeschemaIncludes, onUnsupported: (id) => void unsupported.push(id) });
+    let saved = 0;
+    am.implement('common.Control.save', () => void saved++);
+    expect(am.handleKeydown(ev('s', { code: 'KeyS', ctrlKey: true }))).toBe(true);
+    expect(saved).toBe(1);
+    for (const [k, mods] of [['o', { ctrlKey: true }], ['s', { ctrlKey: true, shiftKey: true }], ['r', {}], ['p', {}]] as const) am.handleKeydown(ev(k, { code: `Key${k.toUpperCase()}`, ...mods }));
+    expect(unsupported).toEqual(['common.Control.open', 'common.Control.saveAs', 'eeschema.InteractiveEdit.rotateCCW', 'eeschema.InteractiveDrawing.placePowerSymbol']);
+    // 選單與工具列不會用到被排除的動作
+    for (const id of [...Object.values(EESCHEMA_MENU_ACTIONS), ...toolbarActions([...EESCHEMA_TOOLBARS.LEFT, ...EESCHEMA_TOOLBARS.RIGHT, ...EESCHEMA_TOOLBARS.TOP_MAIN, ...(EESCHEMA_TOOLBARS.TOP_AUX ?? [])])]) expect(eeschemaIncludes(id), id).toBe(true);
   });
 
   it('keyText shows fixed keys and browser-reserved alternates', () => {

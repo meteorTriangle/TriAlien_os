@@ -30,7 +30,7 @@ func TestDiskSpecs(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := diskSpecs(cfg)
-	if len(d) != 3 || d[0].Name != "data" || d[0].Dir != "/srv/webos" || d[1].Name != "user" || d[2].Name != "shared" {
+	if len(d) != 4 || d[0].Name != "data" || d[0].Dir != "/srv/webos" || d[1].Name != "user" || d[2].Name != "shared" || d[3].Name != common.KicadVolume {
 		t.Fatalf("%+v", d)
 	}
 }

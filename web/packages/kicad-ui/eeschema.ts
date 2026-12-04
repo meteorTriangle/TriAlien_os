@@ -150,3 +150,10 @@ registerMenuLabels(EESCHEMA_MENU_ACTIONS);
 
 /** 原理圖編輯器的動作範圍（由內到外）。 */
 export const EESCHEMA_SCOPES = ['eeschema', 'common'];
+
+/**
+ * 原理圖編輯器只登錄自己的工具。模擬器（Simulation、Simulator）與符號編輯器（SymbolLibraryControl、SymbolDrawing、
+ * PinEditing）的動作也在 eeschema 範圍，但在 KiCad 中只存在於各自的視窗；登錄了會以內層範圍蓋掉共用鍵
+ * （Ctrl+S 變成 Save Workbook、Ctrl+O／Ctrl+N／Ctrl+Shift+S 也一樣，R 與 Run Simulation 衝突）。
+ */
+export const eeschemaIncludes = (id: string): boolean => !/^eeschema\.(Simulation|Simulator|SymbolLibraryControl|SymbolDrawing|PinEditing)\./.test(id);

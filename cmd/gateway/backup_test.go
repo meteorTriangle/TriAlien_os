@@ -52,6 +52,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	writeTestFile(t, filepath.Join(src, "run", "fs.sock"), "socket")
 	writeTestFile(t, filepath.Join(src, ".webos-cache", "glb", "a"), "cache")
 	writeTestFile(t, filepath.Join(src, "backups", "old.tar.gz.partial"), "earlier backup")
+	writeTestFile(t, filepath.Join(src, "kicad", "symbols", "Device.kicad_sym"), "official library")
 	writeTestFile(t, filepath.Join(ext, "note.txt"), "external")
 
 	arch := filepath.Join(t.TempDir(), "b.tar.gz")
@@ -80,7 +81,7 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 	if st, err := os.Stat(filepath.Join(dst, "shared", "big.bin")); err != nil || st.Size() != 100000 {
 		t.Fatalf("big file: %v", err)
 	}
-	for _, skipped := range []string{"run", ".webos-cache", "backups"} {
+	for _, skipped := range []string{"run", ".webos-cache", "backups", "kicad"} {
 		if _, err := os.Stat(filepath.Join(dst, skipped)); err == nil {
 			t.Fatalf("%s should not be backed up", skipped)
 		}

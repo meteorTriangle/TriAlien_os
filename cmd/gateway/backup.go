@@ -40,7 +40,8 @@ type backupManifest struct {
 	Volumes []string `json:"external_volumes,omitempty"`
 }
 
-var skipTopLevel = map[string]bool{"run": true, ".webos-cache": true, "tmp": true, "backups": true}
+// kicad/ 是 kicad-libs 下載的官方函式庫，可重新下載，不備份。
+var skipTopLevel = map[string]bool{"run": true, ".webos-cache": true, "tmp": true, "backups": true, common.KicadVolume: true}
 
 func isDBSidecar(name string) bool {
 	return strings.HasSuffix(name, ".db-wal") || strings.HasSuffix(name, ".db-shm") || strings.HasSuffix(name, ".db-journal")
@@ -88,7 +89,7 @@ func backupTo(ctx context.Context, cfg common.Config, outPath string, stdout io.
 	man := backupManifest{Format: backupFormat, Created: time.Now().UTC().Format(time.RFC3339), DataDir: cfg.DataDir}
 	var external []common.VolumeConfig
 	for _, v := range cfg.Volumes {
-		if !within(cfg.DataDir, v.Root) {
+		if !within(cfg.DataDir, v.Root) && v.Name != common.KicadVolume {
 			external = append(external, v)
 			man.Volumes = append(man.Volumes, v.Name)
 		}
