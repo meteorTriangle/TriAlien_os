@@ -485,6 +485,9 @@ func (m *Manager) touchLocked(s *service) {
 // ---- 記憶體預算 ----
 
 func (m *Manager) memLocked(s *service) float64 {
+	if s.m.Runtime == RuntimeRemote {
+		return 0 // 不在本機執行
+	}
 	return max(float64(s.m.MemoryMB), s.rssMB)
 }
 
@@ -502,7 +505,7 @@ func (m *Manager) usedMBLocked() float64 {
 // 仍無法滿足則回傳 ResourceExhausted。
 func (m *Manager) reserveLocked(s *service) ([]*service, error) {
 	budget := float64(m.opts.MemoryBudgetMB)
-	need := float64(s.m.MemoryMB)
+	need := m.memLocked(s)
 	if budget <= 0 || m.usedMBLocked()+need <= budget {
 		return nil, nil
 	}

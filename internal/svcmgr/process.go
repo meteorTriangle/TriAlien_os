@@ -19,13 +19,24 @@ import (
 const logRingLines = 500
 
 // ProcessDriver 以原生行程執行服務（最輕量，原生 Go 服務預設使用）。
-type ProcessDriver struct{}
+// 有 memory_limit_mb／cpu_limit 時，依 Limits 以 systemd transient scope（MemoryMax、CPUQuota）
+// 限制資源；scope 不可用（例如在容器內、沒有使用者 systemd）時退回 manager 的 RSS 取樣強制上限。
+// 零值只使用 RSS 取樣。
+type ProcessDriver struct {
+	Limits string // LimitsAuto、LimitsScope、LimitsRSS；空字串同 LimitsRSS
+	probe  *scopeProbe
+}
+
+// NewProcessDriver 建立 process 驅動（limits 見 svcmgr.resource_limits）。
+func NewProcessDriver(limits string) ProcessDriver {
+	return ProcessDriver{Limits: limits, probe: &scopeProbe{}}
+}
 
 // 傳給服務行程的環境變數白名單（其餘一律不繼承；WEBOS_ 開頭者全數繼承）。
 var inheritEnv = []string{"PATH", "HOME", "LANG", "TZ", "TMPDIR", "USER"}
 
 // Start 實作 Driver。
-func (ProcessDriver) Start(_ context.Context, m *Manifest, env StartEnv) (Process, error) {
+func (d ProcessDriver) Start(_ context.Context, m *Manifest, env StartEnv) (Process, error) {
 	if m.Runtime != RuntimeProcess {
 		return nil, fmt.Errorf("%w: %s", ErrUnsupportedRuntime, m.Runtime)
 	}
@@ -33,9 +44,20 @@ func (ProcessDriver) Start(_ context.Context, m *Manifest, env StartEnv) (Proces
 	if m.PassConfig && env.ConfigPath != "" {
 		args = append(args, "-config", env.ConfigPath)
 	}
+	exe, cmdEnv := m.Exec, buildEnv(m)
+	limitNote := ""
+	if useScope, note, err := d.scopeFor(m, cmdEnv); err != nil {
+		return nil, err
+	} else if useScope {
+		cmdEnv = withSessionEnv(cmdEnv)
+		exe, args = scopeCommand(m, m.Exec, args)
+		limitNote = note
+	} else {
+		limitNote = note
+	}
 	// 不使用 CommandContext：行程生命週期由 Manager 管理，不隨請求 ctx 結束。
-	cmd := exec.Command(m.Exec, args...)
-	cmd.Env = buildEnv(m)
+	cmd := exec.Command(exe, args...)
+	cmd.Env = cmdEnv
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := setCredential(cmd, m.User); err != nil {
 		return nil, err
@@ -44,6 +66,9 @@ func (ProcessDriver) Start(_ context.Context, m *Manifest, env StartEnv) (Proces
 	cmd.Stdout, cmd.Stderr = pw, pw
 
 	p := &osProcess{cmd: cmd, done: make(chan struct{}), ring: newRing(logRingLines)}
+	if limitNote != "" {
+		p.ring.add("[service-manager] " + limitNote)
+	}
 	if err := cmd.Start(); err != nil {
 		pw.Close()
 		return nil, fmt.Errorf("exec %s: %w", m.ID, err)
@@ -67,6 +92,50 @@ func (ProcessDriver) Start(_ context.Context, m *Manifest, env StartEnv) (Proces
 		close(p.done)
 	}()
 	return p, nil
+}
+
+// scopeFor 決定是否以 systemd scope 套用資源上限；回傳給日誌的說明。
+func (d ProcessDriver) scopeFor(m *Manifest, env []string) (bool, string, error) {
+	lp := limitProps(m)
+	if len(lp) == 0 {
+		return false, "", nil
+	}
+	switch d.Limits {
+	case LimitsAuto, LimitsScope:
+	default:
+		return false, "resource limits: RSS sampling (memory_limit_mb only)", nil
+	}
+	if m.User != "" {
+		if u, err := user.Lookup(m.User); err != nil || u.Uid != strconv.Itoa(os.Getuid()) {
+			// 降權到其他使用者時，systemd-run 會以該使用者身分執行，連不到它的 systemd：退回 RSS 取樣。
+			if d.Limits == LimitsScope {
+				return false, "", fmt.Errorf("resource_limits scope is not supported together with user %q", m.User)
+			}
+			return false, "resource limits: RSS sampling (service runs as another user)", nil
+		}
+	}
+	probe := d.probe
+	if probe == nil {
+		probe = &scopeProbe{}
+	}
+	ok, why := probe.available(withSessionEnv(env))
+	if !ok {
+		if d.Limits == LimitsScope {
+			return false, "", fmt.Errorf("systemd scope unavailable: %s", why)
+		}
+		return false, "resource limits: RSS sampling (systemd scope unavailable: " + why + ")", nil
+	}
+	return true, "resource limits: systemd scope " + strings.Join(lp, " "), nil
+}
+
+func withSessionEnv(env []string) []string {
+	out := append([]string(nil), env...)
+	for _, k := range systemdSessionEnv {
+		if v, ok := os.LookupEnv(k); ok {
+			out = append(out, k+"="+v)
+		}
+	}
+	return out
 }
 
 func buildEnv(m *Manifest) []string {

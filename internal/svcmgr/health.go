@@ -4,11 +4,12 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"strings"
 	"time"
 
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health/grpc_health_v1"
+
+	"webos/internal/rpc"
 )
 
 // HealthChecker 判斷服務是否 ready。可替換以便測試。
@@ -18,16 +19,18 @@ type HealthChecker func(ctx context.Context, m *Manifest) error
 func DefaultHealth(ctx context.Context, m *Manifest) error {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	var d net.Dialer
-	c, err := d.DialContext(ctx, "unix", m.Socket)
-	if err != nil {
-		return err
+	if !strings.Contains(m.Socket, "://") { // Unix socket：先確認可連線（socket 健康檢查只做這一步）
+		var d net.Dialer
+		c, err := d.DialContext(ctx, "unix", m.Socket)
+		if err != nil {
+			return err
+		}
+		c.Close()
+		if m.Health == HealthSocket {
+			return nil
+		}
 	}
-	c.Close()
-	if m.Health == HealthSocket {
-		return nil
-	}
-	conn, err := grpc.NewClient("unix://"+m.Socket, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := rpc.DialAddr(m.Socket)
 	if err != nil {
 		return err
 	}

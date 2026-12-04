@@ -52,7 +52,7 @@ func TestParseManifestDefaultsAndExpansion(t *testing.T) {
 
 func TestParseManifestRejectsMalicious(t *testing.T) {
 	base := "id: evil\nruntime: process\nexec: ${BIN_DIR}/evil\nsocket: ${SOCKET_DIR}/evil.sock\n"
-	dockerBase := "id: evil\nruntime: docker\nsocket: ${SOCKET_DIR}/evil.sock\nimage: img@sha256:" + strings.Repeat("a", 64) + "\n"
+	dockerBase := "id: evil\nruntime: docker\nsocket: ${SOCKET_DIR}/evil/evil.sock\nimage: img@sha256:" + strings.Repeat("a", 64) + "\n"
 	cases := map[string]string{
 		"privileged":             base + "privileged: true\n",
 		"cap_add":                base + "cap_add: [SYS_ADMIN]\n",
@@ -83,6 +83,21 @@ func TestParseManifestRejectsMalicious(t *testing.T) {
 		"docker mount relative":  dockerBase + "mounts: [{ host: data, container: /x }]\n",
 		"docker with exec":       dockerBase + "exec: ${BIN_DIR}/evil\n",
 		"remote bad url":         "id: evil\nruntime: remote\nurl: file:///etc/passwd\n",
+		"remote loopback prefix": "id: evil\nruntime: remote\nurl: http://127.0.0.1.evil.com:80\n",
+		"remote http elsewhere":  "id: evil\nruntime: remote\nurl: http://10.0.0.5:8080\n",
+		"remote http no port":    "id: evil\nruntime: remote\nurl: http://127.0.0.1\n",
+		"remote credentials":     "id: evil\nruntime: remote\nurl: https://user:pw@example.com\n",
+		"remote unix relative":   "id: evil\nruntime: remote\nurl: unix://run/evil.sock\n",
+		"remote with socket":     "id: evil\nruntime: remote\nurl: https://example.com\nsocket: ${SOCKET_DIR}/evil.sock\n",
+		"remote with exec":       "id: evil\nruntime: remote\nurl: https://example.com\nexec: ${BIN_DIR}/evil\n",
+		"remote tcp socket hc":   "id: evil\nruntime: remote\nurl: https://example.com\nhealth: socket\n",
+		"docker shared sock dir": "id: evil\nruntime: docker\nsocket: ${SOCKET_DIR}/evil.sock\nimage: img@sha256:" + strings.Repeat("a", 64) + "\n",
+		"docker other sock dir":  "id: evil\nruntime: docker\nsocket: ${SOCKET_DIR}/fs-service/evil.sock\nimage: img@sha256:" + strings.Repeat("a", 64) + "\n",
+		"docker root user":       dockerBase + "user: root\n",
+		"docker uid 0":           dockerBase + "user: '0:1000'\n",
+		"docker gid 0":           dockerBase + "user: '1000:0'\n",
+		"systemd unit option":    "id: evil\nruntime: systemd\nexec: '--global evil.service'\nsocket: ${SOCKET_DIR}/evil.sock\n",
+		"systemd not a service":  "id: evil\nruntime: systemd\nexec: evil.socket\nsocket: ${SOCKET_DIR}/evil.sock\n",
 		"systemd with path":      "id: evil\nruntime: systemd\nexec: /etc/systemd/evil.service\nsocket: ${SOCKET_DIR}/evil.sock\n",
 		"empty manifest":         "",
 		"unknown restart field":  base + "restart: { policy: on_failure, retries: 3 }\n",
@@ -100,7 +115,7 @@ func TestParseManifestRejectsMalicious(t *testing.T) {
 }
 
 func TestParseManifestAcceptsValidDocker(t *testing.T) {
-	src := "id: freerouting\nruntime: docker\nsocket: ${SOCKET_DIR}/fr.sock\nimage: freerouting@sha256:" + strings.Repeat("b", 64) +
+	src := "id: freerouting\nruntime: docker\nsocket: ${SOCKET_DIR}/freerouting/fr.sock\nuser: '1000:1000'\nimage: freerouting@sha256:" + strings.Repeat("b", 64) +
 		"\nmounts: [{ host: '${DATA_DIR}/jobs', container: /work, read_only: true }]\n"
 	m, err := ParseManifest([]byte(src), "freerouting", testEnv)
 	if err != nil {
@@ -108,6 +123,31 @@ func TestParseManifestAcceptsValidDocker(t *testing.T) {
 	}
 	if m.Network != "none" || m.Mounts[0].Host != "/srv/webos/jobs" {
 		t.Fatalf("%+v", m)
+	}
+}
+
+func TestParseManifestRemoteAndSystemd(t *testing.T) {
+	for url, want := range map[string]string{
+		"unix:///run/ext/eda.sock": "/run/ext/eda.sock",
+		"http://127.0.0.1:9000":    "http://127.0.0.1:9000",
+		"http://[::1]:9000/":       "http://[::1]:9000",
+		"https://eda.example.com":  "https://eda.example.com:443",
+		"https://10.1.2.3:8443":    "https://10.1.2.3:8443",
+	} {
+		m, err := ParseManifest([]byte("id: ext\nruntime: remote\nurl: "+url+"\n"), "", testEnv)
+		if err != nil {
+			t.Fatalf("%s: %v", url, err)
+		}
+		if m.Socket != want {
+			t.Fatalf("%s: socket %q, want %q", url, m.Socket, want)
+		}
+	}
+	m, err := ParseManifest([]byte("id: eda\nruntime: systemd\nexec: webos-eda@main.service\nsocket: ${SOCKET_DIR}/eda.sock\nmemory_limit_mb: 256\ncpu_limit: 1.5\n"), "", testEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(limitProps(m), " "); got != "MemoryMax=256M MemorySwapMax=0 CPUQuota=150%" {
+		t.Fatalf("limit props: %s", got)
 	}
 }
 

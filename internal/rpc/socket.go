@@ -2,15 +2,18 @@
 package rpc
 
 import (
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
@@ -83,4 +86,22 @@ func Dial(path string, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
 	}
 	opts = append([]grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}, opts...)
 	return grpc.NewClient("unix://"+abs, opts...)
+}
+
+// DialAddr 連線到 service-manager 回報的服務位址：Unix socket 路徑（一般服務），
+// 或 remote 服務的 "https://host:port"（TLS，驗證伺服器憑證）與只限本機的 "http://127.0.0.1:port"。
+func DialAddr(addr string, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
+	switch {
+	case strings.HasPrefix(addr, "https://"):
+		creds := credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})
+		return grpc.NewClient("dns:///"+strings.TrimPrefix(addr, "https://"), append([]grpc.DialOption{grpc.WithTransportCredentials(creds)}, opts...)...)
+	case strings.HasPrefix(addr, "http://"):
+		hostport := strings.TrimPrefix(addr, "http://")
+		host, _, err := net.SplitHostPort(hostport)
+		if err != nil || (host != "127.0.0.1" && host != "::1") {
+			return nil, fmt.Errorf("plaintext gRPC is only allowed to loopback, got %q", addr)
+		}
+		return grpc.NewClient("passthrough:///"+hostport, append([]grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}, opts...)...)
+	}
+	return Dial(addr, opts...)
 }

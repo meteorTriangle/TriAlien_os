@@ -127,7 +127,19 @@ func run(args []string) error {
 		// 覆寫仍會生效，只是重啟後不保留；不讓 service-manager 因此無法啟動。
 		logger.Warn("service policy overrides will not be persisted", "err", err)
 	}
+	switch cfg.SvcMgr.ResourceLimits {
+	case svcmgr.LimitsAuto, svcmgr.LimitsScope, svcmgr.LimitsRSS:
+	default:
+		return fmt.Errorf("svcmgr.resource_limits must be auto, scope or rss")
+	}
+	drivers := map[string]svcmgr.Driver{
+		svcmgr.RuntimeProcess: svcmgr.NewProcessDriver(cfg.SvcMgr.ResourceLimits),
+		svcmgr.RuntimeDocker:  &svcmgr.DockerDriver{Socket: cfg.SvcMgr.DockerSocket},
+		svcmgr.RuntimeRemote:  svcmgr.RemoteDriver{},
+		svcmgr.RuntimeSystemd: svcmgr.SystemdDriver{},
+	}
 	mgr, err := svcmgr.New(ms, svcmgr.Options{
+		Drivers:    drivers,
 		ConfigPath: cfgPath, MemoryBudgetMB: cfg.SvcMgr.MemoryBudgetMB,
 		StopGrace: cfg.SvcMgr.StopGrace, Logger: logger,
 		PolicyFile: policyFile,

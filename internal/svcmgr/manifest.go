@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -63,6 +64,9 @@ var (
 	appIDRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
 	envRe   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 	digest  = regexp.MustCompile(`@sha256:[0-9a-f]{64}$`)
+	unitRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:_.@-]{0,200}\.service$`)
+	// docker 的 user：數字 uid[:gid] 或名稱；root 一律拒絕（另行檢查）。
+	dockerUserRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,31})?$`)
 )
 
 // RestartPolicy 是 restart 區塊。
@@ -270,15 +274,13 @@ func (m *Manifest) Validate(env Env) error {
 	case RuntimeDocker:
 		errs = append(errs, m.validateDocker(env)...)
 	case RuntimeRemote:
-		if !strings.HasPrefix(m.URL, "unix://") && !strings.HasPrefix(m.URL, "http://127.0.0.1") && !strings.HasPrefix(m.URL, "https://") {
-			add("remote: url must be unix://, http://127.0.0.1 or https://")
-		}
-		if m.Exec != "" || m.Image != "" {
-			add("remote: exec and image are not allowed")
-		}
+		errs = append(errs, m.validateRemote()...)
 	case RuntimeSystemd:
-		if m.Exec == "" || strings.ContainsAny(m.Exec, "/ \t") {
+		if !unitRe.MatchString(m.Exec) {
 			add("systemd: exec must be a unit name such as webos-eda.service")
+		}
+		if m.Image != "" || m.URL != "" || len(m.Mounts) > 0 || m.Network != "" || len(m.Args) > 0 {
+			add("systemd: image, url, network, mounts and args are not allowed")
 		}
 	default:
 		add("runtime must be process, docker, remote or systemd")
@@ -287,6 +289,9 @@ func (m *Manifest) Validate(env Env) error {
 	if m.Runtime != RuntimeRemote {
 		if err := m.validateSocket(env); err != nil {
 			errs = append(errs, err)
+		} else if m.Runtime == RuntimeDocker && filepath.Dir(m.Socket) != filepath.Join(env.SocketDir, m.ID) {
+			// 容器只掛載自己專屬的子目錄，看不到 Gateway、service-manager 與其他服務的 socket。
+			add("docker: socket must be inside its own directory ${SOCKET_DIR}/%s/", m.ID)
 		}
 	}
 	return errors.Join(errs...)
@@ -410,8 +415,69 @@ func (m *Manifest) validateDocker(env Env) []error {
 		}
 		mt.Host = host
 	}
-	if m.Exec != "" {
-		errs = append(errs, errors.New("docker: use image, not exec"))
+	if m.Exec != "" || m.URL != "" {
+		errs = append(errs, errors.New("docker: use image, not exec or url"))
+	}
+	for i, a := range m.Args {
+		if strings.ContainsRune(a, 0) {
+			errs = append(errs, fmt.Errorf("args[%d]: invalid character", i))
+		}
+	}
+	if m.User != "" {
+		name, group, _ := strings.Cut(m.User, ":")
+		if !dockerUserRe.MatchString(m.User) || name == "0" || name == "root" || group == "0" || group == "root" {
+			errs = append(errs, errors.New("docker: user must be a non-root user (name or uid[:gid])"))
+		}
+	}
+	return errs
+}
+
+// validateRemote 檢查 remote 服務的 url，並把 Socket 設為連線位址：unix:// 為絕對路徑，
+// 其餘保留 URL（https://host:port，或只限本機的 http://127.0.0.1:port、http://[::1]:port）。
+func (m *Manifest) validateRemote() []error {
+	var errs []error
+	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+	if m.Exec != "" || m.Image != "" || len(m.Mounts) > 0 || m.Network != "" || len(m.Args) > 0 {
+		add("remote: exec, image, args, network and mounts are not allowed")
+	}
+	if m.Socket != "" {
+		add("remote: use url, not socket")
+	}
+	u, err := url.Parse(m.URL)
+	if err != nil || m.URL == "" || strings.ContainsAny(m.URL, " \t\n") {
+		add("remote: url must be unix://, http://127.0.0.1:<port> or https://")
+		return errs
+	}
+	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		add("remote: url must not contain credentials, query or fragment")
+	}
+	switch u.Scheme {
+	case "unix":
+		p := u.Path
+		if u.Host != "" || !filepath.IsAbs(p) || strings.Contains(p, "..") || !strings.HasSuffix(p, ".sock") {
+			add("remote: unix url must be unix:///absolute/path.sock")
+		}
+		m.Socket = filepath.Clean(p)
+	case "http":
+		host := u.Hostname()
+		if (host != "127.0.0.1" && host != "::1") || u.Port() == "" || (u.Path != "" && u.Path != "/") {
+			add("remote: http is only allowed for http://127.0.0.1:<port> or http://[::1]:<port>")
+		}
+		m.Socket = "http://" + u.Host
+	case "https":
+		if u.Hostname() == "" || (u.Path != "" && u.Path != "/") {
+			add("remote: https url must be https://host[:port]")
+		}
+		host := u.Host
+		if u.Port() == "" {
+			host += ":443"
+		}
+		m.Socket = "https://" + host
+	default:
+		add("remote: url must be unix://, http://127.0.0.1:<port> or https://")
+	}
+	if m.Health == HealthSocket && u.Scheme != "unix" {
+		add("remote: health socket is only valid for unix urls")
 	}
 	return errs
 }

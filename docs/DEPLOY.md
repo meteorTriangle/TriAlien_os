@@ -143,7 +143,8 @@ WEBOS_SOAK_PASSWORD=… scripts/soak.sh -u <測試帳號> -d 86400 -i 60 -p <測
 
 - **終端機服務**在容器內執行 shell，只看得到容器的檔案系統（映像內容與 `/data`），這是權限最小化的結果；要操作主機請另用 SSH。
 - **系統監控**的 CPU／記憶體／溫度來自 `/proc`／`/sys`，在容器內多半反映整台主機；磁碟只含 `/data` 與各 volume 所在的檔案系統。
-- **`runtime: docker` 的服務**（Freerouting、LibreOffice 轉檔等選配項目）需要 service-manager 能存取 Docker Engine。預設的 Compose 部署**不**把 `docker.sock` 掛進任何容器（那等於給予主機 root）；要使用這類服務，請改用 §8 的原生部署，或自行承擔風險掛載 socket。目前這些服務尚未實作。
+- **`runtime: docker` 的服務**（Freerouting、LibreOffice 轉檔等選配項目）需要 service-manager 能存取 Docker Engine。預設的 Compose 部署**不**把 `docker.sock` 掛進任何容器（那等於給予主機 root）；要使用這類服務，請改用 §8 的原生部署，或自行承擔風險掛載 socket（此時 manager 容器內的 `${SOCKET_DIR}`／`${DATA_DIR}` 必須與主機上的路徑相同，因為 Docker 依主機路徑掛載）。驅動已實作（DR-11），目前還沒有使用它的服務。
+- **資源硬上限**：容器內沒有 systemd，`svcmgr.resource_limits: auto` 會退回 RSS 取樣；原生部署有 systemd 時改用 transient scope 由 kernel 強制（DR-10）。
 - **kicad-cli**：`kicad/kicad` 官方映像在本機驗證的是 amd64。RPi4（arm64）請確認映像提供該架構，否則使用預設映像（沒有 kicad-cli，`eda.export` 會回報找不到）。
 - 多架構建置：`docker buildx build --platform linux/arm64,linux/amd64 -t webos:local .`。
 

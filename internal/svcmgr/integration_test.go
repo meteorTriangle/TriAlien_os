@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -42,6 +43,22 @@ func runFake(sock string) {
 	}
 	if d, err := time.ParseDuration(os.Getenv("SVCMGR_FAKE_DELAY")); err == nil {
 		time.Sleep(d)
+	}
+	if mb, err := strconv.Atoi(os.Getenv("SVCMGR_FAKE_ALLOC_MB")); err == nil && mb > 0 {
+		// ready 之後逐步配置並寫入記憶體（測試 cgroup 記憶體上限）
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			var hold [][]byte
+			for i := 0; i < mb; i++ {
+				b := make([]byte, 1<<20)
+				for j := range b {
+					b[j] = byte(j)
+				}
+				hold = append(hold, b)
+				time.Sleep(2 * time.Millisecond)
+			}
+			fmt.Fprintln(os.Stderr, "allocated", len(hold), "MB")
+		}()
 	}
 	_ = os.Remove(sock) // kill -9 後殘留的 socket（正式服務由 rpc.Listen 處理）
 	ln, err := net.Listen("unix", sock)

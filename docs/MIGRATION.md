@@ -9,7 +9,7 @@
 | 1 VFS | 完成 | — | — |
 | 2 驗證與權限 | 完成 | — | — |
 | 3 事件匯流排與註冊 | 完成 | — | — |
-| **3A 服務管理器** | **未開始** | **R2**（最優先）：完整實作 | ✅ 最小可用版完成：`proto/servicemanager`、`internal/svcmgr`、`cmd/service-manager`（process 驅動、狀態機、lease＋心跳逾時、閒置停止、依賴、重啟退避、記憶體預算＋LRU 淘汰、manifest 驗證與惡意 manifest 拒絕、SO_PEERCRED、Gateway `ServiceClient`）。⏳ 尚缺：docker／remote／systemd 驅動（驗證規則已就位，啟動時回「尚未支援」）、systemd transient scope 資源限制（目前以 RSS 取樣強制 `memory_limit_mb`）、RPi4 實測 |
+| **3A 服務管理器** | **未開始** | **R2**（最優先）：完整實作 | ✅ 最小可用版完成：`proto/servicemanager`、`internal/svcmgr`、`cmd/service-manager`（process 驅動、狀態機、lease＋心跳逾時、閒置停止、依賴、重啟退避、記憶體預算＋LRU 淘汰、manifest 驗證與惡意 manifest 拒絕、SO_PEERCRED、Gateway `ServiceClient`）。✅ 2026-12-04：docker／remote／systemd 驅動與 process 驅動的 systemd transient scope 資源限制（DR-10～DR-13）。⏳ 尚缺：RPi4 實測（R8） |
 | 4 fs-service 與 Gateway | 完成 | **R3**：fs `always`、Gateway 經 `ServiceClient`、移除寫死路徑 | ✅ fs-service `always`；Gateway 對 fs／job／sys／term／git 全部經 `ServiceClient.Lazy`（每次呼叫前 `Ensure`，socket 由 manager 回報），不再寫死路徑（DECISIONS DR-4）；大檔上傳下載仍由 Gateway 直接串流（`smoke-fs.sh` 1 GiB 實測 VmHWM 不變） |
 | 5 WebSocket 與 job-service | 完成 | **R4**：job 持有 lease、`service.state` 事件、對應測試 | ✅ `service.state` 事件；通用的 `jobs.WithServices`（任務宣告依賴服務，執行期間持有 lease，結束／失敗／取消時釋放；DR-7），`eda.export` 改用同一個 `svcmgr.LeaseHolder`；「執行中不被閒置停止」測試 |
 | 6 sys／term | 完成 | **R5**：改 `on_demand`、pty 使用中回報 | ✅ 兩者 `on_demand`（idle 5m／10m）；服務以 `svcmgr.UsageReporter` 自己回報使用中（進行中的串流 RPC → lease `self:<id>`；DR-5）。測試：`TestRealUsageReporterKeepsServiceUntilAllSessionsClose`；`smoke-sys-term.sh` 實測 session 開著超過 2× idle 不停止、關閉後 3.0 秒行程消失。sys 因桌面系統匣常駐訂閱，只在所有桌面關閉後停止（DR-6） |
@@ -21,7 +21,7 @@
 
 ## 補修順序紀錄
 
-R1 → R2（最小可用版）→（R3 部分、R4 部分、R6 前端啟動流程、R8 部分隨 Phase 10 一併完成）→ R3、R4、R5 完成（2026-12-04）。R7 完成（2026-12-04）。剩餘：R2 的 docker／remote／systemd 驅動與 scope 資源限制、R8 的 RPi4 實測；R9 無需處理。
+R1 → R2（最小可用版）→（R3 部分、R4 部分、R6 前端啟動流程、R8 部分隨 Phase 10 一併完成）→ R3、R4、R5 完成（2026-12-04）。R7 完成（2026-12-04）。R2 其餘（docker／remote／systemd 驅動、scope 資源限制）完成（2026-12-04）。剩餘：R8 的 RPi4 實測；R9 無需處理。
 
 # v3 盤點（`CHANGES.md` v3 接續程序步驟 3）
 

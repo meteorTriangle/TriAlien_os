@@ -117,6 +117,11 @@ type SvcMgrConfig struct {
 	// MemoryBudgetMB 是所有受管服務的記憶體預算（MB）；0 表示不限制。
 	MemoryBudgetMB int           `yaml:"memory_budget_mb"`
 	StopGrace      time.Duration `yaml:"stop_grace"`
+	// ResourceLimits 決定 process 服務的 memory_limit_mb／cpu_limit 如何執行：
+	// auto（預設；有使用者 systemd 時用 transient scope，否則 RSS 取樣）、scope（必須）、rss。
+	ResourceLimits string `yaml:"resource_limits"`
+	// DockerSocket 是 docker 驅動使用的 Engine API socket（預設 /var/run/docker.sock）。只有 service-manager 使用。
+	DockerSocket string `yaml:"docker_socket"`
 }
 
 // EdaConfig 是 eda-service 的設定。
@@ -168,7 +173,7 @@ func DefaultConfig() Config {
 		Jobs:   JobsConfig{Concurrency: 2, Retention: 30 * 24 * time.Hour},
 		Sys:    SysConfig{Interval: 2 * time.Second},
 		Term:   TermConfig{Shell: "/bin/bash", IdleTimeout: 15 * time.Minute},
-		SvcMgr: SvcMgrConfig{ServicesDir: "./services", BinDir: "./bin", MemoryBudgetMB: 1536, StopGrace: 5 * time.Second},
+		SvcMgr: SvcMgrConfig{ServicesDir: "./services", BinDir: "./bin", MemoryBudgetMB: 1536, StopGrace: 5 * time.Second, ResourceLimits: "auto", DockerSocket: "/var/run/docker.sock"},
 		Eda:    EdaConfig{KicadCLI: []string{"kicad-cli"}, ExportTimeout: 10 * time.Minute, MaxProjectMB: 256},
 		Git: GitConfig{
 			Binary: "git", MaxOutputMB: 64, OpTimeout: 2 * time.Minute, NetworkTimeout: 10 * time.Minute,

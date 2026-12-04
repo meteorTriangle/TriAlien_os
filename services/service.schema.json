@@ -14,15 +14,15 @@
     "args": { "type": "array", "items": { "type": "string" } },
     "pass_config": { "type": "boolean", "description": "true 時以 service-manager 自己的 -config 路徑啟動服務" },
     "env": { "type": "object", "additionalProperties": { "type": "string" }, "description": "不可設定 PATH 與 LD_*" },
-    "user": { "type": "string", "description": "manager 以 root 執行時，服務降權為此使用者" },
-    "socket": { "type": "string", "description": "必須在 ${SOCKET_DIR} 之下，副檔名 .sock（remote 驅動不需要）" },
+    "user": { "type": "string", "description": "process：manager 以 root 執行時，服務降權為此使用者；docker：容器內的非 root uid[:gid]（預設為 manager 的 uid:gid）" },
+    "socket": { "type": "string", "description": "必須在 ${SOCKET_DIR} 之下，副檔名 .sock；docker 必須在 ${SOCKET_DIR}/<id>/ 之下；remote 不可設定（用 url）" },
     "start_mode": { "enum": ["always", "on_demand", "manual"], "default": "on_demand" },
     "idle_timeout": { "type": "string", "default": "10m", "description": "Go duration，例如 10m" },
     "start_timeout": { "type": "string", "default": "20s" },
     "health": { "enum": ["grpc", "socket"], "default": "grpc" },
     "memory_mb": { "type": "integer", "minimum": 0, "default": 64, "description": "預估記憶體，供預算檢查" },
-    "memory_limit_mb": { "type": "integer", "minimum": 0, "description": "硬上限；實測 RSS 超過即終止服務" },
-    "cpu_limit": { "type": "number", "minimum": 0 },
+    "memory_limit_mb": { "type": "integer", "minimum": 0, "description": "硬上限：process 用 systemd scope MemoryMax（無 systemd 時 RSS 取樣）；docker／systemd 用 cgroup 上限" },
+    "cpu_limit": { "type": "number", "minimum": 0, "description": "CPU 核心數上限（0.5＝半核）；process 需要 systemd scope" },
     "depends_on": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$" }, "uniqueItems": true },
     "used_by_apps": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,62}$" } },
     "restart": {
@@ -49,7 +49,7 @@
         }
       }
     },
-    "url": { "type": "string", "description": "remote：unix://、http://127.0.0.1 或 https://" },
+    "url": { "type": "string", "description": "remote：unix:///絕對路徑、https://host[:port]，或只限 loopback 的 http://127.0.0.1:port／http://[::1]:port" },
     "privileged": { "const": false, "description": "一律拒絕 true" },
     "cap_add": { "type": "array", "maxItems": 0, "description": "一律拒絕" }
   }

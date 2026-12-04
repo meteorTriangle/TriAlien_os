@@ -63,7 +63,7 @@ func (c *ServiceClient) Dial(socket string) (*grpc.ClientConn, error) {
 	if conn := c.conns[socket]; conn != nil {
 		return conn, nil
 	}
-	conn, err := rpc.Dial(socket)
+	conn, err := rpc.DialAddr(socket)
 	if err != nil {
 		return nil, err
 	}

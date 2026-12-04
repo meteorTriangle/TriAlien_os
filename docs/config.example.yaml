@@ -45,6 +45,8 @@ svcmgr:                     # service-manager（見 PLAN.md §5）
   bin_dir: ./bin            # process 服務的 exec 必須位於此目錄之下（環境變數 WEBOS_BIN_DIR）
   memory_budget_mb: 1536    # 所有受管服務的記憶體預算；不足時先停閒置的 on_demand 服務，仍不足回「記憶體不足」。0 表示不限制
   stop_grace: 5s            # SIGTERM 後等多久才 SIGKILL
+  resource_limits: auto     # process 服務的 memory_limit_mb／cpu_limit：auto（有 systemd 用 transient scope，否則 RSS 取樣）／scope（必須）／rss
+  docker_socket: /var/run/docker.sock  # runtime: docker 服務使用的 Docker Engine socket（等同主機 root，只由 manager 持有）
 eda:                        # eda-service
   kicad_cli: ["kicad-cli"]  # 可含固定參數；沒有安裝時可指向 scripts/kicad-cli-docker.sh（以 Docker 執行官方 KiCad 映像）
   export_timeout: 10m       # 單次 kicad-cli 呼叫上限
