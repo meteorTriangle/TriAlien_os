@@ -23,6 +23,7 @@ import {
   type Transform,
   type Vec2,
 } from '@webos/eda-core';
+import { DEFAULT_DRAWING_SHEET, layoutDrawingSheet, substituteVars } from './drawing-sheet';
 import { parseMarkup, textWidthMm } from './font';
 
 export type Layer = 'frame' | 'wire' | 'bus' | 'junction' | 'noconnect' | 'label' | 'symbol' | 'pin' | 'field' | 'sheet' | 'text' | 'graphic' | 'image';
@@ -84,7 +85,11 @@ export const COLORS = {
   label: '#0f0f0f',
   globalLabel: '#840000',
   hierLabel: '#725600',
-  sheet: '#840084',
+  /** KiCad 預設配色：圖紙框、圖紙名稱、檔名、其他圖紙欄位。 */
+  sheet: '#840000',
+  sheetName: '#006464',
+  sheetFile: '#725600',
+  sheetField: '#840084',
   sheetFill: '#ffffff',
   sheetPinName: '#006464',
   text: '#0000c2',
@@ -93,6 +98,7 @@ export const COLORS = {
   /** KiCad 預設配色的 Hidden items（rgb(94, 194, 194)）：View → Show Hidden Pins／Fields 時顯示的隱藏項目。 */
   hidden: '#5ec2c2',
   frame: '#840000',
+  pageLimits: '#b5b5b5',
   none: 'none',
 } as const;
 
@@ -135,6 +141,17 @@ export interface RenderOptions {
   showDirectiveLabels?: boolean;
   /** 子圖紙實例的參考編號用它取（省略時取欄位值）。 */
   instancePath?: string;
+  /** 畫紙張邊界（灰線，只供畫布；預設 false）。 */
+  pageLimits?: boolean;
+  /** 自訂圖框（`.kicad_wks` 內容）；省略時用內建預設。 */
+  drawingSheet?: string;
+  /** 標題欄用：檔名、圖紙路徑、頁碼與總頁數。 */
+  fileName?: string;
+  sheetPath?: string;
+  page?: number;
+  pageCount?: number;
+  /** 專案文字變數（`.kicad_pro` 的 text_variables）。 */
+  textVars?: Readonly<Record<string, string>>;
 }
 
 export interface Scene {
@@ -437,7 +454,7 @@ function flagOutline(label: SList, text: string, size: number, color: string, b:
 }
 
 function drawLabel(b: Builder, node: SList, kind: 'label' | 'global' | 'hier', opts: RenderOptions): void {
-  const text = node.argText(0) ?? '';
+  const text = substituteVars(node.argText(0) ?? '', opts.textVars ?? {});
   const style = readTextStyle(node.child('effects'));
   const at = getAt(node);
   if (kind === 'label') {
@@ -455,7 +472,7 @@ export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
   const b = new Builder();
   const paper = paperSize(doc);
 
-  if (opts.frame !== false) drawFrame(b, doc, paper);
+  if (opts.frame !== false) drawFrame(b, doc, paper, opts);
 
   for (const n of doc.children('polyline')) drawShape(b, n);
   for (const head of ['rectangle', 'circle', 'arc', 'bezier'] as const) for (const n of doc.children(head)) drawShape(b, n);
@@ -501,7 +518,7 @@ export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
     const style = readTextStyle(t.child('effects'));
     const at = getAt(t);
     const al = align(style.justify.length > 0 ? style.justify : ['left', 'bottom'], at.angle);
-    const lines = (t.argText(0) ?? '').split('\n');
+    const lines = substituteVars(t.argText(0) ?? '', opts.textVars ?? {}).split('\n');
     lines.forEach((line, i) => b.text('text', { x: at.x, y: at.y + i * style.h * 1.5 }, line, { size: style.h, angle: al.angle, h: al.h, v: al.v, color: COLORS.text, bold: style.bold, italic: style.italic, src: t }));
   }
   for (const t of doc.children('text_box')) {
@@ -518,7 +535,7 @@ export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
     const m = t.child('margins');
     const mx = m ? m.argNum(0) : 0.9525;
     const my = m ? m.argNum(1) : 0.9525;
-    (t.argText(0) ?? '').split('\n').forEach((line, i) => b.text('text', { x: at.x + mx, y: at.y + my + i * style.h * 1.5 }, line, { size: style.h, h: 'left', v: 'top', color: COLORS.text, src: t }));
+    substituteVars(t.argText(0) ?? '', opts.textVars ?? {}).split('\n').forEach((line, i) => b.text('text', { x: at.x + mx, y: at.y + my + i * style.h * 1.5 }, line, { size: style.h, h: 'left', v: 'top', color: COLORS.text, src: t }));
   }
 
   for (const t of doc.children('table')) drawTable(b, t);
@@ -668,7 +685,9 @@ function drawSheet(b: Builder, node: SList, opts: RenderOptions): void {
   for (const prop of node.children('property')) {
     const name = prop.argText(0) ?? '';
     const val = prop.argText(1) ?? '';
-    textProp(b, prop, name.startsWith('Sheet') && name.toLowerCase().includes('file') ? `File: ${val}` : val, 'field', COLORS.sheet, opts);
+    const isFile = name.startsWith('Sheet') && name.toLowerCase().includes('file');
+    const isName = name.startsWith('Sheet') && name.toLowerCase().includes('name');
+    textProp(b, prop, isFile ? `File: ${val}` : val, 'field', isFile ? COLORS.sheetFile : isName ? COLORS.sheetName : COLORS.sheetField, opts);
   }
   for (const p of sh.pins) {
     const a = p.angle;
@@ -690,22 +709,39 @@ function drawSheet(b: Builder, node: SList, opts: RenderOptions): void {
   }
 }
 
-function drawFrame(b: Builder, doc: SchematicDoc, [w, h]: [number, number]): void {
-  const m = 10;
-  b.poly('frame', [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], { closed: true, width: 0.1524, stroke: COLORS.frame });
-  b.poly('frame', [{ x: m, y: m }, { x: w - m, y: m }, { x: w - m, y: h - m }, { x: m, y: h - m }], { closed: true, width: 0.1524, stroke: COLORS.frame });
+function titleVars(doc: SchematicDoc, opts: RenderOptions): Record<string, string> {
   const tb = doc.root.child('title_block');
-  const bx = w - m - 110;
-  const by = h - m - 32;
-  b.poly('frame', [{ x: bx, y: by }, { x: w - m, y: by }], { width: 0.1524, stroke: COLORS.frame });
-  b.poly('frame', [{ x: bx, y: by }, { x: bx, y: h - m }], { width: 0.1524, stroke: COLORS.frame });
-  const rows: [string, string][] = [
-    ['Title', tb?.text('title') ?? ''],
-    ['Date', tb?.text('date') ?? ''],
-    ['Rev', tb?.text('rev') ?? ''],
-    ['Company', tb?.text('company') ?? ''],
-  ];
-  rows.forEach(([k, v], i) => b.text('frame', { x: bx + 2, y: by + 4 + i * 6.5 }, v === '' ? `${k}:` : `${k}: ${v}`, { size: 2, h: 'left', v: 'center', color: COLORS.frame }));
+  const comments = new Map((tb?.children('comment') ?? []).map((c) => [c.argNum(0), c.argText(1) ?? '']));
+  const vars: Record<string, string> = {
+    ...(opts.textVars ?? {}),
+    TITLE: tb?.text('title') ?? '',
+    ISSUE_DATE: tb?.text('date') ?? '',
+    REVISION: tb?.text('rev') ?? '',
+    COMPANY: tb?.text('company') ?? '',
+    PAPER: doc.root.child('paper')?.argText(0) ?? 'A4',
+    FILENAME: opts.fileName ?? '',
+    SHEETPATH: opts.sheetPath ?? '/',
+    '#': String(opts.page ?? 1),
+    '##': String(opts.pageCount ?? 1),
+    KICAD_VERSION: 'WebOS EDA',
+  };
+  for (let i = 1; i <= 9; i++) vars[`COMMENT${i}`] = comments.get(i) ?? '';
+  return vars;
+}
+
+function drawFrame(b: Builder, doc: SchematicDoc, [w, h]: [number, number], opts: RenderOptions): void {
+  if (opts.pageLimits) b.poly('frame', [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], { closed: true, width: 0, stroke: COLORS.pageLimits });
+  const vars = titleVars(doc, opts);
+  let items;
+  try {
+    items = layoutDrawingSheet(opts.drawingSheet ?? DEFAULT_DRAWING_SHEET, [w, h], vars, opts.page ?? 1);
+  } catch {
+    items = layoutDrawingSheet(DEFAULT_DRAWING_SHEET, [w, h], vars, opts.page ?? 1);
+  }
+  for (const it of items) {
+    if (it.t === 'line') b.poly('frame', [it.a, it.b], { width: it.width, stroke: COLORS.frame });
+    else it.text.split('\n').forEach((l, i) => b.text('frame', { x: it.at.x, y: it.at.y + i * it.size * 1.5 }, l, { size: it.size, h: it.h, v: it.v, angle: it.angle, color: COLORS.frame, bold: it.bold, italic: it.italic }));
+  }
 }
 
 function boundsOf(prims: Prim[]): Scene['bounds'] {

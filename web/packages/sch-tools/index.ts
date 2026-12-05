@@ -13,6 +13,7 @@ export * from './annotate';
 export * from './hierarchy';
 export * from './bom';
 export * from './exports';
+export * from './drawing-sheet';
 export * from './render';
 export * from './svg';
 export * from './pdf';

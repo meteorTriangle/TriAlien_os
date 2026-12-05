@@ -44,15 +44,20 @@ export function exportNetlist(design: Design, opts: { includeOffBoard?: boolean;
   return lines.join('\n') + '\n';
 }
 
+/** 一張圖紙實例的繪圖選項（參考編號與標題欄資訊）。 */
+function sheetRenderOptions(design: Design, s: Design['sheets'][number], index: number, opts: RenderOptions): RenderOptions {
+  return { ...opts, instancePath: s.instancePath, fileName: s.file.split('/').pop() ?? s.file, sheetPath: s.namePath, page: Number(s.page) || index + 1, pageCount: design.sheets.length };
+}
+
 /** 每張圖紙實例一個 SVG（同一個圖紙檔被重複使用時，依實例各一張，因為參考編號不同）。 */
 export function exportSvgPages(design: Design, opts: RenderOptions = {}): { path: string; svg: string }[] {
-  return design.sheets.map((s) => ({ path: s.namePath, svg: sceneToSvg(buildScene(s.doc, { ...opts, instancePath: s.instancePath })) }));
+  return design.sheets.map((s, i) => ({ path: s.namePath, svg: sceneToSvg(buildScene(s.doc, sheetRenderOptions(design, s, i, opts))) }));
 }
 
 /** 整個階層合成一份多頁 PDF（每個圖紙實例一頁）。 */
 export function exportPdf(design: Design, opts: RenderOptions = {}): Uint8Array {
   return scenesToPdf(
-    design.sheets.map((s) => buildScene(s.doc, { ...opts, instancePath: s.instancePath })),
+    design.sheets.map((s, i) => buildScene(s.doc, sheetRenderOptions(design, s, i, opts))),
     { title: design.projectName },
   );
 }

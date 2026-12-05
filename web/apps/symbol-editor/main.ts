@@ -79,7 +79,7 @@ let actions: ActionManager;
 let menubar: MenuBar | undefined;
 let dock: Dock;
 // 預設單位與 KiCad 10 的符號編輯器相同（mils）
-const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenFields: false, electricalTypes: false };
+const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenFields: false, electricalTypes: true };
 /** KiCad 的 Properties 面板（props.ts）。 */
 const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 
@@ -454,11 +454,13 @@ function resize(): void {
 }
 
 function fit(): void {
-  view = fitView(sceneBBox(shown()), view.w, view.h);
+  const f = fitView(sceneBBox(shown()), view.w, view.h);
+  // KiCad 10.0.8 的 Zoom to Fit 在符號四周留白（以 demo 的 7805 截圖量得約 1.4 倍）
+  view = { ...f, scale: f.scale / 1.4 };
   draw();
 }
 
-const COLORS = { bg: '#ffffff', grid: '#d9dee8', axis: '#9aa6bd', body: '#840000', fill: '#ffffc2', pin: '#840000', pinName: '#006464', pinNum: '#a90000', text: '#222222', sel: '#2563eb', conn: '#d97706', preview: '#2563eb' };
+const COLORS = { bg: '#f5f4ef', grid: '#b8b6ad', axis: '#1a1a1a', field: '#006464', hidden: '#5ec2c2', pinType: '#4040ff', body: '#840000', fill: '#ffffc2', pin: '#840000', pinName: '#006464', pinNum: '#a90000', text: '#222222', sel: '#2563eb', conn: '#d97706', preview: '#2563eb' };
 
 function drawOps(c: CanvasRenderingContext2D, ops: DrawOp[], opts: { color?: string; selectedOnly?: boolean; dim?: boolean } = {}, v: View = view): void {
   const isSel = (r?: ItemRef): boolean => !!r && selection.some((s) => sameRef(s, r));
@@ -525,10 +527,12 @@ function draw(): void {
   c.strokeStyle = COLORS.axis;
   c.lineWidth = 1;
   c.beginPath();
-  c.moveTo(o.x - 8, o.y);
-  c.lineTo(o.x + 8, o.y);
-  c.moveTo(o.x, o.y - 8);
-  c.lineTo(o.x, o.y + 8);
+  const ax = Math.round(o.x) + 0.5;
+  const ay = Math.round(o.y) + 0.5;
+  c.moveTo(0, ay);
+  c.lineTo(view.w, ay);
+  c.moveTo(ax, 0);
+  c.lineTo(ax, view.h);
   c.stroke();
 
   const e = ed();
@@ -538,11 +542,14 @@ function draw(): void {
     const ops = buildScene(list, { nameOffset: p.pinNamesOffset, hidePinNames: p.pinNamesHidden, hidePinNumbers: p.pinNumbersHidden, showHiddenPins });
     drawOps(c, ops);
     // 腳位連線端
-    c.fillStyle = COLORS.conn;
+    c.strokeStyle = COLORS.pin;
+    c.lineWidth = 1;
     for (const i of list) {
       if (i.kind !== 'pin') continue;
       const s = toScreen(view, i.pin.at);
-      c.fillRect(s.x - 2.5, s.y - 2.5, 5, 5);
+      c.beginPath();
+      c.arc(s.x, s.y, Math.max(2, 0.381 * view.scale), 0, Math.PI * 2);
+      c.stroke();
     }
     if (display.electricalTypes) drawPinTypes(c, list);
     drawFieldsPreview(c, e);
@@ -582,20 +589,29 @@ function draw(): void {
 
 const graphicOpsOf = (g: GraphicSpec): DrawOp[] => graphicOps(g);
 
-/** View → Show Pin Electrical Types：在腳位的連接端外側標出電氣類型。 */
+/** View → Show Pin Electrical Types：在腳位的連接端外側標出電氣類型（文字同 KiCad）。 */
+const PIN_TYPE_TEXT: Record<string, string> = {
+  input: 'Input', output: 'Output', bidirectional: 'Bidirectional', tri_state: 'Tri-state', passive: 'Passive', free: 'Free',
+  unspecified: 'Unspecified', power_in: 'Power input', power_out: 'Power output', open_collector: 'Open collector',
+  open_emitter: 'Open emitter', no_connect: 'Unconnected',
+};
 function drawPinTypes(c: CanvasRenderingContext2D, list: ItemInfo[]): void {
-  c.fillStyle = '#1f5fbf';
-  c.font = `${Math.max(7, 0.9 * view.scale)}px sans-serif`;
+  c.fillStyle = COLORS.pinType;
+  c.font = `${Math.max(7, 1.016 * view.scale)}px sans-serif`;
   c.textBaseline = 'middle';
+  const gap = Math.max(4, 0.6 * view.scale);
   for (const i of list) {
     if (i.kind !== 'pin') continue;
     const s = toScreen(view, i.pin.at);
     const a = ((i.pin.angle % 360) + 360) % 360;
-    // 腳位朝向是從連接端指向本體；類型標在連接端的另一側
-    c.textAlign = a === 0 ? 'right' : a === 180 ? 'left' : 'center';
-    const dx = a === 0 ? -6 : a === 180 ? 6 : 0;
-    const dy = a === 90 ? 8 : a === 270 ? -8 : 0;
-    c.fillText(i.pin.type, s.x + dx, s.y + dy);
+    // 腳位朝向是從連接端指向本體；類型標在連接端的另一側，垂直腳位的文字轉 90°
+    c.save();
+    c.translate(s.x, s.y);
+    if (a === 90 || a === 270) c.rotate(-Math.PI / 2);
+    const after = a === 180 || a === 270;
+    c.textAlign = after ? 'left' : 'right';
+    c.fillText(PIN_TYPE_TEXT[i.pin.type] ?? i.pin.type, after ? gap : -gap, 0);
+    c.restore();
   }
 }
 
@@ -604,7 +620,7 @@ function drawFieldsPreview(c: CanvasRenderingContext2D, e: SymbolEditor): void {
   for (const f of e.fields(curSym)) {
     if ((f.hidden && !display.hiddenFields) || f.value === '') continue;
     const s = toScreen(view, f.at);
-    c.fillStyle = f.hidden ? '#a3aab8' : '#6b7385';
+    c.fillStyle = f.hidden ? COLORS.hidden : COLORS.field;
     c.font = `${Math.max(6, f.size * view.scale * 0.8)}px sans-serif`;
     c.textBaseline = 'middle';
     c.textAlign = f.justify.includes('right') ? 'right' : f.justify.includes('left') ? 'left' : 'center';

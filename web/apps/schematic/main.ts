@@ -26,6 +26,7 @@ import {
   syncSheetPins,
   type LabelOrText,
   type Prim,
+  type RenderOptions,
   type SchAttribute,
   type Scene,
   type SearchField,
@@ -217,9 +218,23 @@ function resize(): void {
 /** 欄位（`property`）→ 所屬的符號或圖紙：選取符號時欄位一起高亮、一起跟著移動。 */
 let fieldOwner = new Map<SList, SList>();
 
+/** 圖框與文字變數需要的圖紙資訊（畫布與匯出共用）。 */
+function sheetOptions(inst: typeof state.current): RenderOptions {
+  const sheets = state.design.sheets;
+  const textVars = Object.fromEntries(state.project?.textVariables() ?? []);
+  return {
+    instancePath: inst.instancePath,
+    fileName: inst.file.split('/').pop() ?? inst.file,
+    sheetPath: inst.namePath,
+    page: Number(inst.page) || sheets.indexOf(inst) + 1,
+    pageCount: sheets.length,
+    textVars,
+  };
+}
+
 function rebuildScene(): void {
   const inst = state.current;
-  scene = buildScene(inst.doc, { instancePath: inst.instancePath, showHiddenPins: show.hiddenPins, showHiddenFields: show.hiddenFields, showDirectiveLabels: show.directiveLabels });
+  scene = buildScene(inst.doc, { ...sheetOptions(inst), pageLimits: true, showHiddenPins: show.hiddenPins, showHiddenFields: show.hiddenFields, showDirectiveLabels: show.directiveLabels });
   fieldOwner = new Map();
   for (const n of [...inst.doc.symbolNodes(), ...inst.doc.sheetNodes()]) for (const p of n.children('property')) fieldOwner.set(p, n);
 }
@@ -269,7 +284,8 @@ function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
     if (p.width > 0 || p.fill === 'none') ctx.stroke();
   } else {
     const px = p.size * s;
-    if (px < 3) return;
+    // KiCad 在整張圖紙的縮放下仍畫出 30 mil 的欄位（約 2 px），只略過已經看不見的文字
+    if (px < 1.5) return;
     const [x, y] = P(p.at);
     ctx.save();
     ctx.translate(x, y);
@@ -420,10 +436,6 @@ function draw(): void {
   if (!scene) return;
   const sel = new Set(it.selection.items());
   const probe = new Set(probeHighlight);
-  const [pw, ph] = scene.paper;
-  const a = view.toScreen({ x: 0, y: 0 });
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(a.x, a.y, pw * view.scale, ph * view.scale);
   // 格點（目前的吸附格點，KiCad 原理圖預設 50 mil；太密時加倍間距直到看得到）
   if (display.grid) {
     let g = it.grid;
@@ -983,7 +995,7 @@ function exportDialog(): void {
     [
       { label: '儲存 BOM（CSV）', onClick: run(() => writeOut(`${stem}-bom.csv`, bomToCsv(bom()))) },
       { label: '網表（.net）', onClick: run(() => writeOut(`${stem}.net`, exportNetlist(state.design))) },
-      { label: '目前圖紙 SVG', onClick: run(() => writeOut(`${stem}-${(state.current.namePath.split('/').filter(Boolean).pop() ?? 'root')}.svg`, sceneToSvg(buildScene(state.current.doc, { instancePath: state.current.instancePath })))) },
+      { label: '目前圖紙 SVG', onClick: run(() => writeOut(`${stem}-${(state.current.namePath.split('/').filter(Boolean).pop() ?? 'root')}.svg`, sceneToSvg(buildScene(state.current.doc, sheetOptions(state.current))))) },
       { label: 'PDF（全部圖紙）', onClick: run(() => writeOut(`${stem}.pdf`, exportPdf(state.design))) },
       { label: '關閉' },
     ],
