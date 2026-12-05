@@ -265,7 +265,10 @@ async function newProjectDialog(): Promise<void> {
         if (picked) dirCtrl.el.value = parentOf(picked);
       },
     }, '瀏覽…');
-    const dirRow = h('div', { style: 'display:flex;gap:6px;align-items:center' }, dirCtrl.el, browseBtn);
+    const dirRow = h('div', {}, dirCtrl.el, browseBtn);
+    dirRow.style.display = 'flex';
+    dirRow.style.gap = '6px';
+    dirRow.style.alignItems = 'center';
     d.body.append(formGrid(
       'auto 1fr',
       kdLabel('Project name:'), nameCtrl.el,

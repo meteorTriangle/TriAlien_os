@@ -232,6 +232,8 @@ function refreshPanels(): void {
         draw();
       },
     });
+    const swatch = h('span', { class: 'pcb-swatch' });
+    swatch.style.background = LAYER_COLORS[l.name] ?? '#888';
     const row = h(
       'div',
       {
@@ -243,7 +245,7 @@ function refreshPanels(): void {
         },
       },
       cb,
-      h('span', { class: 'pcb-swatch', style: `background:${LAYER_COLORS[l.name] ?? '#888'}` }),
+      swatch,
       h('span', {}, l.name),
     );
     appearanceEl.append(row);
