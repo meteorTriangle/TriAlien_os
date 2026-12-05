@@ -1,5 +1,9 @@
 # 開發進度
 
+## Phase 15：PCB 編輯器核心 — 進行中
+
+- **2026-12-05**：新增 `@webos/pcb-core`（`setup.ts`：實體疊層、設計規則約束、`.kicad_dru` 自訂規則往返；`drc.ts`：線寬／過孔／環寬／間距／Courtyard DRC 與建議修正／排除；`zones.ts`：覆銅統計、Teardrop 尺寸與 Net Inspector）、`kicad-ui/pcbnew.ts`（PCB 編輯器選單與工具列對照）、以及 `apps/pcb-editor`（2D 板面渲染、Appearance 層與透明度／高對比／翻面、Net Inspector、Board Setup、手動單線／過孔放置、DRC 與 3D 檢視視窗）。
+
 ## Phase 14：封裝編輯器與 3D 模型管理／預覽 — 進行中
 
 - **2026-12-05**：新增 `@webos/fp-editor`（IPC-7351 封裝精靈：`wizardChip` 0402–2512、`wizardSoic`、`wizardQuad` QFP/QFN、`wizardBga`、`wizardDipOrHeader`；`padstack.ts`：Padstack、Net Tie 焊盤組、`jumper_pad_groups`、內層／私有層判斷、自動 Courtyard、`checkFootprint`、`diffFootprint`）、`kicad-ui/fpedit.ts`（封裝編輯器選單與工具列）、以及 `apps/footprint-editor`（2D 焊盤／圖形／Courtyard 畫布、IPC-7351 精靈對話框、Footprint Checker、`@webos/model3d` 3D 檢視器視窗）。

@@ -57,4 +57,9 @@ registerLabels({
   'pcbnew.PadTool.placePad': 'Add Pad',
   'pcbnew.ModuleEditor.checkFootprint': 'Footprint Checker',
   'common.Control.show3DViewer': '3D Viewer',
+  'pcbnew.EditorControl.boardSetup': 'Board Setup',
+  'pcbnew.InteractiveRouter.SingleTrack': 'Route Single Track',
+  'pcbnew.InteractiveDrawing.via': 'Place Vias',
+  'pcbnew.ZoneFiller.zoneFillAll': 'Fill All Zones',
+  'pcbnew.DRCTool.runDRC': 'Design Rules Checker',
 });

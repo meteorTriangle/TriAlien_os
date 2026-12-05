@@ -13,7 +13,7 @@ import {
   unitSubmenu,
   withoutEntries,
   type SchContextKind,
-  EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, ICONS, eeschemaIncludes, KICAD_MENUS, KICAD_MENU_ACTIONS, KICAD_TOOLBAR, KICAD10_HOTKEYS, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
+  EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, ICONS, eeschemaIncludes, KICAD_MENUS, KICAD_MENU_ACTIONS, KICAD_TOOLBAR, KICAD10_HOTKEYS, PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
 import type { KeyEventLike } from '@webos/settings';
 
 const dir = new URL('./kicad10/', import.meta.url);
@@ -44,6 +44,7 @@ describe('recorded KiCad 10 menus', () => {
     ['schematic', EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS],
     ['symbol editor', SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS],
     ['footprint editor', FPEDIT_MENUS, FPEDIT_MENU_ACTIONS],
+    ['pcb editor', PCBNEW_MENUS, PCBNEW_MENU_ACTIONS],
   ];
 
   for (const [name, menus, map] of editors) {

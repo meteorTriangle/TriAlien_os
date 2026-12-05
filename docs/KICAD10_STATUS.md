@@ -175,14 +175,14 @@
 |---|---|---|---|---|
 | 資料模型與連通性（eda-core） | 12 | ✅ | Phase 12：18 塊板的飛線數與 kicad-cli 相同 |  |
 | 電路板檢視 | 10 | 🔶 | Phase 10 | 只有 KiCanvas 檢視 |
-| 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | ❌ |  |  |
-| 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | ❌ |  |  |
+| 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | 🔶 | `pcb-core/setup.ts` + `setup.test.ts` + `apps/pcb-editor` | 疊層、設計規則約束、`.kicad_dru` 往返解析與 Board Setup 對話框完成 |
+| 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | `apps/pcb-editor/main.ts` | 手動走線與過孔放置已接上；其餘排列工具待補 |
 | 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | ❌ |  |  |
-| 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | ❌ |  |  |
-| DRC（全部檢查、【v10】建議修正、排除） | 15 | ❌ |  | 目前只能經 kicad-cli 執行 |
-| 網路檢查器、約束解析、統計、測量、搜尋面板 | 15 | ❌ |  |  |
-| 外觀面板、層透明度、高對比、非作用層模式、網路著色、飛線模式、翻轉視角、草圖走線 | 15 | ❌ |  |  |
-| Teardrop | 15 | ❌ |  |  |
+| 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | 🔶 | `pcb-core/zones.ts` + `zones.test.ts` | 覆銅統計、面積計算與畫布繪製完成；填充演算法待補 |
+| DRC（全部檢查、【v10】建議修正、排除） | 15 | 🔶 | `pcb-core/drc.ts` + `drc.test.ts` + `apps/pcb-editor` | 線寬、過孔、環寬、間距、Courtyard、建議修正與排除清單完成 |
+| 網路檢查器、約束解析、統計、測量、搜尋面板 | 15 | 🔶 | `pcb-core/zones.ts` (`inspectNets`) + `apps/pcb-editor` | Net Inspector 面板已接上 |
+| 外觀面板、層透明度、高對比、非作用層模式、網路著色、飛線模式、翻轉視角、草圖走線 | 15 | 🔶 | `apps/pcb-editor/main.ts` | Appearance 面板、層開關、透明度調整、高對比與翻轉視角完成 |
+| Teardrop | 15 | 🔶 | `pcb-core/zones.ts` (`computeTeardropDims`) | 淚滴尺寸計算模型完成；編輯器 UI 待接 |
 
 ### 1.10 互動式佈線與調校（16，PARITY §4.7）
 
@@ -255,7 +255,7 @@
 | 2.7 封裝編輯器 | 14 | 130 | 15 | 115 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 0 | 205 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 21 | 184 |
 | 2.11 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.12 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.13 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1125,215 +1125,215 @@ Phase 14、18；記錄：`kicad10/3d-viewer.md`。尚未有使用 KiCad 框架�
 
 ### 2.10 PCB 編輯器
 
-Phase 15、16；記錄：`kicad10/pcb-editor.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`apps/pcb-editor`）。
 
-| 選單項目 | 鍵 | 狀態 |
-|---|---|---|
-| File › New... | `Ctrl+N` | ❌ |
-| File › Open... | `Ctrl+O` | ❌ |
-| File › Append Board... |  | ❌ |
-| File › Save | `Ctrl+S` | ❌ |
-| File › Save As… | `Ctrl+Shift+S` | ❌ |
-| File › Revert |  | ❌ |
-| File › Rescue |  | ❌ |
-| File › Import › Netlist... |  | ❌ |
-| File › Import › Specctra Session... |  | ❌ |
-| File › Import › Graphics... |  | ❌ |
-| File › Import › Import Non-KiCad Board File… |  | ❌ |
-| File › Export › Specctra DSN... |  | ❌ |
-| File › Export › GenCAD... |  | ❌ |
-| File › Export › VRML... |  | ❌ |
-| File › Export › IDFv3... |  | ❌ |
-| File › Export › STEP/GLB/BREP/XAO/PLY/STL... |  | ❌ |
-| File › Export › Footprint Association (.cmp) File... |  | ❌ |
-| File › Export › Hyperlynx... |  | ❌ |
-| File › Export › Footprints... |  | ❌ |
-| File › Fabrication Outputs › Gerbers (.gbr)... |  | ❌ |
-| File › Fabrication Outputs › Drill Files (.drl)... |  | ❌ |
-| File › Fabrication Outputs › IPC-2581 File (.xml)... |  | ❌ |
-| File › Fabrication Outputs › ODB++ Output File... |  | ❌ |
-| File › Fabrication Outputs › Component Placement (.pos, .gbr)... |  | ❌ |
-| File › Fabrication Outputs › Footprint Report (.rpt)... |  | ❌ |
-| File › Fabrication Outputs › IPC-D-356 Netlist File… |  | ❌ |
-| File › Fabrication Outputs › Bill of Materials... |  | ❌ |
-| File › Board Setup... |  | ❌ |
-| File › Page Settings... |  | ❌ |
-| File › Print... | `Ctrl+P` | ❌ |
-| File › Plot... |  | ❌ |
-| File › Quit | `Ctrl+Q` | ❌ |
-| Edit › Undo | `Ctrl+Z` | ❌ |
-| Edit › Redo | `Ctrl+Y` | ❌ |
-| Edit › Cut | `Ctrl+X` | ❌ |
-| Edit › Copy | `Ctrl+C` | ❌ |
-| Edit › Paste | `Ctrl+V` | ❌ |
-| Edit › Paste Special... | `Ctrl+Shift+V` | ❌ |
-| Edit › Delete | `Del` | ❌ |
-| Edit › Select › Select All | `Ctrl+A` | ❌ |
-| Edit › Select › Unselect All | `Ctrl+Shift+A` | ❌ |
-| Edit › Find | `Ctrl+F` | ❌ |
-| Edit › Edit Track & Via Properties... |  | ❌ |
-| Edit › Edit Text & Graphics Properties... |  | ❌ |
-| Edit › Edit Teardrops... |  | ❌ |
-| Edit › Change Footprints... |  | ❌ |
-| Edit › Swap Layers... |  | ❌ |
-| Edit › Grid Origin... |  | ❌ |
-| Edit › Fill All Zones | `B` | ❌ |
-| Edit › Unfill All Zones | `Ctrl+B` | ❌ |
-| Edit › Update All Tuning Patterns |  | ❌ |
-| Edit › Interactive Delete Tool |  | ❌ |
-| Edit › Global Deletions... |  | ❌ |
-| View › Panels › Properties |  | ❌ |
-| View › Panels › Search | `Ctrl+G` | ❌ |
-| View › Panels › Appearance |  | ❌ |
-| View › Panels › Net Inspector |  | ❌ |
-| View › Panels › Design Blocks |  | ❌ |
-| View › Footprint Library Browser |  | ❌ |
-| View › 3D Viewer | `Alt+3` | ❌ |
-| View › Zoom In |  | ❌ |
-| View › Zoom Out |  | ❌ |
-| View › Zoom to Fit | `Home` | ❌ |
-| View › Zoom to All Objects | `Ctrl+Home` | ❌ |
-| View › Zoom to Selected Objects |  | ❌ |
-| View › Zoom to Selection Area | `Ctrl+F5` | ❌ |
-| View › Refresh | `F5` | ❌ |
-| View › Drawing Mode › Draw Zone Fills |  | ❌ |
-| View › Drawing Mode › Draw Zone Outlines |  | ❌ |
-| View › Drawing Mode › Sketch Pads |  | ❌ |
-| View › Drawing Mode › Sketch Vias |  | ❌ |
-| View › Drawing Mode › Sketch Tracks | `K` | ❌ |
-| View › Drawing Mode › Sketch Graphic Items |  | ❌ |
-| View › Drawing Mode › Sketch Text Items |  | ❌ |
-| View › Contrast Mode › Inactive Layer View Mode |  | ❌ |
-| View › Contrast Mode › Decrease Layer Opacity | `{` | ❌ |
-| View › Contrast Mode › Increase Layer Opacity | `}` | ❌ |
-| View › Flip Board View |  | ❌ |
-| Place › Place Footprints | `A` | ❌ |
-| Place › Place Vias | `Ctrl+Shift+X` | ❌ |
-| Place › Draw Filled Zones | `Ctrl+Shift+Z` | ❌ |
-| Place › Draw Rule Areas | `Ctrl+Shift+K` | ❌ |
-| Place › Draw Microwave Shapes › Draw Microwave Lines |  | ❌ |
-| Place › Draw Microwave Shapes › Draw Microwave Gaps |  | ❌ |
-| Place › Draw Microwave Shapes › Draw Microwave Stubs |  | ❌ |
-| Place › Draw Microwave Shapes › Draw Microwave Arc Stubs |  | ❌ |
-| Place › Draw Microwave Shapes › Draw Microwave Polygonal Shapes |  | ❌ |
-| Place › Draw Lines | `Ctrl+Shift+L` | ❌ |
-| Place › Draw Arcs | `Ctrl+Shift+A` | ❌ |
-| Place › Draw Rectangles |  | ❌ |
-| Place › Draw Circles | `Ctrl+Shift+C` | ❌ |
-| Place › Draw Polygons | `Ctrl+Shift+P` | ❌ |
-| Place › Draw Bezier Curve | `Ctrl+Shift+B` | ❌ |
-| Place › Place Reference Images |  | ❌ |
-| Place › Draw Text | `Ctrl+Shift+T` | ❌ |
-| Place › Draw Text Boxes |  | ❌ |
-| Place › Draw Tables |  | ❌ |
-| Place › Place Point |  | ❌ |
-| Place › Add Barcode |  | ❌ |
-| Place › Draw Dimensions › Draw Orthogonal Dimensions | `Ctrl+Shift+H` | ❌ |
-| Place › Draw Dimensions › Draw Aligned Dimensions |  | ❌ |
-| Place › Draw Dimensions › Draw Center Dimensions |  | ❌ |
-| Place › Draw Dimensions › Draw Radial Dimensions |  | ❌ |
-| Place › Draw Dimensions › Draw Leaders |  | ❌ |
-| Place › Add Board Characteristics |  | ❌ |
-| Place › Add Stackup Table |  | ❌ |
-| Place › Drill/Place File Origin |  | ❌ |
-| Place › Reset Drill Origin |  | ❌ |
-| Place › Grid Origin |  | ❌ |
-| Place › Reset Grid Origin |  | ❌ |
-| Place › Auto-Place Footprints › Place Off-Board Footprints |  | ❌ |
-| Place › Auto-Place Footprints › Place Selected Footprints |  | ❌ |
-| Route › Set Layer Pair... |  | ❌ |
-| Route › Route Single Track | `X` | ❌ |
-| Route › Route Differential Pair | `6` | ❌ |
-| Route › Tune Length of a Single Track | `7` | ❌ |
-| Route › Tune Length of a Differential Pair | `8` | ❌ |
-| Route › Tune Skew of a Differential Pair | `9` | ❌ |
-| Route › Interactive Router Settings… | `Ctrl+<` | ❌ |
-| Inspect › Show Board Statistics |  | ❌ |
-| Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ |
-| Inspect › Design Rules Checker |  | ❌ |
-| Inspect › Previous Marker |  | ❌ |
-| Inspect › Next Marker |  | ❌ |
-| Inspect › Exclude Marker |  | ❌ |
-| Inspect › Clearance Resolution |  | ❌ |
-| Inspect › Constraints Resolution |  | ❌ |
-| Inspect › Show Footprint Associations |  | ❌ |
-| Inspect › Compare Footprint with Library |  | ❌ |
-| Tools › Update PCB from Schematic… |  | ❌ |
-| Tools › Switch to Schematic Editor |  | ❌ |
-| Tools › Calculator Tools |  | ❌ |
-| Tools › DRC Rule Editor |  | ❌ |
-| Tools › Footprint Editor |  | ❌ |
-| Tools › Update Footprints from Library... |  | ❌ |
-| Tools › Migrate 3D Models... |  | ❌ |
-| Tools › Zone Manager... |  | ❌ |
-| Tools › Cleanup Tracks & Vias... |  | ❌ |
-| Tools › Remove Unused Pads... |  | ❌ |
-| Tools › Cleanup Graphics... |  | ❌ |
-| Tools › Repair Board |  | ❌ |
-| Tools › Collect And Embed 3D Models |  | ❌ |
-| Tools › Geographical Reannotate... |  | ❌ |
-| Tools › Update Schematic from PCB... |  | ❌ |
-| Tools › Scripting Console |  | ❌ |
-| Tools › Multi-Channel › Generate Placement Rule Areas... |  | ❌ |
-| Tools › Multi-Channel › Repeat Layout... |  | ❌ |
-| Tools › External Plugins › Refresh Plugins |  | ❌ |
-| Tools › External Plugins › Open Plugin Directory |  | ❌ |
-| Preferences › Configure Paths… |  | ❌ |
-| Preferences › Manage Footprint Libraries... |  | ❌ |
-| Preferences › Manage Design Block Libraries... |  | ❌ |
-| Preferences › Preferences... | `Ctrl+,` | ❌ |
-| Preferences › Set Language › Default |  | ❌ |
-| Preferences › Set Language › العربية |  | ❌ |
-| Preferences › Set Language › فارسی |  | ❌ |
-| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
-| Preferences › Set Language › Български |  | ❌ |
-| Preferences › Set Language › Català |  | ❌ |
-| Preferences › Set Language › Čeština |  | ❌ |
-| Preferences › Set Language › Dansk |  | ❌ |
-| Preferences › Set Language › Deutsch |  | ❌ |
-| Preferences › Set Language › Ελληνικά |  | ❌ |
-| Preferences › Set Language › Eesti |  | ❌ |
-| Preferences › Set Language › English |  | ❌ |
-| Preferences › Set Language › Español |  | ❌ |
-| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
-| Preferences › Set Language › Français |  | ❌ |
-| Preferences › Set Language › עברית |  | ❌ |
-| Preferences › Set Language › हिन्दी |  | ❌ |
-| Preferences › Set Language › Hrvatski |  | ❌ |
-| Preferences › Set Language › 한국어 |  | ❌ |
-| Preferences › Set Language › Italiano |  | ❌ |
-| Preferences › Set Language › Latviešu |  | ❌ |
-| Preferences › Set Language › Lietuvių |  | ❌ |
-| Preferences › Set Language › Magyar |  | ❌ |
-| Preferences › Set Language › Nederlands |  | ❌ |
-| Preferences › Set Language › Norsk Bokmål |  | ❌ |
-| Preferences › Set Language › 日本語 |  | ❌ |
-| Preferences › Set Language › ქართული |  | ❌ |
-| Preferences › Set Language › ภาษาไทย |  | ❌ |
-| Preferences › Set Language › Polski |  | ❌ |
-| Preferences › Set Language › Português |  | ❌ |
-| Preferences › Set Language › Português (Brasil) |  | ❌ |
-| Preferences › Set Language › Română |  | ❌ |
-| Preferences › Set Language › Русский |  | ❌ |
-| Preferences › Set Language › Српски |  | ❌ |
-| Preferences › Set Language › Slovenčina |  | ❌ |
-| Preferences › Set Language › Slovenščina |  | ❌ |
-| Preferences › Set Language › Suomi |  | ❌ |
-| Preferences › Set Language › Svenska |  | ❌ |
-| Preferences › Set Language › Tiếng Việt |  | ❌ |
-| Preferences › Set Language › தமிழ் |  | ❌ |
-| Preferences › Set Language › తెలుగు |  | ❌ |
-| Preferences › Set Language › Türkçe |  | ❌ |
-| Preferences › Set Language › Українська |  | ❌ |
-| Preferences › Set Language › 简体中文 |  | ❌ |
-| Preferences › Set Language › 繁體中文 |  | ❌ |
-| Help › Help |  | ❌ |
-| Help › Getting Started with KiCad |  | ❌ |
-| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
-| Help › Get Involved |  | ❌ |
-| Help › Donate |  | ❌ |
-| Help › Report Bug |  | ❌ |
-| Help › About KiCad |  | ❌ |
+| 選單項目 | 鍵 | 狀態 | 動作名稱 | 備註 |
+|---|---|---|---|---|
+| File › New... | `Ctrl+N` | ❌ | `common.Control.new` | 尚未實作 |
+| File › Open... | `Ctrl+O` | ❌ | `common.Control.open` | 尚未實作 |
+| File › Append Board... |  | ❌ |  | 尚未對應動作 |
+| File › Save | `Ctrl+S` | 🔶 | `common.Control.save` |  |
+| File › Save As… | `Ctrl+Shift+S` | 🔶 | `common.Control.saveAs` |  |
+| File › Revert |  | ❌ | `common.Control.revert` | 尚未實作 |
+| File › Rescue |  | ❌ |  | 尚未對應動作 |
+| File › Import › Netlist... |  | ❌ |  | 尚未對應動作 |
+| File › Import › Specctra Session... |  | ❌ |  | 尚未對應動作 |
+| File › Import › Graphics... |  | ❌ |  | 尚未對應動作 |
+| File › Import › Import Non-KiCad Board File… |  | ❌ |  | 尚未對應動作 |
+| File › Export › Specctra DSN... |  | ❌ |  | 尚未對應動作 |
+| File › Export › GenCAD... |  | ❌ |  | 尚未對應動作 |
+| File › Export › VRML... |  | ❌ |  | 尚未對應動作 |
+| File › Export › IDFv3... |  | ❌ |  | 尚未對應動作 |
+| File › Export › STEP/GLB/BREP/XAO/PLY/STL... |  | ❌ |  | 尚未對應動作 |
+| File › Export › Footprint Association (.cmp) File... |  | ❌ |  | 尚未對應動作 |
+| File › Export › Hyperlynx... |  | ❌ |  | 尚未對應動作 |
+| File › Export › Footprints... |  | ❌ |  | 尚未對應動作 |
+| File › Fabrication Outputs › Gerbers (.gbr)... |  | ❌ |  | 尚未對應動作 |
+| File › Fabrication Outputs › Drill Files (.drl)... |  | ❌ |  | 尚未對應動作 |
+| File › Fabrication Outputs › IPC-2581 File (.xml)... |  | ❌ |  | 尚未對應動作 |
+| File › Fabrication Outputs › ODB++ Output File... |  | ❌ |  | 尚未對應動作 |
+| File › Fabrication Outputs › Component Placement (.pos, .gbr)... |  | ❌ |  | 尚未對應動作 |
+| File › Fabrication Outputs › Footprint Report (.rpt)... |  | ❌ |  | 尚未對應動作 |
+| File › Fabrication Outputs › IPC-D-356 Netlist File… |  | ❌ |  | 尚未對應動作 |
+| File › Fabrication Outputs › Bill of Materials... |  | ❌ |  | 尚未對應動作 |
+| File › Board Setup... |  | 🔶 | `pcbnew.EditorControl.boardSetup` |  |
+| File › Page Settings... |  | ❌ |  | 尚未對應動作 |
+| File › Print... | `Ctrl+P` | ❌ |  | 尚未對應動作 |
+| File › Plot... |  | ❌ |  | 尚未對應動作 |
+| File › Quit | `Ctrl+Q` | 🔶 | `common.Control.quit` |  |
+| Edit › Undo | `Ctrl+Z` | ❌ | `common.Interactive.undo` | 尚未實作 |
+| Edit › Redo | `Ctrl+Y` | ❌ | `common.Interactive.redo` | 尚未實作 |
+| Edit › Cut | `Ctrl+X` | ❌ | `common.Interactive.cut` | 尚未實作 |
+| Edit › Copy | `Ctrl+C` | ❌ | `common.Interactive.copy` | 尚未實作 |
+| Edit › Paste | `Ctrl+V` | ❌ | `common.Interactive.paste` | 尚未實作 |
+| Edit › Paste Special... | `Ctrl+Shift+V` | ❌ |  | 尚未對應動作 |
+| Edit › Delete | `Del` | ❌ | `common.Interactive.delete` | 尚未實作 |
+| Edit › Select › Select All | `Ctrl+A` | ❌ | `common.Interactive.selectAll` | 尚未實作 |
+| Edit › Select › Unselect All | `Ctrl+Shift+A` | ❌ | `common.Interactive.unselectAll` | 尚未實作 |
+| Edit › Find | `Ctrl+F` | ❌ | `common.Interactive.find` | 尚未實作 |
+| Edit › Edit Track & Via Properties... |  | ❌ |  | 尚未對應動作 |
+| Edit › Edit Text & Graphics Properties... |  | ❌ |  | 尚未對應動作 |
+| Edit › Edit Teardrops... |  | ❌ |  | 尚未對應動作 |
+| Edit › Change Footprints... |  | ❌ |  | 尚未對應動作 |
+| Edit › Swap Layers... |  | ❌ |  | 尚未對應動作 |
+| Edit › Grid Origin... |  | ❌ |  | 尚未對應動作 |
+| Edit › Fill All Zones | `B` | ❌ | `pcbnew.ZoneFiller.zoneFillAll` | 尚未實作 |
+| Edit › Unfill All Zones | `Ctrl+B` | ❌ | `pcbnew.ZoneFiller.zoneUnfillAll` | 尚未實作 |
+| Edit › Update All Tuning Patterns |  | ❌ |  | 尚未對應動作 |
+| Edit › Interactive Delete Tool |  | ❌ |  | 尚未對應動作 |
+| Edit › Global Deletions... |  | ❌ |  | 尚未對應動作 |
+| View › Panels › Properties |  | 🔶 | `common.Control.showProperties` |  |
+| View › Panels › Search | `Ctrl+G` | ❌ | `common.Interactive.search` | 尚未實作 |
+| View › Panels › Appearance |  | 🔶 | `pcbnew.Control.showLayersManager` |  |
+| View › Panels › Net Inspector |  | 🔶 | `pcbnew.Control.showNetInspector` |  |
+| View › Panels › Design Blocks |  | ❌ |  | 尚未對應動作 |
+| View › Footprint Library Browser |  | ❌ |  | 尚未對應動作 |
+| View › 3D Viewer | `Alt+3` | 🔶 | `common.Control.show3DViewer` |  |
+| View › Zoom In |  | 🔶 | `common.Control.zoomInCenter` |  |
+| View › Zoom Out |  | 🔶 | `common.Control.zoomOutCenter` |  |
+| View › Zoom to Fit | `Home` | 🔶 | `common.Control.zoomFitScreen` |  |
+| View › Zoom to All Objects | `Ctrl+Home` | ❌ | `common.Control.zoomFitObjects` | 尚未實作 |
+| View › Zoom to Selected Objects |  | ❌ |  | 尚未對應動作 |
+| View › Zoom to Selection Area | `Ctrl+F5` | ❌ |  | 尚未對應動作 |
+| View › Refresh | `F5` | 🔶 | `common.Control.zoomRedraw` |  |
+| View › Drawing Mode › Draw Zone Fills |  | ❌ |  | 尚未對應動作 |
+| View › Drawing Mode › Draw Zone Outlines |  | ❌ |  | 尚未對應動作 |
+| View › Drawing Mode › Sketch Pads |  | ❌ |  | 尚未對應動作 |
+| View › Drawing Mode › Sketch Vias |  | ❌ |  | 尚未對應動作 |
+| View › Drawing Mode › Sketch Tracks | `K` | ❌ |  | 尚未對應動作 |
+| View › Drawing Mode › Sketch Graphic Items |  | ❌ |  | 尚未對應動作 |
+| View › Drawing Mode › Sketch Text Items |  | ❌ |  | 尚未對應動作 |
+| View › Contrast Mode › Inactive Layer View Mode |  | 🔶 | `common.Control.highContrastMode` |  |
+| View › Contrast Mode › Decrease Layer Opacity | `{` | 🔶 | `pcbnew.Control.layerAlphaDec` |  |
+| View › Contrast Mode › Increase Layer Opacity | `}` | 🔶 | `pcbnew.Control.layerAlphaInc` |  |
+| View › Flip Board View |  | 🔶 | `pcbnew.Control.flipBoard` |  |
+| Place › Place Footprints | `A` | ❌ | `pcbnew.EditorControl.placeFootprint` | 尚未實作 |
+| Place › Place Vias | `Ctrl+Shift+X` | 🔶 | `pcbnew.InteractiveDrawing.via` |  |
+| Place › Draw Filled Zones | `Ctrl+Shift+Z` | ❌ | `pcbnew.InteractiveDrawing.zone` | 尚未實作 |
+| Place › Draw Rule Areas | `Ctrl+Shift+K` | ❌ | `pcbnew.InteractiveDrawing.ruleArea` | 尚未實作 |
+| Place › Draw Microwave Shapes › Draw Microwave Lines |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Microwave Shapes › Draw Microwave Gaps |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Microwave Shapes › Draw Microwave Stubs |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Microwave Shapes › Draw Microwave Arc Stubs |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Microwave Shapes › Draw Microwave Polygonal Shapes |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Lines | `Ctrl+Shift+L` | ❌ | `pcbnew.InteractiveDrawing.line` | 尚未實作 |
+| Place › Draw Arcs | `Ctrl+Shift+A` | ❌ |  | 尚未對應動作 |
+| Place › Draw Rectangles |  | ❌ | `pcbnew.InteractiveDrawing.rectangle` | 尚未實作 |
+| Place › Draw Circles | `Ctrl+Shift+C` | ❌ | `pcbnew.InteractiveDrawing.circle` | 尚未實作 |
+| Place › Draw Polygons | `Ctrl+Shift+P` | ❌ |  | 尚未對應動作 |
+| Place › Draw Bezier Curve | `Ctrl+Shift+B` | ❌ |  | 尚未對應動作 |
+| Place › Place Reference Images |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Text | `Ctrl+Shift+T` | ❌ |  | 尚未對應動作 |
+| Place › Draw Text Boxes |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Tables |  | ❌ |  | 尚未對應動作 |
+| Place › Place Point |  | ❌ |  | 尚未對應動作 |
+| Place › Add Barcode |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Dimensions › Draw Orthogonal Dimensions | `Ctrl+Shift+H` | ❌ |  | 尚未對應動作 |
+| Place › Draw Dimensions › Draw Aligned Dimensions |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Dimensions › Draw Center Dimensions |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Dimensions › Draw Radial Dimensions |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Dimensions › Draw Leaders |  | ❌ |  | 尚未對應動作 |
+| Place › Add Board Characteristics |  | ❌ |  | 尚未對應動作 |
+| Place › Add Stackup Table |  | ❌ |  | 尚未對應動作 |
+| Place › Drill/Place File Origin |  | ❌ |  | 尚未對應動作 |
+| Place › Reset Drill Origin |  | ❌ |  | 尚未對應動作 |
+| Place › Grid Origin |  | ❌ |  | 尚未對應動作 |
+| Place › Reset Grid Origin |  | ❌ |  | 尚未對應動作 |
+| Place › Auto-Place Footprints › Place Off-Board Footprints |  | ❌ |  | 尚未對應動作 |
+| Place › Auto-Place Footprints › Place Selected Footprints |  | ❌ |  | 尚未對應動作 |
+| Route › Set Layer Pair... |  | ❌ |  | 尚未對應動作 |
+| Route › Route Single Track | `X` | 🔶 | `pcbnew.InteractiveRouter.SingleTrack` |  |
+| Route › Route Differential Pair | `6` | ❌ | `pcbnew.InteractiveRouter.DiffPair` | 尚未實作 |
+| Route › Tune Length of a Single Track | `7` | ❌ |  | 尚未對應動作 |
+| Route › Tune Length of a Differential Pair | `8` | ❌ |  | 尚未對應動作 |
+| Route › Tune Skew of a Differential Pair | `9` | ❌ |  | 尚未對應動作 |
+| Route › Interactive Router Settings… | `Ctrl+<` | ❌ |  | 尚未對應動作 |
+| Inspect › Show Board Statistics |  | ❌ |  | 尚未對應動作 |
+| Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ | `common.Interactive.measureTool` | 尚未實作 |
+| Inspect › Design Rules Checker |  | 🔶 | `pcbnew.DRCTool.runDRC` |  |
+| Inspect › Previous Marker |  | ❌ |  | 尚未對應動作 |
+| Inspect › Next Marker |  | ❌ |  | 尚未對應動作 |
+| Inspect › Exclude Marker |  | ❌ |  | 尚未對應動作 |
+| Inspect › Clearance Resolution |  | ❌ |  | 尚未對應動作 |
+| Inspect › Constraints Resolution |  | ❌ |  | 尚未對應動作 |
+| Inspect › Show Footprint Associations |  | ❌ |  | 尚未對應動作 |
+| Inspect › Compare Footprint with Library |  | ❌ |  | 尚未對應動作 |
+| Tools › Update PCB from Schematic… |  | ❌ |  | 尚未對應動作 |
+| Tools › Switch to Schematic Editor |  | ❌ |  | 尚未對應動作 |
+| Tools › Calculator Tools |  | ❌ |  | 尚未對應動作 |
+| Tools › DRC Rule Editor |  | ❌ |  | 尚未對應動作 |
+| Tools › Footprint Editor |  | ❌ |  | 尚未對應動作 |
+| Tools › Update Footprints from Library... |  | ❌ |  | 尚未對應動作 |
+| Tools › Migrate 3D Models... |  | ❌ |  | 尚未對應動作 |
+| Tools › Zone Manager... |  | ❌ |  | 尚未對應動作 |
+| Tools › Cleanup Tracks & Vias... |  | ❌ |  | 尚未對應動作 |
+| Tools › Remove Unused Pads... |  | ❌ |  | 尚未對應動作 |
+| Tools › Cleanup Graphics... |  | ❌ |  | 尚未對應動作 |
+| Tools › Repair Board |  | ❌ |  | 尚未對應動作 |
+| Tools › Collect And Embed 3D Models |  | ❌ |  | 尚未對應動作 |
+| Tools › Geographical Reannotate... |  | ❌ |  | 尚未對應動作 |
+| Tools › Update Schematic from PCB... |  | ❌ |  | 尚未對應動作 |
+| Tools › Scripting Console |  | ❌ |  | 尚未對應動作 |
+| Tools › Multi-Channel › Generate Placement Rule Areas... |  | ❌ |  | 尚未對應動作 |
+| Tools › Multi-Channel › Repeat Layout... |  | ❌ |  | 尚未對應動作 |
+| Tools › External Plugins › Refresh Plugins |  | ❌ |  | 尚未對應動作 |
+| Tools › External Plugins › Open Plugin Directory |  | ❌ |  | 尚未對應動作 |
+| Preferences › Configure Paths… |  | ❌ |  | 尚未對應動作 |
+| Preferences › Manage Footprint Libraries... |  | ❌ |  | 尚未對應動作 |
+| Preferences › Manage Design Block Libraries... |  | ❌ |  | 尚未對應動作 |
+| Preferences › Preferences... | `Ctrl+,` | 🔶 | `common.SuiteControl.openPreferences` |  |
+| Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › العربية |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › فارسی |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Български |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Català |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Čeština |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Dansk |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Deutsch |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Ελληνικά |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Eesti |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › English |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Español |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Français |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › עברית |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › हिन्दी |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Hrvatski |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 한국어 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Italiano |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Latviešu |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Lietuvių |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Magyar |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Nederlands |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 日本語 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › ქართული |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Polski |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Português |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Română |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Русский |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Српски |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Slovenčina |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Slovenščina |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Suomi |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Svenska |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › தமிழ் |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › తెలుగు |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Türkçe |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Українська |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 简体中文 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 繁體中文 |  | ❌ |  | 尚未對應動作 |
+| Help › Help |  | ❌ |  | 尚未對應動作 |
+| Help › Getting Started with KiCad |  | ❌ |  | 尚未對應動作 |
+| Help › List Hotkeys... | `Ctrl+F1` | 🔶 | `common.SuiteControl.listHotKeys` |  |
+| Help › Get Involved |  | ❌ |  | 尚未對應動作 |
+| Help › Donate |  | ❌ |  | 尚未對應動作 |
+| Help › Report Bug |  | ❌ |  | 尚未對應動作 |
+| Help › About KiCad |  | ❌ |  | 尚未對應動作 |
 
 ### 2.11 Gerber 檢視器
 

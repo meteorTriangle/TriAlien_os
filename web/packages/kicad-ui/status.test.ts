@@ -13,6 +13,8 @@ import {
   KICAD_MENU_ACTIONS,
   KICAD_MENUS,
   KICAD10_HOTKEYS,
+  PCBNEW_MENU_ACTIONS,
+  PCBNEW_MENUS,
   SCH_CONTEXT_ACTIONS,
   SCH_CONTEXT_DYNAMIC,
   SCH_CONTEXT_MENUS,
@@ -98,6 +100,7 @@ function windows(): Win[] {
   const sch = implementedIn('schematic');
   const sym = implementedIn('symbol-editor');
   const fp = implementedIn('footprint-editor');
+  const pcb = implementedIn('pcb-editor');
   return [
     { file: 'project-manager', title: '專案管理器', phase: '12A', rows: rowsOf(KICAD_MENUS), app: { name: 'kicad-project', map: KICAD_MENU_ACTIONS, implemented: pm, dynamic: ['File/Open Recent', 'File/Open Demo Project', 'File/Close Project', 'File/Archive Project', 'File/Unarchive Project', 'Tools/Schematic Editor', 'Tools/PCB Editor'] } },
     { file: 'schematic-editor', title: '原理圖編輯器', phase: '13B', rows: rowsOf(EESCHEMA_MENUS), app: { name: 'schematic', map: EESCHEMA_MENU_ACTIONS, implemented: sch } },
@@ -108,7 +111,7 @@ function windows(): Win[] {
     { file: 'footprint-editor', title: '封裝編輯器', phase: '14', rows: rowsOf(FPEDIT_MENUS), app: { name: 'footprint-editor', map: FPEDIT_MENU_ACTIONS, implemented: fp } },
     { file: 'footprint-library-browser', title: '封裝瀏覽器', phase: '14', rows: recorded('footprint-library-browser') },
     { file: '3d-viewer', title: '3D 檢視器', phase: '14、18', rows: recorded('3d-viewer') },
-    { file: 'pcb-editor', title: 'PCB 編輯器', phase: '15、16', rows: recorded('pcb-editor') },
+    { file: 'pcb-editor', title: 'PCB 編輯器', phase: '15、16', rows: rowsOf(PCBNEW_MENUS), app: { name: 'pcb-editor', map: PCBNEW_MENU_ACTIONS, implemented: pcb } },
     { file: 'gerber-viewer', title: 'Gerber 檢視器', phase: '18', rows: recorded('gerber-viewer') },
     { file: 'drawing-sheet-editor', title: '圖框編輯器', phase: '18A', rows: recorded('drawing-sheet-editor') },
     { file: 'image-converter', title: '圖片轉換器', phase: '18A', rows: recorded('image-converter') },
