@@ -1,5 +1,6 @@
 // 原理圖編輯器的邏輯層（不依賴 DOM，可在 Node 測試）：專案載入／儲存、檢視座標、命中測試、工具互動。
 import { Selection } from '@webos/cmd';
+import type { FilterKey } from '@webos/kicad-ui';
 import { LibTable, ProjectDoc, SchematicDoc, SymbolLibDoc, getAt, readPts, readSheet, type SList, type Vec2 } from '@webos/eda-core';
 import {
   SchEditor,
@@ -449,11 +450,17 @@ const LAYER_PRIORITY: Record<string, number> = { junction: 0, noconnect: 0, labe
  * 在 `q` 附近（容差 `tol` mm）取最合適的文件節點：距離近者優先，距離相近時依圖層優先序（接點、標籤在導線之上）。
  * 與 KiCad 相同，符號本體與圖紙在外框內任一點都算命中（視為距離 tol／2：線條正上方的其他物件仍優先）。
  */
-export function hitTest(scene: Scene, q: Vec2, tol: number): SList | undefined {
-  let best: { node: SList; score: number } | undefined;
+export function hitTest(scene: Scene, q: Vec2, tol: number, accept?: (n: SList) => boolean): SList | undefined {
+  return hitCandidates(scene, q, tol, accept)[0]?.node;
+}
+
+/** `q` 附近的全部節點，依分數由好到差（`score` 越小越好）。 */
+export function hitCandidates(scene: Scene, q: Vec2, tol: number, accept?: (n: SList) => boolean): { node: SList; score: number }[] {
+  const found = new Map<SList, number>();
   const offer = (node: SList, d: number, layer: string): void => {
+    if (accept && !accept(node)) return;
     const score = d + (LAYER_PRIORITY[layer] ?? 5) * 1e-3;
-    if (!best || score < best.score) best = { node, score };
+    if (score < (found.get(node) ?? Infinity)) found.set(node, score);
   };
   const bodies = new Map<SList, { layer: string; minX: number; minY: number; maxX: number; maxY: number }>();
   for (const p of scene.prims) {
@@ -474,7 +481,45 @@ export function hitTest(scene: Scene, q: Vec2, tol: number): SList | undefined {
     }
   }
   for (const [node, b] of bodies) if (q.x >= b.minX && q.x <= b.maxX && q.y >= b.minY && q.y <= b.maxY) offer(node, tol / 2, b.layer);
-  return best?.node;
+  return [...found].map(([node, score]) => ({ node, score })).sort((a, b) => a.score - b.score);
+}
+
+/** KiCad 的選取過濾器類別。 */
+export function filterKeyOf(node: SList): FilterKey {
+  switch (node.head) {
+    case 'symbol':
+      return 'symbols';
+    case 'wire':
+    case 'bus':
+      return 'wires';
+    case 'label':
+    case 'global_label':
+    case 'hierarchical_label':
+    case 'netclass_flag':
+    case 'directive_label':
+      return 'labels';
+    case 'polyline':
+    case 'rectangle':
+    case 'circle':
+    case 'arc':
+    case 'bezier':
+      return 'graphics';
+    case 'image':
+      return 'images';
+    case 'text':
+    case 'text_box':
+      return 'text';
+    case 'rule_area':
+      return 'ruleAreas';
+    default:
+      return 'other';
+  }
+}
+
+/** 點一下時分不出要選哪一個：最好的兩個以上候選分數相同（例如交叉的兩條導線）。 */
+export function ambiguousHits(c: readonly { node: SList; score: number }[]): SList[] {
+  const best = c[0];
+  return best ? c.filter((x) => x.score - best.score < 1e-6).map((x) => x.node) : [];
 }
 
 /** 框選：外框完全在 `box` 內的元素所屬的節點。 */
@@ -1118,6 +1163,21 @@ export function describeProps(node: SList): PropInfo {
     default:
       return { title: node.head, rows: [{ name: '位置', value: `${at.x}, ${at.y}`, editable: false }] };
   }
+}
+
+/** 「釐清選取」選單中的項目名稱。 */
+export function clarifyLabel(node: SList): string {
+  const prop = (n: string): string => node.children('property').find((p) => p.argText(0) === n)?.argText(1) ?? '';
+  const kind: Record<string, string> = { wire: 'Wire', bus: 'Bus', bus_entry: 'Bus Entry', junction: 'Junction', no_connect: 'No Connect', label: 'Label', global_label: 'Global Label', hierarchical_label: 'Hierarchical Label', netclass_flag: 'Directive Label', directive_label: 'Directive Label', text: 'Text', text_box: 'Text Box', table: 'Table', image: 'Image', polyline: 'Graphic Line', rectangle: 'Rectangle', circle: 'Circle', arc: 'Arc', bezier: 'Bezier Curve', sheet: 'Hierarchical Sheet', symbol: 'Symbol' };
+  const name = kind[node.head] ?? node.head;
+  if (node.head === 'symbol') return `${name} ${prop('Reference')} [${prop('Value')}]`;
+  if (node.head === 'sheet') return `${name} ${prop('Sheetname')}`;
+  if (node.head.endsWith('label') || node.head === 'text' || node.head === 'text_box') return `${name} '${(node.argText(0) ?? '').split('\n')[0]}'`;
+  if (node.head === 'wire' || node.head === 'bus') {
+    const [a, b] = readPts(node.child('pts'));
+    if (a && b) return `${name} (${a.x}, ${a.y}) – (${b.x}, ${b.y})`;
+  }
+  return name;
 }
 
 /** 取得符號的腳位座標（顯示腳位提示用）。 */

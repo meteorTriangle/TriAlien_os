@@ -38,6 +38,9 @@ import {
   ContextMenu,
   CoordState,
   Dock,
+  SCH_FILTER_LAYOUT,
+  SelectionFilter,
+  clarifySelection,
   EESCHEMA_MENUS,
   EESCHEMA_MENU_ACTIONS,
   EESCHEMA_SCOPES,
@@ -89,7 +92,11 @@ import {
   Viewport,
   SheetHistory,
   bodyStyleOf,
+  ambiguousHits,
   boxSelect,
+  clarifyLabel,
+  filterKeyOf,
+  hitCandidates,
   childSheetAt,
   childSheetOf,
   contextKindOf,
@@ -230,6 +237,26 @@ function sheetOptions(inst: typeof state.current): RenderOptions {
     pageCount: sheets.length,
     textVars,
   };
+}
+
+/** KiCad 的 Selection Filter（腳位與 Rule Area 還不能單獨選取）。 */
+let selFilter: SelectionFilter;
+const selectable = (n: SList): boolean => selFilter.allows(filterKeyOf(fieldOwner.get(n) ?? n));
+
+/** 按住不放多久開「釐清選取」選單。 */
+const LONG_PRESS_MS = 500;
+
+/** 開 Clarify Selection 並選取選中的物件（`add`：加入目前選取）。 */
+async function clarify(at: { x: number; y: number }, nodes: SList[], add: boolean): Promise<void> {
+  const owners = [...new Set(nodes.map((n) => fieldOwner.get(n) ?? n))];
+  const i = await clarifySelection(at.x, at.y, owners.map(clarifyLabel));
+  if (i !== undefined) {
+    if (add) it.selection.replace([...new Set([...it.selection.items(), owners[i]!])]);
+    else it.selection.select(owners[i]!);
+    renderProps();
+  }
+  canvas.focus();
+  afterInput();
 }
 
 function rebuildScene(): void {
@@ -1214,7 +1241,15 @@ function wireCanvas(): void {
           return;
         }
       }
-      const hit = hitTest(scene, w, 4 / view.scale);
+      const candidates = hitCandidates(scene, w, 4 / view.scale, selectable);
+      const hit = candidates[0]?.node;
+      const tied = e.altKey ? candidates.map((c) => c.node) : ambiguousHits(candidates);
+      if (clicks < 2 && tied.length > 1) {
+        canvas.releasePointerCapture(e.pointerId);
+        window.addEventListener('pointerup', () => void clarify({ x: e.clientX, y: e.clientY }, tied, e.shiftKey), { once: true });
+        return;
+      }
+      if (clicks < 2 && candidates.length > 1) armLongPress(e, candidates.map((c) => c.node));
       // 雙擊其他物件：開它的屬性對話框（KiCad 的雙擊＝Properties…）；放開滑鼠後才開，避免焦點被搶走
       if (clicks >= 2 && hit && !e.shiftKey) {
         const node = fieldOwner.get(hit) ?? hit;
@@ -1307,7 +1342,7 @@ function wireCanvas(): void {
           const b = nodeBounds(scene, pr.src);
           if (b && boxInPolygon(b, polyW, true)) hits.add(pr.src);
         }
-        it.selection.replace([...hits]);
+        it.selection.replace([...hits].filter(selectable));
       }
       lassoPts = [];
       renderProps();
@@ -1325,7 +1360,7 @@ function wireCanvas(): void {
             return nb ? nb.minX >= a.x && nb.maxX <= b.x && nb.minY >= a.y && nb.maxY <= b.y : true;
           });
         }
-        it.selection.replace(hits);
+        it.selection.replace(hits.filter(selectable));
       }
       rubber = null;
       renderProps();
@@ -1334,6 +1369,25 @@ function wireCanvas(): void {
     it.up();
     afterInput();
   });
+}
+
+/** 在有多個物件的位置按住不動：開 Clarify Selection。 */
+function armLongPress(down: PointerEvent, nodes: SList[]): void {
+  const cancel = (): void => {
+    clearTimeout(timer);
+    canvas.removeEventListener('pointermove', moved);
+    canvas.removeEventListener('pointerup', cancel);
+  };
+  const moved = (e: PointerEvent): void => {
+    if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > CONTEXT_DRAG_PX) cancel();
+  };
+  const timer = setTimeout(() => {
+    cancel();
+    it.up();
+    window.addEventListener('pointerup', () => void clarify({ x: down.clientX, y: down.clientY }, nodes, down.shiftKey), { once: true });
+  }, LONG_PRESS_MS);
+  canvas.addEventListener('pointermove', moved);
+  canvas.addEventListener('pointerup', cancel);
 }
 
 function afterInput(): void {
@@ -1365,7 +1419,7 @@ function openContextMenu(e: PointerEvent): void {
   const w = view.toWorld(p);
   ctxWorld = w;
   lastMouse = p;
-  const hit = hitTest(scene, w, 4 / view.scale);
+  const hit = hitTest(scene, w, 4 / view.scale, selectable);
   if (hit) {
     if (!it.selection.has(hit)) it.selection.select(hit);
   } else it.selection.clear();
@@ -1690,7 +1744,7 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   const symbolField = (n: SList, name: string) => n.children('property').find((p) => p.argText(0) === name)?.argText(1) ?? '';
   const ed = () => state.editorFor();
 
-  a('common.Interactive.selectAll', edit(() => it.selection.replace([...new Set(scene?.prims.flatMap((p) => (p.src && p.layer !== 'frame' ? [p.src] : [])) ?? [])])), () => !!scene && scene.prims.some((p) => p.src && p.layer !== 'frame'));
+  a('common.Interactive.selectAll', edit(() => it.selection.replace([...new Set(scene?.prims.flatMap((p) => (p.src && p.layer !== 'frame' && selectable(p.src) ? [p.src] : [])) ?? [])])), () => !!scene && scene.prims.some((p) => p.src && p.layer !== 'frame'));
 
   // Move（M）／Drag（G）：選取物件跟著游標，點一下放下，Esc 取消
   a('eeschema.InteractiveMove.move', edit(() => it.startMove(cursorWorld(), 'move')), hasSel);
@@ -2005,9 +2059,11 @@ const joinVfs = (dir: string, rel: string): string => (dir.endsWith('/') ? dir :
 function buildUi(): void {
   // KiCad 的版面：可停靠面板（屬性、階層）→ 左工具列 → 畫布 → 右工具列 →（停在右側的面板）。
   // 面板要先建立：選單與工具列建立時就會查詢 View → Panels 的勾選狀態
+  selFilter = new SelectionFilter({ layout: SCH_FILTER_LAYOUT, storageKey: 'webos.schematic.selfilter', unsupported: ['pins', 'ruleAreas'] });
   dock = new Dock('webos.schematic.dock', [
     { id: 'properties', title: 'Properties', el: propGrid.el, side: 'left' },
-    { id: 'hierarchy', title: 'Hierarchy Navigator', el: hierBox, side: 'left' },
+    { id: 'hierarchy', title: 'Schematic Hierarchy', el: hierBox, side: 'left' },
+    { id: 'selfilter', title: 'Selection Filter', el: selFilter.el, side: 'left', fixed: true },
   ]);
   dock.onChange(() => {
     actions.notify();

@@ -14,10 +14,10 @@ import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
 import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type GraphicSpec, type ItemInfo, type ItemRef, type PinInfo, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
-import { symSelectionProps } from './props';
+import { SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
+import { itemTitle, symSelectionProps } from './props';
 import { editItemDialog, symbolPropertiesDialog, type SymDialogContext } from './dialogs';
-import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinOps, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
+import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, filterKeyOf, hitCandidates, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinOps, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
 
 const webos = new WebOS();
 const app = document.getElementById('app')!;
@@ -78,6 +78,8 @@ const libPanel = h('div', { class: 'side-left' });
 let actions: ActionManager;
 let menubar: MenuBar | undefined;
 let dock: Dock;
+let selFilter: SelectionFilter;
+const selectable = (list: ItemInfo[]): ItemInfo[] => list.filter((i) => selFilter.allows(filterKeyOf(i)));
 // 預設單位與 KiCad 10 的符號編輯器相同（mils）
 const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenFields: false, electricalTypes: true };
 /** KiCad 的 Properties 面板（props.ts）。 */
@@ -85,9 +87,11 @@ const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 
 function build(): void {
   libPanel.append(h('div', { class: 'panel-head' }, h('span', { class: 'grow' }), btn('＋庫', 'New Library…', () => void newLibrary()), btn('開啟…', 'Add Library…（.kicad_sym 或 sym-lib-table）', () => void addLibrary())), treeFilter, tree);
+  selFilter = new SelectionFilter({ layout: SYM_FILTER_LAYOUT, storageKey: 'webos.symbol-editor.selfilter', unsupported: ['other'] });
   dock = new Dock('webos.symbol-editor.dock', [
     { id: 'libtree', title: 'Libraries', el: libPanel, side: 'left' },
     { id: 'properties', title: 'Properties', el: propGrid.el, side: 'left' },
+    { id: 'selfilter', title: 'Selection Filter', el: selFilter.el, side: 'left', fixed: true },
   ]);
   dock.onChange(() => {
     actions.notify();
@@ -652,7 +656,7 @@ function setupCanvas(): void {
     // 放置腳位、文字時會在這裡開對話框：擋掉 mousedown 的預設動作，焦點才不會被拉回畫布
     ev.preventDefault();
     canvas.setPointerCapture(ev.pointerId);
-    if (ev.button === 1 || ev.button === 2 || ev.altKey) {
+    if (ev.button === 1 || ev.button === 2 || (ev.altKey && drafter.tool !== 'select')) {
       if (ev.button === 2 && drafter.active) return void finishDrawing();
       panning = { x: ev.clientX, y: ev.clientY };
       return;
@@ -660,7 +664,21 @@ function setupCanvas(): void {
     if (ev.button !== 0 || !sym()) return;
     const p = snap(worldOf(ev), grid);
     if (drafter.tool === 'select') {
-      const hit = hitTest(shown(), worldOf(ev), 6 / view.scale);
+      const found = hitCandidates(selectable(shown()), worldOf(ev), 6 / view.scale);
+      const hit = found[0]?.item;
+      const tied = ev.altKey ? found : found.filter((c) => c.score - found[0]!.score < 1e-6);
+      if (tied.length > 1) {
+        const at = { x: ev.clientX, y: ev.clientY };
+        const add = ev.shiftKey;
+        window.addEventListener('pointerup', () => void clarifySelection(at.x, at.y, tied.map((c) => itemTitle(c.item))).then((n) => {
+          if (n === undefined) return;
+          const ref = tied[n]!.item.ref;
+          selection = add ? [...selection.filter((s) => !sameRef(s, ref)), ref] : [ref];
+          refreshSelection();
+          draw();
+        }), { once: true });
+        return;
+      }
       if (hit) {
         if (!selection.some((s) => sameRef(s, hit.ref))) selection = ev.shiftKey ? [...selection, hit.ref] : [hit.ref];
         else if (ev.shiftKey) selection = selection.filter((s) => !sameRef(s, hit.ref));
@@ -727,7 +745,7 @@ function setupCanvas(): void {
       refresh();
     }
     if (marquee) {
-      const list = itemsInRect(shown(), marquee.a, worldOf(ev));
+      const list = itemsInRect(selectable(shown()), marquee.a, worldOf(ev));
       selection = list.map((i) => i.ref);
       marquee = null;
       refreshSelection();
@@ -736,7 +754,7 @@ function setupCanvas(): void {
   canvas.addEventListener('dblclick', (ev) => {
     if (drafter.tool === 'polyline' || drafter.tool === 'polygon') return finishDrawing();
     if (drafter.tool !== 'select' || !sym()) return;
-    const hit = hitTest(shown(), worldOf(ev), 6 / view.scale);
+    const hit = hitTest(selectable(shown()), worldOf(ev), 6 / view.scale);
     selection = hit ? [hit.ref] : [];
     refreshSelection();
     editSelection();
@@ -897,7 +915,7 @@ function setupActions(settings: Settings): void {
     refresh();
   }, hasSel);
   a('common.Interactive.selectAll', () => {
-    selection = shown().map((i) => i.ref);
+    selection = selectable(shown()).map((i) => i.ref);
     refreshSelection();
   }, hasSym);
   a('common.Interactive.unselectAll', () => {

@@ -1888,3 +1888,31 @@
   border-radius: 0;
   background: #fff;
 }
+
+.kui-dock-panel.fixed {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.kui-selfilter {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 8px;
+  padding: 6px 8px;
+}
+
+.kui-selfilter label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.kui-clarify {
+  position: fixed;
+}
+
+.kui-menu-title {
+  padding: 3px 12px;
+  opacity: 0.6;
+}

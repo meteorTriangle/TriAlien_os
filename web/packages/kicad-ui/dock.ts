@@ -9,6 +9,8 @@ export interface DockPanelSpec {
   el: HTMLElement;
   side: DockSide;
   visible?: boolean;
+  /** 高度依內容（Selection Filter），不平分剩餘空間。 */
+  fixed?: boolean;
 }
 
 interface PanelState {
@@ -186,7 +188,7 @@ export class Dock {
 
   private panelBox(spec: DockPanelSpec): HTMLElement {
     const box = document.createElement('section');
-    box.className = 'kui-dock-panel';
+    box.className = spec.fixed ? 'kui-dock-panel fixed' : 'kui-dock-panel';
     box.dataset.panel = spec.id;
     const head = document.createElement('div');
     head.className = 'kui-dock-head';
@@ -218,7 +220,8 @@ export class Dock {
       const area = side === 'left' ? this.left : this.right;
       const stack = area.querySelector('.kui-dock-stack')!;
       const shown = [...this.panels.values()].filter((p) => p.side === side && p.visible);
-      stack.replaceChildren(...shown.map((p) => p.box));
+      // 依內容高度的面板固定在該側最下方（KiCad 的預設位置）
+      stack.replaceChildren(...[...shown.filter((p) => !p.spec.fixed), ...shown.filter((p) => p.spec.fixed)].map((p) => p.box));
       for (const p of shown) {
         const btn = p.box.querySelector('.kui-dock-btn') as HTMLButtonElement;
         const other = side === 'left' ? '右側' : '左側';

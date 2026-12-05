@@ -305,6 +305,16 @@ export function itemDistance(i: ItemInfo, p: Vec2): number {
 }
 
 /** 最靠近 `p` 且在 `tol`（mm）內的項目；腳位優先於本體。 */
+export function hitCandidates(items: ItemInfo[], p: Vec2, tol: number): { item: ItemInfo; score: number }[] {
+  return items
+    .map((item) => ({ item, score: itemDistance(item, p) - (item.kind === 'pin' ? 0.2 : 0) }))
+    .filter((c) => c.score <= tol)
+    .sort((a, b) => a.score - b.score);
+}
+
+/** 選取過濾器的類別（符號編輯器）。 */
+export const filterKeyOf = (i: ItemInfo): 'pins' | 'text' | 'graphics' => (i.kind === 'pin' ? 'pins' : i.kind === 'textbox' || i.graphic.kind === 'text' ? 'text' : 'graphics');
+
 export function hitTest(items: ItemInfo[], p: Vec2, tol: number): ItemInfo | undefined {
   let best: ItemInfo | undefined;
   let bestD = Infinity;
