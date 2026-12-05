@@ -7,6 +7,7 @@
   menus.py dump <視窗標題子字串> <輸出檔>   把該視窗的選單列寫成 Markdown
   menus.py popup <標題> <輸出檔>         把目前開著的右鍵（情境）選單寫成 Markdown
   menus.py canvas <視窗標題子字串>          印出繪圖畫布的範圍「x y 寬 高」（螢幕座標）
+  menus.py tree <視窗標題子字串> [輸出檔]     把視窗（對話框）的所有控制項寫成一行一個：種類、名稱、值、狀態、位置
 """
 import re
 import sys
@@ -183,6 +184,73 @@ def canvas(title):
     print(*best)
 
 
+def widget_line(n, depth, origin):
+    role = n.getRoleName()
+    st = n.getState()
+    text = ''
+    try:
+        t = n.queryText()
+        text = t.getText(0, t.characterCount)
+    except NotImplementedError:
+        pass
+    value = ''
+    try:
+        v = n.queryValue()
+        value = f'{v.currentValue:g}'
+    except NotImplementedError:
+        pass
+    flags = []
+    for name, s_ in (('checked', pyatspi.STATE_CHECKED), ('focused', pyatspi.STATE_FOCUSED), ('editable', pyatspi.STATE_EDITABLE), ('selected', pyatspi.STATE_SELECTED)):
+        if st.contains(s_):
+            flags.append(name)
+    if not st.contains(pyatspi.STATE_SENSITIVE):
+        flags.append('disabled')
+    if not st.contains(pyatspi.STATE_SHOWING):
+        flags.append('hidden')
+    try:
+        e = n.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+        box = f'@{e.x - origin[0]},{e.y - origin[1]} {e.width}x{e.height}'
+    except NotImplementedError:
+        box = ''
+    parts = [role]
+    if n.name:
+        parts.append(repr(n.name))
+    if text and text != n.name:
+        parts.append('text=' + repr(text))
+    if value:
+        parts.append('value=' + value)
+    if flags:
+        parts.append('[' + ','.join(flags) + ']')
+    if box:
+        parts.append(box)
+    return '  ' * depth + ' '.join(parts)
+
+
+def tree(title, path=None):
+    f = find_frame(title)
+    e = f.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+    out = [f'# {f.getRoleName()} {f.name!r} {e.width}x{e.height} @{e.x},{e.y}']
+
+    def walk(n, d):
+        if d > 40:
+            return
+        for i in range(n.childCount):
+            c = n.getChildAtIndex(i)
+            if c is None:
+                continue
+            out.append(widget_line(c, d, (e.x, e.y)))
+            if c.getRoleName() not in ('menu bar',):
+                walk(c, d + 1)
+
+    walk(f, 0)
+    if path:
+        with open(path, 'w', encoding='utf-8') as fp:
+            fp.write('\n'.join(out) + '\n')
+        print(f'{path}: {len(out)} 行')
+    else:
+        print('\n'.join(out))
+
+
 def open_item(title, path):
     f = find_frame(title)
     node = menubar(f)
@@ -208,3 +276,5 @@ if __name__ == '__main__':
         dump_popup(sys.argv[2], sys.argv[3])
     elif cmd == 'open':
         open_item(sys.argv[2], sys.argv[3])
+    elif cmd == 'tree':
+        tree(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)

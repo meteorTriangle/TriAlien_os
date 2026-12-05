@@ -4,7 +4,7 @@
 
 v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md](./KICAD10_PARITY.md)；盤點見 [MIGRATION.md](./MIGRATION.md)「v3 盤點」；決策 D12A-1～。功能與選單項目的狀態見 [KICAD10_STATUS.md](./KICAD10_STATUS.md)。
 
-**驗收（2026-12-04 收尾）**：PLAN 的 12A 驗收條件全部通過——PARITY §3.4（逐列、KiCad 匯出的自訂 `user.hotkeys` 往返、Chromium＋Firefox 實測）、原理圖與符號編輯器的選單樹與工具列和 `kicad10/` 一致、專案管理器開啟 demo 專案並啟動原理圖與符號編輯器。PARITY §5 的共同條件：第 1 項**未達成**（`KICAD10_STATUS.md` §1.1–1.4 的 12A 項目：2026-12-04 收尾時 ✅ 13、🔶 21、❌ 21、🚫 2；2026-12-05 補完視窗標題、EDA 全螢幕、快捷鍵設定頁後 ✅ 16、🔶 22、❌ 17、🚫 2；新增游標一列後 🔶 23），第 3 項的並排截圖待使用者確認（WebOS 沒有深色主題，只有淺色一組），第 4、5 項由 13B 起各 Phase 處理（12A 沒有新的檔案格式或輸出）。
+**驗收（2026-12-04 收尾）**：PLAN 的 12A 驗收條件全部通過——PARITY §3.4（逐列、KiCad 匯出的自訂 `user.hotkeys` 往返、Chromium＋Firefox 實測）、原理圖與符號編輯器的選單樹與工具列和 `kicad10/` 一致、專案管理器開啟 demo 專案並啟動原理圖與符號編輯器。PARITY §5 的共同條件：第 1 項**未達成**（`KICAD10_STATUS.md` §1.1–1.4 的 12A 項目：2026-12-04 收尾時 ✅ 13、🔶 21、❌ 21、🚫 2；2026-12-05 補完視窗標題、EDA 全螢幕、快捷鍵設定頁後 ✅ 16、🔶 22、❌ 17、🚫 2；新增游標一列後 🔶 23；2026-12-05 對話框框架改為 🔶 後重新計算為 ✅ 16、🔶 23、❌ 16、🚫 2），第 3 項的並排截圖待使用者確認（WebOS 沒有深色主題，只有淺色一組），第 4、5 項由 13B 起各 Phase 處理（12A 沒有新的檔案格式或輸出）。
 
 | 項目 | 狀態 |
 |---|---|
@@ -31,6 +31,7 @@ v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md]
 | EDA 全螢幕＋Keyboard Lock（PARITY §3.3 第 1 項） | ✅ 2026-12-04（D12A-34）：標題列 ⛶、視窗選單、第一次提示；新的 SDK 事件 `window`。`scripts/e2e/kicad-realkeys.cjs` 以 xdotool 真實按鍵：Chromium 一般 39/39、對照 2/2、全螢幕 5/5；Firefox 39/39、2/2、3/3 |
 | 快捷鍵設定頁、`Ctrl+F1` 快捷鍵清單（PARITY §3.2） | ✅ 2026-12-05（D12A-35）：Preferences（Ctrl+,）與 Help → List Hotkeys；864 個動作的區段、名稱、說明與右鍵選單取自 KiCad 10.0.8（`scripts/kicad10-ui/actions.sh`）；Set Hotkey、衝突提示、Undo／Reset、Import Hotkeys...；自訂值存在使用者設定，原理圖與符號編輯器立即套用。以臨時實例＋Chromium 驗證兩個編輯器（含匯入與取消），其他偏好設定頁標示尚未支援 |
 | Properties 面板照 KiCad、黑色游標十字 | ✅ 2026-12-05（D12A-36～D12A-40）：原理圖與符號編輯器的 Properties 面板依 KiCad 10.0.8 截圖（`kicad10/panels/properties.md`）重做，可就地修改、多選 `<...>`；放置標籤／文字／圖紙／電源符號時開對話框；ERC 改為非強制回應視窗；符號編輯器的舊側欄移到 File → Symbol Properties；游標十字改為黑色。以臨時實例＋Chromium 驗證兩個編輯器。未做：原理圖的文字框／矩形／圖片／表格的列、符號編輯器的 Corner Radius 與 Private 修改、欄位選取時的列 |
+| KiCad 對話框框架（PARITY §2.3）、原理圖屬性對話框 | ✅ 2026-12-05（D12A-41～D12A-43）：從 KiCad 10.0.8 以 AT-SPI 錄下原理圖 19 種選取的對話框與行為（`kicad10/dialogs/`）；共用框架 `kicad-ui/dialog.ts`：KiCad 的按鈕列與鍵盤（Enter＝OK、Esc）、數值欄位算式與單位（29 種輸入與 KiCad 相同）、多選 `-- leave unchanged --`、【v10】對話框內 Ctrl+Z／Ctrl+Y；原理圖的 E／Properties… 改為 KiCad 的 Wire & Bus、Junction、Line、Graphic、Label（四種）、Text／Text Box、Sheet、Symbol Properties；放置標籤與文字開同一個對話框，放置與對話框是一個復原步驟。以臨時實例＋Chromium 驗證（算式、對話框內復原、OK 後一次 Ctrl+Z 還原、放置的 OK／Cancel）。未做：符號編輯器與其他 App 的對話框、Symbol Properties 的 Pin Functions／Embedded Files 分頁等（D12A-42） |
 
 ## v2 遷移（CHANGES.md）— 部分完成
 

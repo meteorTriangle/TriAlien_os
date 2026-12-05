@@ -1,0 +1,58 @@
+# frame 'Graphic Properties' 643x217
+filler @1,20 641x192
+  panel @1,20 641x192
+    panel [hidden] @-2147484003,-2147483854 1x1
+      icon [hidden] @-2147484003,-2147483854 1x1
+      label [hidden] @-2147484003,-2147483854 1x1
+      button [hidden] @-2147484003,-2147483854 1x1
+    check box 'Exclude from simulation' [hidden] @-2147484003,-2147483854 1x1
+    check box 'Exclude from bill of materials' [hidden] @-2147484003,-2147483854 1x1
+    check box 'Exclude from board' [hidden] @-2147484003,-2147483854 1x1
+    check box 'Do not populate' [hidden] @-2147484003,-2147483854 1x1
+    check box 'Border' [checked] @11,30 71x21
+    label 'Width:' @11,64 43x17
+    text text='0' [focused,editable] @57,56 121x34
+    label 'mils' @181,64 29x17
+    label 'Color:' @225,64 39x17
+    panel @269,61 50x23
+      panel @270,62 48x21
+        icon @270,62 48x21
+    label 'Style:' @11,101 38x17
+    combo box 'Solid' @57,93 262x34
+      menu [hidden] @-2147484003,-2147483854 1x1
+        menu item 'Solid' [hidden] @-2147484003,-2147483854 1x1
+        menu item 'Dashed' [hidden] @-2147484003,-2147483854 1x1
+        menu item 'Dotted' [hidden] @-2147484003,-2147483854 1x1
+        menu item 'Dash-Dot' [hidden] @-2147484003,-2147483854 1x1
+        menu item 'Dash-Dot-Dot' [hidden] @-2147484003,-2147483854 1x1
+    label "Set border width to 0 to use schematic's default\nline width." @11,138 293x30
+    panel @357,30 275x128
+      panel @357,30 275x128
+        label 'Fill:' @357,38 24x17
+        combo box 'None' @420,30 207x34
+          menu [hidden] @-2147484003,-2147483854 1x1
+            menu item 'None' [hidden] @-2147484003,-2147483854 1x1
+            menu item 'Solid' [hidden] @-2147484003,-2147483854 1x1
+            menu item 'Hatch' [hidden] @-2147484003,-2147483854 1x1
+            menu item 'Reverse Hatch' [hidden] @-2147484003,-2147483854 1x1
+            menu item 'Cross-hatch' [hidden] @-2147484003,-2147483854 1x1
+        label 'Fill color:' [disabled] @357,70 60x17
+        panel @420,67 50x23
+          panel [disabled] @421,68 48x21
+            icon [disabled] @421,68 48x21
+        label 'Clear colors to use Schematic Editor colors.' @357,131 262x15
+      panel [hidden] @-2147484003,-2147483854 1x1
+        panel 'Fill Style' [hidden] @-2147484003,-2147483854 1x1
+          panel [hidden] @-2147484003,-2147483854 1x1
+            radio button 'Do not fill' [checked,hidden] @-2147484003,-2147483854 1x1
+            radio button 'Fill with body outline color' [hidden] @-2147484003,-2147483854 1x1
+            radio button 'Fill with body background color' [hidden] @-2147484003,-2147483854 1x1
+            radio button 'Fill with:' [hidden] @-2147484003,-2147483854 1x1
+            panel [hidden] @-2147484003,-2147483854 1x1
+              icon [hidden] @-2147484003,-2147483854 1x1
+          label 'Fill Style' [hidden] @-2147484003,-2147483854 1x1
+    check box 'Private to Symbol Editor' [hidden] @-2147484003,-2147483854 1x1
+    check box 'Common to all units in symbol' [hidden] @-2147484003,-2147483854 1x1
+    check box 'Common to all body styles' [hidden] @-2147484003,-2147483854 1x1
+    button 'OK' @540,173 85x34
+    button 'Cancel' @449,173 85x34

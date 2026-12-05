@@ -1,0 +1,15 @@
+# frame 'Junction Properties' 327x206
+filler @1,20 325x181
+  panel @1,20 325x181
+    label 'Diameter:' @11,38 66x17
+    text text='0' [focused,editable] @82,30 195x34
+    label 'mils' @282,38 29x17
+    label 'Color:' @11,72 39x17
+    panel @82,69 50x23
+      panel @83,70 48x21
+        icon @83,70 48x21
+    label "Set diameter to 0 to use schematic's junction dot\nsize." @11,102 300x30
+    label 'Clear color to use Schematic Editor colors.' @11,137 256x15
+    button 'OK' @229,162 85x34
+    button 'Default' @47,162 85x34
+    button 'Cancel' @138,162 85x34

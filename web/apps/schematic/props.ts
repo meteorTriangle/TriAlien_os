@@ -220,7 +220,7 @@ const normAngle = (a: number) => ((Math.round(a) % 360) + 360) % 360;
  * 先用畫面上的翻轉／旋轉做出相同的變換（欄位跟著動），再把 `(at …)`、`(mirror …)` 寫成指定的表示法
  * （例如 Mirror Y＋0° 與 Mirror X＋180° 是同一個變換）。一個復原步驟。
  */
-function setOrientation(ed: SchEditor, node: SList, angle: number, mirror: string): void {
+export function setOrientation(ed: SchEditor, node: SList, angle: number, mirror: string): void {
   // 檔案只能寫一個鏡射旗標：X＋Y 鏡射等於轉 180°
   let m = mirror;
   if (m.length === 2) {

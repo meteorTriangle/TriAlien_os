@@ -16,6 +16,8 @@ Phase 12A 起所有 EDA App 的介面與快捷鍵以這裡的記錄為準（`doc
 | `hotkeys-readonly.tsv` | 清單中不能修改的列（Common 的 Close、Quit 與 Gestures 區段） | 同上 |
 | `hotkeys-context.md` | 清單中指令列的右鍵選單 | 同上 |
 | `panels/properties.md` | 原理圖與符號編輯器 Properties 面板的標題、分組與列（wxPropertyGrid 不在 AT-SPI 中） | `scripts/kicad10-ui/properties/` 截圖後**人工抄錄**（D12A-36） |
+| `dialogs/schematic/*.txt` | 原理圖 19 種選取的屬性對話框（全選後按 E）：每個控制項的角色、名稱、值、狀態與相對於對話框的位置；`choices.txt` 是點開下拉選單讀出的選項 | `scripts/kicad10-ui/dialogs/rec-sch.sh`、`rec-combos.sh`（`menus.py tree`，D12A-41） |
+| `dialogs/behavior.md` | 數值欄位算式、多選、對話框內復原、鍵盤與焦點的實測結果 | `scripts/kicad10-ui/dialogs/behave.sh`、`behave2.sh` 的輸出**人工整理**（D12A-41） |
 | `toolbars/eeschema-toolbars.json`、`toolbars/symbol_editor-toolbars.json` | 預設工具列（左、右、上；含動作名稱、群組、分隔線、控制項），KiCad 自己的格式 | 見下「工具列」 |
 
 ## 重新產生
@@ -46,5 +48,5 @@ KiCad 的工具列不在 AT-SPI 中，但 KiCad 10 可以自訂工具列：在�
 ## 尚未記錄
 
 - 封裝編輯器、PCB、GerbView、圖框編輯器、3D 檢視器的工具列（各 Phase 開工時）。
-- 其他編輯器與繪圖工具進行中的右鍵選單、面板、對話框欄位：依各 Phase 需要逐一記錄。
+- 其他編輯器與繪圖工具進行中的右鍵選單、面板、對話框欄位：依各 Phase 需要逐一記錄（原理圖的屬性對話框已記錄）。
 - 「（停用）」反映的是沒有開啟文件時的狀態，不代表該功能不存在。

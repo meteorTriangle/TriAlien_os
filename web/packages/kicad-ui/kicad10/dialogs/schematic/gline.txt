@@ -1,0 +1,23 @@
+# frame 'Line Properties' 368x205
+filler @1,20 366x180
+  panel @1,20 366x180
+    label 'Width:' @11,38 43x17
+    text text='0' [focused,editable] @59,30 146x34
+    label 'mils' @208,38 40x17
+    label 'Color:' @263,38 39x17
+    panel @307,35 50x23
+      panel @308,36 48x21
+        icon @308,36 48x21
+    label 'Style:' @11,75 38x17
+    combo box 'Solid' @59,67 298x34
+      menu [hidden] @-2147484163,-2147483994 1x1
+        menu item 'Solid' [hidden] @-2147484163,-2147483994 1x1
+        menu item 'Dashed' [hidden] @-2147484163,-2147483994 1x1
+        menu item 'Dotted' [hidden] @-2147484163,-2147483994 1x1
+        menu item 'Dash-Dot' [hidden] @-2147484163,-2147483994 1x1
+        menu item 'Dash-Dot-Dot' [hidden] @-2147484163,-2147483994 1x1
+    label "Set width to 0 to use schematic's default line width." @11,116 316x15
+    label 'Clear color to use Schematic Editor colors.' @11,136 256x15
+    button 'OK' @265,161 85x34
+    button 'Default' @83,161 85x34
+    button 'Cancel' @174,161 85x34

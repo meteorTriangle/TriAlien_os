@@ -142,14 +142,14 @@ const V_JUSTIFY: readonly [string, string][] = [
 const atomStr = (a: unknown) => String(a instanceof Sym ? a.text : a);
 
 /** `(effects …)` 與其中的 `(font …)`（沒有就建立）。 */
-function effectsOf(node: SList): { e: SList; f: SList } {
+export function effectsOf(node: SList): { e: SList; f: SList } {
   const e = node.child('effects') ?? node.set('effects', [list('font', list('size', 1.27, 1.27))], ['at', 'size', 'margins', 'fill', 'stroke', 'fields_autoplaced', 'exclude_from_sim']);
   const f = e.child('font') ?? e.set('font', [list('size', 1.27, 1.27)]);
   return { e, f };
 }
 
 /** `(justify …)` 換掉水平或垂直的部分（保留 mirror）。 */
-function setJustify(effects: SList, axis: 'h' | 'v', value: string): void {
+export function setJustify(effects: SList, axis: 'h' | 'v', value: string): void {
   const cur = effects.child('justify')?.atoms().map(atomStr) ?? [];
   const h = axis === 'h' ? value : (cur.find((x) => x === 'left' || x === 'right') ?? '');
   const v = axis === 'v' ? value : (cur.find((x) => x === 'top' || x === 'bottom') ?? '');
@@ -237,3 +237,73 @@ export function textRows(node: SList, row: ReturnType<typeof rowMaker>, edit: (l
 }
 
 export const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
+// ───────────── 文字樣式（對話框用：一次讀出、只寫回改過的部分） ─────────────
+
+export interface TextStyle {
+  /** 字型名稱；'' 是 Default Font。 */
+  face: string;
+  bold: boolean;
+  italic: boolean;
+  /** 字高（mm）。 */
+  size: number;
+  h: 'Left' | 'Center' | 'Right';
+  v: 'Top' | 'Center' | 'Bottom';
+  /** `#rrggbbaa`；'' 是預設。 */
+  color: string;
+  href: string;
+  /** 筆寬（mm）；0 是自動。 */
+  thickness: number;
+}
+
+export function readTextStyle(node: SList): TextStyle {
+  const effects = node.child('effects');
+  const font = effects?.child('font');
+  const size = font?.child('size');
+  const justify = effects?.child('justify')?.atoms().map(atomStr) ?? [];
+  return {
+    face: font?.text('face') ?? '',
+    bold: font?.flag('bold') ?? false,
+    italic: font?.flag('italic') ?? false,
+    size: size ? size.argNum(1) : 1.27,
+    h: justify.includes('left') ? 'Left' : justify.includes('right') ? 'Right' : 'Center',
+    v: justify.includes('top') ? 'Top' : justify.includes('bottom') ? 'Bottom' : 'Center',
+    color: colorOf(font),
+    href: effects?.text('href') ?? '',
+    thickness: font?.num('thickness', 0) ?? 0,
+  };
+}
+
+/** 只寫回 `p` 中與目前不同的部分（沒改的欄位保持檔案原樣）。 */
+export function writeTextStyle(node: SList, p: Partial<TextStyle>): void {
+  const cur = readTextStyle(node);
+  const diff = (k: keyof TextStyle) => p[k] !== undefined && p[k] !== cur[k];
+  if (!(Object.keys(p) as (keyof TextStyle)[]).some(diff)) return;
+  const { e, f } = effectsOf(node);
+  if (diff('face')) {
+    if (!p.face) f.removeChild('face');
+    else if (f.child('face')) f.set('face', [p.face]);
+    else f.items.splice(1, 0, list('face', p.face));
+  }
+  if (diff('size')) f.set('size', [round6(p.size!), round6(p.size!)]);
+  if (diff('thickness')) {
+    if (!p.thickness) f.removeChild('thickness');
+    else f.set('thickness', [round6(p.thickness)], ['size', 'face']);
+  }
+  for (const k of ['bold', 'italic'] as const) {
+    if (!diff(k)) continue;
+    if (p[k]) f.set(k, [yesNo(true)], ['size', 'thickness', 'face']);
+    else f.removeChild(k);
+  }
+  if (diff('color')) {
+    const c = colorNode(p.color!);
+    if (c.items.slice(1).every((x) => x === 0)) f.removeChild('color');
+    else f.set('color', c.items.slice(1), ['size', 'thickness', 'bold', 'italic', 'face']);
+  }
+  if (diff('h')) setJustify(e, 'h', { Left: 'left', Center: '', Right: 'right' }[p.h!]);
+  if (diff('v')) setJustify(e, 'v', { Top: 'top', Center: '', Bottom: 'bottom' }[p.v!]);
+  if (diff('href')) {
+    if (p.href) e.set('href', [p.href], ['font', 'justify']);
+    else e.removeChild('href');
+  }
+}

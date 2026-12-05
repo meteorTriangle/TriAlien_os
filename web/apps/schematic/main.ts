@@ -29,6 +29,7 @@ import {
 } from '@webos/sch-tools';
 import {
   ActionManager,
+  ChoiceCtrl,
   ContextMenu,
   Dock,
   EESCHEMA_MENUS,
@@ -36,11 +37,15 @@ import {
   EESCHEMA_SCOPES,
   eeschemaIncludes,
   EESCHEMA_TOOLBARS,
+  formGrid,
   KICAD10_HOTKEYS,
+  KiDialog,
+  kdLabel,
   MenuBar,
   SCH_CONTEXT_ACTIONS,
   SCH_GRID_PRESETS,
   PropertyGrid,
+  TextCtrl,
   Toolbar,
   actionLabel,
   composeContextMenu,
@@ -73,7 +78,6 @@ import {
   childSheetAt,
   childSheetOf,
   contextKindOf,
-  describeProps,
   hitTest,
   loadProject,
   nodeBounds,
@@ -86,6 +90,7 @@ import {
 import { demoDocument } from './demo';
 import { checkbox, field, openModal, select } from './ui';
 import { selectionProps } from './props';
+import { dialogKind, editProperties, type DialogContext } from './dialogs';
 
 /** 連點判定的間隔（毫秒）。 */
 const DOUBLE_CLICK_MS = 400;
@@ -458,93 +463,60 @@ interface PlaceField {
 }
 
 /**
- * KiCad 放置物件時跳出的屬性對話框（Label／Text／Sheet Properties，簡化成必要的欄位）。
+ * 簡化的放置對話框（圖紙名稱與檔名、Choose Power Symbol）：KiCad 對話框框架的外觀，只有必要的欄位。
  * OK 或 Enter 回傳各欄位的值，Cancel／Esc 回傳 null。
  */
-function placeDialog(title: string, fields: readonly PlaceField[]): Promise<string[] | null> {
-  return new Promise((resolve) => {
-    const inputs = fields.map((f) => (f.choices ? select(f.choices.map((c) => [c, c] as [string, string]), f.value) : h('input', { type: 'text', value: f.value, spellcheck: 'false', autocomplete: 'off' })));
-    let result: string[] | null = null;
-    const ok = (): void => {
-      result = inputs.map((i) => i.value);
-    };
-    const close = openModal(title, h('div', { class: 'sch-col' }, ...fields.map((f, i) => field(f.label, inputs[i]!))), [{ label: 'Cancel' }, { label: 'OK', kind: 'primary', onClick: ok }], {
-      onClose: () => resolve(result),
-    });
-    for (const i of inputs) {
-      i.addEventListener('keydown', (ev) => {
-        if ((ev as KeyboardEvent).key !== 'Enter') return;
-        ev.preventDefault();
-        ok();
-        close();
-      });
-    }
-    const first = inputs[0];
-    first?.focus();
-    if (first instanceof HTMLInputElement) first.select();
-  });
+async function placeDialog(title: string, fields: readonly PlaceField[]): Promise<string[] | null> {
+  const d = new KiDialog({ title, units: () => display.units });
+  const ctls = fields.map((f) => (f.choices ? new ChoiceCtrl(d, f.choices, f.value) : new TextCtrl(d, f.value)));
+  d.body.append(formGrid('auto minmax(260px, 1fr)', ...fields.flatMap((f, i) => [kdLabel(f.label), ctls[i]!.el])));
+  const ok = await d.show();
+  return ok ? ctls.map((c) => c.value ?? '') : null;
 }
-
-/** 標籤形狀（Global／Hierarchical Label 對話框的 Shape）。 */
-const SHAPES: readonly [string, string][] = [
-  ['Input', 'input'],
-  ['Output', 'output'],
-  ['Bidirectional', 'bidirectional'],
-  ['Tri-State', 'tri_state'],
-  ['Passive', 'passive'],
-];
 
 /** 放置前要先填對話框的工具（KiCad：標籤、文字點下去先開屬性對話框；圖紙拉完外框後開 Sheet Properties）。 */
 function needsPlaceDialog(): boolean {
   return ['label', 'global', 'hier', 'directive', 'text'].includes(it.tool) || (it.tool === 'sheet' && it.drawingSheet);
 }
 
+const PLACE_TITLES: Record<string, string> = { label: 'Place Label', global: 'Place Global Label', hier: 'Place Hierarchical Label', directive: 'Place Directive Label', text: 'Place Text' };
+
 async function placeWithDialog(w: Vec2): Promise<void> {
   const prm = it.params;
   const tool = it.tool;
-  let r: string[] | null;
-  switch (tool) {
-    case 'label':
-      r = await placeDialog('Label Properties', [{ label: 'Label:', value: prm.text }]);
-      if (r) prm.text = r[0]!;
-      break;
-    case 'global':
-    case 'hier': {
-      const shape = SHAPES.find(([, v]) => v === prm.shape)?.[0] ?? 'Bidirectional';
-      r = await placeDialog(tool === 'global' ? 'Global Label Properties' : 'Hierarchical Label Properties', [
-        { label: 'Label:', value: prm.text },
-        { label: 'Shape:', value: shape, choices: SHAPES.map(([n]) => n) },
-      ]);
-      if (r) {
-        prm.text = r[0]!;
-        prm.shape = (SHAPES.find(([n]) => n === r![1])?.[1] ?? 'bidirectional') as typeof prm.shape;
-      }
-      break;
-    }
-    case 'directive':
-      r = await placeDialog('Directive Label Properties', [{ label: 'Netclass:', value: prm.text }]);
-      if (r) prm.text = r[0]!;
-      break;
-    case 'text':
-      r = await placeDialog('Text Properties', [{ label: 'Text:', value: prm.text }]);
-      if (r) prm.text = r[0]!;
-      break;
-    case 'sheet':
-      r = await placeDialog('Sheet Properties', [
-        { label: 'Sheet name:', value: prm.sheetName },
-        { label: 'Sheet file:', value: prm.sheetFile },
-      ]);
-      if (r) {
-        prm.sheetName = r[0]!;
-        prm.sheetFile = /\.kicad_sch$/i.test(r[1]!) ? r[1]! : `${r[1]}.kicad_sch`;
-      } else it.cancel();
-      break;
-    default:
-      r = null;
+  if (tool === 'sheet') {
+    const r = await placeDialog('Sheet Properties', [
+      { label: 'Sheet name:', value: prm.sheetName },
+      { label: 'Sheet file:', value: prm.sheetFile },
+    ]);
+    if (r) {
+      prm.sheetName = r[0]!;
+      prm.sheetFile = /\.kicad_sch$/i.test(r[1]!) ? r[1]! : `${r[1]}.kicad_sch`;
+    } else it.cancel();
+    canvas.focus();
+    if (r && it.tool === tool && r[0]!.trim() !== '') it.click(w);
+    afterInput();
+    return;
   }
+  // KiCad：先放下物件、開它的屬性對話框；OK 才算放置（一個復原步驟），Cancel 收回
+  const ed = state.editorFor();
+  const doc = state.current.doc;
+  const before = new Set(doc.root.items);
+  ed.history.begin(PLACE_TITLES[tool] ?? 'Place');
+  it.click(w);
+  const node = doc.root.items.find((x): x is SList => typeof x === 'object' && x !== null && 'head' in x && !before.has(x));
+  let keep = false;
+  if (node) {
+    afterInput();
+    const ok = (await editProperties([node], dialogCtx())) === true;
+    const text = node.argText(0) ?? '';
+    keep = ok && (tool === 'directive' || text.trim() !== '');
+    if (keep && tool !== 'directive') prm.text = text;
+  }
+  if (keep) ed.history.commit();
+  else ed.history.rollback();
+  it.notify();
   canvas.focus();
-  // 對話框開著時工具可能被換掉（例如按了工具列）：只在同一個工具下放置
-  if (r && it.tool === tool && (r[0] ?? '').trim() !== '') it.click(w);
   afterInput();
 }
 
@@ -1282,10 +1254,7 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   }, hasSel);
 
   // 屬性
-  a('eeschema.InteractiveEdit.properties', () => {
-    const n = one();
-    if (n) propertiesDialog(n);
-  }, () => it.selection.size === 1);
+  a('eeschema.InteractiveEdit.properties', () => void openPropertiesDialog(), () => dialogKind(it.selection.items()) !== null);
   const mainField = (id: string, name: string, title: string) =>
     a(id, () => {
       const n = one('symbol');
@@ -1405,56 +1374,30 @@ async function paste(): Promise<void> {
   afterInput();
 }
 
-/** KiCad 的 Properties（E）：符號、圖紙、標籤、文字的欄位與屬性；其他物件只顯示資訊。 */
-function propertiesDialog(node: SList): void {
-  const info = describeProps(node);
-  const ed = state.editorFor();
-  const body = h('div', { class: 'sch-col' });
-  const apply: (() => void)[] = [];
-  for (const r of info.rows) {
-    const input = h('input', { type: 'text', value: r.value, spellcheck: 'false' });
-    // 圖紙檔名改了會指到別的檔案：唯讀
-    if (!r.editable || (node.head === 'sheet' && r.name === 'Sheetfile')) input.disabled = true;
-    else
-      apply.push(() => {
-        if (input.value === r.value) return;
-        if (r.name === '文字') ed.setText(node, input.value);
-        else ed.setProperty(node, r.name, input.value);
-      });
-    body.append(field(r.name, input));
-  }
-  if (node.head === 'symbol' || node.head === 'sheet') {
-    const names: [SchAttribute, string][] = [
-      ['excludeFromSim', 'Exclude from Simulation'],
-      ['excludeFromBom', 'Exclude from Bill of Materials'],
-      ['excludeFromBoard', 'Exclude from Board'],
-      ['excludeFromPosFiles', 'Exclude from Position Files'],
-      ['dnp', 'Do not Populate'],
-    ];
-    for (const [attr, label] of names) {
-      if (!attributeApplies(node, attr)) continue;
-      const was = attributeOn(node, attr);
-      const c = checkbox(label, was);
-      body.append(c.el);
-      apply.push(() => {
-        if (c.input.checked !== was) ed.setAttribute([node], attr, c.input.checked);
-      });
-    }
-  }
-  const title = { symbol: '符號屬性', sheet: '圖紙屬性', label: '標籤屬性', global_label: '標籤屬性', hierarchical_label: '標籤屬性', text: '文字屬性' }[node.head] ?? info.title;
-  openModal(title, body, [
-    { label: '取消' },
-    {
-      label: '確定',
-      kind: 'primary',
-      onClick: () => {
-        if (apply.length === 0) return;
-        ed.tx('properties', () => apply.forEach((f) => f()));
-        it.notify();
-        afterInput();
-      },
+/** KiCad 的屬性對話框的環境：單位、改完後的通知、標籤名稱清單、圖紙的頁碼與階層路徑。 */
+function dialogCtx(): DialogContext {
+  const inst = state.current;
+  return {
+    ed: state.editorFor(),
+    doc: inst.doc,
+    units: () => display.units,
+    changed: () => {
+      it.notify();
+      afterInput();
     },
-  ]);
+    labelNames: () => [...new Set([...inst.doc.labels(), ...inst.doc.globalLabels(), ...inst.doc.root.children('hierarchical_label')].map((n) => n.argText(0) ?? '').filter(Boolean))].sort(),
+    sheetPath: (sheet) => [stemOf(state.rootPath), ...inst.namePath.split('/').filter(Boolean), sheet.children('property').find((p) => p.argText(0) === 'Sheetname')?.argText(1) ?? ''].join('/'),
+    sheetPage: (sheet) => {
+      const paths = sheet.child('instances')?.children('project').flatMap((p) => p.children('path')) ?? [];
+      return (paths.find((p) => p.argText(0) === inst.instancePath) ?? paths[0])?.text('page') ?? '';
+    },
+  };
+}
+
+/** KiCad 的 Properties…（E）：依選取的物件開對應的屬性對話框（dialogs.ts）。 */
+async function openPropertiesDialog(): Promise<void> {
+  await editProperties(it.selection.items(), dialogCtx());
+  canvas.focus();
 }
 
 function setUnits(u: typeof display.units): void {

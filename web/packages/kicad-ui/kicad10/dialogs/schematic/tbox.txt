@@ -1,0 +1,68 @@
+# frame 'Text Box Properties' 670x496
+filler @1,20 668x471
+  panel @1,20 668x471
+    panel [hidden] @-2147484014,-2147483872 1x1
+      icon [hidden] @-2147484014,-2147483872 1x1
+      label [hidden] @-2147484014,-2147483872 1x1
+      button [hidden] @-2147484014,-2147483872 1x1
+    label 'Text:' @11,30 32x17
+    scroll pane @76,30 583x140
+      panel [focused] @76,30 583x140
+      scroll bar value=0 [hidden] @-2147484014,-2147483872 1x1
+      scroll bar value=0 [hidden] @-2147484014,-2147483872 1x1
+    button 'Syntax help' @576,172 77x24
+    check box 'Exclude from simulation' @11,182 187x21
+    label 'Font:' @11,231 33x17
+    panel @76,223 265x34
+      text text='Default Font' [editable] @76,223 242x34
+    panel [disabled] @349,226 10x27
+    panel @359,226 26x26
+    panel @385,226 26x26
+    panel [disabled] @411,226 10x27
+    panel @421,226 26x26
+    panel @447,226 26x26
+    panel @473,226 26x26
+    panel [disabled] @499,226 10x27
+    panel @509,226 26x26
+    panel @535,226 26x26
+    panel @561,226 26x26
+    panel [disabled] @587,226 10x27
+    panel @597,226 26x26
+    panel @623,226 26x26
+    panel [disabled] @649,226 10x27
+    label 'Text size:' @11,267 62x17
+    text text='50' [editable] @76,259 121x34
+    label 'mils' @200,267 29x17
+    label 'Color:' @244,267 39x17
+    panel @288,264 50x23
+      panel @289,265 48x21
+        icon @289,265 48x21
+    check box 'Border' [checked] @11,303 71x21
+    label 'Width:' @11,336 43x17
+    text text='0' [editable] @76,328 121x34
+    label 'mils' @200,336 29x17
+    label 'Color:' @244,336 39x17
+    panel @288,333 50x23
+      panel @289,334 48x21
+        icon @289,334 48x21
+    label 'Style:' @11,372 38x17
+    combo box 'Solid' @76,364 265x34
+      menu [hidden] @-2147484014,-2147483872 1x1
+        menu item 'Solid' [hidden] @-2147484014,-2147483872 1x1
+        menu item 'Dashed' [hidden] @-2147484014,-2147483872 1x1
+        menu item 'Dotted' [hidden] @-2147484014,-2147483872 1x1
+        menu item 'Dash-Dot' [hidden] @-2147484014,-2147483872 1x1
+        menu item 'Dash-Dot-Dot' [hidden] @-2147484014,-2147483872 1x1
+    check box 'Background fill' @452,303 125x21
+    label 'Fill color:' [disabled] @452,336 60x17
+    panel @517,333 50x23
+      panel [disabled] @518,334 48x21
+        icon [disabled] @518,334 48x21
+    check box 'Link:' @11,414 59x21
+    panel @76,408 583x34
+      text [editable] @76,408 560x34
+    check box 'Private to symbol editor' [hidden] @-2147484014,-2147483872 1x1
+    check box 'Common to all units' [hidden] @-2147484014,-2147483872 1x1
+    check box 'Common to all body styles' [hidden] @-2147484014,-2147483872 1x1
+    button 'OK' @567,452 85x34
+    button 'Cancel' @476,452 85x34

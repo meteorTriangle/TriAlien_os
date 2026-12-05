@@ -1,0 +1,67 @@
+# frame 'Label Properties' 934x428
+filler @1,20 932x403
+  panel @1,20 932x403
+    label 'Label:' [hidden] @-2147483878,-2147483886 1x1
+    text [editable,hidden] @-2147483878,-2147483886 1x1
+    label 'Label:' @13,40 40x17
+    panel @61,32 860x34
+      text text='NET_A' [focused,editable] @61,32 837x34
+    label 'Label:' [hidden] @-2147483878,-2147483886 40x17
+    scroll pane [hidden] @-2147483878,-2147483886 867x39
+      text [editable,hidden] @-2147483878,-2147483886 865x37
+      scroll bar value=0 [hidden] @-2147483878,-2147483886 1x1
+      scroll bar value=0 [hidden] @-2147483878,-2147483886 1x1
+    check box 'Multiple label input' [hidden] @-2147483878,-2147483886 1x1
+    button 'Syntax help' @496,67 420x34
+    panel 'Fields' @6,106 922x163
+      panel @7,124 920x144
+        scroll pane @12,129 910x100
+          panel @12,129 910x100
+            panel [hidden] @-2147483878,-2147483886 1x1
+            panel @12,129 910x22
+            panel [hidden] @-2147483878,-2147483886 1x1
+            panel @12,151 910x78
+          scroll bar value=0 [hidden] @-2147483878,-2147483886 1x1
+          scroll bar value=0 [hidden] @-2147483878,-2147483886 1x1
+        panel @12,239 24x24
+        panel @41,239 24x24
+        panel @70,239 24x24
+        panel @124,239 24x24
+      label 'Fields' @6,106 38x17
+    panel 'Shape' [hidden] @-2147483878,-2147483886 1x1
+      panel [hidden] @-2147483878,-2147483886 1x1
+        radio button 'Input' [checked,hidden] @-2147483878,-2147483886 1x1
+        radio button 'Output' [hidden] @-2147483878,-2147483886 1x1
+        radio button 'Bidirectional' [hidden] @-2147483878,-2147483886 1x1
+        radio button 'Tri-state' [hidden] @-2147483878,-2147483886 1x1
+        radio button 'Passive' [hidden] @-2147483878,-2147483886 1x1
+        radio button 'Dot' [hidden] @-2147483878,-2147483886 1x1
+        radio button 'Circle' [hidden] @-2147483878,-2147483886 1x1
+        radio button 'Diamond' [hidden] @-2147483878,-2147483886 1x1
+        radio button 'Rectangle' [hidden] @-2147483878,-2147483886 1x1
+      label 'Shape' [hidden] @-2147483878,-2147483886 1x1
+    panel 'Formatting' @6,279 922x95
+      panel @7,297 920x76
+        label 'Font:' @12,305 33x17
+        panel @78,297 263x34
+          text text='Default Font' [editable] @78,297 240x34
+        panel [disabled] @352,300 10x27
+        panel @362,301 26x26
+        panel @388,301 26x26
+        panel [disabled] @414,300 10x27
+        panel @424,301 26x26
+        panel @450,301 26x26
+        panel @476,301 26x26
+        panel @502,301 26x26
+        check box 'Auto' [hidden] @-2147483878,-2147483886 1x1
+        panel [disabled] @528,300 10x27
+        label 'Text size:' @11,342 62x17
+        text text='100' [editable] @78,334 121x34
+        label 'mils' @202,342 29x17
+        label 'Color:' @246,342 39x17
+        panel @290,339 50x23
+          panel @291,340 48x21
+            icon @291,340 48x21
+      label 'Formatting' @6,279 71x17
+    button 'OK' @836,384 85x34
+    button 'Cancel' @745,384 85x34

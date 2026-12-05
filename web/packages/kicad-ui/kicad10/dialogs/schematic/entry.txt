@@ -1,0 +1,27 @@
+# frame 'Wire & Bus Properties' 427x249
+filler @1,20 425x224
+  panel @1,20 425x224
+    label 'Wire/bus width:' @11,38 102x17
+    text text='0' [focused,editable] @118,30 146x34
+    label 'mils' @267,38 40x17
+    label 'Color:' @322,38 39x17
+    panel @366,35 50x23
+      panel @367,36 48x21
+        icon @367,36 48x21
+    label 'Style:' @11,74 38x17
+    combo box 'Default' @118,66 298x34
+      menu [hidden] @-2147484133,-2147483972 1x1
+        menu item 'Solid' [hidden] @-2147484133,-2147483972 1x1
+        menu item 'Dashed' [hidden] @-2147484133,-2147483972 1x1
+        menu item 'Dotted' [hidden] @-2147484133,-2147483972 1x1
+        menu item 'Dash-Dot' [hidden] @-2147484133,-2147483972 1x1
+        menu item 'Dash-Dot-Dot' [hidden] @-2147484133,-2147483972 1x1
+        menu item 'Default' [hidden] @-2147484133,-2147483972 1x1
+    label 'Junction size:' [disabled] @11,119 87x17
+    text text='-- leave unchanged --' [editable,disabled] @118,111 146x34
+    label 'mils' [disabled] @267,119 29x17
+    label "Set width to 0 to use netclass's wire/bus widths." @11,160 293x15
+    label 'Clear color to use Schematic Editor colors.' @11,180 256x15
+    button 'OK' @324,205 85x34
+    button 'Default' @142,205 85x34
+    button 'Cancel' @233,205 85x34

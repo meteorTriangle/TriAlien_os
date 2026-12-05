@@ -65,3 +65,36 @@ export type { LengthUnits, PropGroup, PropRow, PropType, PropValue, PropertyGrid
 export { TITLE_SEP, onReadOnlyVolume, projectManagerTitle, schematicTitle, sheetPathHumanReadable, symbolEditorTitle } from './title';
 export type { ProjectManagerTitle, SchematicTitle, SymbolEditorTitle } from './title';
 export type { MenuEntry } from './menu-data';
+export {
+  button as kdButton,
+  CheckCtrl,
+  ChoiceCtrl,
+  ColorCtrl,
+  ComboCtrl,
+  FieldsGrid,
+  formGrid,
+  hbox,
+  toolRow,
+  hint,
+  KiDialog,
+  label as kdLabel,
+  LEAVE_UNCHANGED,
+  lineStyleIcon,
+  linkButton,
+  nextFieldName,
+  notebook,
+  RadioCtrl,
+  spacer,
+  staticBox,
+  svgPath,
+  TEXT_ICONS,
+  TextCtrl,
+  ToggleCtrl,
+  toggleSeparator,
+  UnitCtrl,
+  vbox,
+} from './dialog';
+export type { ChoiceOption, DialogButton, FieldRow, HAlign, KiDialogOptions, VAlign } from './dialog';
+export { DialogUndo } from './dialog-undo';
+export type { UndoStep } from './dialog-undo';
+export { evalExpr, fmtEvaluated, fmtLength, MM_PER, UNIT_LABEL } from './unit-expr';

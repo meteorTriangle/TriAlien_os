@@ -24,7 +24,7 @@
 | 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面 | 12A | 🔶 | D12A-19，瀏覽器實測 | 不能浮動；選取過濾器、搜尋、網路導覽、設計區塊面板未做 |
 | 訊息面板與狀態列欄位（縮放、X／Y、dx／dy／dist、格點、單位、工具提示） | 12A | 🔶 | D12A-24（Z 數值與 KiCad 相同） | 有縮放、X／Y、單位；訊息面板、相對座標、格點欄位未做 |
 | 視窗標題（KiCad 10.0.8 的格式：`*ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor`、`complex_hierarchy:7805 — Symbol Editor`、`complex_hierarchy — KiCad 10.0`，含 `[Read Only]`、`[Unsaved]`） | 12A | ✅ | `title.test.ts` 對照 KiCad 讀出的 `kicad10/titles.tsv`（D12A-33） | 符號編輯器的 `*` 依整個庫是否修改（KiCad 依目前符號） |
-| 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | ❌ |  | 目前的對話框是各 App 自己的 `<dialog>` |
+| 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | 🔶 | D12A-41；`kicad-ui/dialog.test.ts`（29 種算式與 KiCad 比對、復原順序）；瀏覽器實測 | 框架完成；原理圖的屬性對話框已改用（D12A-42）。符號編輯器（Pin Properties、Library Symbol Properties 等）與其他 App 的對話框還沒改 |
 | VFS 檔案對話框（取代原生檔案對話框，PARITY §6） | 12A | 🔶 |  | 符號編輯器有開啟對話框；版面未比照 KiCad，原理圖的 Open／Save As 未做 |
 | 介面深淺色跟隨 WebOS | 12A | 🔶 | 樣式只用殼層的色彩變數 | WebOS 殼層與 App 目前只有淺色（`settings/theme.ts` 已有，只有 gl-demo 使用）；畫布配色見「色彩主題」 |
 | 色彩主題：KiCad 預設／Classic、KiCad JSON 匯入匯出 | 12A | ❌ |  | 畫布配色寫死 |
@@ -49,7 +49,7 @@
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
 | 互動工具框架：`Esc` 取消、`End`／`Return` 完成、`Ins` 重複上一個物件 | 12A | 🔶 |  | `Esc`、`End`、雙擊完成已有；`Ins` 未做 |
-| 復原／重做 | 12A | 🔶 | Phase 13 模型測試 | 原理圖、符號編輯器；工具進行中的復原與對話框內復原未做 |
+| 復原／重做 | 12A | 🔶 | Phase 13 模型測試；`dialog.test.ts` | 原理圖、符號編輯器；對話框內復原已做（D12A-41）；工具進行中的復原未做 |
 | 剪下／複製／貼上（KiCad 剪貼簿格式）、`Copy as Text` | 12A | 🔶 | D12A-23 | 原理圖；符號編輯器未做 |
 | `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | ❌ |  |  |
 | 尋找（`Ctrl+F`）、尋找取代（`Ctrl+Alt+F`） | 12A | 🔶 | Phase 13 | 原理圖沿用 Phase 13 的搜尋取代，介面不是 KiCad 的對話框 |
@@ -111,12 +111,12 @@
 | 線段模式（`Shift+Space`）、姿態切換（`/`） | 13B | ❌ |  |  |
 | 移動（`M`）、拖曳（`G`）、旋轉、鏡射、對齊格點、截斷導線 | 13B | 🔶 | D12A-22 |  |
 | 自動放置欄位（`O`）、清理 | 13B | ❌ |  |  |
-| 屬性面板、屬性對話框、欄位編輯（`U`／`V`／`F`） | 13B | 🔶 | D12A-19、21、36；`apps/schematic/props.test.ts` | 面板的標題、分組、列名與順序照 KiCad 10.0.8 截圖（`kicad10/panels/properties.md`），可就地修改、多選 `<...>`；文字框、矩形、圖片、表格只有標題沒有列；屬性對話框（`E`）仍是 WebOS 版面 |
+| 屬性面板、屬性對話框、欄位編輯（`U`／`V`／`F`） | 13B | 🔶 | D12A-19、21、36、42；`apps/schematic/props.test.ts`、`dialogs.test.ts` | 面板的標題、分組、列名與順序照 KiCad 10.0.8 截圖（`kicad10/panels/properties.md`），可就地修改、多選 `<...>`；文字框、矩形、圖片、表格只有標題沒有列；屬性對話框（`E`）照 KiCad 10.0.8 的版面，部分按鈕與分頁尚未支援（D12A-42） |
 | 符號欄位表、大量編輯 | 13B | ❌ |  |  |
 | 變更符號／從函式庫更新 | 13B | ❌ |  |  |
 | 交換（`Alt+S`）、【v10】腳位與閘交換 | 13B | ❌ |  |  |
 | 階層導覽（`Ctrl+H`）、上一頁／下一頁、返回／前進／上層、頁碼 | 13B | 🔶 | D12A-17；瀏覽器實測 | 導覽面板的項目格式與 KiCad 相同（D12A-32） |
-| 放置時的對話框：Label Properties（標籤、全域／階層標籤含 Shape、Directive Label、文字）、Choose Power Symbol、圖紙名稱與檔名 | 13B | 🔶 | D12A-37；瀏覽器實測 | 只有名稱、形狀等基本欄位，不是 KiCad 對話框的完整版面；Choose Power Symbol 是清單，沒有預覽與函式庫樹 |
+| 放置時的對話框：Label Properties（標籤、全域／階層標籤含 Shape、Directive Label、文字）、Choose Power Symbol、圖紙名稱與檔名 | 13B | 🔶 | D12A-37、43；瀏覽器實測 | 標籤與文字用完整的 KiCad 對話框，放置與對話框是一個復原步驟；Choose Power Symbol 是清單，沒有預覽與函式庫樹；圖紙仍是名稱與檔名兩欄 |
 | 標註 | 13B | 🔶 | Phase 13 |  |
 | 反向註解、從 PCB 反向註解 | 13B | ❌ |  |  |
 | ERC（數量與 kicad-cli 一致） | 13B | 🔶 | Phase 13：12 個專案 × 2 種設定 | bus 類規則、`lib_symbol_mismatch` 未做；`pin_to_pin` 型別一致率約 85%；腳位衝突矩陣編輯器、排除未做；結果在非強制回應的 Electrical Rules Checker 視窗（D12A-38），版面不是 KiCad 的分頁 |

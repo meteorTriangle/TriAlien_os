@@ -737,3 +737,671 @@
   opacity: 0;
   cursor: pointer;
 }
+
+/* KiCad 對話框（dialog.ts）：版面照 KiCad 10.0.8 的截圖（D12A-41） */
+.kd-dialog {
+  position: fixed;
+  min-width: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  padding: 0;
+  border: 1px solid #7f8fa6;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 12px 40px rgba(20, 30, 50, 0.3);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+.kd-dialog::backdrop {
+  background: rgba(20, 30, 50, 0.12);
+}
+
+.kd-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.kd-titlebar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 3px 4px 3px 10px;
+  background: linear-gradient(#8ea6cc, #6f8bb8);
+  color: #fff;
+  font-weight: 600;
+  user-select: none;
+  cursor: move;
+}
+
+.kd-title {
+  flex: 1;
+  text-align: center;
+}
+
+.kd-close {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 2px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kd-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 4px;
+}
+
+.kd-buttons {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+
+.kd-footer {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.kd-btn {
+  min-width: 85px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #b8b8b8;
+  border-radius: 4px;
+  background: linear-gradient(#fbfbfb, #ececec);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.kd-btn:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.kd-btn:focus-visible,
+.kd-toggle:focus-visible,
+.kd-ibtn:focus-visible,
+.kd-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.kd-link {
+  align-self: flex-end;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1a5fb4;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.kd-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 6px 6px;
+  border: 1px solid #cdcdcd;
+  border-radius: 3px;
+}
+
+.kd-box > legend {
+  padding: 0 2px;
+  margin-left: -4px;
+}
+
+.kd-grid {
+  display: grid;
+  align-items: center;
+  justify-content: start;
+  gap: 4px 6px;
+}
+
+.kd-hbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kd-vbox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kd-spacer {
+  flex: 1;
+}
+
+.kd-label {
+  white-space: nowrap;
+}
+
+.kd-label.disabled,
+.kd-units.disabled,
+.kd-checkbox.disabled {
+  color: var(--muted);
+}
+
+.kd-hint {
+  color: #555;
+  font-size: 12px;
+  font-style: italic;
+  white-space: pre-line;
+}
+
+.kd-text {
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #c6c6c6;
+  border-radius: 3px;
+  background: #fff;
+  color: var(--fg);
+  font: inherit;
+}
+
+.kd-text.multiline {
+  height: auto;
+  min-height: 120px;
+  padding: 4px 6px;
+  resize: vertical;
+  font-family: var(--mono);
+}
+
+.kd-text.mono {
+  font-family: var(--mono);
+}
+
+.kd-text:focus {
+  border-color: #3584e4;
+  outline: 1px solid #3584e4;
+}
+
+.kd-text:disabled {
+  background: #f4f4f4;
+  color: var(--muted);
+}
+
+.kd-unit {
+  width: 120px;
+}
+
+.kd-units {
+  white-space: nowrap;
+}
+
+.kd-choice-wrap {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+}
+
+.kd-choice-wrap > svg {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+}
+
+.kd-choice {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #c6c6c6;
+  border-radius: 3px;
+  background: linear-gradient(#fbfbfb, #ececec);
+  color: var(--fg);
+  font: inherit;
+}
+
+.kd-choice-wrap.with-icon .kd-choice {
+  padding-left: 76px;
+}
+
+.kd-combo {
+  display: flex;
+  position: relative;
+  min-width: 0;
+}
+
+.kd-combo > .kd-text {
+  flex: 1;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.kd-combo-btn {
+  flex: none;
+  width: 24px;
+  border: 1px solid #c6c6c6;
+  border-left: 0;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(#fbfbfb, #ececec);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.kd-popup {
+  position: absolute;
+  z-index: 10;
+  border: 1px solid #b8b8b8;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.kd-combo-list {
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.kd-combo-item {
+  padding: 4px 8px;
+  cursor: default;
+}
+
+.kd-combo-item:hover {
+  background: var(--sel);
+}
+
+.kd-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.kd-check,
+.kd-radio {
+  width: auto;
+  margin: 0;
+}
+
+.kd-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kd-swatch {
+  --kd-color: transparent;
+  --kd-alpha: 1;
+  position: relative;
+  width: 50px;
+  height: 23px;
+  padding: 0;
+  border: 1px solid #555;
+  background: repeating-conic-gradient(#d0d0d0 0 25%, #ffffff 0 50%) 0 0 / 10px 10px;
+  cursor: pointer;
+}
+
+.kd-swatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--kd-color);
+  opacity: var(--kd-alpha);
+}
+
+.kd-swatch.mixed::after {
+  content: '?';
+  display: grid;
+  place-items: center;
+  background: none;
+  opacity: 1;
+}
+
+.kd-swatch:disabled {
+  border-color: #bbb;
+  cursor: default;
+  opacity: 0.6;
+}
+
+.kd-color-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  margin-top: 30px;
+}
+
+.kd-color-input {
+  width: 60px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+}
+
+.kd-toggles {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.kd-toggle,
+.kd-ibtn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.kd-toggle:hover,
+.kd-ibtn:hover:not(:disabled) {
+  border-color: #c6c6c6;
+}
+
+.kd-toggle.on {
+  border-color: #8fb4e8;
+  background: #cfe0f8;
+}
+
+.kd-ibtn {
+  border-color: #c6c6c6;
+  background: linear-gradient(#fbfbfb, #ececec);
+}
+
+.kd-ibtn:disabled {
+  color: #aaa;
+  cursor: default;
+}
+
+.kd-tsep {
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: #bdbdbd;
+}
+
+.kd-toolrow {
+  gap: 0;
+}
+
+.kd-toolrow > :first-child {
+  margin-right: 8px;
+}
+
+.kd-toolrow .kd-toggles {
+  gap: 0;
+}
+
+.kd-toolrow .kd-tsep {
+  margin: 0 4px 0 5px;
+}
+
+.kd-toolrow .kd-checkbox {
+  margin-left: 6px;
+}
+
+.kd-notebook {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kd-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 8px;
+  border-bottom: 1px solid #cdcdcd;
+  background: #e8e8e7;
+}
+
+.kd-tab {
+  padding: 8px 18px 6px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.kd-tab.selected {
+  border-bottom-color: #3584e4;
+}
+
+.kd-tab:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.kd-pages {
+  padding-top: 6px;
+}
+
+.kd-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kd-page[hidden] {
+  display: none;
+}
+
+.kd-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kd-fgrid {
+  min-height: 100px;
+  max-height: 200px;
+  overflow: auto;
+  border: 1px solid #d8d8d8;
+  background: #fff;
+}
+
+.kd-frow {
+  display: grid;
+  grid-template-columns: 100px minmax(120px, 1fr) 48px 90px 70px 70px 52px 52px;
+  border-bottom: 1px solid #ececec;
+}
+
+.kd-fhead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f2f2f2;
+}
+
+.kd-fhead > .kd-fcell {
+  padding: 4px;
+  text-align: center;
+}
+
+.kd-fhead > .kd-fcell:first-child {
+  text-align: left;
+}
+
+.kd-fcell {
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-right: 1px solid #ececec;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+}
+
+.kd-fcell.mono {
+  font-family: var(--mono);
+}
+
+.kd-fcenter {
+  display: grid;
+  place-items: center;
+}
+
+.kd-fselect {
+  appearance: none;
+  text-align: center;
+  text-align-last: center;
+}
+
+.kd-frow.selected {
+  background: #3584e4;
+}
+
+.kd-frow.selected > .kd-fcell,
+.kd-frow.selected .kd-fselect {
+  color: #fff;
+}
+
+.kd-frow.selected > input.kd-fcell:focus {
+  background: #fff;
+  color: var(--fg);
+}
+
+.kd-frow.readonly > .kd-fcell {
+  background: #d9d6d2;
+  color: #888;
+}
+
+.kd-fcell:focus {
+  outline: 1px solid #3584e4;
+  outline-offset: -1px;
+}
+
+.kd-fbar {
+  display: flex;
+  gap: 4px;
+}
+
+.kd-fbar-gap {
+  width: 20px;
+}
+
+.kd-grow {
+  flex: 1;
+}
+
+.kd-symbol-buttons {
+  align-self: flex-start;
+  width: 278px;
+  padding-top: 4px;
+}
+
+.kd-symbol-buttons > .kd-btn:last-child {
+  margin-top: 26px;
+}
+
+.kd-label-dlg,
+.kd-sheet-dlg {
+  width: 934px;
+}
+
+.kd-symbol-dlg {
+  width: 1015px;
+}
+
+.kd-text-dlg {
+  width: 670px;
+}
+
+.kd-fhead > .kd-fcell {
+  height: auto;
+  min-height: 24px;
+  line-height: 1.2;
+}
+
+.kd-wire .kd-unit {
+  width: 146px;
+}
+
+.kd-symbol-dlg .kd-sym-general {
+  flex: none;
+  width: 386px;
+}
+
+.kd-symbol-dlg .kd-sym-attrs {
+  flex: none;
+  width: 277px;
+}
+
+.kd-sym-general .kd-grid,
+.kd-sheet-dlg .kd-style .kd-grid {
+  justify-content: stretch;
+}
+
+.kd-sheet-dlg .kd-sheet-attrs {
+  flex: none;
+  width: 250px;
+}
+
+.kd-boxes {
+  align-items: stretch;
+}
+
+/* App 的全域 input／button 樣式（圓角、邊框）不套用到表格格子、色塊與圖示按鈕 */
+.kd-dialog .kd-fcell {
+  margin: 0;
+  border: 0;
+  border-right: 1px solid #ececec;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.kd-dialog .kd-frow.selected > .kd-fcell {
+  color: #fff;
+}
+
+.kd-dialog .kd-frow.selected > input.kd-fcell:focus {
+  background: #fff;
+  color: var(--fg);
+}
+
+.kd-dialog .kd-frow.readonly > .kd-fcell {
+  background: #d9d6d2;
+  color: #888;
+}
+
+.kd-dialog .kd-swatch {
+  border: 1px solid #555;
+  border-radius: 0;
+  padding: 0;
+}
+
+.kd-dialog .kd-toggle,
+.kd-dialog .kd-ibtn {
+  min-width: 0;
+  padding: 0;
+}

@@ -1,0 +1,50 @@
+# frame 'Sheet Properties' 896x449
+filler @1,20 894x424
+  panel @1,20 894x424
+    panel [hidden] @-2147483897,-2147483895 1x1
+      icon [hidden] @-2147483897,-2147483895 1x1
+      label [hidden] @-2147483897,-2147483895 1x1
+      button [hidden] @-2147483897,-2147483895 1x1
+    panel 'Fields' @11,25 874x183
+      panel @12,43 872x164
+        scroll pane @17,48 862x120
+          panel @17,48 862x120
+            panel [hidden] @-2147483897,-2147483895 1x1
+            panel @17,48 862x22
+            panel [hidden] @-2147483897,-2147483895 1x1
+            panel [focused] @17,70 862x98
+              text text='child' [editable,hidden] @-2147483897,-2147483895 1x1
+          scroll bar value=0 [hidden] @-2147483897,-2147483895 1x1
+          scroll bar value=0 [hidden] @-2147483897,-2147483895 1x1
+        panel @17,178 24x24
+        panel @46,178 24x24
+        panel @75,178 24x24
+        panel @129,178 24x24
+      label 'Fields' @11,25 38x17
+    panel 'Attributes' @11,218 233x182
+      panel @12,236 231x163
+        label 'Page number:' @17,244 90x17
+        text text='2' [editable] @112,236 58x34
+        check box 'Exclude from simulation' @17,285 187x21
+        check box 'Exclude from bill of materials' @17,321 221x21
+        check box 'Exclude from board' @17,347 155x21
+        check box 'Do not populate' @17,373 132x21
+      label 'Attributes' @11,218 64x17
+    panel 'Style' @259,218 626x182
+      panel @260,236 624x163
+        label 'Border' @265,236 44x17
+        label 'Width:' @265,266 43x17
+        text text='6' [editable] @313,258 121x34
+        label 'mils' @439,266 29x17
+        label 'Color:' @488,266 39x17
+        panel @532,265 48x24
+          icon @532,265 48x21
+        label 'Fill' @676,236 20x17
+        label 'Color:' @676,266 39x17
+        panel @720,265 48x24
+          icon @720,265 48x21
+      label 'Style' @259,218 33x17
+    label 'Hierarchical path:' @16,415 98x13
+    label 'sheet/child' @119,415 561x13
+    button 'OK' @793,405 85x34
+    button 'Cancel' @702,405 85x34

@@ -1,0 +1,87 @@
+# frame 'Symbol Properties' 1015x575
+filler @1,20 1013x550
+  panel @1,20 1013x550
+    page tab list @11,30 993x486
+      page tab 'General' [selected] @32,34 51x30
+        panel @12,68 991x447
+          panel 'Fields' @17,68 981x213
+            panel @18,86 979x194
+              scroll pane @23,86 969x160
+                panel @23,86 969x160
+                  panel [hidden] @-2147483841,-2147483832 1x1
+                  panel @23,86 969x22
+                  panel [hidden] @-2147483841,-2147483832 1x1
+                  panel @23,108 969x138
+                    text text='R1' [focused,editable] @109,110 501x24
+                scroll bar value=0 [hidden] @-2147483841,-2147483832 1x1
+                scroll bar value=0 @986,86 6x160
+              panel @23,251 24x24
+              panel @52,251 24x24
+              panel @81,251 24x24
+              panel @130,251 24x24
+            label 'Fields' @17,68 38x17
+          panel 'General' @17,291 386x219
+            panel @18,309 384x200
+              label 'Unit:' [disabled] @23,317 32x17
+              combo box [disabled] @100,309 297x34
+                menu [hidden] @-2147483841,-2147483832 1x1
+              label 'Body style:' [disabled] @23,354 74x17
+              combo box [disabled] @100,346 297x34
+                menu [hidden] @-2147483841,-2147483832 1x1
+              label 'Angle:' @23,406 42x17
+              combo box '0' @100,398 297x34
+                menu [hidden] @-2147483841,-2147483832 1x1
+                  menu item '0' [hidden] @-2147483841,-2147483832 1x1
+                  menu item '+90' [hidden] @-2147483841,-2147483832 1x1
+                  menu item '-90' [hidden] @-2147483841,-2147483832 1x1
+                  menu item '180' [hidden] @-2147483841,-2147483832 1x1
+              label 'Mirror:' @23,443 44x17
+              combo box 'Not mirrored' @100,435 297x34
+                menu [hidden] @-2147483841,-2147483832 1x1
+                  menu item 'Not mirrored' [hidden] @-2147483841,-2147483832 1x1
+                  menu item 'Around X axis' [hidden] @-2147483841,-2147483832 1x1
+                  menu item 'Around Y axis' [hidden] @-2147483841,-2147483832 1x1
+              check box 'Show pin numbers' @21,485 186x21
+              check box 'Show pin names' [checked] @213,485 186x21
+            label 'General' @17,291 51x17
+          panel 'Attributes' @418,291 277x219
+            panel @419,309 275x200
+              check box 'Exclude from simulation' @424,309 187x21
+              check box 'Exclude from bill of materials' @424,345 221x21
+              check box 'Exclude from board' @424,371 155x21
+              check box 'Exclude from position files' @424,397 201x21
+              check box 'Do not populate' @424,423 132x21
+            label 'Attributes' @418,291 64x17
+          button 'Update Symbol from Library...' @715,296 278x34
+          button 'Change Symbol...' @715,340 278x34
+          button 'Edit Symbol...' @715,384 278x34
+          button 'Edit Library Symbol...' @715,448 278x34
+      page tab 'Pin Functions' @115,34 86x30
+        panel [hidden] @-2147483841,-2147483832 991x447
+          scroll pane [hidden] @-2147483841,-2147483832 971x437
+            panel [hidden] @-2147483841,-2147483832 971x437
+              panel [hidden] @-2147483841,-2147483832 1x1
+              panel [hidden] @-2147483841,-2147483832 971x24
+              panel [hidden] @-2147483841,-2147483832 1x1
+              panel [hidden] @-2147483841,-2147483832 971x413
+            scroll bar value=0 [hidden] @-2147483841,-2147483832 82x15
+            scroll bar value=0 [hidden] @-2147483841,-2147483832 1x1
+      page tab 'Embedded Files' @233,34 103x30
+        panel [hidden] @-2147483841,-2147483832 991x447
+          scroll pane [hidden] @-2147483841,-2147483832 977x396
+            panel [hidden] @-2147483841,-2147483832 977x396
+              panel [hidden] @-2147483841,-2147483832 1x1
+              panel [hidden] @-2147483841,-2147483832 977x25
+              panel [hidden] @-2147483841,-2147483832 1x1
+              panel [hidden] @-2147483841,-2147483832 977x371
+            scroll bar value=0 [hidden] @-2147483841,-2147483832 1x1
+            scroll bar value=0 [hidden] @-2147483841,-2147483832 15x45
+          panel [hidden] @-2147483841,-2147483832 24x24
+          panel [hidden] @-2147483841,-2147483832 24x24
+          check box 'Embed fonts' [hidden] @-2147483841,-2147483832 110x21
+          button 'Export...' [hidden] @-2147483841,-2147483832 88x34
+    label 'Library link:' @13,541 64x13
+    text text='Device:R' @82,541 517x13
+    button 'Simulation Model...' @629,531 160x34
+    button 'OK' @912,531 85x34
+    button 'Cancel' @821,531 85x34
