@@ -178,7 +178,7 @@
 | 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | 🔶 | `pcb-core/setup.ts` + `setup.test.ts` + `apps/pcb-editor` | 疊層、設計規則約束、`.kicad_dru` 往返解析與 Board Setup 對話框完成 |
 | 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | `apps/pcb-editor/main.ts` | 手動走線與過孔放置已接上；其餘排列工具待補 |
 | 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | ❌ |  |  |
-| 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | 🔶 | `pcb-core/zones.ts` + `zones.test.ts` | 覆銅統計、面積計算與畫布繪製完成；填充演算法待補 |
+| 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | 🔶 | `pcb-core/zone-fill.ts` + `zone-fill.test.ts` + `apps/pcb-editor` | Clipper2 覆銅填充（間距／挖空／優先權／孤島移除）與 `B`/`Ctrl+B` 已接上；熱釋放與合併待補 |
 | DRC（全部檢查、【v10】建議修正、排除） | 15 | 🔶 | `pcb-core/drc.ts` + `drc.test.ts` + `apps/pcb-editor` | 線寬、過孔、環寬、間距、Courtyard、建議修正與排除清單完成 |
 | 網路檢查器、約束解析、統計、測量、搜尋面板 | 15 | 🔶 | `pcb-core/zones.ts` (`inspectNets`) + `apps/pcb-editor` | Net Inspector 面板已接上 |
 | 外觀面板、層透明度、高對比、非作用層模式、網路著色、飛線模式、翻轉視角、草圖走線 | 15 | 🔶 | `apps/pcb-editor/main.ts` | Appearance 面板、層開關、透明度調整、高對比與翻轉視角完成 |

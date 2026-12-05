@@ -3,7 +3,7 @@
 import '@webos/kicad-ui/style.css';
 import './style.css';
 import { BoardDoc, type BoardShape } from '@webos/eda-core';
-import { DEFAULT_CONSTRAINTS, defaultStackup, inspectNets, runBoardDrc, summarizeZones } from '@webos/pcb-core';
+import { DEFAULT_CONSTRAINTS, defaultStackup, fillAllZones, inspectNets, runBoardDrc, summarizeZones, type FilledZoneResult } from '@webos/pcb-core';
 import {
   ActionManager,
   Dock,
@@ -57,6 +57,7 @@ let tool: 'select' | 'track' | 'via' = 'select';
 let trackStart: { x: number; y: number } | null = null;
 let dialogOpen = false;
 let constraints = { ...DEFAULT_CONSTRAINTS };
+let filledCache: FilledZoneResult[] = [];
 
 const hiddenLayers = new Set<string>();
 const canvas = h('canvas', { class: 'pcb-canvas', tabindex: 0 });
@@ -107,7 +108,8 @@ function draw(): void {
   };
 
   // 1. 覆銅區
-  for (const z of board.zones) {
+  for (let zi = 0; zi < board.zones.length; zi++) {
+    const z = board.zones[zi]!;
     const l = z.layers[0] ?? 'F.Cu';
     const op = layerOpacity(l);
     if (op <= 0) continue;
@@ -119,9 +121,11 @@ function draw(): void {
     z.outline.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x * s, p.y * s) : ctx.lineTo(p.x * s, p.y * s)));
     ctx.closePath();
     ctx.stroke();
-    for (const fp of z.filled) {
+    const dynPolys = filledCache.filter((f) => f.zoneIndex === zi && f.layer === l).flatMap((f) => f.polygons);
+    const toDraw = dynPolys.length > 0 ? dynPolys : z.filled.map((fp) => fp.pts);
+    for (const pts of toDraw) {
       ctx.beginPath();
-      fp.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x * s, p.y * s) : ctx.lineTo(p.x * s, p.y * s)));
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x * s, p.y * s) : ctx.lineTo(p.x * s, p.y * s)));
       ctx.closePath();
       ctx.fill();
     }
@@ -364,6 +368,18 @@ async function main(): Promise<void> {
   a('pcbnew.DRCTool.runDRC', () => {
     const v = runBoardDrc(doc.shape(), constraints);
     setStatus(v.length === 0 ? 'DRC：0 個違規' : `DRC：${v.length} 個違規（${v[0]!.message}）`, v.length > 0);
+  });
+  a('pcbnew.ZoneFiller.zoneFillAll', () => {
+    void fillAllZones(doc.shape(), { clearanceMm: constraints.minClearanceMm }).then((res) => {
+      filledCache = res;
+      draw();
+      setStatus(`已填充 ${res.length} 個覆銅區`);
+    });
+  });
+  a('pcbnew.ZoneFiller.zoneUnfillAll', () => {
+    filledCache = [];
+    draw();
+    setStatus('已清除所有覆銅填充');
   });
   a('common.Interactive.cancel', () => {
     tool = 'select';
