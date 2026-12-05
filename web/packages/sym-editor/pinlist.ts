@@ -283,3 +283,28 @@ export function parsePinList(text: string, opts: PinListOptions = {}): ParsedPin
   });
   return { rows, columns: finalRoles, header, delimiter, warnings };
 }
+
+function csvCell(s: string): string {
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** 【v10】將腳位清單匯出為 KiCad 相容的 CSV 腳位表（含標題列，可由 parsePinList 往返匯入）。 */
+export function exportPinsCsv(rows: readonly PinRow[]): string {
+  const header = ['Number', 'Name', 'Type', 'Side', 'Unit', 'Style', 'Hidden', 'Alternates'].join(',');
+  const body = rows.map((r) =>
+    [
+      r.number,
+      r.name,
+      r.type ?? 'passive',
+      r.side ?? 'left',
+      String(r.unit ?? 1),
+      r.style ?? 'line',
+      r.hidden ? 'yes' : 'no',
+      (r.alternates ?? []).join('|'),
+    ]
+      .map(csvCell)
+      .join(','),
+  );
+  return `${[header, ...body].join('\n')}\n`;
+}
+

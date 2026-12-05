@@ -1,5 +1,9 @@
 # 開發進度
 
+## Phase 13B：原理圖與符號編輯器對齊 KiCad 10 — 進行中
+
+- **2026-12-05**：新增 `sch-tools/variants.ts`（`VariantManager` 設計變體覆寫與解析）、`sch-tools/groups.ts`（KiCad 10 原理圖群組 S-expr 往返、跳線腳位組 `jumperPeers`、匯流排展開 `expandBusMembers`、匯流排別名與網路類別比對）、`sch-tools/exports.ts`（擴充 `orcadpcb2`／`cadstar`／`spice` 網表格式）、`sym-editor/pinlist.ts`（`exportPinsCsv` 腳位表 CSV 匯出與往返測試）。`sch-tools`＋`sym-editor` 8 個測試檔 82 個測試與 `tsc` 通過；畫布互動 UI 與 `kicad-cli` 差分驗收待續。
+
 ## Phase 12A：KiCad 介面框架與專案管理器（v3）— 進行中（PLAN 列的驗收條件已通過；範圍內尚有未做項目）
 
 v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md](./KICAD10_PARITY.md)；盤點見 [MIGRATION.md](./MIGRATION.md)「v3 盤點」；決策 D12A-1～。功能與選單項目的狀態見 [KICAD10_STATUS.md](./KICAD10_STATUS.md)。

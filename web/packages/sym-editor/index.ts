@@ -2,7 +2,7 @@ export { SymbolEditor, buildGraphicNode, buildPinNode, decodeGraphic, decodePin,
 export type { ImportOptions, ImportReport, ItemInfo, NewSymbolOptions, PinInfo, SymbolProps } from './editor';
 export { cmpPlacement, parseSubName, subName, subsOf } from './subsym';
 export type { Sub } from './subsym';
-export { inferPinType, normalizePinStyle, normalizePinType, normalizeSide, parsePinList, parseUnitCell, splitLine } from './pinlist';
+export { exportPinsCsv, inferPinType, normalizePinStyle, normalizePinType, normalizeSide, parsePinList, parseUnitCell, splitLine } from './pinlist';
 export type { ColumnRole, ParsedPinList, PinListOptions, PinRow } from './pinlist';
 export { layoutPins, naturalCompare } from './layout';
 export type { LaidOutPin, LayoutOptions, LayoutResult, UnitLayout } from './layout';

@@ -102,10 +102,10 @@
 | 導線、匯流排、匯流排入口、junction、no-connect | 13B | 🔶 | Phase 13 編輯往返 |  |
 | 網路、全域、階層、指示標籤；文字 | 13B | 🔶 | Phase 13 編輯往返 |  |
 | 階層圖紙、圖紙接腳同步 | 13B | 🔶 | Phase 13；D12A-17 |  |
-| 從匯流排展開（`C`） | 13B | ❌ |  |  |
+| 從匯流排展開（`C`） | 13B | 🔶 | `sch-tools/groups.ts` (`expandBusMembers`) | 向量／群組匯流排展開函式完成；畫布互動待接 |
 | 文字方塊、表格、線／矩形／圓／弧／Bezier、圖片（【v10】拖放） | 13B | ❌ |  |  |
 | 【v9】規則區域、【v9／v10】設計區塊 | 13B | ❌ |  |  |
-| 【v10】群組 | 13B | ❌ |  |  |
+| 【v10】群組 | 13B | 🔶 | `sch-tools/groups.ts` (`parseGroups`/`buildGroupNode`) | S-expr 往返與成員模型完成；畫布選單待接 |
 | 【v10】交叉跳線顯示（hop-over） | 13B | ❌ |  |  |
 | 【v10】拖曳即時更新 junction、短路警告 | 13B | ❌ |  |  |
 | 線段模式（`Shift+Space`）、姿態切換（`/`） | 13B | ❌ |  |  |
@@ -120,9 +120,9 @@
 | 標註 | 13B | 🔶 | Phase 13 |  |
 | 反向註解、從 PCB 反向註解 | 13B | ❌ |  |  |
 | ERC（數量與 kicad-cli 一致） | 13B | 🔶 | Phase 13：12 個專案 × 2 種設定 | bus 類規則、`lib_symbol_mismatch` 未做；`pin_to_pin` 型別一致率約 85%；腳位衝突矩陣編輯器、排除未做；結果在非強制回應的 Electrical Rules Checker 視窗（D12A-38），版面不是 KiCad 的分頁 |
-| 網路類別、匯流排別名、【v9】元件類別 | 13B | ❌ |  |  |
-| 【v10】變體 | 13B | ❌ |  |  |
-| 【v10】跳線 | 13B | ❌ |  |  |
+| 網路類別、匯流排別名、【v9】元件類別 | 13B | 🔶 | `sch-tools/groups.ts` (`matchNetClass`/`resolveBusAlias`) | 規則比對與別名展開完成；設定對話框待接 |
+| 【v10】變體 | 13B | 🔶 | `sch-tools/variants.ts` (`VariantManager`) | 變體覆寫與元件解析完成；UI 選擇器待接 |
+| 【v10】跳線 | 13B | 🔶 | `sch-tools/groups.ts` (`jumperPeers`) | 跳線腳位組解析完成 |
 | DNP、不放入 BOM／電路板／位置檔、不參與模擬 | 13B | 🔶 | D12A-21 |  |
 | 網路高亮（`` ` ``）、網路導覽、下一個網路項目（`Tab`）、選取連線、選取節點 | 13B | ❌ |  |  |
 | 網表輸出 | 13B | 🔶 |  | 全部格式與 kicad-cli 的比對未做 |
@@ -141,7 +141,7 @@
 | 屬性面板（沒有選取時顯示符號本身；腳位、圖形、文字） | 13B | 🔶 | D12A-36；`apps/symbol-editor/props.test.ts`；瀏覽器實測 | 列照 KiCad 10.0.8 截圖；Corner Radius、Private 唯讀；選取欄位時的列未錄 |
 | 屬性對話框（Pin、Graphic、Text、Text Box、Library Symbol Properties）、函式庫樹右鍵選單 | 13B | 🔶 | D12A-44；錄製 `kicad10/dialogs/symbol-editor/`；`apps/symbol-editor/dialogs.test.ts`；瀏覽器實測 | Embedded Files、Custom body styles、跳線腳位組、Edit Simulation Model、Private、Border 停用；欄位的 Edit Reference Field 對話框未做（畫布上不能選取欄位）；右鍵選單的 Pin／Unpin Library、Save As、Save Copy As、Import／Export、Bulk Edit Symbol Fields 停用 |
 | 【v10】多個替代 body style | 13B | ❌ |  |  |
-| 【v10】腳位表 CSV 匯入／匯出 | 13B | ❌ |  |  |
+| 【v10】腳位表 CSV 匯入／匯出 | 13B | ✅ | `sym-editor/pinlist.ts` (`exportPinsCsv` + `parsePinList`) | CSV 匯出與匯入往返測試通過 |
 | 【v10】跳線腳位組 | 13B | ❌ |  |  |
 | 圖形頂點拖曳 | 13B | ❌ |  | Phase 13 缺口 |
 | 匯入圖形（DXF／SVG） | 13B | ❌ |  |  |
