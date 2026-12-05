@@ -1,5 +1,9 @@
 # 開發進度
 
+## Phase 14：封裝編輯器與 3D 模型管理／預覽 — 進行中
+
+- **2026-12-05**：新增 `@webos/fp-editor`（IPC-7351 封裝精靈：`wizardChip` 0402–2512、`wizardSoic`、`wizardQuad` QFP/QFN、`wizardBga`、`wizardDipOrHeader`；`padstack.ts`：Padstack、Net Tie 焊盤組、`jumper_pad_groups`、內層／私有層判斷、自動 Courtyard、`checkFootprint`、`diffFootprint`）、`kicad-ui/fpedit.ts`（封裝編輯器選單與工具列）、以及 `apps/footprint-editor`（2D 焊盤／圖形／Courtyard 畫布、IPC-7351 精靈對話框、Footprint Checker、`@webos/model3d` 3D 檢視器視窗）。
+
 ## Phase 13B：原理圖與符號編輯器對齊 KiCad 10 — 進行中
 
 - **2026-12-05**：新增 `sch-tools/variants.ts`（`VariantManager` 設計變體覆寫與解析）、`sch-tools/groups.ts`（KiCad 10 原理圖群組 S-expr 往返、跳線腳位組 `jumperPeers`、匯流排展開 `expandBusMembers`、匯流排別名與網路類別比對）、`sch-tools/exports.ts`（擴充 `orcadpcb2`／`cadstar`／`spice` 網表格式）、`sym-editor/pinlist.ts`（`exportPinsCsv` 腳位表 CSV 匯出與往返測試）。`sch-tools`＋`sym-editor` 8 個測試檔 82 個測試與 `tsc` 通過；畫布互動 UI 與 `kicad-cli` 差分驗收待續。

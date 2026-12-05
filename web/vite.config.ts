@@ -6,7 +6,7 @@ import { clipperNoEval } from './packages/geom/vite-plugin';
 const gateway = process.env.WEBOS_GATEWAY ?? 'http://127.0.0.1:3056';
 
 // 內建 App 的頁面（apps/<名稱>/index.html）；新增 App 時加在這裡。
-const APP_PAGES = ['about', 'files', 'editor', 'viewer', 'monitor', 'terminal', 'gl-demo', 'kicad', 'kicad-project', 'pdf', 'symbol-editor', 'schematic', 'git', 'services'];
+const APP_PAGES = ['about', 'files', 'editor', 'viewer', 'monitor', 'terminal', 'gl-demo', 'kicad', 'kicad-project', 'pdf', 'symbol-editor', 'schematic', 'footprint-editor', 'git', 'services'];
 
 export default defineConfig({
   // clipper2-wasm 的 embind 用 new Function；Gateway 的 CSP 不允許 unsafe-eval，建置時改成閉包版本。

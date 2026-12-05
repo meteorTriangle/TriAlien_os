@@ -53,4 +53,8 @@ registerLabels({
   'eeschema.InteractiveEdit.mirrorV': 'Mirror Vertically',
   'eeschema.InteractiveMove.drag': 'Drag',
   'eeschema.InteractiveMove.move': 'Move',
+  'pcbnew.ModuleEditor.newFootprint': 'New Footprint',
+  'pcbnew.PadTool.placePad': 'Add Pad',
+  'pcbnew.ModuleEditor.checkFootprint': 'Footprint Checker',
+  'common.Control.show3DViewer': '3D Viewer',
 });

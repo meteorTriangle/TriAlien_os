@@ -7,6 +7,7 @@ export const KICAD10_HOTKEYS: string = hotkeys;
 export { ACTION_EVENT, ActionManager, FIXED_KEYS, parseHotkeys, type ActionEventDetail } from './actions';
 export type { ActionImpl, ActionManagerOptions } from './actions';
 export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, eeschemaIncludes } from './eeschema';
+export { FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, FPEDIT_SCOPES, FPEDIT_TOOLBAR, fpeditIncludes } from './fpedit';
 export {
   BUILTIN_COLOR_THEMES,
   KICAD_CLASSIC_THEME,

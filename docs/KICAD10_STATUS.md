@@ -162,12 +162,12 @@
 
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
-| 焊盤、陣列、圖形、courtyard | 14 | ❌ |  |  |
-| 封裝精靈（R／C、SOIC、QFP、QFN、BGA、DIP、排針，IPC-7351） | 14 | ❌ |  |  |
-| 3D 模型管理與預覽 | 14 | 🔶 | Phase 14（`@webos/model3d`：STEP／WRL 轉換、快取、檢視器） | 編輯器內的模型管理介面未做 |
-| padstack、自訂焊盤（`Ctrl+E`）、net tie、私有層 | 14 | ❌ |  |  |
-| 【v10】內層物件、【v10】跳線焊盤組 | 14 | ❌ |  |  |
-| 封裝檢查器、與函式庫比較、錨點、封裝選擇器（含 3D 預覽） | 14 | ❌ |  |  |
+| 焊盤、陣列、圖形、courtyard | 14 | 🔶 | `fp-editor/padstack.ts` + `apps/footprint-editor` | 焊盤、圖形繪製、自動 Courtyard 完成；陣列對話框待補 |
+| 封裝精靈（R／C、SOIC、QFP、QFN、BGA、DIP、排針，IPC-7351） | 14 | ✅ | `fp-editor/wizards.ts` + `wizards.test.ts` | 0402–2512、SOIC、QFP、QFN、BGA、DIP、排針完成 |
+| 3D 模型管理與預覽 | 14 | 🔶 | Phase 14（`@webos/model3d` + `apps/footprint-editor`） | STEP／WRL 轉換、快取、3D 檢視器視窗已接上；模型指派對話框待補 |
+| padstack、自訂焊盤（`Ctrl+E`）、net tie、私有層 | 14 | 🔶 | `fp-editor/padstack.ts` + `padstack.test.ts` | Padstack／Net Tie／私有層資料模型與測試完成；編輯器 UI 待接 |
+| 【v10】內層物件、【v10】跳線焊盤組 | 14 | 🔶 | `fp-editor/padstack.ts` + `padstack.test.ts` | 內層判斷與 `jumper_pad_groups` S-expr 往返完成 |
+| 封裝檢查器、與函式庫比較、錨點、封裝選擇器（含 3D 預覽） | 14 | 🔶 | `fp-editor/padstack.ts` (`checkFootprint`/`diffFootprint`) | 檢查器已接上編輯器；封裝選擇器待接 |
 
 ### 1.9 PCB 編輯器（15，PARITY §4.6）
 
@@ -252,7 +252,7 @@
 | 2.4 符號編輯器 | 13B | 108 | 37 | 71 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
 | 2.6 模擬器 | 13C | 84 | 0 | 84 |
-| 2.7 封裝編輯器 | 14 | 130 | 0 | 130 |
+| 2.7 封裝編輯器 | 14 | 130 | 15 | 115 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
 | 2.10 PCB 編輯器 | 15、16 | 205 | 0 | 205 |
@@ -876,140 +876,140 @@ Phase 13C；記錄：`kicad10/simulator.md`。尚未有使用 KiCad 框架的 Ap
 
 ### 2.7 封裝編輯器
 
-Phase 14；記錄：`kicad10/footprint-editor.md`。尚未有使用 KiCad 框架的 App，全部 ❌。
+Phase 14；記錄：`kicad10/footprint-editor.md`。已遷移到 KiCad 框架（`apps/footprint-editor`）。
 
-| 選單項目 | 鍵 | 狀態 |
-|---|---|---|
-| File › New Library… |  | ❌ |
-| File › Add Library… |  | ❌ |
-| File › New Footprint | `Ctrl+N` | ❌ |
-| File › Create Footprint... |  | ❌ |
-| File › Edit Library Footprint… | `Ctrl+Shift+E` | ❌ |
-| File › Save | `Ctrl+S` | ❌ |
-| File › Save As… | `Ctrl+Shift+S` | ❌ |
-| File › Revert |  | ❌ |
-| File › Import › Footprint... |  | ❌ |
-| File › Import › Graphics... |  | ❌ |
-| File › Export › Footprint... |  | ❌ |
-| File › Export › View as PNG... |  | ❌ |
-| File › Footprint Properties... |  | ❌ |
-| File › Print... | `Ctrl+P` | ❌ |
-| File › Close | `Ctrl+W` | ❌ |
-| Edit › Undo | `Ctrl+Z` | ❌ |
-| Edit › Redo | `Ctrl+Y` | ❌ |
-| Edit › Cut | `Ctrl+X` | ❌ |
-| Edit › Copy | `Ctrl+C` | ❌ |
-| Edit › Paste | `Ctrl+V` | ❌ |
-| Edit › Delete | `Del` | ❌ |
-| Edit › Duplicate | `Ctrl+D` | ❌ |
-| Edit › Select › Select All | `Ctrl+A` | ❌ |
-| Edit › Select › Unselect All | `Ctrl+Shift+A` | ❌ |
-| Edit › Edit Text & Graphics Properties... |  | ❌ |
-| Edit › Pad Table... |  | ❌ |
-| Edit › Default Pad Properties… |  | ❌ |
-| Edit › Renumber Pads… |  | ❌ |
-| Edit › Grid Origin... |  | ❌ |
-| View › Panels › Properties |  | ❌ |
-| View › Panels › Library Tree |  | ❌ |
-| View › Panels › Appearance |  | ❌ |
-| View › Footprint Library Browser |  | ❌ |
-| View › 3D Viewer | `Alt+3` | ❌ |
-| View › Zoom In |  | ❌ |
-| View › Zoom Out |  | ❌ |
-| View › Zoom to Fit | `Home` | ❌ |
-| View › Zoom to Selection Area | `Ctrl+F5` | ❌ |
-| View › Refresh | `F5` | ❌ |
-| View › Drawing Mode › Sketch Pads |  | ❌ |
-| View › Drawing Mode › Sketch Graphic Items |  | ❌ |
-| View › Drawing Mode › Sketch Text Items |  | ❌ |
-| View › Contrast Mode › Inactive Layer View Mode |  | ❌ |
-| View › Contrast Mode › Decrease Layer Opacity | `{` | ❌ |
-| View › Contrast Mode › Increase Layer Opacity | `}` | ❌ |
-| View › Flip Board View |  | ❌ |
-| Place › Add Pad |  | ❌ |
-| Place › Draw Rule Areas | `Ctrl+Shift+K` | ❌ |
-| Place › Draw Lines | `Ctrl+Shift+L` | ❌ |
-| Place › Draw Arcs | `Ctrl+Shift+A` | ❌ |
-| Place › Draw Rectangles |  | ❌ |
-| Place › Draw Circles | `Ctrl+Shift+C` | ❌ |
-| Place › Draw Polygons | `Ctrl+Shift+P` | ❌ |
-| Place › Draw Bezier Curve | `Ctrl+Shift+B` | ❌ |
-| Place › Place Reference Images |  | ❌ |
-| Place › Draw Text | `Ctrl+Shift+T` | ❌ |
-| Place › Draw Text Boxes |  | ❌ |
-| Place › Draw Tables |  | ❌ |
-| Place › Place Point |  | ❌ |
-| Place › Add Barcode |  | ❌ |
-| Place › Draw Orthogonal Dimensions | `Ctrl+Shift+H` | ❌ |
-| Place › Draw Aligned Dimensions |  | ❌ |
-| Place › Draw Center Dimensions |  | ❌ |
-| Place › Draw Radial Dimensions |  | ❌ |
-| Place › Draw Leaders |  | ❌ |
-| Place › Place the Footprint Anchor | `Ctrl+Shift+N` | ❌ |
-| Place › Grid Origin |  | ❌ |
-| Place › Reset Grid Origin |  | ❌ |
-| Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ |
-| Inspect › Footprint Checker |  | ❌ |
-| Inspect › Show Datasheet | `D` | ❌ |
-| Tools › Load footprint from current PCB |  | ❌ |
-| Tools › Insert footprint into PCB |  | ❌ |
-| Tools › Cleanup Graphics... |  | ❌ |
-| Tools › Repair Footprint |  | ❌ |
-| Preferences › Configure Paths… |  | ❌ |
-| Preferences › Manage Footprint Libraries... |  | ❌ |
-| Preferences › Preferences... | `Ctrl+,` | ❌ |
-| Preferences › Set Language › Default |  | ❌ |
-| Preferences › Set Language › العربية |  | ❌ |
-| Preferences › Set Language › فارسی |  | ❌ |
-| Preferences › Set Language › Bahasa Indonesia |  | ❌ |
-| Preferences › Set Language › Български |  | ❌ |
-| Preferences › Set Language › Català |  | ❌ |
-| Preferences › Set Language › Čeština |  | ❌ |
-| Preferences › Set Language › Dansk |  | ❌ |
-| Preferences › Set Language › Deutsch |  | ❌ |
-| Preferences › Set Language › Ελληνικά |  | ❌ |
-| Preferences › Set Language › Eesti |  | ❌ |
-| Preferences › Set Language › English |  | ❌ |
-| Preferences › Set Language › Español |  | ❌ |
-| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |
-| Preferences › Set Language › Français |  | ❌ |
-| Preferences › Set Language › עברית |  | ❌ |
-| Preferences › Set Language › हिन्दी |  | ❌ |
-| Preferences › Set Language › Hrvatski |  | ❌ |
-| Preferences › Set Language › 한국어 |  | ❌ |
-| Preferences › Set Language › Italiano |  | ❌ |
-| Preferences › Set Language › Latviešu |  | ❌ |
-| Preferences › Set Language › Lietuvių |  | ❌ |
-| Preferences › Set Language › Magyar |  | ❌ |
-| Preferences › Set Language › Nederlands |  | ❌ |
-| Preferences › Set Language › Norsk Bokmål |  | ❌ |
-| Preferences › Set Language › 日本語 |  | ❌ |
-| Preferences › Set Language › ქართული |  | ❌ |
-| Preferences › Set Language › ภาษาไทย |  | ❌ |
-| Preferences › Set Language › Polski |  | ❌ |
-| Preferences › Set Language › Português |  | ❌ |
-| Preferences › Set Language › Português (Brasil) |  | ❌ |
-| Preferences › Set Language › Română |  | ❌ |
-| Preferences › Set Language › Русский |  | ❌ |
-| Preferences › Set Language › Српски |  | ❌ |
-| Preferences › Set Language › Slovenčina |  | ❌ |
-| Preferences › Set Language › Slovenščina |  | ❌ |
-| Preferences › Set Language › Suomi |  | ❌ |
-| Preferences › Set Language › Svenska |  | ❌ |
-| Preferences › Set Language › Tiếng Việt |  | ❌ |
-| Preferences › Set Language › தமிழ் |  | ❌ |
-| Preferences › Set Language › తెలుగు |  | ❌ |
-| Preferences › Set Language › Türkçe |  | ❌ |
-| Preferences › Set Language › Українська |  | ❌ |
-| Preferences › Set Language › 简体中文 |  | ❌ |
-| Preferences › Set Language › 繁體中文 |  | ❌ |
-| Help › Help |  | ❌ |
-| Help › Getting Started with KiCad |  | ❌ |
-| Help › List Hotkeys... | `Ctrl+F1` | ❌ |
-| Help › Get Involved |  | ❌ |
-| Help › Donate |  | ❌ |
-| Help › Report Bug |  | ❌ |
-| Help › About KiCad |  | ❌ |
+| 選單項目 | 鍵 | 狀態 | 動作名稱 | 備註 |
+|---|---|---|---|---|
+| File › New Library… |  | ❌ | `common.Control.newLibrary` | 尚未實作 |
+| File › Add Library… |  | ❌ | `common.Control.addLibrary` | 尚未實作 |
+| File › New Footprint | `Ctrl+N` | 🔶 | `pcbnew.ModuleEditor.newFootprint` |  |
+| File › Create Footprint... |  | 🔶 | `pcbnew.ModuleEditor.createFootprint` |  |
+| File › Edit Library Footprint… | `Ctrl+Shift+E` | ❌ |  | 尚未對應動作 |
+| File › Save | `Ctrl+S` | 🔶 | `common.Control.save` |  |
+| File › Save As… | `Ctrl+Shift+S` | 🔶 | `common.Control.saveAs` |  |
+| File › Revert |  | ❌ | `common.Control.revert` | 尚未實作 |
+| File › Import › Footprint... |  | ❌ | `pcbnew.ModuleEditor.importFootprint` | 尚未實作 |
+| File › Import › Graphics... |  | ❌ |  | 尚未對應動作 |
+| File › Export › Footprint... |  | ❌ | `pcbnew.ModuleEditor.exportFootprint` | 尚未實作 |
+| File › Export › View as PNG... |  | ❌ |  | 尚未對應動作 |
+| File › Footprint Properties... |  | ❌ | `pcbnew.ModuleEditor.footprintProperties` | 尚未實作 |
+| File › Print... | `Ctrl+P` | ❌ |  | 尚未對應動作 |
+| File › Close | `Ctrl+W` | 🔶 | `common.Control.close` |  |
+| Edit › Undo | `Ctrl+Z` | ❌ | `common.Interactive.undo` | 尚未實作 |
+| Edit › Redo | `Ctrl+Y` | ❌ | `common.Interactive.redo` | 尚未實作 |
+| Edit › Cut | `Ctrl+X` | ❌ | `common.Interactive.cut` | 尚未實作 |
+| Edit › Copy | `Ctrl+C` | ❌ | `common.Interactive.copy` | 尚未實作 |
+| Edit › Paste | `Ctrl+V` | ❌ | `common.Interactive.paste` | 尚未實作 |
+| Edit › Delete | `Del` | ❌ | `common.Interactive.delete` | 尚未實作 |
+| Edit › Duplicate | `Ctrl+D` | ❌ | `common.Interactive.duplicate` | 尚未實作 |
+| Edit › Select › Select All | `Ctrl+A` | ❌ | `common.Interactive.selectAll` | 尚未實作 |
+| Edit › Select › Unselect All | `Ctrl+Shift+A` | ❌ | `common.Interactive.unselectAll` | 尚未實作 |
+| Edit › Edit Text & Graphics Properties... |  | ❌ |  | 尚未對應動作 |
+| Edit › Pad Table... |  | ❌ | `pcbnew.ModuleEditor.padTable` | 尚未實作 |
+| Edit › Default Pad Properties… |  | ❌ |  | 尚未對應動作 |
+| Edit › Renumber Pads… |  | ❌ |  | 尚未對應動作 |
+| Edit › Grid Origin... |  | ❌ |  | 尚未對應動作 |
+| View › Panels › Properties |  | 🔶 | `common.Control.showProperties` |  |
+| View › Panels › Library Tree |  | ❌ | `common.Control.showLibraryTree` | 尚未實作 |
+| View › Panels › Appearance |  | ❌ |  | 尚未對應動作 |
+| View › Footprint Library Browser |  | ❌ | `common.Control.showFootprintBrowser` | 尚未實作 |
+| View › 3D Viewer | `Alt+3` | 🔶 | `common.Control.show3DViewer` |  |
+| View › Zoom In |  | 🔶 | `common.Control.zoomInCenter` |  |
+| View › Zoom Out |  | 🔶 | `common.Control.zoomOutCenter` |  |
+| View › Zoom to Fit | `Home` | 🔶 | `common.Control.zoomFitScreen` |  |
+| View › Zoom to Selection Area | `Ctrl+F5` | ❌ |  | 尚未對應動作 |
+| View › Refresh | `F5` | 🔶 | `common.Control.zoomRedraw` |  |
+| View › Drawing Mode › Sketch Pads |  | ❌ |  | 尚未對應動作 |
+| View › Drawing Mode › Sketch Graphic Items |  | ❌ |  | 尚未對應動作 |
+| View › Drawing Mode › Sketch Text Items |  | ❌ |  | 尚未對應動作 |
+| View › Contrast Mode › Inactive Layer View Mode |  | ❌ |  | 尚未對應動作 |
+| View › Contrast Mode › Decrease Layer Opacity | `{` | ❌ |  | 尚未對應動作 |
+| View › Contrast Mode › Increase Layer Opacity | `}` | ❌ |  | 尚未對應動作 |
+| View › Flip Board View |  | ❌ |  | 尚未對應動作 |
+| Place › Add Pad |  | 🔶 | `pcbnew.PadTool.placePad` |  |
+| Place › Draw Rule Areas | `Ctrl+Shift+K` | ❌ |  | 尚未對應動作 |
+| Place › Draw Lines | `Ctrl+Shift+L` | ❌ | `pcbnew.InteractiveDrawing.line` | 尚未實作 |
+| Place › Draw Arcs | `Ctrl+Shift+A` | ❌ | `pcbnew.InteractiveDrawing.arc` | 尚未實作 |
+| Place › Draw Rectangles |  | ❌ | `pcbnew.InteractiveDrawing.rectangle` | 尚未實作 |
+| Place › Draw Circles | `Ctrl+Shift+C` | ❌ | `pcbnew.InteractiveDrawing.circle` | 尚未實作 |
+| Place › Draw Polygons | `Ctrl+Shift+P` | ❌ | `pcbnew.InteractiveDrawing.graphicPolygon` | 尚未實作 |
+| Place › Draw Bezier Curve | `Ctrl+Shift+B` | ❌ |  | 尚未對應動作 |
+| Place › Place Reference Images |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Text | `Ctrl+Shift+T` | ❌ | `pcbnew.InteractiveDrawing.text` | 尚未實作 |
+| Place › Draw Text Boxes |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Tables |  | ❌ |  | 尚未對應動作 |
+| Place › Place Point |  | ❌ |  | 尚未對應動作 |
+| Place › Add Barcode |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Orthogonal Dimensions | `Ctrl+Shift+H` | ❌ |  | 尚未對應動作 |
+| Place › Draw Aligned Dimensions |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Center Dimensions |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Radial Dimensions |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Leaders |  | ❌ |  | 尚未對應動作 |
+| Place › Place the Footprint Anchor | `Ctrl+Shift+N` | ❌ | `pcbnew.InteractiveDrawing.setAnchor` | 尚未實作 |
+| Place › Grid Origin |  | ❌ | `common.Control.gridSetOrigin` | 尚未實作 |
+| Place › Reset Grid Origin |  | ❌ | `common.Control.gridResetOrigin` | 尚未實作 |
+| Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ | `common.Interactive.measureTool` | 尚未實作 |
+| Inspect › Footprint Checker |  | 🔶 | `pcbnew.ModuleEditor.checkFootprint` |  |
+| Inspect › Show Datasheet | `D` | ❌ | `common.Control.showDatasheet` | 尚未實作 |
+| Tools › Load footprint from current PCB |  | ❌ |  | 尚未對應動作 |
+| Tools › Insert footprint into PCB |  | ❌ |  | 尚未對應動作 |
+| Tools › Cleanup Graphics... |  | ❌ |  | 尚未對應動作 |
+| Tools › Repair Footprint |  | ❌ |  | 尚未對應動作 |
+| Preferences › Configure Paths… |  | ❌ |  | 尚未對應動作 |
+| Preferences › Manage Footprint Libraries... |  | ❌ |  | 尚未對應動作 |
+| Preferences › Preferences... | `Ctrl+,` | 🔶 | `common.SuiteControl.openPreferences` |  |
+| Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › العربية |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › فارسی |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Bahasa Indonesia |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Български |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Català |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Čeština |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Dansk |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Deutsch |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Ελληνικά |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Eesti |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › English |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Español |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Español (Latinoamericano) |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Français |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › עברית |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › हिन्दी |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Hrvatski |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 한국어 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Italiano |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Latviešu |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Lietuvių |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Magyar |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Nederlands |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Norsk Bokmål |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 日本語 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › ქართული |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › ภาษาไทย |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Polski |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Português |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Português (Brasil) |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Română |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Русский |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Српски |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Slovenčina |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Slovenščina |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Suomi |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Svenska |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Tiếng Việt |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › தமிழ் |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › తెలుగు |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Türkçe |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › Українська |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 简体中文 |  | ❌ |  | 尚未對應動作 |
+| Preferences › Set Language › 繁體中文 |  | ❌ |  | 尚未對應動作 |
+| Help › Help |  | ❌ |  | 尚未對應動作 |
+| Help › Getting Started with KiCad |  | ❌ |  | 尚未對應動作 |
+| Help › List Hotkeys... | `Ctrl+F1` | 🔶 | `common.SuiteControl.listHotKeys` |  |
+| Help › Get Involved |  | ❌ |  | 尚未對應動作 |
+| Help › Donate |  | ❌ |  | 尚未對應動作 |
+| Help › Report Bug |  | ❌ |  | 尚未對應動作 |
+| Help › About KiCad |  | ❌ |  | 尚未對應動作 |
 
 ### 2.8 封裝瀏覽器
 

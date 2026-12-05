@@ -7,6 +7,8 @@ import {
   EESCHEMA_MENU_ACTIONS,
   EESCHEMA_MENUS,
   FIXED_KEYS,
+  FPEDIT_MENU_ACTIONS,
+  FPEDIT_MENUS,
   HOTKEY_DIALOG_ACTIONS,
   KICAD_MENU_ACTIONS,
   KICAD_MENUS,
@@ -95,6 +97,7 @@ function windows(): Win[] {
   const pm = implementedIn('kicad-project');
   const sch = implementedIn('schematic');
   const sym = implementedIn('symbol-editor');
+  const fp = implementedIn('footprint-editor');
   return [
     { file: 'project-manager', title: '專案管理器', phase: '12A', rows: rowsOf(KICAD_MENUS), app: { name: 'kicad-project', map: KICAD_MENU_ACTIONS, implemented: pm, dynamic: ['File/Open Recent', 'File/Open Demo Project', 'File/Close Project', 'File/Archive Project', 'File/Unarchive Project', 'Tools/Schematic Editor', 'Tools/PCB Editor'] } },
     { file: 'schematic-editor', title: '原理圖編輯器', phase: '13B', rows: rowsOf(EESCHEMA_MENUS), app: { name: 'schematic', map: EESCHEMA_MENU_ACTIONS, implemented: sch } },
@@ -102,7 +105,7 @@ function windows(): Win[] {
     { file: 'symbol-editor', title: '符號編輯器', phase: '13B', rows: rowsOf(SYMEDIT_MENUS), app: { name: 'symbol-editor', map: SYMEDIT_MENU_ACTIONS, implemented: sym } },
     { file: 'symbol-library-browser', title: '符號瀏覽器', phase: '13B', rows: recorded('symbol-library-browser') },
     { file: 'simulator', title: '模擬器', phase: '13C', rows: recorded('simulator') },
-    { file: 'footprint-editor', title: '封裝編輯器', phase: '14', rows: recorded('footprint-editor') },
+    { file: 'footprint-editor', title: '封裝編輯器', phase: '14', rows: rowsOf(FPEDIT_MENUS), app: { name: 'footprint-editor', map: FPEDIT_MENU_ACTIONS, implemented: fp } },
     { file: 'footprint-library-browser', title: '封裝瀏覽器', phase: '14', rows: recorded('footprint-library-browser') },
     { file: '3d-viewer', title: '3D 檢視器', phase: '14、18', rows: recorded('3d-viewer') },
     { file: 'pcb-editor', title: 'PCB 編輯器', phase: '15、16', rows: recorded('pcb-editor') },
