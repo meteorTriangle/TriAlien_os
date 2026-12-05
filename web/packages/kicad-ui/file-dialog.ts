@@ -1,0 +1,633 @@
+// VFS 檔案對話框（PARITY §6：取代原生檔案對話框）：KiCad 10.0.8 在 Linux 用 GTK 的檔案選擇器，版面照錄製
+// （scripts/kicad10-ui/dialogs/rec-file.sh → kicad10/dialogs/file/，D12A-45）：
+//   存檔時上方 Name:（預選主檔名，不含副檔名）；左側位置清單；路徑列（< 段落… >，存檔時右邊 Create Folder）；
+//   檔案表格 Name／Size／Type／Modified（資料夾在前）；下方左邊是 App 的附加選項，右邊是檔案類型；Cancel、Open／Save。
+//   開檔時 Ctrl+L（或在清單上直接打字）把路徑列換成位置欄，Esc 先關位置欄。存檔選到已存在的檔案時跳出 GTK 的覆寫確認。
+// 位置清單：GTK 的 Home 對應 WebOS 的 user 磁碟區，App 提供的書籤（專案資料夾）其次，其他磁碟區列在後面
+// （GTK 的 Recent、Desktop、Trash、Other Locations 在 WebOS 沒有對應）。檔案操作經由注入的 `FileDialogFs`。
+import { KiDialog } from './dialog';
+
+export interface FileDialogEntry {
+  name: string;
+  path: string;
+  size: number;
+  mod_time: string;
+  is_dir: boolean;
+}
+
+export interface FileDialogFs {
+  list(dir: string): Promise<FileDialogEntry[]>;
+  volumes(): Promise<{ name: string; writable: boolean }[]>;
+  mkdir(path: string): Promise<unknown>;
+}
+
+/** 檔案類型：`label` 照 KiCad（例如 `KiCad symbol library files (*.kicad_sym)`），`patterns` 是檔名的萬用字元。 */
+export interface FileFilter {
+  label: string;
+  patterns: readonly string[];
+}
+
+export interface FileDialogOptions {
+  title: string;
+  mode: 'open' | 'save';
+  fs: FileDialogFs;
+  /** 開啟時的資料夾（VFS 路徑，例如 `user:/proj`）。 */
+  dir: string;
+  /** 存檔：預設檔名。 */
+  name?: string;
+  filters: readonly FileFilter[];
+  filter?: number;
+  /** 位置清單的書籤（例如專案資料夾）。 */
+  places?: readonly { label: string; path: string }[];
+  /** 下方左側的附加選項（KiCad 的 Create a new project…、Add new library to … table）。 */
+  extra?: HTMLElement;
+  /** 存檔時檔名沒有副檔名，補上目前檔案類型的第一個副檔名（wxWidgets 的行為）；預設 true。 */
+  addExtension?: boolean;
+  className?: string;
+}
+
+// ───────────── 純函式（測試在 file-dialog.test.ts） ─────────────
+
+/** GTK 的 g_format_size：十進位 SI，`213 bytes`、`5.4 kB`、`1.4 MB`。 */
+export function formatSize(n: number): string {
+  if (n < 1000) return n === 1 ? '1 byte' : `${n} bytes`;
+  const units = ['kB', 'MB', 'GB', 'TB'];
+  let v = n / 1000;
+  let i = 0;
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1000;
+    i++;
+  }
+  return `${v.toFixed(1)} ${units[i]}`;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** GTK 檔案選擇器的 Modified 欄：今天 `13:34`、昨天 `Yesterday`、一週內星期、今年 `30 Oct`、更早 `30 Oct 2023`。 */
+export function formatModified(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (diff === 0) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (diff === 1) return 'Yesterday';
+  if (diff > 1 && diff < 7) return DAYS[d.getDay()]!;
+  if (d.getFullYear() === now.getFullYear()) return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** 萬用字元（`*`、`?`），不分大小寫（GTK 的檔案類型比對）。 */
+export function globMatch(name: string, pattern: string): boolean {
+  const rx = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 'i');
+  return rx.test(name);
+}
+
+export const matchesFilter = (name: string, f: FileFilter | undefined): boolean => !f || f.patterns.some((p) => globMatch(name, p));
+
+/** 存檔的檔名沒有符合目前類型時補上第一個副檔名（`*.kicad_sym` → `.kicad_sym`）；類型是 `*` 或沒有副檔名的樣式時不改。 */
+export function withExtension(name: string, f: FileFilter | undefined): string {
+  if (!f || matchesFilter(name, f)) return name;
+  const ext = f.patterns.map((p) => /^\*(\.[^*?]+)$/.exec(p)?.[1]).find((x) => x);
+  return ext ? `${name}${ext}` : name;
+}
+
+/** 檔名的主檔名部分（存檔時 Name 欄預選這一段）：最後一個 `.` 之前。 */
+export const stemLength = (name: string): number => (name.lastIndexOf('.') > 0 ? name.lastIndexOf('.') : name.length);
+
+/** VFS 路徑 → 磁碟區與資料夾段落：`user:/a/b` → `{ volume: 'user', parts: ['a', 'b'] }`。 */
+export function splitVfs(path: string): { volume: string; parts: string[] } {
+  const i = path.indexOf(':/');
+  if (i < 0) return { volume: '', parts: path.split('/').filter(Boolean) };
+  return { volume: path.slice(0, i), parts: path.slice(i + 2).split('/').filter(Boolean) };
+}
+
+export const joinVfs = (volume: string, parts: readonly string[]): string => `${volume}:/${parts.join('/')}`;
+
+/** 相對於 `dir` 解析輸入的路徑：`user:/x` 原樣、`/x` 從磁碟區根目錄、`..`、`.`。 */
+export function resolveVfs(dir: string, input: string): string {
+  if (/^[a-z0-9_-]+:\//i.test(input)) {
+    const s = splitVfs(input);
+    return joinVfs(s.volume, normParts(s.parts));
+  }
+  const base = splitVfs(dir);
+  const parts = input.startsWith('/') ? [] : [...base.parts];
+  for (const p of input.split('/')) parts.push(p);
+  return joinVfs(base.volume, normParts(parts));
+}
+
+function normParts(parts: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const p of parts) {
+    if (p === '' || p === '.') continue;
+    if (p === '..') out.pop();
+    else out.push(p);
+  }
+  return out;
+}
+
+/** GTK 的 Type 欄（內容類型的描述）：KiCad 檔與其他文字檔是 `Text`。 */
+export function typeOf(e: Pick<FileDialogEntry, 'name' | 'is_dir'>): string {
+  if (e.is_dir) return '';
+  const n = e.name.toLowerCase();
+  if (/\.(png|jpe?g|gif|bmp|webp|svg)$/.test(n)) return 'Image';
+  if (/\.pdf$/.test(n)) return 'Document';
+  if (/\.(zip|gz|tgz|xz|7z)$/.test(n)) return 'Archive';
+  if (/^(sym|fp|design-block)-lib-table$/.test(n) || /\.(kicad_\w+|sch|lib|dcm|net|txt|md|csv|json|xml|cir|spice|wbk|kicad_wks|pro|step|stp|wrl|gbr|drl)$/.test(n)) return 'Text';
+  return '';
+}
+
+/** 排序：資料夾在前，名稱不分大小寫（GTK 預設）。 */
+export function sortEntries(list: readonly FileDialogEntry[], key: 'name' | 'size' | 'modified' = 'name', dir: 1 | -1 = 1): FileDialogEntry[] {
+  const cmpName = (a: FileDialogEntry, b: FileDialogEntry) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
+  return [...list].sort((a, b) => {
+    if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
+    const c = key === 'size' ? a.size - b.size : key === 'modified' ? Date.parse(a.mod_time) - Date.parse(b.mod_time) : cmpName(a, b);
+    return (c || cmpName(a, b)) * dir;
+  });
+}
+
+// ───────────── 對話框 ─────────────
+
+const SVG = 'http://www.w3.org/2000/svg';
+function icon(d: string): SVGElement {
+  const s = document.createElementNS(SVG, 'svg');
+  s.setAttribute('viewBox', '0 0 16 16');
+  s.setAttribute('width', '16');
+  s.setAttribute('height', '16');
+  s.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(SVG, 'path');
+  p.setAttribute('d', d);
+  p.setAttribute('fill', 'none');
+  p.setAttribute('stroke', 'currentColor');
+  p.setAttribute('stroke-width', '1.3');
+  p.setAttribute('stroke-linejoin', 'round');
+  s.append(p);
+  return s;
+}
+const ICONS = {
+  home: () => icon('M2 8l6-5.5L14 8M4 7v6.5h3V10h2v3.5h3V7'),
+  folder: () => icon('M1.5 4.5v8.5h13V5.5H7.5L6 3.5H1.5z'),
+  disk: () => icon('M2 4.5h12v7H2zM4.5 9.5h1'),
+  file: () => icon('M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3'),
+  newFolder: () => icon('M1.5 4.5v8.5h13V5.5H7.5L6 3.5H1.5zM8 7.5v4M6 9.5h4'),
+};
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+/** GTK 的覆寫確認（alert 'Question'）。 */
+export async function confirmReplace(name: string, folder: string): Promise<boolean> {
+  const d = new KiDialog({ title: '', ok: 'Replace', className: 'kd-replace-dlg' });
+  d.body.append(el('div', 'kd-replace-q', `A file named “${name}” already exists.  Do you want to replace it?`), el('div', 'kd-replace-info', `The file already exists in “${folder}”.  Replacing it will overwrite its contents.`));
+  return d.show();
+}
+
+/** 開啟對話框；回傳選定的 VFS 路徑，取消時 null。 */
+export function fileDialog(o: FileDialogOptions): Promise<string | null> {
+  const save = o.mode === 'save';
+  let result: string | null = null;
+  const d = new KiDialog({
+    title: o.title,
+    ok: save ? 'Save' : 'Open',
+    className: `kd-file-dlg ${o.className ?? ''}`.trim(),
+    onOk: () => {
+      if (result !== null) return true;
+      void accept();
+      return false;
+    },
+  });
+  let dir = o.dir;
+  /** 路徑列顯示到這裡（往上層時保留下層的按鈕，GTK 的行為）。 */
+  let tail = o.dir;
+  let entries: FileDialogEntry[] = [];
+  let shown: FileDialogEntry[] = [];
+  let selected = -1;
+  let sortKey: 'name' | 'size' | 'modified' = 'name';
+  let sortDir: 1 | -1 = 1;
+  let filterIdx = Math.min(o.filter ?? 0, Math.max(0, o.filters.length - 1));
+  let volumes: { name: string; writable: boolean }[] = [];
+  let loadSeq = 0;
+
+  // 上方：Name（存檔）
+  const nameInput = el('input', 'kd-text kd-file-name');
+  nameInput.type = 'text';
+  nameInput.spellcheck = false;
+  nameInput.value = o.name ?? '';
+  // 路徑列與位置欄（開檔 Ctrl+L）
+  const pathBar = el('div', 'kd-pathbar');
+  const location = el('input', 'kd-text kd-file-location');
+  location.type = 'text';
+  location.spellcheck = false;
+  location.hidden = true;
+  location.setAttribute('aria-label', 'Location');
+  const newFolderBtn = el('button', 'kd-ibtn kd-file-newfolder');
+  newFolderBtn.type = 'button';
+  newFolderBtn.title = 'Create Folder';
+  newFolderBtn.append(ICONS.newFolder());
+  newFolderBtn.hidden = !save;
+  const folderPop = el('div', 'kd-popup kd-file-folderpop');
+  folderPop.hidden = true;
+  const folderName = el('input', 'kd-text');
+  folderName.type = 'text';
+  const folderCreate = el('button', 'kd-btn', 'Create');
+  folderCreate.type = 'button';
+  folderPop.append(el('div', 'kd-label', 'Folder Name'), folderName, folderCreate);
+  const header = el('div', 'kd-file-header');
+  header.append(pathBar, location, newFolderBtn, folderPop);
+  // 位置清單
+  const places = el('div', 'kd-file-places');
+  places.setAttribute('role', 'listbox');
+  places.setAttribute('aria-label', 'Places');
+  // 檔案表格
+  const table = el('div', 'kd-file-table');
+  table.setAttribute('role', 'grid');
+  table.setAttribute('aria-label', 'Files');
+  table.tabIndex = 0;
+  const head = el('div', 'kd-file-row kd-file-head');
+  const cols: { key: 'name' | 'size' | 'type' | 'modified'; title: string }[] = [
+    { key: 'name', title: 'Name' },
+    { key: 'size', title: 'Size' },
+    { key: 'type', title: 'Type' },
+    { key: 'modified', title: 'Modified' },
+  ];
+  const headCells = cols.map((c) => {
+    const b = el('button', 'kd-file-hcell', c.title);
+    b.type = 'button';
+    b.tabIndex = -1;
+    if (c.key !== 'type') {
+      b.addEventListener('click', () => {
+        const k = c.key as typeof sortKey;
+        if (sortKey === k) sortDir = sortDir === 1 ? -1 : 1;
+        else {
+          sortKey = k;
+          sortDir = 1;
+        }
+        render();
+      });
+    }
+    head.append(b);
+    return b;
+  });
+  const rows = el('div', 'kd-file-rows');
+  table.append(head, rows);
+  const status = el('div', 'kd-file-status');
+  // 下方：附加選項、檔案類型
+  const filterSel = el('select', 'kd-choice kd-file-filter');
+  o.filters.forEach((f, i) => {
+    const op = el('option', '', f.label);
+    op.value = String(i);
+    filterSel.append(op);
+  });
+  filterSel.value = String(filterIdx);
+  filterSel.setAttribute('aria-label', 'File type');
+  filterSel.addEventListener('change', () => {
+    filterIdx = Number(filterSel.value);
+    // 存檔：換類型時把檔名的副檔名換成新類型的（GTK＋wxWidgets 的行為）
+    if (save) {
+      const f = o.filters[filterIdx];
+      const ext = f?.patterns.map((p) => /^\*(\.[^*?]+)$/.exec(p)?.[1]).find((x) => x);
+      if (ext && nameInput.value && !matchesFilter(nameInput.value, f)) nameInput.value = nameInput.value.slice(0, stemLength(nameInput.value)) + ext;
+    }
+    render();
+  });
+  const bottom = el('div', 'kd-file-bottom');
+  const extraBox = el('div', 'kd-file-extra');
+  if (o.extra) extraBox.append(o.extra);
+  bottom.append(extraBox, filterSel);
+
+  const right = el('div', 'kd-file-main');
+  right.append(header, table);
+  const split = el('div', 'kd-file-split');
+  split.append(places, right);
+  if (save) {
+    const top = el('div', 'kd-file-top');
+    const l = el('label', 'kd-label', 'Name:');
+    top.append(l, nameInput);
+    d.body.append(top);
+  }
+  d.body.append(split, bottom, status);
+  d.initialFocus = save ? nameInput : table;
+
+  const okBtn = () => d.el.querySelector<HTMLButtonElement>('.kd-buttons .kd-default');
+  const syncOk = () => {
+    const b = okBtn();
+    if (!b) return;
+    b.disabled = save ? nameInput.value.trim() === '' : !location.hidden ? location.value.trim() === '' : selected < 0;
+  };
+
+  function setStatus(text: string): void {
+    status.textContent = text;
+    status.hidden = text === '';
+  }
+
+  // ── 位置清單 ──
+  function renderPlaces(): void {
+    places.replaceChildren();
+    const add = (label: string, path: string, ic: SVGElement, title = path) => {
+      const r = el('div', 'kd-file-place');
+      r.setAttribute('role', 'option');
+      r.title = title;
+      r.dataset.path = path;
+      r.append(ic, el('span', '', label));
+      r.addEventListener('click', () => void go(path));
+      places.append(r);
+    };
+    const home = volumes.find((v) => v.name === 'user');
+    if (home) add('Home', 'user:/', ICONS.home());
+    for (const p of o.places ?? []) add(p.label, p.path, ICONS.folder());
+    const others = volumes.filter((v) => v !== home);
+    if (others.length) places.append(el('div', 'kd-file-place-sep'));
+    for (const v of others) add(v.name, `${v.name}:/`, ICONS.disk(), v.writable ? `${v.name}:/` : `${v.name}:/（唯讀）`);
+    markPlace();
+  }
+  function markPlace(): void {
+    for (const r of places.querySelectorAll<HTMLElement>('.kd-file-place')) r.classList.toggle('selected', r.dataset.path === dir || r.dataset.path === `${dir}/`);
+  }
+
+  // ── 路徑列 ──
+  function renderPathBar(): void {
+    pathBar.replaceChildren();
+    const t = splitVfs(tail);
+    const cur = splitVfs(dir);
+    const up = el('button', 'kd-path-arrow', '‹');
+    up.type = 'button';
+    up.title = 'Up Path';
+    up.tabIndex = -1;
+    const down = el('button', 'kd-path-arrow', '›');
+    down.type = 'button';
+    down.title = 'Down Path';
+    down.tabIndex = -1;
+    up.disabled = cur.parts.length === 0;
+    down.disabled = cur.parts.length >= t.parts.length;
+    up.addEventListener('click', () => void go(joinVfs(cur.volume, cur.parts.slice(0, -1))));
+    down.addEventListener('click', () => void go(joinVfs(cur.volume, t.parts.slice(0, cur.parts.length + 1))));
+    pathBar.append(up);
+    const seg = (label: string | SVGElement, parts: string[], title: string) => {
+      const b = el('button', 'kd-path-seg');
+      b.type = 'button';
+      b.tabIndex = -1;
+      b.title = title;
+      if (typeof label === 'string') b.textContent = label;
+      else b.append(label);
+      const on = parts.length === cur.parts.length;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.addEventListener('click', () => void go(joinVfs(t.volume, parts)));
+      pathBar.append(b);
+    };
+    const rootIcon = ICONS.disk();
+    const root = el('span', 'kd-path-root');
+    root.append(rootIcon, document.createTextNode(t.volume));
+    const rb = el('button', 'kd-path-seg');
+    rb.type = 'button';
+    rb.tabIndex = -1;
+    rb.title = `${t.volume}:/`;
+    rb.append(root);
+    rb.classList.toggle('on', cur.parts.length === 0);
+    rb.addEventListener('click', () => void go(`${t.volume}:/`));
+    pathBar.append(rb);
+    t.parts.forEach((p, i) => seg(p, t.parts.slice(0, i + 1), joinVfs(t.volume, t.parts.slice(0, i + 1))));
+    pathBar.append(down);
+  }
+
+  // ── 檔案表格 ──
+  function render(): void {
+    headCells.forEach((b, i) => {
+      const k = cols[i]!.key;
+      b.dataset.sort = k === sortKey ? (sortDir === 1 ? 'asc' : 'desc') : '';
+    });
+    const f = o.filters[filterIdx];
+    const prev = shown[selected]?.path;
+    shown = sortEntries(
+      entries.filter((e) => !e.name.startsWith('.') && (e.is_dir || matchesFilter(e.name, f))),
+      sortKey,
+      sortDir,
+    );
+    selected = prev ? shown.findIndex((e) => e.path === prev) : -1;
+    rows.replaceChildren();
+    shown.forEach((e, i) => {
+      const r = el('div', 'kd-file-row');
+      r.setAttribute('role', 'row');
+      r.dataset.index = String(i);
+      const n = el('span', 'kd-file-cell kd-file-cname');
+      n.append(e.is_dir ? ICONS.folder() : ICONS.file(), el('span', '', e.name));
+      r.append(n, el('span', 'kd-file-cell kd-file-csize', e.is_dir ? '' : formatSize(e.size)), el('span', 'kd-file-cell', typeOf(e)), el('span', 'kd-file-cell', formatModified(e.mod_time)));
+      r.addEventListener('click', () => select(i));
+      r.addEventListener('dblclick', () => void activate(i));
+      rows.append(r);
+    });
+    paintSelection();
+  }
+  function paintSelection(): void {
+    for (const r of rows.children) r.classList.toggle('selected', Number((r as HTMLElement).dataset.index) === selected);
+    rows.children[selected]?.scrollIntoView({ block: 'nearest' });
+    syncOk();
+  }
+  function select(i: number): void {
+    selected = i;
+    const e = shown[i];
+    if (save && e && !e.is_dir) nameInput.value = e.name;
+    paintSelection();
+  }
+  async function activate(i: number): Promise<void> {
+    const e = shown[i];
+    if (!e) return;
+    if (e.is_dir) return go(e.path);
+    if (save) nameInput.value = e.name;
+    else selected = i;
+    await accept();
+  }
+
+  async function go(path: string): Promise<void> {
+    const seq = ++loadSeq;
+    const p = resolveVfs(dir, path);
+    try {
+      const list = await o.fs.list(p);
+      if (seq !== loadSeq) return;
+      entries = list;
+      // 路徑列：新位置在原本顯示的路徑之內時保留下層的按鈕
+      const t = splitVfs(tail);
+      const n = splitVfs(p);
+      const inside = t.volume === n.volume && n.parts.length <= t.parts.length && n.parts.every((x, i) => t.parts[i] === x);
+      if (!inside) tail = p;
+      dir = p;
+      selected = -1;
+      setStatus('');
+      renderPathBar();
+      render();
+      markPlace();
+      if (!save && shown.length > 0 && location.hidden) select(0);
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      setStatus(`無法開啟「${p}」：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // ── 位置欄（開檔：Ctrl+L 或直接打字） ──
+  function showLocation(text = ''): void {
+    location.hidden = false;
+    pathBar.hidden = true;
+    location.value = text;
+    location.focus();
+    location.setSelectionRange(text.length, text.length);
+    syncOk();
+  }
+  function hideLocation(): boolean {
+    if (location.hidden) return false;
+    location.hidden = true;
+    pathBar.hidden = false;
+    table.focus();
+    syncOk();
+    return true;
+  }
+  d.addPopup(() => {
+    if (!folderPop.hidden) {
+      folderPop.hidden = true;
+      return true;
+    }
+    return hideLocation();
+  });
+  location.addEventListener('input', syncOk);
+  location.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      void accept();
+    }
+  });
+  nameInput.addEventListener('input', () => {
+    selected = -1;
+    paintSelection();
+  });
+
+  // ── 鍵盤：表格 ──
+  table.addEventListener('keydown', (ev) => {
+    const mod = ev.ctrlKey || ev.metaKey;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      if (shown.length === 0) return;
+      const n = selected < 0 ? 0 : Math.max(0, Math.min(shown.length - 1, selected + (ev.key === 'ArrowDown' ? 1 : -1)));
+      select(n);
+    } else if (ev.key === 'Home' || ev.key === 'End') {
+      ev.preventDefault();
+      if (shown.length) select(ev.key === 'Home' ? 0 : shown.length - 1);
+    } else if (ev.key === 'Enter' && !mod) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (selected >= 0) void activate(selected);
+    } else if (ev.key === 'Backspace' || (ev.altKey && ev.key === 'ArrowUp')) {
+      ev.preventDefault();
+      const c = splitVfs(dir);
+      if (c.parts.length) void go(joinVfs(c.volume, c.parts.slice(0, -1)));
+    } else if (!save && !mod && !ev.altKey && ev.key.length === 1 && ev.key !== ' ') {
+      // GTK：在清單上打字開啟位置欄
+      ev.preventDefault();
+      showLocation(ev.key);
+    }
+  });
+  d.el.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'l') {
+      ev.preventDefault();
+      if (save) {
+        nameInput.focus();
+        nameInput.select();
+      } else showLocation(location.hidden ? '' : location.value);
+    }
+  }, true);
+
+  // ── 新資料夾（存檔） ──
+  newFolderBtn.addEventListener('click', () => {
+    folderPop.hidden = !folderPop.hidden;
+    if (!folderPop.hidden) {
+      folderName.value = '';
+      folderName.focus();
+    }
+  });
+  const createFolder = async () => {
+    const n = folderName.value.trim();
+    if (!n || n.includes('/')) return;
+    const p = resolveVfs(dir, n);
+    try {
+      await o.fs.mkdir(p);
+      folderPop.hidden = true;
+      await go(p);
+      nameInput.focus();
+    } catch (err) {
+      setStatus(`無法建立資料夾：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+  folderCreate.addEventListener('click', () => void createFolder());
+  folderName.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      void createFolder();
+    }
+  });
+
+  // ── 確定 ──
+  async function accept(): Promise<void> {
+    if (!save && location.hidden) {
+      const e = shown[selected];
+      if (!e) return;
+      if (e.is_dir) return go(e.path);
+      return finish(e.path);
+    }
+    const raw = (save ? nameInput.value : location.value).trim();
+    if (!raw) return;
+    const target = resolveVfs(dir, raw);
+    const t = splitVfs(target);
+    const parent = joinVfs(t.volume, t.parts.slice(0, -1));
+    let siblings: FileDialogEntry[];
+    try {
+      siblings = parent === dir ? entries : await o.fs.list(parent);
+    } catch (err) {
+      return setStatus(`無法開啟「${parent}」：${err instanceof Error ? err.message : String(err)}`);
+    }
+    const base = t.parts.at(-1) ?? '';
+    const hit = siblings.find((e) => e.name === base);
+    // 輸入的是資料夾：進入（GTK 的行為）
+    if (hit?.is_dir || t.parts.length === 0) {
+      if (save) nameInput.value = '';
+      else hideLocation();
+      return go(target);
+    }
+    if (!save) {
+      if (!hit) return setStatus(`找不到「${raw}」`);
+      return finish(target);
+    }
+    const name = o.addExtension === false ? base : withExtension(base, o.filters[filterIdx]);
+    const path = joinVfs(t.volume, [...t.parts.slice(0, -1), name]);
+    const exists = siblings.find((e) => e.name === name && !e.is_dir);
+    if (exists) {
+      const folder = t.parts.at(-2) ?? t.volume;
+      if (!(await confirmReplace(name, folder))) return;
+    }
+    return finish(path);
+  }
+  function finish(path: string): void {
+    result = path;
+    d.ok();
+  }
+
+  const shownDialog = d.show();
+  // 存檔：預選主檔名（不含副檔名）
+  if (save) nameInput.setSelectionRange(0, stemLength(nameInput.value));
+  syncOk();
+  void o.fs
+    .volumes()
+    .then((v) => {
+      volumes = v;
+      renderPlaces();
+    })
+    .catch(() => renderPlaces());
+  renderPathBar();
+  void go(o.dir);
+  return shownDialog.then((ok) => (ok ? result : null));
+}

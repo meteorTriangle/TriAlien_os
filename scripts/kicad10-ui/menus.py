@@ -45,7 +45,7 @@ def frames():
             continue
         for j in range(app.childCount):
             f = app.getChildAtIndex(j)
-            if f is not None and f.getRoleName() in ('frame', 'dialog'):
+            if f is not None and f.getRoleName() in ('frame', 'dialog', 'file chooser', 'alert'):
                 yield f
 
 

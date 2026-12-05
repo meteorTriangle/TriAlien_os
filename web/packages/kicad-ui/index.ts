@@ -18,6 +18,8 @@ export { parseToolbars, toolbarActions } from './toolbar-data';
 export type { ToolbarItem, ToolbarSet } from './toolbar-data';
 export { MenuBar, UNSUPPORTED_TITLE } from './menubar';
 export { ContextMenu } from './context-menu';
+export { confirmReplace, fileDialog } from './file-dialog';
+export type { FileDialogEntry, FileDialogFs, FileDialogOptions, FileFilter } from './file-dialog';
 export type { DynamicItem } from './popup';
 export {
   SCH_CONTEXT_ACTIONS,

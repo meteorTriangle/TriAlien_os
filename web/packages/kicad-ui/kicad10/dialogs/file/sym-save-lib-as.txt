@@ -1,0 +1,168 @@
+# file chooser "Save Library 'demo' As..." 1098x847 @153,53
+filler @1,20 1096x822
+  file chooser 'File Chooser Widget' @1,20 1096x776
+    filler @1,20 1096x54
+      panel @11,30 1076x34
+        text text='demo.kicad_sym' [focused,editable] @66,30 1021x34
+        label 'Name:' @11,38 43x17
+    filler @1,74 1096x675
+      split pane value=156 @1,74 1096x675
+        scroll pane 'Places' @1,74 156x675
+          viewport @1,74 156x675
+            list box @1,74 156x675
+              list item @1,78 156x36
+                panel @1,78 156x36
+                  panel @15,78 128x36
+                    filler @15,78 128x36
+                      icon @15,78 24x36
+                      label 'Home' @39,78 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item @1,116 156x36
+                panel @1,116 156x36
+                  panel @15,116 128x36
+                    filler @15,116 128x36
+                      icon @15,116 24x36
+                      label 'Desktop' @39,116 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item @1,154 156x36
+                panel @1,154 156x36
+                  panel @15,154 128x36
+                    filler @15,154 128x36
+                      icon @15,154 24x36
+                      label 'sp' @39,154 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item [hidden] @-2147483801,-2147483701 1x1
+                panel [hidden] @-2147483801,-2147483701 1x1
+                  panel [hidden] @-2147483801,-2147483701 1x1
+                    filler [hidden] @-2147483801,-2147483701 1x1
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      label 'New bookmark' [hidden] @-2147483801,-2147483701 1x1
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item @1,201 156x36
+                panel @1,201 156x36
+                  panel @15,201 128x36
+                    filler @15,201 128x36
+                      icon 'Add' @15,201 24x36
+                      label 'Other Locations' @39,201 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+          scroll bar value=0 [hidden] @-2147483801,-2147483701 1x1
+          scroll bar value=0 [hidden] @-2147483801,-2147483701 1x1
+        filler @158,74 939x675
+          panel 'Browse Header Revealer' @158,74 939x47
+            filler @158,74 939x47
+              panel 'Browse Header Stack' @158,74 939x46
+                filler 'PathBar Layer' @164,80 927x34
+                  panel @164,80 885x34
+                    toggle button 'symbols' [checked] @389,80 80x34
+                    toggle button 'kicad' @329,80 60x34
+                    toggle button 'share' @268,80 61x34
+                    toggle button 'usr' @223,80 45x34
+                    toggle button 'File System Root' @190,80 33x34
+                    button 'Up Path' [disabled] @164,80 26x34
+                    button 'Down Path' [disabled] @469,80 26x34
+                  toggle button 'Create Folder' @1055,80 36x34
+          filler @158,121 939x628
+            panel @158,121 939x628
+              filler @158,121 939x628
+                scroll pane @158,121 939x628
+                  table 'Files' @158,121 939x628
+                    table column header 'Name' @158,121 739x25
+                    table column header 'Size' @897,121 73x25
+                    table column header 'Type' @970,121 49x25
+                    table column header 'Modified' @1019,121 78x25
+                    table cell @160,147 735x21
+                      table cell @160,147 28x21
+                      table cell '4xxx.kicad_sym' @188,147 711x21
+                    table cell '395.3\xa0kB' @899,147 69x21
+                    table cell 'Text' @972,147 45x21
+                    table cell @1021,147 74x21
+                      table cell '30 Oct' @1021,147 78x21
+                      table cell '16:38' @160,147 0x21
+                    table cell @160,170 735x21
+                      table cell @160,170 28x21
+                      table cell '4xxx_IEEE.kicad_sym' @188,170 711x21
+                    table cell '510.2\xa0kB' @899,170 69x21
+                    table cell 'Text' @972,170 45x21
+                    table cell @1021,170 74x21
+                      table cell '30 Oct' @1021,170 78x21
+                      table cell '16:38' @160,170 0x21
+                    table cell @160,193 735x21
+                      table cell @160,193 28x21
+                      table cell '74xGxx.kicad_sym' @188,193 711x21
+                    table cell '418.3\xa0kB' @899,193 69x21
+                    table cell 'Text' @972,193 45x21
+                    table cell @1021,193 74x21
+                      table cell '30 Oct' @1021,193 78x21
+                      table cell '16:38' @160,193 0x21
+                    table cell @160,216 735x21
+                      table cell @160,216 28x21
+                      table cell '74xx.kicad_sym' @188,216 711x21
+                    table cell '1.4\xa0MB' @899,216 69x21
+                    table cell 'Text' @972,216 45x21
+                    table cell @1021,216 74x21
+                      table cell '30 Oct' @1021,216 78x21
+                      table cell '16:38' @160,216 0x21
+                    table cell @160,239 735x21
+                      table cell @160,239 28x21
+                      table cell '74xx_IEEE.kicad_sym' @188,239 711x21
+                    table cell '915.3\xa0kB' @899,239 69x21
+                    table cell 'Text' @972,239 45x21
+                    table cell @1021,239 74x21
+                      table cell '30 Oct' @1021,239 78x21
+                      table cell '16:38' @160,239 0x21
+                    … （其餘列省略：/usr/share/kicad/symbols 的 223 個庫檔）
+                  scroll bar value=0 [hidden] @-2147483801,-2147483701 1x1
+                  scroll bar value=0 @1091,146 6x603
+                panel [hidden] @-2147483801,-2147483701 1x1
+                  label 'Remote location — only searching the current folder' [hidden] @-2147483801,-2147483701 1x1
+            filler [hidden] @-2147483801,-2147483701 1x1
+    panel @1,749 1096x47
+      filler @7,756 776x34
+        panel @7,756 776x34
+          radio button 'Do not update library tables' [checked] @13,762 210x21
+          radio button 'Update existing library table entry' @229,762 252x21
+          radio button 'Add new global library table entry' @487,762 249x21
+          radio button 'Add new project library table entry' @742,762 35x21
+      filler @789,756 302x34
+        combo box 'KiCad symbol library files (*.kicad_sym)' @789,756 302x34
+          menu [hidden] @-2147483801,-2147483701 1x1
+            menu item 'KiCad symbol library files (*.kicad_sym)' [hidden] @-2147483801,-2147483701 1x1
+  filler @1,796 1096x46
+    filler @7,802 1084x34
+      button 'Cancel' @915,802 86x34
+      button 'Save' @1005,802 86x34
+panel [hidden] @-2147483801,-2147483701 1x1
+  panel [hidden] @-2147483801,-2147483701 1x1
+    label [hidden] @-2147483801,-2147483701 1x1
+    button 'Create' [disabled,hidden] @-2147483801,-2147483701 1x1
+    text [editable,hidden] @-2147483801,-2147483701 1x1
+    label 'Folder Name' [hidden] @-2147483801,-2147483701 1x1
+panel [hidden] @-2147483801,-2147483701 1x1
+  panel [hidden] @-2147483801,-2147483701 1x1
+    label [hidden] @-2147483801,-2147483701 1x1
+    button 'Rename' [disabled,hidden] @-2147483801,-2147483701 1x1
+    text [editable,hidden] @-2147483801,-2147483701 1x1
+    label 'Name' [hidden] @-2147483801,-2147483701 1x1
+panel [hidden] @-2147483801,-2147483701 1x1
+  filler [hidden] @-2147483801,-2147483701 1x1
+    label 'Server Addresses' [hidden] @-2147483801,-2147483701 1x1
+    label 'Server addresses are made up of a protocol prefix and an address. Examples:' [hidden] @-2147483801,-2147483701 1x1
+    label 'smb://gnome.org, ssh://192.168.0.1, ftp://[2001:db8::1]' [hidden] @-2147483801,-2147483701 1x1
+    panel [hidden] @-2147483801,-2147483701 1x1
+      label 'Prefix' [hidden] @-2147483801,-2147483701 1x1
+      label 'Available Protocols' [hidden] @-2147483801,-2147483701 1x1
+panel [hidden] @-2147483801,-2147483701 1x1
+  panel [hidden] @-2147483801,-2147483701 1x1
+    filler [hidden] @-2147483801,-2147483701 1x1
+      icon [hidden] @-2147483801,-2147483701 1x1
+      label 'No recent servers found' [hidden] @-2147483801,-2147483701 1x1

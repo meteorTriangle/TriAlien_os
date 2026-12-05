@@ -1,0 +1,10 @@
+# alert 'Question' 538x152 @433,413
+filler @1,20 536x131
+  filler @36,25 466x67
+    filler @36,25 466x67
+      label 'A file named “sp.kicad_sch” already exists.  Do you want to replace it?' @36,25 466x38
+      label 'The file already exists in “sp”.  Replacing it will overwrite its contents.' @39,73 459x17
+  filler @1,117 536x34
+    filler @1,117 536x34
+      button 'Cancel' @1,117 268x34
+      button 'Replace' [focused] @269,117 268x34

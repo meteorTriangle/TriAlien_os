@@ -3,6 +3,7 @@
 // 介面與 KiCad 10 的符號編輯器一致：選單、三條工具列與快捷鍵來自 @webos/kicad-ui（D12A-18）。
 import './style.css';
 import { fsApi } from '../../src/api';
+import { fileDialog, type FileDialogEntry, type FileDialogFs, type FileFilter } from '@webos/kicad-ui';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { baseName, joinPath, parentOf } from '../../src/lib/paths';
@@ -13,7 +14,7 @@ import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
 import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type GraphicSpec, type ItemInfo, type ItemRef, type PinInfo, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { ActionManager, ContextMenu, Dock, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
+import { ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
 import { symSelectionProps } from './props';
 import { editItemDialog, symbolPropertiesDialog, type SymDialogContext } from './dialogs';
 import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinOps, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
@@ -83,7 +84,7 @@ const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenField
 const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 
 function build(): void {
-  libPanel.append(h('div', { class: 'panel-head' }, h('span', { class: 'grow' }), btn('＋庫', '建立新符號庫（記憶體中，儲存時指定路徑）', () => void newLibrary()), btn('開啟…', '開啟 .kicad_sym 或 sym-lib-table', () => void openDialog()), btn('加入庫表…', '把目前的庫登錄到 sym-lib-table（WebOS）', () => void registerInTable())), treeFilter, tree);
+  libPanel.append(h('div', { class: 'panel-head' }, h('span', { class: 'grow' }), btn('＋庫', 'New Library…', () => void newLibrary()), btn('開啟…', 'Add Library…（.kicad_sym 或 sym-lib-table）', () => void addLibrary())), treeFilter, tree);
   dock = new Dock('webos.symbol-editor.dock', [
     { id: 'libtree', title: 'Libraries', el: libPanel, side: 'left' },
     { id: 'properties', title: 'Properties', el: propGrid.el, side: 'left' },
@@ -185,80 +186,163 @@ function addLib(name: string, path: string | null, ed: SymbolEditor, mtime: stri
   return l;
 }
 
-async function openFile(path: string): Promise<void> {
-  const known = [...open.values()].find((l) => l.path === path);
-  if (known) return selectSymbol(known, known.ed.names()[0] ?? '');
-  const st = await fsApi.stat(path);
-  const text = decode(await fsApi.read(path));
-  const l = addLib(libraryNameFromFile(path), path, SymbolEditor.parse(text), st.mod_time, false);
-  selectSymbol(l, l.ed.names()[0] ?? '');
+// ---- 檔案：WebOS 的 VFS；在 WebOS 外開啟（開發預覽）時是記憶體中的檔案 ----
+
+interface Files extends FileDialogFs {
+  stat(path: string): Promise<FileDialogEntry>;
+  read(path: string): Promise<string>;
+  write(path: string, text: string): Promise<FileDialogEntry>;
 }
 
+const vfsFiles = (): Files => ({
+  list: (d) => fsApi.list(d),
+  volumes: () => fsApi.volumes(),
+  mkdir: (p) => fsApi.mkdir(p),
+  stat: (p) => fsApi.stat(p),
+  read: async (p) => decode(await fsApi.read(p)),
+  write: (p, t) => fsApi.write(p, t, true),
+});
+
+/** 開發預覽用：記憶體中的 user 磁碟區。 */
+function memoryFiles(): Files {
+  const data = new Map<string, { text: string; mtime: string }>();
+  const dirs = new Set<string>(['user:/']);
+  const entry = (path: string): FileDialogEntry => {
+    const f = data.get(path);
+    return { name: baseName(path), path, size: f ? new TextEncoder().encode(f.text).length : 0, mod_time: f?.mtime ?? new Date().toISOString(), is_dir: !f };
+  };
+  const missing = (p: string) => Object.assign(new Error(`not found: ${p}`), { status: 404 });
+  return {
+    list: async (d) => {
+      if (!dirs.has(d)) throw missing(d);
+      return [...[...dirs].filter((x) => x !== d && parentOf(x) === d), ...[...data.keys()].filter((x) => parentOf(x) === d)].map(entry);
+    },
+    volumes: async () => [{ name: 'user', writable: true }],
+    mkdir: async (p) => {
+      if (!dirs.has(parentOf(p))) throw missing(parentOf(p));
+      dirs.add(p);
+      return entry(p);
+    },
+    stat: async (p) => {
+      if (!data.has(p) && !dirs.has(p)) throw missing(p);
+      return entry(p);
+    },
+    read: async (p) => {
+      const f = data.get(p);
+      if (!f) throw missing(p);
+      return f.text;
+    },
+    write: async (p, text) => {
+      if (!dirs.has(parentOf(p))) throw missing(parentOf(p));
+      data.set(p, { text, mtime: new Date().toISOString() });
+      return entry(p);
+    },
+  };
+}
+
+const files: Files = webos.embedded ? vfsFiles() : memoryFiles();
+/** 專案資料夾（開啟的庫檔所在資料夾有 .kicad_pro 時）：「專案庫表」是其中的 sym-lib-table。 */
+let projectDir: string | null = null;
+
+const SYM_FILTER: FileFilter = { label: 'KiCad symbol library files (*.kicad_sym)', patterns: ['*.kicad_sym'] };
+/** WebOS：Add Library 也能開庫表，列出其中的庫（KiCad 在 Manage Symbol Libraries 中處理）。 */
+const TABLE_FILTER: FileFilter = { label: 'Symbol library tables (sym-lib-table)', patterns: ['sym-lib-table'] };
+
+const startDir = (): string => (curLib?.path ? parentOf(curLib.path) : projectDir ?? 'user:/');
+const placesFor = (): { label: string; path: string }[] => (projectDir ? [{ label: baseName(projectDir), path: projectDir }] : []);
+
+/**
+ * New Library／Add Library 下方的「加到全域／專案庫表」。全域庫表是唯讀的 KiCad 官方庫（kicad:/template/sym-lib-table），
+ * 停用；沒有專案時兩個都停用（WebOS 只開啟庫，不登錄）。
+ */
+function tableChoice(labels: readonly [string, string]): { el: HTMLElement; project: () => boolean } {
+  const host = new KiDialog({ title: '' });
+  const r = new RadioCtrl(host, [{ value: 'global', label: labels[0] }, { value: 'project', label: labels[1] }], projectDir ? 'project' : 'global');
+  r.option(0).querySelector('input')!.disabled = true;
+  r.option(0).title = '全域庫表是唯讀的 KiCad 官方庫（尚未支援）';
+  if (!projectDir) {
+    r.disabled = true;
+    r.el.title = '沒有開啟專案：只開啟庫，不登錄到庫表';
+  }
+  return { el: r.el, project: () => !!projectDir && r.value === 'project' };
+}
+
+/** 把庫登錄到專案的 sym-lib-table（`${KIPRJMOD}` 相對路徑；同名項目更新）。 */
+async function addToProjectTable(name: string, libPath: string): Promise<void> {
+  if (!projectDir) return;
+  const tablePath = joinPath(projectDir, 'sym-lib-table');
+  const text = await files.read(tablePath).catch(() => null);
+  const t = text === null ? newSymLibTable() : readSymLibTable(text);
+  const rel = libPath.startsWith(`${projectDir}/`) ? `\${KIPRJMOD}/${libPath.slice(projectDir.length + 1)}` : libPath;
+  registerLibrary(t, name, rel);
+  await files.write(tablePath, t.serialize());
+  tableLibs.set(name, libPath);
+}
+
+async function openFile(path: string): Promise<OpenLib> {
+  const known = [...open.values()].find((l) => l.path === path);
+  if (known) {
+    selectSymbol(known, known.ed.names()[0] ?? '');
+    return known;
+  }
+  const st = await files.stat(path);
+  const text = await files.read(path);
+  const l = addLib(libraryNameFromFile(path), path, SymbolEditor.parse(text), st.mod_time, false);
+  selectSymbol(l, l.ed.names()[0] ?? '');
+  return l;
+}
+
+/** File → New Library（KiCad：存檔對話框 New Symbol Library，按 Save 立即建立空的庫檔）。 */
 async function newLibrary(): Promise<void> {
-  const name = await promptDialog('新符號庫', '庫名稱（儲存時指定檔案路徑）', 'MyLib', { validate: (v) => (v.trim() === '' ? '名稱不可為空' : open.has(v.trim()) ? '已有同名的庫' : null) });
-  if (!name) return;
-  const l = addLib(name.trim(), null, SymbolEditor.create(), '', true);
-  selectSymbol(l, '');
+  const choice = tableChoice(['Add new library to global library table', 'Add new library to project library table']);
+  const path = await fileDialog({ title: 'New Symbol Library', mode: 'save', fs: files, dir: startDir(), name: 'New_Library.kicad_sym', filters: [SYM_FILTER], places: placesFor(), extra: choice.el });
+  canvas.focus();
+  if (!path) return;
+  try {
+    const ed = SymbolEditor.create();
+    const fi = await files.write(path, ed.serialize());
+    ed.markSaved();
+    const l = addLib(libraryNameFromFile(path), path, ed, fi.mod_time, false);
+    if (choice.project()) await addToProjectTable(l.name, path);
+    message = `已建立 ${baseName(path)}`;
+    selectSymbol(l, '');
+  } catch (e) {
+    showError(`無法建立「${path}」：${errorText(e)}`);
+  }
 }
 
 async function saveLib(l: OpenLib | null): Promise<void> {
   if (!l) return;
+  if (!l.path) return saveLibAs(l);
   try {
-    const text = l.ed.serialize();
-    let path = l.path;
-    if (!path) {
-      if (!webos.embedded) {
-        download(`${l.name}.kicad_sym`, text);
-        l.ed.markSaved();
-        refresh();
-        return;
-      }
-      const p = await promptDialog('儲存符號庫', '檔案路徑（例如 user:/libs/MyLib.kicad_sym）', `user:/${l.name}.kicad_sym`, { okLabel: '儲存', validate: (v) => (/^[a-z0-9_-]+:\/.+\.kicad_sym$/i.test(v.trim()) ? null : '路徑格式：<磁碟區>:/…/名稱.kicad_sym') });
-      if (!p) return;
-      path = p.trim();
-    } else {
-      const st = await fsApi.stat(path).catch(() => null);
-      if (st && l.mtime && st.mod_time !== l.mtime && !(await confirmDialog('檔案已被修改', `「${baseName(path)}」在開啟後已被修改。要用目前的內容覆寫嗎？`, '覆寫', true))) return;
-    }
-    const fi = await fsApi.write(path, text, true);
-    l.path = path;
-    l.mtime = fi.mod_time;
-    l.fresh = false;
-    l.ed.markSaved();
-    message = `已儲存 ${baseName(path)}`;
-    refresh();
+    const st = await files.stat(l.path).catch(() => null);
+    if (st && l.mtime && st.mod_time !== l.mtime && !(await confirmDialog('檔案已被修改', `「${baseName(l.path)}」在開啟後已被修改。要用目前的內容覆寫嗎？`, '覆寫', true))) return;
+    await writeLib(l, l.path);
   } catch (e) {
     showError(`儲存失敗：${errorText(e)}`);
   }
 }
 
-function download(name: string, text: string): void {
-  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: name, hidden: true });
-  document.body.append(a);
-  a.click();
-  a.remove();
+async function writeLib(l: OpenLib, path: string): Promise<void> {
+  const fi = await files.write(path, l.ed.serialize());
+  l.path = path;
+  l.mtime = fi.mod_time;
+  l.fresh = false;
+  l.ed.markSaved();
+  message = `已儲存 ${baseName(path)}`;
+  refresh();
 }
 
-async function openDialog(): Promise<void> {
-  const dir = curLib?.path ? parentOf(curLib.path) : 'user:/';
-  let siblings: string[] = [];
+/** File → Add Library（KiCad：開檔對話框 Add Symbol Library）。 */
+async function addLibrary(): Promise<void> {
+  const choice = tableChoice(['Add new library to global library table', 'Add new library to project library table']);
+  const path = await fileDialog({ title: 'Add Symbol Library', mode: 'open', fs: files, dir: startDir(), filters: [SYM_FILTER, TABLE_FILTER], places: placesFor(), extra: choice.el });
+  canvas.focus();
+  if (!path) return;
   try {
-    siblings = (await fsApi.list(dir)).filter((f) => !f.is_dir && /\.kicad_sym$/i.test(f.name) && ![...open.values()].some((l) => l.path === f.path)).map((f) => f.path);
-  } catch {
-    // 沒有權限或不是 WebOS 環境：只提供手動輸入
-  }
-  const choices = [{ label: '取消', value: '' }, { label: '輸入路徑…', value: '__path' }, ...siblings.slice(0, 8).map((p) => ({ label: baseName(p), value: p }))];
-  const c = await choose('開啟符號庫', siblings.length ? `${dir} 裡的其他符號庫：` : '請輸入 .kicad_sym 或 sym-lib-table 的路徑', choices);
-  if (!c) return;
-  let path = c;
-  if (c === '__path') {
-    const p = await promptDialog('開啟', '路徑（.kicad_sym 或 sym-lib-table）', joinPath(dir, ''), { okLabel: '開啟' });
-    if (!p) return;
-    path = p.trim();
-  }
-  try {
-    if (/sym-lib-table$/.test(path)) await openLibTable(path);
-    else await openFile(path);
+    if (/sym-lib-table$/.test(path)) return await openLibTable(path);
+    const l = await openFile(path);
+    if (choice.project()) await addToProjectTable(l.name, path);
   } catch (e) {
     showError(`無法開啟「${path}」：${errorText(e)}`);
   }
@@ -266,29 +350,12 @@ async function openDialog(): Promise<void> {
 
 /** 讀庫表，把項目列在庫樹（點擊才載入）；`${KIPRJMOD}` 解為庫表所在資料夾。 */
 async function openLibTable(path: string): Promise<void> {
-  const t = readSymLibTable(decode(await fsApi.read(path)));
+  const t = readSymLibTable(await files.read(path));
   const dir = parentOf(path);
   for (const e of t.entries()) tableLibs.set(e.name, expandLibUri(e.uri, { KIPRJMOD: dir }));
   message = `庫表 ${baseName(path)}：${t.entries().length} 個庫`;
   renderTree();
   refreshStatus();
-}
-
-async function registerInTable(): Promise<void> {
-  const l = curLib;
-  if (!l?.path) return void showError('請先儲存符號庫');
-  const tablePath = await promptDialog('加入庫表', 'sym-lib-table 的路徑（不存在則建立）', joinPath(parentOf(l.path), 'sym-lib-table'), { okLabel: '加入' });
-  if (!tablePath) return;
-  try {
-    const exists = await fsApi.stat(tablePath).then(() => true, () => false);
-    const t = exists ? readSymLibTable(decode(await fsApi.read(tablePath))) : newSymLibTable();
-    registerLibrary(t, l.name, `\${KIPRJMOD}/${baseName(l.path)}`);
-    await fsApi.write(tablePath, t.serialize(), true);
-    message = `已更新 ${baseName(tablePath)}`;
-    refreshStatus();
-  } catch (e) {
-    showError(errorText(e));
-  }
 }
 
 // ---- 庫樹 ----
@@ -788,7 +855,7 @@ function setupActions(settings: Settings): void {
 
   // File
   a('common.Control.newLibrary', () => void newLibrary());
-  a('common.Control.addLibrary', () => void openDialog());
+  a('common.Control.addLibrary', () => void addLibrary());
   a('eeschema.SymbolLibraryControl.newSymbol', () => void newSymbol(curLib!), hasLib);
   a('common.Control.save', () => void saveLib(curLib), hasLib);
   a('common.Control.saveAll', () => void saveAll(), () => [...open.values()].some((l) => l.ed.dirty || !l.path));
@@ -914,19 +981,43 @@ async function saveAll(): Promise<void> {
   for (const l of [...open.values()]) if (l.ed.dirty || !l.path) await saveLib(l);
 }
 
+/** File → Save Library As（KiCad：存檔對話框 Save Library '<名稱>' As...，下方四個庫表選項）。 */
 async function saveLibAs(l: OpenLib): Promise<void> {
-  const p = await promptDialog('Save Library As', '新的檔案路徑（例如 user:/libs/MyLib.kicad_sym）', l.path ?? `user:/${l.name}.kicad_sym`, { okLabel: '儲存', validate: (v) => (/^[a-z0-9_-]+:\/.+\.kicad_sym$/i.test(v.trim()) ? null : '路徑格式：<磁碟區>:/…/名稱.kicad_sym') });
-  if (!p) return;
-  l.path = p.trim();
-  l.mtime = '';
-  await saveLib(l);
+  const host = new KiDialog({ title: '' });
+  const inTable = tableLibs.has(l.name);
+  const r = new RadioCtrl(
+    host,
+    [
+      { value: 'none', label: 'Do not update library tables' },
+      { value: 'update', label: 'Update existing library table entry' },
+      { value: 'global', label: 'Add new global library table entry' },
+      { value: 'project', label: 'Add new project library table entry' },
+    ],
+    'none',
+  );
+  const off = (i: number, why: string) => {
+    r.option(i).querySelector('input')!.disabled = true;
+    r.option(i).title = why;
+  };
+  if (!inTable || !projectDir) off(1, '這個庫不在專案庫表中');
+  off(2, '全域庫表是唯讀的 KiCad 官方庫（尚未支援）');
+  if (!projectDir) off(3, '沒有開啟專案');
+  const path = await fileDialog({ title: `Save Library '${l.name}' As...`, mode: 'save', fs: files, dir: l.path ? parentOf(l.path) : startDir(), name: `${l.name}.kicad_sym`, filters: [SYM_FILTER], places: placesFor(), extra: r.el });
+  canvas.focus();
+  if (!path) return;
+  try {
+    await writeLib(l, path);
+    if (r.value === 'update' || r.value === 'project') await addToProjectTable(l.name, path);
+  } catch (e) {
+    showError(`儲存失敗：${errorText(e)}`);
+  }
 }
 
 async function revertLib(l: OpenLib): Promise<void> {
   if (!l.path || !(await confirmDialog('Revert', `放棄「${l.name}」未儲存的修改，重新讀取檔案？`, '重新讀取', true))) return;
   try {
-    const st = await fsApi.stat(l.path);
-    const fresh = SymbolEditor.parse(decode(await fsApi.read(l.path)));
+    const st = await files.stat(l.path);
+    const fresh = SymbolEditor.parse(await files.read(l.path));
     l.ed = fresh;
     l.mtime = st.mod_time;
     libs.close(l.name);
@@ -1450,7 +1541,19 @@ async function boot(): Promise<void> {
   else {
     const q = new URLSearchParams(location.search);
     if (q.get('path')) args = { path: q.get('path')! };
+    // 開發預覽，?sample=1：記憶體中的專案 user:/demo（demo.kicad_pro＋144 腳 MCU 範例庫）
+    if (q.get('sample') === '1') {
+      const ed = SymbolEditor.create();
+      ed.createSymbolFromPinList('SAMPLE_MCU_144', mcuPinList().text, { reference: 'U', footprint: 'Package_QFP:LQFP-144_20x20mm_P0.5mm' });
+      await files.mkdir('user:/demo');
+      await files.write('user:/demo/demo.kicad_pro', '{}\n');
+      await files.write('user:/demo/sample.kicad_sym', ed.serialize());
+      args = { path: 'user:/demo/sample.kicad_sym' };
+    }
   }
+  // 專案資料夾：參數 project，或開啟的庫檔所在資料夾有 .kicad_pro
+  const base = args.project ?? (args.path ? parentOf(args.path) : '');
+  if (base) projectDir = args.project ?? (await files.list(base).then((es) => (es.some((e) => !e.is_dir && e.name.endsWith('.kicad_pro')) ? base : null)).catch(() => null));
   if (args.path) {
     try {
       await openFile(args.path);
@@ -1461,11 +1564,6 @@ async function boot(): Promise<void> {
   if (open.size === 0) {
     const l = addLib('新符號庫', null, SymbolEditor.create(), '', true);
     selectSymbol(l, '');
-    // 在 WebOS 外開啟時（開發預覽），?sample=1 載入 144 腳 MCU 範例
-    if (new URLSearchParams(location.search).get('sample') === '1') {
-      l.ed.createSymbolFromPinList('SAMPLE_MCU_144', mcuPinList().text, { reference: 'U', footprint: 'Package_QFP:LQFP-144_20x20mm_P0.5mm' });
-      selectSymbol(l, 'SAMPLE_MCU_144');
-    }
   }
   refresh();
   fit();

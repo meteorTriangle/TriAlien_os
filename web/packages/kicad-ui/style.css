@@ -1553,3 +1553,319 @@
   min-height: 320px;
   max-height: 380px;
 }
+
+/* ── VFS 檔案對話框（GTK 檔案選擇器，D12A-45）：1098×847，位置清單 156 px，欄寬 Size 80、Type 49、Modified 78 ── */
+
+.kd-file-dlg {
+  width: min(1098px, 96vw);
+  height: min(847px, 94vh);
+}
+
+.kd-file-dlg[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.kd-file-dlg > .kd-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+}
+
+.kd-file-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 6px;
+}
+
+.kd-file-top .kd-file-name {
+  flex: 1;
+}
+
+.kd-file-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid #d8d8d8;
+}
+
+.kd-file-places {
+  flex: none;
+  width: 156px;
+  overflow: auto;
+  padding: 4px 0;
+  border-right: 1px solid #d8d8d8;
+  background: #f6f5f4;
+}
+
+.kd-file-place {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 14px;
+  cursor: default;
+  white-space: nowrap;
+}
+
+.kd-file-place:hover {
+  background: #e8e8e7;
+}
+
+.kd-file-place.selected {
+  background: #3584e4;
+  color: #fff;
+}
+
+.kd-file-place-sep {
+  margin: 5px 0;
+  border-top: 1px solid #d8d8d8;
+}
+
+.kd-file-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kd-file-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 47px;
+  padding: 0 6px;
+}
+
+.kd-pathbar {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.kd-file-dlg .kd-path-seg,
+.kd-file-dlg .kd-path-arrow {
+  min-width: 0;
+  height: 34px;
+  margin: 0 0 0 -1px;
+  padding: 0 12px;
+  border: 1px solid #cdc7c2;
+  border-radius: 0;
+  background: #f6f5f4;
+  box-shadow: none;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.kd-file-dlg .kd-path-arrow {
+  padding: 0 8px;
+}
+
+.kd-file-dlg .kd-path-arrow:first-child {
+  margin-left: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+.kd-file-dlg .kd-path-arrow:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.kd-file-dlg .kd-path-arrow:disabled {
+  color: #aaa;
+}
+
+.kd-file-dlg .kd-path-seg.on {
+  background: #dcdad7;
+  font-weight: 600;
+}
+
+.kd-path-root {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kd-file-location {
+  flex: 1;
+  height: 34px;
+}
+
+.kd-file-dlg .kd-file-newfolder {
+  width: 36px;
+  height: 34px;
+  border: 1px solid #cdc7c2;
+  border-radius: 4px;
+  background: #f6f5f4;
+}
+
+.kd-file-folderpop {
+  position: absolute;
+  top: 44px;
+  right: 6px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+}
+
+.kd-file-folderpop[hidden] {
+  display: none;
+}
+
+.kd-file-table {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid #d8d8d8;
+  background: #fff;
+}
+
+.kd-file-table:focus {
+  outline: none;
+}
+
+.kd-file-rows {
+  flex: 1;
+  overflow: auto;
+}
+
+.kd-file-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px 49px 78px;
+  align-items: center;
+  height: 23px;
+  cursor: default;
+}
+
+.kd-file-row.selected {
+  background: #3584e4;
+  color: #fff;
+}
+
+.kd-file-table:focus-within .kd-file-row.selected {
+  background: #3584e4;
+}
+
+.kd-file-head {
+  height: 25px;
+  border-bottom: 1px solid #ececec;
+}
+
+.kd-file-dlg .kd-file-hcell {
+  height: 25px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-right: 1px solid #ececec;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #777;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.kd-file-hcell[data-sort='asc']::after {
+  float: right;
+  content: '⌄';
+}
+
+.kd-file-hcell[data-sort='desc']::after {
+  float: right;
+  content: '⌃';
+}
+
+.kd-file-cell {
+  overflow: hidden;
+  padding: 0 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kd-file-cname {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+}
+
+.kd-file-cname > svg {
+  flex: none;
+  color: #5a7fb5;
+}
+
+.kd-file-row.selected .kd-file-cname > svg {
+  color: #fff;
+}
+
+.kd-file-bottom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 47px;
+  padding: 0 6px;
+  border-top: 1px solid #d8d8d8;
+}
+
+.kd-file-extra {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.kd-file-extra .kd-radios {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.kd-file-filter {
+  flex: none;
+  width: auto;
+  max-width: 356px;
+}
+
+.kd-file-status {
+  padding: 4px 10px;
+  color: #c01c28;
+}
+
+.kd-file-status[hidden] {
+  display: none;
+}
+
+.kd-replace-dlg {
+  width: 538px;
+}
+
+.kd-replace-dlg .kd-titlebar {
+  min-height: 18px;
+}
+
+.kd-replace-q {
+  font-weight: 700;
+  font-size: 1.15em;
+}
+
+.kd-replace-info {
+  margin-top: 8px;
+}
+.kd-file-extra-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}

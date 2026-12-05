@@ -18,6 +18,7 @@ Phase 12A 起所有 EDA App 的介面與快捷鍵以這裡的記錄為準（`doc
 | `panels/properties.md` | 原理圖與符號編輯器 Properties 面板的標題、分組與列（wxPropertyGrid 不在 AT-SPI 中） | `scripts/kicad10-ui/properties/` 截圖後**人工抄錄**（D12A-36） |
 | `dialogs/schematic/*.txt` | 原理圖 19 種選取的屬性對話框（全選後按 E）：每個控制項的角色、名稱、值、狀態與相對於對話框的位置；`choices.txt` 是點開下拉選單讀出的選項 | `scripts/kicad10-ui/dialogs/rec-sch.sh`、`rec-combos.sh`（`menus.py tree`，D12A-41） |
 | `dialogs/symbol-editor/*.txt`、`tree-*.md` | 符號編輯器的對話框：選取腳位、矩形、圓、弧、多邊形、文字、文字框、欄位後按 E（`pin.txt`…`field.txt`），沒有選取時按 E（`none.txt`，即 Library Symbol Properties），File → Symbol Properties 的五個分頁（`props-tab1..5.txt`），放置腳位與文字時的對話框（`place-*.txt`），下拉選單選項（`choices.txt`）；函式庫樹對符號列、函式庫列按右鍵的選單（`tree-symbol.md`、`tree-library.md`） | `scripts/kicad10-ui/dialogs/rec-sym.sh`（D12A-44） |
+| `dialogs/file/*.txt` | GTK 檔案選擇器：原理圖 File → Open（`sch-open.txt`，按 Ctrl+L 後 `sch-open-location.txt`）、File → Save As（`sch-save-as.txt`，對已存在檔名按 Enter 的覆寫確認 `sch-overwrite.txt`）；符號編輯器 New Library、Add Library、Save Library As（`sym-new-lib.txt`、`sym-add-lib.txt`、`sym-save-lib-as.txt`，後者只留前 40 格檔案清單） | `scripts/kicad10-ui/dialogs/rec-file.sh`（D12A-45） |
 | `dialogs/behavior.md` | 數值欄位算式、多選、對話框內復原、鍵盤與焦點的實測結果 | `scripts/kicad10-ui/dialogs/behave.sh`、`behave2.sh` 的輸出**人工整理**（D12A-41） |
 | `toolbars/eeschema-toolbars.json`、`toolbars/symbol_editor-toolbars.json` | 預設工具列（左、右、上；含動作名稱、群組、分隔線、控制項），KiCad 自己的格式 | 見下「工具列」 |
 

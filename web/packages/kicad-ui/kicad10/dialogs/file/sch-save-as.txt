@@ -1,0 +1,143 @@
+# file chooser 'Schematic Files' 1098x847 @152,48
+filler @1,20 1096x822
+  file chooser 'File Chooser Widget' @1,20 1096x776
+    filler @1,20 1096x54
+      panel @11,30 1076x34
+        text text='sp.kicad_sch' [focused,editable] @66,30 1021x34
+        label 'Name:' @11,38 43x17
+    filler @1,74 1096x675
+      split pane value=156 @1,74 1096x675
+        scroll pane 'Places' @1,74 156x675
+          viewport @1,74 156x675
+            list box @1,74 156x675
+              list item @1,78 156x36
+                panel @1,78 156x36
+                  panel @15,78 128x36
+                    filler @15,78 128x36
+                      icon @15,78 24x36
+                      label 'Home' @39,78 104x36
+                      icon [hidden] @-2147483800,-2147483696 1x1
+                      button [hidden] @-2147483800,-2147483696 1x1
+                      animation 'Spinner' [hidden] @-2147483800,-2147483696 1x1
+              list item @1,116 156x36
+                panel @1,116 156x36
+                  panel @15,116 128x36
+                    filler @15,116 128x36
+                      icon @15,116 24x36
+                      label 'Desktop' @39,116 104x36
+                      icon [hidden] @-2147483800,-2147483696 1x1
+                      button [hidden] @-2147483800,-2147483696 1x1
+                      animation 'Spinner' [hidden] @-2147483800,-2147483696 1x1
+              list item @1,154 156x36
+                panel @1,154 156x36
+                  panel @15,154 128x36
+                    filler @15,154 128x36
+                      icon @15,154 24x36
+                      label 'sp' @39,154 104x36
+                      icon [hidden] @-2147483800,-2147483696 1x1
+                      button [hidden] @-2147483800,-2147483696 1x1
+                      animation 'Spinner' [hidden] @-2147483800,-2147483696 1x1
+              list item [hidden] @-2147483800,-2147483696 1x1
+                panel [hidden] @-2147483800,-2147483696 1x1
+                  panel [hidden] @-2147483800,-2147483696 1x1
+                    filler [hidden] @-2147483800,-2147483696 1x1
+                      icon [hidden] @-2147483800,-2147483696 1x1
+                      label 'New bookmark' [hidden] @-2147483800,-2147483696 1x1
+                      icon [hidden] @-2147483800,-2147483696 1x1
+                      button [hidden] @-2147483800,-2147483696 1x1
+                      animation 'Spinner' [hidden] @-2147483800,-2147483696 1x1
+              list item @1,201 156x36
+                panel @1,201 156x36
+                  panel @15,201 128x36
+                    filler @15,201 128x36
+                      icon 'Add' @15,201 24x36
+                      label 'Other Locations' @39,201 104x36
+                      icon [hidden] @-2147483800,-2147483696 1x1
+                      button [hidden] @-2147483800,-2147483696 1x1
+                      animation 'Spinner' [hidden] @-2147483800,-2147483696 1x1
+          scroll bar value=0 [hidden] @-2147483800,-2147483696 1x1
+          scroll bar value=0 [hidden] @-2147483800,-2147483696 1x1
+        filler @158,74 939x675
+          panel 'Browse Header Revealer' @158,74 939x47
+            filler @158,74 939x47
+              panel 'Browse Header Stack' @158,74 939x46
+                filler 'PathBar Layer' @164,80 927x34
+                  panel @164,80 885x34
+                    toggle button 'sp' [checked] @274,80 40x34
+                    toggle button 'tmp' @223,80 51x34
+                    toggle button 'File System Root' @190,80 33x34
+                    button 'Up Path' [disabled] @164,80 26x34
+                    button 'Down Path' [disabled] @314,80 26x34
+                  toggle button 'Create Folder' @1055,80 36x34
+          filler @158,121 939x628
+            panel @158,121 939x628
+              filler @158,121 939x628
+                scroll pane @158,121 939x628
+                  table 'Files' @158,121 939x628
+                    table column header 'Name' @158,121 732x25
+                    table column header 'Size' @890,121 80x25
+                    table column header 'Type' @970,121 49x25
+                    table column header 'Modified' @1019,121 78x25
+                    table cell @160,147 728x21
+                      table cell @160,147 28x21
+                      table cell 'libs' @188,147 704x21
+                    table cell @892,147 76x21
+                    table cell @972,147 45x21
+                    table cell @1021,147 74x21
+                      table cell '13:57' @1021,147 78x21
+                      table cell '13:57' @160,147 0x21
+                    table cell @160,170 728x21
+                      table cell @160,170 28x21
+                      table cell 'sp.kicad_sch' @188,170 704x21
+                    table cell '213 bytes' @892,170 76x21
+                    table cell 'Text' @972,170 45x21
+                    table cell @1021,170 74x21
+                      table cell '13:57' @1021,170 78x21
+                      table cell '13:57' @160,170 0x21
+                  scroll bar value=0 [hidden] @-2147483800,-2147483696 1x1
+                  scroll bar value=0 [hidden] @-2147483800,-2147483696 1x1
+                panel [hidden] @-2147483800,-2147483696 1x1
+                  label 'Remote location — only searching the current folder' [hidden] @-2147483800,-2147483696 1x1
+            filler [hidden] @-2147483800,-2147483696 1x1
+    panel @1,749 1096x47
+      filler @7,756 532x34
+        panel @7,756 532x34
+          check box 'Create a new project for this schematic' [checked] @13,762 284x21
+          combo box 'Copy internal subsheets only' @303,756 230x34
+            menu [hidden] @-2147483800,-2147483696 1x1
+              menu item 'Do not copy subsheets' [hidden] @-2147483800,-2147483696 1x1
+              menu item 'Copy internal subsheets only' [hidden] @-2147483800,-2147483696 1x1
+              menu item 'Copy all subsheets' [hidden] @-2147483800,-2147483696 1x1
+      filler @735,756 356x34
+        combo box 'KiCad s-expression schematic files (*.kicad_sch)' @735,756 356x34
+          menu [hidden] @-2147483800,-2147483696 1x1
+            menu item 'KiCad s-expression schematic files (*.kicad_sch)' [hidden] @-2147483800,-2147483696 1x1
+  filler @1,796 1096x46
+    filler @7,802 1084x34
+      button 'Cancel' @915,802 86x34
+      button 'Save' @1005,802 86x34
+panel [hidden] @-2147483800,-2147483696 1x1
+  panel [hidden] @-2147483800,-2147483696 1x1
+    label [hidden] @-2147483800,-2147483696 1x1
+    button 'Create' [disabled,hidden] @-2147483800,-2147483696 1x1
+    text [editable,hidden] @-2147483800,-2147483696 1x1
+    label 'Folder Name' [hidden] @-2147483800,-2147483696 1x1
+panel [hidden] @-2147483800,-2147483696 1x1
+  panel [hidden] @-2147483800,-2147483696 1x1
+    label [hidden] @-2147483800,-2147483696 1x1
+    button 'Rename' [disabled,hidden] @-2147483800,-2147483696 1x1
+    text [editable,hidden] @-2147483800,-2147483696 1x1
+    label 'Name' [hidden] @-2147483800,-2147483696 1x1
+panel [hidden] @-2147483800,-2147483696 1x1
+  filler [hidden] @-2147483800,-2147483696 1x1
+    label 'Server Addresses' [hidden] @-2147483800,-2147483696 1x1
+    label 'Server addresses are made up of a protocol prefix and an address. Examples:' [hidden] @-2147483800,-2147483696 1x1
+    label 'smb://gnome.org, ssh://192.168.0.1, ftp://[2001:db8::1]' [hidden] @-2147483800,-2147483696 1x1
+    panel [hidden] @-2147483800,-2147483696 1x1
+      label 'Prefix' [hidden] @-2147483800,-2147483696 1x1
+      label 'Available Protocols' [hidden] @-2147483800,-2147483696 1x1
+panel [hidden] @-2147483800,-2147483696 1x1
+  panel [hidden] @-2147483800,-2147483696 1x1
+    filler [hidden] @-2147483800,-2147483696 1x1
+      icon [hidden] @-2147483800,-2147483696 1x1
+      label 'No recent servers found' [hidden] @-2147483800,-2147483696 1x1

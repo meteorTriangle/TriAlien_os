@@ -29,6 +29,7 @@ import {
 } from '@webos/sch-tools';
 import {
   ActionManager,
+  CheckCtrl,
   ChoiceCtrl,
   ContextMenu,
   Dock,
@@ -37,6 +38,7 @@ import {
   EESCHEMA_SCOPES,
   eeschemaIncludes,
   EESCHEMA_TOOLBARS,
+  fileDialog,
   formGrid,
   KICAD10_HOTKEYS,
   KiDialog,
@@ -62,9 +64,10 @@ import {
 } from '@webos/kicad-ui';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
-import { baseName } from '../../src/lib/paths';
+import { baseName, parentOf } from '../../src/lib/paths';
 import { WebOS } from '../../src/sdk/client';
 import type { Settings } from '@webos/settings';
+import type { FileDialogFs, FileFilter } from '@webos/kicad-ui';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, confirmDialog, promptDialog } from '../shared/dialog';
@@ -596,7 +599,7 @@ async function pickSymbol(): Promise<void> {
   q.addEventListener('input', draw2);
   addLib.addEventListener('click', () => {
     void (async () => {
-      const p = await promptDialog('加入符號庫', '符號庫檔案的路徑（例如 user:/proj/my.kicad_sym）', '');
+      const p = await fileDialog({ title: 'Add Symbol Library', mode: 'open', fs: dialogFs(), dir: parentOf(state.rootPath), filters: [SYM_FILTER], places: placesFor() });
       if (!p) return;
       try {
         const nick = await state.addSymbolLibraryFile(io, p);
@@ -1132,6 +1135,8 @@ function setupActions(settings: Settings): void {
   a('common.Control.cursorDblClick', edit(() => it.finish()));
 
   a('common.Control.save', () => void save());
+  a('common.Control.open', () => void openSchematic());
+  a('common.Control.saveAs', () => void saveSchematicAs());
   a('common.Control.quit', () => void quit(), () => webos.embedded);
   // KiCad 在專案管理員底下開啟時 File 選單是 Close（Ctrl+W），獨立執行時是 Quit（Ctrl+Q）；兩個鍵都關閉視窗
   a('common.Control.close', () => void quit(), () => webos.embedded);
@@ -1414,6 +1419,115 @@ async function quit(): Promise<void> {
 
 let closing = false;
 
+// ───────────── File → Open／Save As（VFS 檔案對話框，D12A-45） ─────────────
+
+const SCH_FILTER: FileFilter = { label: 'KiCad s-expression schematic files (*.kicad_sch)', patterns: ['*.kicad_sch'] };
+const OPEN_FILTERS: readonly FileFilter[] = [
+  { label: 'All KiCad schematic files (*.kicad_sch; *.sch)', patterns: ['*.kicad_sch', '*.sch'] },
+  SCH_FILTER,
+  { label: 'KiCad legacy schematic files (*.sch)', patterns: ['*.sch'] },
+];
+const SYM_FILTER: FileFilter = { label: 'KiCad symbol library files (*.kicad_sym)', patterns: ['*.kicad_sym'] };
+
+/** 示範模式（不在 WebOS 殼層中）的檔案：記憶體中的 demo 磁碟區。 */
+const demoFiles = new Map<string, string>();
+
+/** 檔案對話框用的檔案系統：WebOS 的 VFS；示範模式是 demoFiles。 */
+function dialogFs(): FileDialogFs {
+  if (webos.embedded) return webos.fs;
+  const now = new Date().toISOString();
+  const dirs = (): Set<string> => {
+    const out = new Set<string>(['demo:/']);
+    for (const f of demoFiles.keys()) for (let d = parentOf(f); !out.has(d); d = parentOf(d)) out.add(d);
+    return out;
+  };
+  return {
+    list: async (d) => {
+      const all = dirs();
+      if (!all.has(d)) throw Object.assign(new Error(`not found: ${d}`), { status: 404 });
+      return [
+        ...[...all].filter((x) => x !== d && parentOf(x) === d).map((x) => ({ name: baseName(x), path: x, size: 0, mod_time: now, is_dir: true })),
+        ...[...demoFiles].filter(([x]) => parentOf(x) === d).map(([x, t]) => ({ name: baseName(x), path: x, size: new TextEncoder().encode(t).length, mod_time: now, is_dir: false })),
+      ];
+    },
+    volumes: async () => [{ name: 'demo', writable: true }],
+    mkdir: async (p) => demoFiles.set(`${p}/.keep`, ''),
+  };
+}
+
+const placesFor = (): { label: string; path: string }[] => [{ label: state.projectName, path: parentOf(state.rootPath) }];
+
+/** 在新視窗開啟另一份原理圖並關閉這個（KiCad 的 Open 換掉目前的專案；WebOS 每個視窗一份原理圖）。 */
+async function switchTo(path: string): Promise<void> {
+  if (!webos.embedded) return setMessage(`示範模式：無法開啟 ${path}（請在 WebOS 中使用）`, true);
+  await webos.launch('schematic', { path });
+  closing = true;
+  await webos.close().catch(() => undefined);
+}
+
+/** File → Open（KiCad：Open Schematic）。 */
+async function openSchematic(): Promise<void> {
+  const path = await fileDialog({ title: 'Open Schematic', mode: 'open', fs: dialogFs(), dir: parentOf(state.rootPath), filters: OPEN_FILTERS, places: placesFor() });
+  canvas.focus();
+  if (!path || path === state.rootPath) return;
+  if (path.endsWith('.sch')) return void (await alertDialog('無法開啟', 'KiCad 舊格式原理圖（.sch）尚未支援，請先在 KiCad 中另存為 .kicad_sch。'));
+  if (state.dirty && !(await confirmDialog('尚未儲存', '有未儲存的變更，仍要開啟其他原理圖嗎？', '開啟', true))) return;
+  try {
+    await switchTo(path);
+  } catch (e) {
+    setMessage(`無法開啟：${errorText(e)}`, true);
+  }
+}
+
+/**
+ * File → Save As（KiCad：Schematic Files）。根圖與專案資料夾內的子圖寫到新位置（相對路徑不變）；勾選
+ * Create a new project 時一併寫出 `<名稱>.kicad_pro`。完成後在新視窗開啟新的檔案（與 KiCad 相同，之後編輯的是新檔案）。
+ */
+async function saveSchematicAs(): Promise<void> {
+  const host = new KiDialog({ title: '' });
+  const newProject = new CheckCtrl(host, 'Create a new project for this schematic', true);
+  const sheets = new ChoiceCtrl(host, [{ value: 'all', label: 'Copy all subsheets' }, { value: 'internal', label: 'Copy internal subsheets only' }, { value: 'none', label: 'Do not copy subsheets' }], 'internal');
+  for (const o of [...sheets.select.options]) if (o.value !== 'internal') {
+    o.disabled = true;
+    o.textContent += '（尚未支援）';
+  }
+  sheets.select.title = '其他選項尚未支援';
+  const extra = h('div', { class: 'kd-file-extra-row' }, newProject.el, sheets.el);
+  const path = await fileDialog({ title: 'Schematic Files', mode: 'save', fs: dialogFs(), dir: parentOf(state.rootPath), name: baseName(state.rootPath), filters: [SCH_FILTER], places: placesFor(), extra });
+  canvas.focus();
+  if (!path) return;
+  const files = [...state.byFile].map(([file, doc]) => ({ file, doc }));
+  const outside = files.filter((f) => f.file.startsWith('../') || f.file.startsWith('/') || f.file.includes(':'));
+  if (outside.length > 0) return void (await alertDialog('無法另存', `子圖 ${outside.map((f) => f.file).join('、')} 在專案資料夾外，尚未支援。`));
+  const dir = parentOf(path);
+  const writes = [{ path, doc: state.root }, ...files.map((f) => ({ path: joinVfs(dir, f.file), doc: f.doc }))];
+  try {
+    for (const w of writes) {
+      // 子圖的位置沒變（同一資料夾、只改根圖名稱）而且沒有修改時不必重寫
+      if (w.path === state.paths.get(w.doc) && !state.dirtyDocs().includes(w.doc)) continue;
+      await io.writeText(w.path, w.doc.serialize());
+    }
+    if (newProject.input.checked) {
+      const stem = baseName(path).replace(/\.kicad_sch$/, '');
+      const old = await io.readText(state.rootPath.replace(/\.kicad_sch$/, '.kicad_pro')).catch(() => '');
+      let json: Record<string, unknown> = {};
+      try {
+        json = old ? (JSON.parse(old) as Record<string, unknown>) : {};
+      } catch {
+        json = {};
+      }
+      json.meta = { ...((json.meta as object) ?? { version: 3 }), filename: `${stem}.kicad_pro` };
+      await io.writeText(joinVfs(dir, `${stem}.kicad_pro`), JSON.stringify(json, null, 2) + '\n');
+    }
+  } catch (e) {
+    return setMessage(`另存失敗：${errorText(e)}`, true);
+  }
+  if (!webos.embedded) return setMessage(`示範模式：已另存為 ${path}（已下載）`);
+  await switchTo(path).catch((e) => setMessage(`已另存，但無法開啟 ${path}：${errorText(e)}`, true));
+}
+
+const joinVfs = (dir: string, rel: string): string => (dir.endsWith('/') ? dir : `${dir}/`) + rel;
+
 // ───────────── 起動 ─────────────
 
 function buildUi(): void {
@@ -1463,7 +1577,8 @@ function makeIo(): FileIO & { writeBytes(p: string, d: Uint8Array): Promise<void
 
 /** 沒有在 WebOS 殼層中執行（獨立開啟頁面）時的示範：記憶體內的範例原理圖，儲存會以下載方式取得檔案。 */
 async function demoProject(): Promise<ProjectState> {
-  const files = new Map<string, string>([['demo:/demo/demo.kicad_sch', demoDocument().serialize()]]);
+  const files = demoFiles;
+  files.set('demo:/demo/demo.kicad_sch', demoDocument().serialize());
   io = {
     readText: async (p) => {
       const t = files.get(p);

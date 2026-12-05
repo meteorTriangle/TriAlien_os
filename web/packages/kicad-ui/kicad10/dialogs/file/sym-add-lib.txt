@@ -1,0 +1,153 @@
+# file chooser 'Add Symbol Library' 1098x847 @153,53
+filler @1,20 1096x822
+  file chooser 'File Chooser Widget' @1,20 1096x776
+    filler @1,20 1096x729
+      split pane value=156 @1,20 1096x729
+        scroll pane 'Places' @1,20 156x729
+          viewport @1,20 156x729
+            list box @1,20 156x729
+              list item @1,24 156x36
+                panel @1,24 156x36
+                  panel @15,24 128x36
+                    filler @15,24 128x36
+                      icon @15,24 24x36
+                      label 'Recent' @39,24 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item @1,62 156x36
+                panel @1,62 156x36
+                  panel @15,62 128x36
+                    filler @15,62 128x36
+                      icon @15,62 24x36
+                      label 'Home' @39,62 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item @1,100 156x36
+                panel @1,100 156x36
+                  panel @15,100 128x36
+                    filler @15,100 128x36
+                      icon @15,100 24x36
+                      label 'Desktop' @39,100 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item @1,138 156x36
+                panel @1,138 156x36
+                  panel @15,138 128x36
+                    filler @15,138 128x36
+                      icon @15,138 24x36
+                      label 'Trash' @39,138 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item @1,176 156x36
+                panel @1,176 156x36
+                  panel @15,176 128x36
+                    filler @15,176 128x36
+                      icon @15,176 24x36
+                      label 'sp' @39,176 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item [hidden] @-2147483801,-2147483701 1x1
+                panel [hidden] @-2147483801,-2147483701 1x1
+                  panel [hidden] @-2147483801,-2147483701 1x1
+                    filler [hidden] @-2147483801,-2147483701 1x1
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      label 'New bookmark' [hidden] @-2147483801,-2147483701 1x1
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+              list item @1,223 156x36
+                panel @1,223 156x36
+                  panel @15,223 128x36
+                    filler @15,223 128x36
+                      icon 'Add' @15,223 24x36
+                      label 'Other Locations' @39,223 104x36
+                      icon [hidden] @-2147483801,-2147483701 1x1
+                      button [hidden] @-2147483801,-2147483701 1x1
+                      animation 'Spinner' [hidden] @-2147483801,-2147483701 1x1
+          scroll bar value=0 [hidden] @-2147483801,-2147483701 1x1
+          scroll bar value=0 [hidden] @-2147483801,-2147483701 1x1
+        filler @158,20 939x729
+          panel 'Browse Header Revealer' @158,20 939x47
+            filler @158,20 939x47
+              panel 'Browse Header Stack' @158,20 939x46
+                filler 'PathBar Layer' @164,26 927x34
+                  panel @164,26 927x34
+                    toggle button 'sp' [checked] @274,26 40x34
+                    toggle button 'tmp' @223,26 51x34
+                    toggle button 'File System Root' @190,26 33x34
+                    button 'Up Path' [disabled] @164,26 26x34
+                    button 'Down Path' [disabled] @314,26 26x34
+                  toggle button 'Create Folder' [hidden] @-2147483801,-2147483701 1x1
+          filler @158,67 939x682
+            panel @158,67 939x682
+              filler @158,67 939x682
+                scroll pane @158,67 939x682
+                  table 'Files' [focused] @158,67 939x682
+                    table column header 'Name' @158,67 755x25
+                    table column header 'Size' @913,67 57x25
+                    table column header 'Type' @970,67 49x25
+                    table column header 'Modified' @1019,67 78x25
+                    table cell @160,93 751x21
+                      table cell @160,93 28x21
+                      table cell 'demo.kicad_sym' @188,93 727x21
+                    table cell '5.4\xa0kB' @915,93 53x21
+                    table cell 'Text' @972,93 45x21
+                    table cell @1021,93 74x21
+                      table cell '13:57' @1021,93 78x21
+                      table cell '13:57' @160,93 0x21
+                    table cell @160,116 751x21
+                      table cell @160,116 28x21
+                      table cell 'libs' @188,116 727x21
+                    table cell @915,116 53x21
+                    table cell @972,116 45x21
+                    table cell @1021,116 74x21
+                      table cell '13:57' @1021,116 78x21
+                      table cell '13:57' @160,116 0x21
+                  scroll bar value=0 [hidden] @-2147483801,-2147483701 1x1
+                  scroll bar value=0 [hidden] @-2147483801,-2147483701 1x1
+                panel [hidden] @-2147483801,-2147483701 1x1
+                  label 'Remote location — only searching the current folder' [hidden] @-2147483801,-2147483701 1x1
+            filler [hidden] @-2147483801,-2147483701 1x1
+    panel @1,749 1096x47
+      filler @7,756 571x34
+        panel @7,756 571x34
+          radio button 'Add new library to global library table' [checked] @13,762 274x21
+          radio button 'Add new library to project library table' @293,762 279x21
+      filler @789,756 302x34
+        combo box 'KiCad symbol library files (*.kicad_sym)' @789,756 302x34
+          menu [hidden] @-2147483801,-2147483701 1x1
+            menu item 'KiCad symbol library files (*.kicad_sym)' [hidden] @-2147483801,-2147483701 1x1
+  filler @1,796 1096x46
+    filler @7,802 1084x34
+      button 'Cancel' @915,802 86x34
+      button 'Open' [disabled] @1005,802 86x34
+panel [hidden] @-2147483801,-2147483701 1x1
+  panel [hidden] @-2147483801,-2147483701 1x1
+    label [hidden] @-2147483801,-2147483701 1x1
+    button 'Create' [disabled,hidden] @-2147483801,-2147483701 1x1
+    text [editable,hidden] @-2147483801,-2147483701 1x1
+    label 'Folder Name' [hidden] @-2147483801,-2147483701 1x1
+panel [hidden] @-2147483801,-2147483701 1x1
+  panel [hidden] @-2147483801,-2147483701 1x1
+    label [hidden] @-2147483801,-2147483701 1x1
+    button 'Rename' [disabled,hidden] @-2147483801,-2147483701 1x1
+    text [editable,hidden] @-2147483801,-2147483701 1x1
+    label 'Name' [hidden] @-2147483801,-2147483701 1x1
+panel [hidden] @-2147483801,-2147483701 1x1
+  filler [hidden] @-2147483801,-2147483701 1x1
+    label 'Server Addresses' [hidden] @-2147483801,-2147483701 1x1
+    label 'Server addresses are made up of a protocol prefix and an address. Examples:' [hidden] @-2147483801,-2147483701 1x1
+    label 'smb://gnome.org, ssh://192.168.0.1, ftp://[2001:db8::1]' [hidden] @-2147483801,-2147483701 1x1
+    panel [hidden] @-2147483801,-2147483701 1x1
+      label 'Prefix' [hidden] @-2147483801,-2147483701 1x1
+      label 'Available Protocols' [hidden] @-2147483801,-2147483701 1x1
+panel [hidden] @-2147483801,-2147483701 1x1
+  panel [hidden] @-2147483801,-2147483701 1x1
+    filler [hidden] @-2147483801,-2147483701 1x1
+      icon [hidden] @-2147483801,-2147483701 1x1
+      label 'No recent servers found' [hidden] @-2147483801,-2147483701 1x1
