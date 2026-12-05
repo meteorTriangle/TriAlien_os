@@ -78,13 +78,15 @@ export const BUILTIN_APPS: AppDef[] = [
     keyboardLock: true,
   },
   { id: 'schematic', title: '原理圖編輯器', icon: '🔧', url: '/apps/schematic/', fileHandlers: byExt(['.kicad_sch'], 'open', BUILTIN_PRIORITY), hidden: true, keyboardLock: true },
-  // 逐步淘汰：只剩電路板仍以它開啟（PCB 編輯器尚未提供），原理圖／專案降為「預覽」。
+  { id: 'pcb-editor', title: 'PCB 編輯器', icon: '🟩', url: '/apps/pcb-editor/', fileHandlers: byExt(['.kicad_pcb'], 'open', BUILTIN_PRIORITY), hidden: true, keyboardLock: true },
+  { id: 'footprint-editor', title: '封裝編輯器', icon: '👣', url: '/apps/footprint-editor/', fileHandlers: byExt(['.kicad_mod'], 'open', BUILTIN_PRIORITY), hidden: true, keyboardLock: true },
+  // 逐步淘汰：電路板／原理圖／專案降為「預覽」。
   {
     id: 'kicad-viewer',
     title: 'KiCad 檢視器',
     icon: '👁️',
     url: '/apps/kicad/',
-    fileHandlers: [...byExt(['.kicad_pcb'], 'open', BUILTIN_PRIORITY), ...byExt(['.kicad_sch', '.kicad_pro'], 'preview', BUILTIN_PRIORITY)],
+    fileHandlers: byExt(['.kicad_pcb', '.kicad_sch', '.kicad_pro'], 'preview', BUILTIN_PRIORITY),
     services: ['eda-service'],
     hidden: true,
   },

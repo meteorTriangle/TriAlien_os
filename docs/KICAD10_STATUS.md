@@ -246,7 +246,7 @@
 
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
-| 2.1 專案管理器 | 12A | 93 | 20 | 73 |
+| 2.1 專案管理器 | 12A | 93 | 21 | 72 |
 | 2.2 原理圖編輯器 | 13B | 175 | 72 | 103 |
 | 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 80 | 17 |
 | 2.4 符號編輯器 | 13B | 108 | 37 | 71 |
@@ -296,7 +296,7 @@ Phase 12A；記錄：`kicad10/project-manager.md`。已遷移到 KiCad 框架（
 | Tools › Schematic Editor | `Ctrl+E` | 🔶 |  | 依目前狀態產生 |
 | Tools › Symbol Editor | `Ctrl+L` | 🔶 | `common.Control.showSymbolEditor` |  |
 | Tools › PCB Editor | `Ctrl+P` | 🔶 |  | 依目前狀態產生 |
-| Tools › Footprint Editor | `Ctrl+F` | ❌ | `common.Control.showFootprintEditor` | 尚未實作 |
+| Tools › Footprint Editor | `Ctrl+F` | 🔶 | `common.Control.showFootprintEditor` |  |
 | Tools › Gerber Viewer | `Ctrl+G` | ❌ |  | 尚未對應動作 |
 | Tools › Image Converter | `Ctrl+B` | ❌ |  | 尚未對應動作 |
 | Tools › Calculator Tools |  | ❌ | `common.Control.showCalculatorTools` | 尚未實作 |

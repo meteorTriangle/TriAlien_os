@@ -124,7 +124,9 @@ export function openerFor(kind: FileKind): string | undefined {
     case 'sym':
       return 'symbol-editor';
     case 'pcb':
-      return 'kicad-viewer';
+      return 'pcb-editor';
+    case 'mod':
+      return 'footprint-editor';
     default:
       return undefined;
   }
@@ -146,11 +148,11 @@ export function projectTools(project: KiProject, files: FileInfo[]): Tool[] {
   const sym = files.find((f) => !f.is_dir && classify(f.name, false) === 'sym');
   return [
     project.sch ? { id: 'sch', label: '原理圖編輯器', icon: '📄', appId: 'schematic', path: project.sch } : { id: 'sch', label: '原理圖編輯器', icon: '📄', note: '專案沒有原理圖' },
-    sym ? { id: 'sym', label: '符號編輯器', icon: '🔣', appId: 'symbol-editor', path: sym.path } : { id: 'sym', label: '符號編輯器', icon: '🔣', note: '專案資料夾內沒有 .kicad_sym 符號庫' },
+    { id: 'sym', label: '符號編輯器', icon: '🔣', appId: 'symbol-editor', path: sym?.path },
     project.pcb
-      ? { id: 'pcb', label: 'PCB 編輯器', icon: '🟩', appId: 'kicad-viewer', path: project.pcb, note: 'PCB 編輯器尚未提供，暫以檢視器（唯讀）開啟' }
-      : { id: 'pcb', label: 'PCB 編輯器', icon: '🟩', note: '專案沒有電路板' },
-    { id: 'fp', label: '封裝編輯器', icon: '👣', note: '尚未提供' },
+      ? { id: 'pcb', label: 'PCB 編輯器', icon: '🟩', appId: 'pcb-editor', path: project.pcb }
+      : { id: 'pcb', label: 'PCB 編輯器', icon: '🟩', appId: 'pcb-editor' },
+    { id: 'fp', label: '封裝編輯器', icon: '👣', appId: 'footprint-editor' },
     { id: 'gerber', label: 'Gerber 檢視器', icon: '🧾', note: '尚未提供' },
   ];
 }

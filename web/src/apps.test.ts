@@ -26,7 +26,7 @@ describe('appsFor', () => {
     const listed = appsFor(true).filter((a) => !a.hidden);
     expect(listed.filter((a) => /kicad|schematic|symbol/i.test(a.id)).map((a) => a.id)).toEqual(['kicad']);
     // 隱藏的 App 仍可由檔案關聯或其他 App 啟動
-    expect(appsFor(true).map((a) => a.id)).toEqual(expect.arrayContaining(['schematic', 'symbol-editor', 'kicad-viewer']));
+    expect(appsFor(true).map((a) => a.id)).toEqual(expect.arrayContaining(['schematic', 'symbol-editor', 'pcb-editor', 'footprint-editor', 'kicad-viewer']));
   });
 
   it('built-in file associations', () => {
@@ -38,7 +38,8 @@ describe('appsFor', () => {
     // PDF 與 KiCad 檔案各有自己的檢視器（副檔名不分大小寫；PDF 只有一個候選，不會與編輯器衝突）
     expect(handlersFor('user:/a.pdf', assoc).map((h) => h.appId)).toEqual(['pdf']);
     expect(handlersFor('user:/A.PDF', assoc)[0].appId).toBe('pdf');
-    expect(handlersFor('user:/b.kicad_pcb', assoc)[0].appId).toBe('kicad-viewer');
+    expect(handlersFor('user:/b.kicad_pcb', assoc)[0].appId).toBe('pcb-editor');
+    expect(handlersFor('user:/b.kicad_mod', assoc)[0].appId).toBe('footprint-editor');
     // KiCad：專案檔由專案管理員開啟，原理圖／符號庫直接進編輯器，舊的檢視器只剩預覽
     expect(handlersFor('user:/p.kicad_pro', assoc)[0].appId).toBe('kicad');
     expect(handlersFor('user:/p.kicad_sch', assoc)[0].appId).toBe('schematic');

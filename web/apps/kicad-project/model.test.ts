@@ -67,8 +67,9 @@ describe('tools', () => {
     const tools = projectTools(resolveProject('user:/proj/b.kicad_pro', files), files);
     expect(tools.find((t) => t.id === 'sch')).toMatchObject({ appId: 'schematic', path: 'user:/proj/b.kicad_sch' });
     expect(tools.find((t) => t.id === 'sym')).toMatchObject({ appId: 'symbol-editor', path: 'user:/proj/lib.kicad_sym' });
-    expect(tools.find((t) => t.id === 'pcb')?.appId).toBeUndefined();
-    expect(tools.find((t) => t.id === 'fp')?.appId).toBeUndefined();
+    expect(tools.find((t) => t.id === 'pcb')).toMatchObject({ appId: 'pcb-editor' });
+    expect(tools.find((t) => t.id === 'fp')).toMatchObject({ appId: 'footprint-editor' });
+    expect(tools.find((t) => t.id === 'gerber')?.appId).toBeUndefined();
     expect(openerFor('sch')).toBe('schematic');
     expect(openerFor('other')).toBeUndefined();
   });

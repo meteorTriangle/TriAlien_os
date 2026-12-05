@@ -153,9 +153,9 @@ function dynamicMenu(path: string): DynamicItem | undefined {
     case 'Tools/PCB Editor':
       return {
         run: () => {
-          if (project?.pcb) void webos.launch('kicad-viewer', { path: project.pcb }).catch((e) => setStatus(errorText(e), true));
+          void webos.launch('pcb-editor', project?.pcb ? { path: project.pcb } : {}).catch((e) => setStatus(errorText(e), true));
         },
-        enabled: !!project?.pcb,
+        enabled: true,
       };
     default:
       return undefined;
@@ -199,6 +199,9 @@ function registerActions(): void {
   a('common.Control.showSymbolEditor', () => {
     const sym = files.find((f) => !f.is_dir && f.name.toLowerCase().endsWith('.kicad_sym'));
     void webos.launch('symbol-editor', sym ? { path: sym.path } : {}).catch((e) => setStatus(errorText(e), true));
+  });
+  a('common.Control.showFootprintEditor', () => {
+    void webos.launch('footprint-editor', {}).catch((e) => setStatus(errorText(e), true));
   });
 
   a('common.SuiteControl.about', () => void showAbout());
@@ -501,7 +504,7 @@ function renderTools(): void {
   clear(toolsEl);
   if (!project) return;
   for (const t of projectTools(project, files)) {
-    const enabled = !!t.appId && !!t.path;
+    const enabled = !!t.appId;
     toolsEl.append(
       h(
         'button',
@@ -511,7 +514,7 @@ function renderTools(): void {
           disabled: !enabled,
           title: t.note ?? t.label,
           onclick: () => {
-            if (t.appId && t.path) void webos.launch(t.appId, { path: t.path }).catch((e) => setStatus(errorText(e), true));
+            if (t.appId) void webos.launch(t.appId, t.path ? { path: t.path } : {}).catch((e) => setStatus(errorText(e), true));
           },
         },
         h('span', { class: 'tool-icon' }, t.icon),
