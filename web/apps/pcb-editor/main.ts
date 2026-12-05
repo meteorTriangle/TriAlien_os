@@ -3,7 +3,17 @@
 import '@webos/kicad-ui/style.css';
 import './style.css';
 import { BoardDoc, type BoardShape } from '@webos/eda-core';
-import { DEFAULT_CONSTRAINTS, defaultStackup, fillAllZones, inspectNets, runBoardDrc, summarizeZones, type FilledZoneResult } from '@webos/pcb-core';
+import {
+  DEFAULT_CONSTRAINTS,
+  defaultStackup,
+  fillAllZones,
+  inspectNets,
+  routeCorner,
+  routeDiffPair,
+  runBoardDrc,
+  summarizeZones,
+  type FilledZoneResult,
+} from '@webos/pcb-core';
 import {
   ActionManager,
   Dock,
@@ -53,7 +63,8 @@ let activeLayer = 'F.Cu';
 let layerAlpha = 1.0;
 let flipView = false;
 let highContrast = false;
-let tool: 'select' | 'track' | 'via' = 'select';
+let tool: 'select' | 'track' | 'diffpair' | 'via' = 'select';
+let postureAFirst = true;
 let trackStart: { x: number; y: number } | null = null;
 let dialogOpen = false;
 let constraints = { ...DEFAULT_CONSTRAINTS };
@@ -359,8 +370,13 @@ async function main(): Promise<void> {
   a('pcbnew.InteractiveRouter.SingleTrack', () => {
     tool = tool === 'track' ? 'select' : 'track';
     trackStart = null;
-    setStatus(tool === 'track' ? 'Route Single Track：點選起點與終點（Esc 取消）' : '');
+    setStatus(tool === 'track' ? 'Route Single Track：點選起點與終點（/ 切換姿態，Esc 取消）' : '');
   }, undefined, () => tool === 'track');
+  a('pcbnew.InteractiveRouter.DiffPair', () => {
+    tool = tool === 'diffpair' ? 'select' : 'diffpair';
+    trackStart = null;
+    setStatus(tool === 'diffpair' ? 'Route Differential Pair：點選起點與終點（/ 切換姿態，Esc 取消）' : '');
+  }, undefined, () => tool === 'diffpair');
   a('pcbnew.InteractiveDrawing.via', () => {
     tool = tool === 'via' ? 'select' : 'via';
     setStatus(tool === 'via' ? 'Place Via：點選放置過孔（Esc 取消）' : '');
@@ -404,6 +420,12 @@ async function main(): Promise<void> {
     h('div', { class: 'statusbar' }, statusMsg, statusLayer, statusZoom),
   );
   window.addEventListener('resize', draw);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '/' && (tool === 'track' || tool === 'diffpair')) {
+      postureAFirst = !postureAFirst;
+      setStatus(`切換佈線姿態：${postureAFirst ? '先直後斜' : '先斜後直'}`);
+    }
+  });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     scale *= e.deltaY < 0 ? 1.15 : 1 / 1.15;
@@ -416,10 +438,22 @@ async function main(): Promise<void> {
       doc.addVia({ at: w, size: constraints.minViaDiaMm, drill: constraints.minViaDrillMm });
       refreshPanels();
       draw();
-    } else if (tool === 'track') {
+    } else if (tool === 'track' || tool === 'diffpair') {
       if (!trackStart) trackStart = w;
       else {
-        doc.addSegment({ start: trackStart, end: w, width: constraints.minTrackWidthMm, layer: activeLayer });
+        if (tool === 'track') {
+          const pts = routeCorner(trackStart, w, '45', postureAFirst).points;
+          for (let i = 1; i < pts.length; i++) {
+            doc.addSegment({ start: pts[i - 1]!, end: pts[i]!, width: constraints.minTrackWidthMm, layer: activeLayer });
+          }
+        } else {
+          const dp = routeDiffPair(trackStart, w, constraints.minTrackWidthMm, constraints.minClearanceMm, '45', postureAFirst);
+          for (const line of [dp.p, dp.n]) {
+            for (let i = 1; i < line.length; i++) {
+              doc.addSegment({ start: line[i - 1]!, end: line[i]!, width: constraints.minTrackWidthMm, layer: activeLayer });
+            }
+          }
+        }
         trackStart = w;
         refreshPanels();
         draw();

@@ -1,5 +1,9 @@
 # 開發進度
 
+## Phase 16：PCB 進階佈線與調校 — 進行中
+
+- **2026-12-05**：新增 `pcb-core/router.ts`（45°/90°/弧形轉角、`/` 姿態切換、差分對雙線 `routeDiffPair`、Highlight／Walkaround／Shove 衝突模式、蛇形調校 `buildMeander` 與時域延遲 `lengthToDelayPs`）與 `pcb-core/freerouting.ts`（Specctra DSN 匯出／SES 解析）；`apps/pcb-editor` 接上差分對佈線與 `/` 姿態切換。
+
 ## Phase 15：PCB 編輯器核心 — 進行中
 
 - **2026-12-05**：新增 `@webos/pcb-core`（`setup.ts`：實體疊層、設計規則約束、`.kicad_dru` 自訂規則往返；`drc.ts`：線寬／過孔／環寬／間距／Courtyard DRC 與建議修正／排除；`zones.ts`：覆銅統計、Teardrop 尺寸與 Net Inspector）、`kicad-ui/pcbnew.ts`（PCB 編輯器選單與工具列對照）、以及 `apps/pcb-editor`（2D 板面渲染、Appearance 層與透明度／高對比／翻面、Net Inspector、Board Setup、手動單線／過孔放置、DRC 與 3D 檢視視窗）。

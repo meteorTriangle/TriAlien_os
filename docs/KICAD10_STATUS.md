@@ -188,13 +188,13 @@
 
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
-| 單線、差分對、佈線選取項目、從另一端、嘗試完成 | 16 | ❌ |  |  |
-| 模式：高亮衝突、繞行、推擠；姿態、轉角模式、弧形走線 | 16 | ❌ |  |  |
-| 過孔（通孔、盲埋孔、微孔）、選層打孔、換層、via 尺寸、線寬 | 16 | ❌ |  |  |
+| 單線、差分對、佈線選取項目、從另一端、嘗試完成 | 16 | 🔶 | `pcb-core/router.ts` + `router.test.ts` + `apps/pcb-editor` | 單線 45°/90° 轉角與差分對雙線佈線已接上畫布 |
+| 模式：高亮衝突、繞行、推擠；姿態、轉角模式、弧形走線 | 16 | 🔶 | `pcb-core/router.ts` (`routeWithMode`/`routeCorner`) | Highlight／Walkaround／Shove 與 `/` 姿態切換完成 |
+| 過孔（通孔、盲埋孔、微孔）、選層打孔、換層、via 尺寸、線寬 | 16 | 🔶 | `pcb-core/router.ts` (`ViaKind`) | 通孔／盲埋孔／微孔資料型別與手動放置完成 |
 | 拖曳、取消佈線、刪除整條、清理走線 | 16 | ❌ |  |  |
-| 長度調校（單線、差分對長度與偏移）、【v10】時域調校、【v10】調校設定檔 | 16 | ❌ |  |  |
-| 4–32 層、盲埋孔與微孔 | 16 | ❌ |  |  |
-| Freerouting（選配） | 16 | ❌ |  |  |
+| 長度調校（單線、差分對長度與偏移）、【v10】時域調校、【v10】調校設定檔 | 16 | 🔶 | `pcb-core/router.ts` (`buildMeander`/`lengthToDelayPs`) | 蛇形長度調校與時域延遲換算完成；畫布互動待接 |
+| 4–32 層、盲埋孔與微孔 | 16 | 🔶 | `eda-core` + `pcb-core/setup.ts` | 疊層支援 2–32 層 |
+| Freerouting（選配） | 16 | 🔶 | `pcb-core/freerouting.ts` + `freerouting.test.ts` | Specctra DSN 匯出與 SES 解析完成（預設關閉） |
 
 ### 1.11 3D 檢視器（14、18，PARITY §4.8）
 
@@ -255,7 +255,7 @@
 | 2.7 封裝編輯器 | 14 | 130 | 15 | 115 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 21 | 184 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 24 | 181 |
 | 2.11 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.12 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.13 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1177,8 +1177,8 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Edit › Change Footprints... |  | ❌ |  | 尚未對應動作 |
 | Edit › Swap Layers... |  | ❌ |  | 尚未對應動作 |
 | Edit › Grid Origin... |  | ❌ |  | 尚未對應動作 |
-| Edit › Fill All Zones | `B` | ❌ | `pcbnew.ZoneFiller.zoneFillAll` | 尚未實作 |
-| Edit › Unfill All Zones | `Ctrl+B` | ❌ | `pcbnew.ZoneFiller.zoneUnfillAll` | 尚未實作 |
+| Edit › Fill All Zones | `B` | 🔶 | `pcbnew.ZoneFiller.zoneFillAll` |  |
+| Edit › Unfill All Zones | `Ctrl+B` | 🔶 | `pcbnew.ZoneFiller.zoneUnfillAll` |  |
 | Edit › Update All Tuning Patterns |  | ❌ |  | 尚未對應動作 |
 | Edit › Interactive Delete Tool |  | ❌ |  | 尚未對應動作 |
 | Edit › Global Deletions... |  | ❌ |  | 尚未對應動作 |
@@ -1243,7 +1243,7 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Place › Auto-Place Footprints › Place Selected Footprints |  | ❌ |  | 尚未對應動作 |
 | Route › Set Layer Pair... |  | ❌ |  | 尚未對應動作 |
 | Route › Route Single Track | `X` | 🔶 | `pcbnew.InteractiveRouter.SingleTrack` |  |
-| Route › Route Differential Pair | `6` | ❌ | `pcbnew.InteractiveRouter.DiffPair` | 尚未實作 |
+| Route › Route Differential Pair | `6` | 🔶 | `pcbnew.InteractiveRouter.DiffPair` |  |
 | Route › Tune Length of a Single Track | `7` | ❌ |  | 尚未對應動作 |
 | Route › Tune Length of a Differential Pair | `8` | ❌ |  | 尚未對應動作 |
 | Route › Tune Skew of a Differential Pair | `9` | ❌ |  | 尚未對應動作 |
