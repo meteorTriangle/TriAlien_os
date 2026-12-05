@@ -35,6 +35,7 @@ import {
   CheckCtrl,
   ChoiceCtrl,
   ContextMenu,
+  CoordState,
   Dock,
   EESCHEMA_MENUS,
   EESCHEMA_MENU_ACTIONS,
@@ -46,6 +47,7 @@ import {
   KICAD10_HOTKEYS,
   KiDialog,
   kdLabel,
+  MeasureTool,
   MenuBar,
   SCH_CONTEXT_ACTIONS,
   SCH_GRID_PRESETS,
@@ -53,11 +55,14 @@ import {
   TextCtrl,
   Toolbar,
   actionLabel,
+  boxInPolygon,
   composeContextMenu,
   implementHotkeyDialogs,
+  isCrossingBox,
   kicadLengthFormat,
   onReadOnlyVolume,
   replaceSubmenu,
+  type Pt,
   schematicTitle,
   unitLetter,
   unitSubmenu,
@@ -125,6 +130,8 @@ const view = new Viewport();
 const canvas = h('canvas', { class: 'sch-canvas', tabindex: 0 });
 const ctx = canvas.getContext('2d')!;
 const statusCursor = h('span', { class: 'muted' }, '');
+const statusRel = h('span', { class: 'muted' }, '');
+const statusGrid = h('span', { class: 'muted' }, '');
 const statusMsg = h('span', { class: 'grow' }, '');
 const hierBox = h('div', { class: 'sch-hier' });
 const ercBox = h('div', { class: 'sch-erc' });
@@ -132,6 +139,10 @@ const statusZoom = h('span', { class: 'muted' }, '');
 const statusUnits = h('span', { class: 'muted' }, '');
 /** KiCad 左工具列的顯示選項（與 KiCad 原理圖編輯器的預設相同：顯示格點、mils、小十字游標）。 */
 const display = { grid: true, units: 'mils' as 'in' | 'mils' | 'mm', crosshair: 'small' as 'small' | 'full' | '45' };
+const coords = new CoordState(SCH_GRID_PRESETS);
+const measure = new MeasureTool();
+let selectMode: 'rect' | 'lasso' = 'rect';
+let lassoPts: Pt[] = [];
 const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 let dock: Dock;
 let ercItems: ReturnType<ProjectState['runErc']>['items'] = [];
@@ -184,13 +195,6 @@ const TOOLS: [ToolId, string, string][] = [
   ['table', '表格', 'eeschema.InteractiveDrawing.drawTable'],
   ['image', '圖片', 'eeschema.InteractiveDrawing.placeImage'],
 ];
-
-/** 依目前單位顯示長度（內部為 mm）。 */
-function fmtLen(mm: number): string {
-  if (display.units === 'mils') return (mm / 0.0254).toFixed(0);
-  if (display.units === 'in') return (mm / 25.4).toFixed(4);
-  return mm.toFixed(2);
-}
 
 function setMessage(text: string, error = false): void {
   statusMsg.textContent = text;
@@ -499,11 +503,47 @@ function draw(): void {
   statusZoom.textContent = `Z ${(view.scale / KICAD_ZOOM_PX_PER_MM).toFixed(2)}`;
   if (rubber) {
     const r = rubber;
+    const crossing = !zoomArea && r.x1 < r.x0;
+    ctx.strokeStyle = crossing ? '#2e9b3f' : '#4c8dff';
+    ctx.fillStyle = crossing ? 'rgba(46,155,63,0.12)' : 'rgba(76,141,255,0.12)';
+    ctx.lineWidth = 1;
+    if (crossing) ctx.setLineDash([4, 3]);
+    ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    ctx.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    ctx.setLineDash([]);
+  }
+  if (lassoPts.length > 1) {
     ctx.strokeStyle = '#4c8dff';
     ctx.fillStyle = 'rgba(76,141,255,0.12)';
     ctx.lineWidth = 1;
-    ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
-    ctx.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    ctx.beginPath();
+    lassoPts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (measure.active && measure.start && measure.end) {
+    const p0 = view.toScreen(measure.start);
+    const p1 = view.toScreen(measure.end);
+    ctx.strokeStyle = '#e08a00';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 3]);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const m = measure.metrics(display.units);
+    if (m) {
+      ctx.font = '12px sans-serif';
+      const pad = 4;
+      const w = ctx.measureText(m.text).width + pad * 2;
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fillRect(p1.x + 8, p1.y - 20, w, 18);
+      ctx.strokeRect(p1.x + 8, p1.y - 20, w, 18);
+      ctx.fillStyle = '#111';
+      ctx.fillText(m.text, p1.x + 8 + pad, p1.y - 7);
+    }
   }
 }
 
@@ -1140,6 +1180,12 @@ function wireCanvas(): void {
       return;
     }
     const w = view.toWorld(p);
+    if (measure.active) {
+      measure.click(coords.snapPoint(w));
+      const m = measure.metrics(display.units);
+      if (m) setMessage(m.text);
+      return draw();
+    }
     // Move／Drag 中：點一下放下
     if (it.moving) {
       it.down(w, undefined);
@@ -1168,7 +1214,10 @@ function wireCanvas(): void {
         return;
       }
       it.down(w, hit, { shift: e.shiftKey });
-      if (!hit && !e.shiftKey) rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      if (!hit && !e.shiftKey) {
+        if (selectMode === 'lasso') lassoPts = [p];
+        else rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      }
       renderProps();
     } else if (clicks >= 2 && (it.tool === 'wire' || it.tool === 'bus' || it.tool === 'gline')) it.finish();
     else if ((it.tool === 'symbol' || it.tool === 'power') && !it.params.symbol) {
@@ -1188,12 +1237,26 @@ function wireCanvas(): void {
     const p = evPos(e);
     lastMouse = p;
     const w = view.toWorld(p);
-    statusCursor.textContent = `X ${fmtLen(w.x)}  Y ${fmtLen(w.y)}`;
+    const fc = coords.formatCoords(w, display.units);
+    statusCursor.textContent = fc.abs;
+    statusRel.textContent = fc.rel;
+    statusGrid.textContent = fc.grid;
     if (panning) {
       if (rightDown && Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y) > CONTEXT_DRAG_PX) rightDown.dragged = true;
       if (rightDown && !rightDown.dragged) return;
       view.pan(p.x - panning.x, p.y - panning.y);
       panning = p;
+      return draw();
+    }
+    if (measure.active) {
+      measure.move(coords.snapPoint(w));
+      const m = measure.metrics(display.units);
+      if (m) setMessage(m.text);
+      return draw();
+    }
+    if (lassoPts.length > 0) {
+      const prev = lassoPts[lassoPts.length - 1]!;
+      if (Math.hypot(p.x - prev.x, p.y - prev.y) >= 4) lassoPts.push(p);
       return draw();
     }
     if (rubber) {
@@ -1223,10 +1286,35 @@ function wireCanvas(): void {
       }
       return draw();
     }
+    if (lassoPts.length > 0 && scene) {
+      if (lassoPts.length >= 3) {
+        const polyW = lassoPts.map((pt) => view.toWorld(pt));
+        const hits = new Set<SList>();
+        for (const pr of scene.prims) {
+          if (!pr.src || pr.layer === 'frame') continue;
+          const b = nodeBounds(scene, pr.src);
+          if (b && boxInPolygon(b, polyW, true)) hits.add(pr.src);
+        }
+        it.selection.replace([...hits]);
+      }
+      lassoPts = [];
+      renderProps();
+      return draw();
+    }
     if (rubber && scene) {
       const a = view.toWorld({ x: Math.min(rubber.x0, rubber.x1), y: Math.min(rubber.y0, rubber.y1) });
       const b = view.toWorld({ x: Math.max(rubber.x0, rubber.x1), y: Math.max(rubber.y0, rubber.y1) });
-      if (Math.abs(rubber.x1 - rubber.x0) > 3 || Math.abs(rubber.y1 - rubber.y0) > 3) it.selection.replace(boxSelect(scene, { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y }));
+      const crossing = isCrossingBox({ x: rubber.x0, y: rubber.y0 }, { x: rubber.x1, y: rubber.y1 });
+      if (Math.abs(rubber.x1 - rubber.x0) > 3 || Math.abs(rubber.y1 - rubber.y0) > 3) {
+        let hits = boxSelect(scene, { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y });
+        if (!crossing) {
+          hits = hits.filter((n) => {
+            const nb = nodeBounds(scene!, n);
+            return nb ? nb.minX >= a.x && nb.maxX <= b.x && nb.minY >= a.y && nb.maxY <= b.y : true;
+          });
+        }
+        it.selection.replace(hits);
+      }
       rubber = null;
       renderProps();
       return draw();
@@ -1414,6 +1502,11 @@ function setupActions(settings: Settings): void {
 
   for (const [tool, , id] of TOOLS) a(id, () => setTool(tool), undefined, () => it.tool === tool);
   a('common.Interactive.cancel', () => {
+    if (measure.active) {
+      measure.cancel();
+      setMessage('');
+    }
+    lassoPts = [];
     if (zoomArea) {
       zoomArea = false;
       canvas.classList.remove('zooming');
@@ -1442,6 +1535,17 @@ function setupActions(settings: Settings): void {
   a('common.Interactive.unselectAll', edit(() => it.selection.clear()), hasSel);
   a('common.Interactive.find', searchDialog);
   a('common.Interactive.findAndReplace', searchDialog);
+  a('common.Interactive.search', searchDialog);
+  a('common.Interactive.measureTool', () => {
+    if (measure.active) {
+      measure.cancel();
+      setMessage('');
+    } else {
+      measure.begin();
+      setMessage('Measure Tool：點選起點與終點（Esc 取消）');
+    }
+    draw();
+  }, undefined, () => measure.active);
   a('eeschema.InteractiveEdit.rotateCCW', edit(() => it.rotateSelection(90)), hasSel);
   a('eeschema.InteractiveEdit.rotateCW', edit(() => it.rotateSelection(-90)), hasSel);
   // KiCad：Mirror Horizontally（X）＝左右翻轉＝sch-tools 的 'y'；Mirror Vertically（Y）＝上下翻轉＝'x'
@@ -1528,7 +1632,40 @@ function setupActions(settings: Settings): void {
   for (const [id, c] of Object.entries(cross)) a(id, redraw(() => (display.crosshair = c)), undefined, () => display.crosshair === c);
   a('eeschema.EditorTool.showHierarchy', () => dock.toggle('hierarchy'), undefined, () => dock.isVisible('hierarchy'));
   a('common.Control.showProperties', () => dock.toggle('properties'), undefined, () => dock.isVisible('properties'));
-  a('common.Interactive.selectSetRect', () => undefined, undefined, () => true);
+  a('common.Interactive.selectSetRect', () => { selectMode = 'rect'; }, undefined, () => selectMode === 'rect');
+  a('common.Interactive.selectSetLasso', () => { selectMode = 'lasso'; }, undefined, () => selectMode === 'lasso');
+  a('common.Control.resetLocalCoords', () => {
+    coords.resetLocalCoords(cursorWorld());
+    const fc = coords.formatCoords(cursorWorld(), display.units);
+    statusRel.textContent = fc.rel;
+  });
+  a('common.Control.togglePolarCoords', () => {
+    coords.polar = !coords.polar;
+    const fc = coords.formatCoords(cursorWorld(), display.units);
+    statusRel.textContent = fc.rel;
+  }, undefined, () => coords.polar);
+  const applyGrid = (mm: number) => {
+    it.grid = mm;
+    statusGrid.textContent = coords.formatCoords(cursorWorld(), display.units).grid;
+    draw();
+  };
+  a('common.Control.gridFast1', () => applyGrid(coords.gridFast1()));
+  a('common.Control.gridFast2', () => applyGrid(coords.gridFast2()));
+  a('common.Control.gridFastCycle', () => applyGrid(coords.gridFastCycle()));
+  a('common.Control.gridNext', () => applyGrid(coords.gridNext()));
+  a('common.Control.gridPrev', () => applyGrid(coords.gridPrev()));
+  a('common.Control.toggleGridOverrides', () => {
+    coords.gridOverride = !coords.gridOverride;
+    statusGrid.textContent = coords.formatCoords(cursorWorld(), display.units).grid;
+  }, undefined, () => coords.gridOverride);
+  a('common.Control.gridSetOrigin', () => {
+    coords.setGridOrigin(cursorWorld());
+    setMessage('已設定格點原點');
+  });
+  a('common.Control.gridResetOrigin', () => {
+    coords.resetGridOrigin();
+    setMessage('已重設格點原點');
+  });
   actions.attach(window);
 }
 
@@ -1882,7 +2019,7 @@ function buildUi(): void {
     menubar.el,
     top.el,
     h('div', { class: 'kui-workspace' }, dock.left, leftTb.el, h('div', { class: 'sch-stage' }, canvas), rightTb.el, dock.right),
-    h('div', { class: 'statusbar' }, statusMsg, statusZoom, statusCursor, statusUnits),
+    h('div', { class: 'statusbar' }, statusMsg, statusZoom, statusCursor, statusRel, statusGrid, statusUnits),
   );
 }
 

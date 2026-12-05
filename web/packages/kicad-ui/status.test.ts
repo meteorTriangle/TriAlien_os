@@ -8,6 +8,8 @@ import {
   EESCHEMA_MENUS,
   FIXED_KEYS,
   HOTKEY_DIALOG_ACTIONS,
+  KICAD_MENU_ACTIONS,
+  KICAD_MENUS,
   KICAD10_HOTKEYS,
   SCH_CONTEXT_ACTIONS,
   SCH_CONTEXT_DYNAMIC,
@@ -90,10 +92,11 @@ function contextRows(): Row[] {
 }
 
 function windows(): Win[] {
+  const pm = implementedIn('kicad-project');
   const sch = implementedIn('schematic');
   const sym = implementedIn('symbol-editor');
   return [
-    { file: 'project-manager', title: '專案管理器', phase: '12A', rows: recorded('project-manager') },
+    { file: 'project-manager', title: '專案管理器', phase: '12A', rows: rowsOf(KICAD_MENUS), app: { name: 'kicad-project', map: KICAD_MENU_ACTIONS, implemented: pm, dynamic: ['File/Open Recent', 'File/Open Demo Project', 'File/Close Project', 'File/Archive Project', 'File/Unarchive Project', 'Tools/Schematic Editor', 'Tools/PCB Editor'] } },
     { file: 'schematic-editor', title: '原理圖編輯器', phase: '13B', rows: rowsOf(EESCHEMA_MENUS), app: { name: 'schematic', map: EESCHEMA_MENU_ACTIONS, implemented: sch } },
     { file: 'schematic-context-*', title: '原理圖右鍵選單（14 種物件的聯集）', phase: '13B', rows: contextRows(), app: { name: 'schematic', map: SCH_CONTEXT_ACTIONS, implemented: sch, dynamic: SCH_CONTEXT_DYNAMIC } },
     { file: 'symbol-editor', title: '符號編輯器', phase: '13B', rows: rowsOf(SYMEDIT_MENUS), app: { name: 'symbol-editor', map: SYMEDIT_MENU_ACTIONS, implemented: sym } },

@@ -2,11 +2,16 @@
 // 尚未實作的項目照樣顯示但停用（KICAD10_PARITY §2.2），讓位置記憶與 KiCad 一致。
 import type { ActionManager } from './actions';
 import { normLabel, type MenuEntry } from './menu-data';
-import { MenuPopups, el } from './popup';
+import { MenuPopups, el, type DynamicItem } from './popup';
 
 export { UNSUPPORTED_TITLE } from './popup';
 
 type Sub = Extract<MenuEntry, { type: 'menu' }>;
+
+export interface MenuBarOptions {
+  dynamic?(path: string): DynamicItem | undefined;
+  submenu?(path: string): MenuEntry[] | undefined;
+}
 
 export class MenuBar {
   readonly el: HTMLElement;
@@ -24,8 +29,13 @@ export class MenuBar {
     private menus: MenuEntry[],
     actions: ActionManager,
     private map: Readonly<Record<string, string>>,
+    opts?: MenuBarOptions,
   ) {
-    this.popups = new MenuPopups(actions, map, { close: () => this.close() });
+    this.popups = new MenuPopups(actions, map, {
+      close: () => this.close(),
+      dynamic: opts?.dynamic,
+      submenu: opts?.submenu,
+    });
     this.el = el('div', 'kui-menubar');
     this.el.setAttribute('role', 'menubar');
     menus.forEach((m, i) => {

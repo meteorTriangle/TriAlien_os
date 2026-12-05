@@ -1,6 +1,21 @@
 /* base.css 必須在本檔之前（Vite 共用 chunk 的 CSS 會排在後面，故不從 main.ts 匯入） */
 @import '../shared/base.css';
 
+.pm-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pm-info {
+  display: flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-alt);
+}
+
 .name {
   margin-left: 6px;
   font-weight: 600;

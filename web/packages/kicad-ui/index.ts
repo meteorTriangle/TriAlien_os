@@ -7,6 +7,38 @@ export const KICAD10_HOTKEYS: string = hotkeys;
 export { ACTION_EVENT, ActionManager, FIXED_KEYS, parseHotkeys, type ActionEventDetail } from './actions';
 export type { ActionImpl, ActionManagerOptions } from './actions';
 export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, eeschemaIncludes } from './eeschema';
+export {
+  BUILTIN_COLOR_THEMES,
+  KICAD_CLASSIC_THEME,
+  KICAD_DEFAULT_THEME,
+  parseColorTheme,
+  serializeColorTheme,
+  type KiCadColorTheme,
+} from './color-theme';
+export {
+  addToolbarItem,
+  moveToolbarItem,
+  parseCustomToolbar,
+  removeToolbarItem,
+  serializeCustomToolbar,
+} from './toolbar-custom';
+export { PAPER_PRESETS, expandTextVars, type PaperPreset, type TitleBlockInfo } from './page-setup';
+export { backupDirFor, backupFileName, formatBackupTimestamp, selectPrunedBackups, type BackupEntry } from './backup';
+export {
+  CoordState,
+  MeasureTool,
+  boxInPolygon,
+  cycleArcEditMode,
+  hitVertexHandle,
+  isCrossingBox,
+  pointInPolygon,
+  polygonHandles,
+  type ArcEditMode,
+  type GridPreset,
+  type Pt,
+  type VertexHandle,
+} from './canvas-ops';
+export { KICAD_MENUS, KICAD_MENU_ACTIONS, KICAD_SCOPES, KICAD_TOOLBAR, kicadIncludes } from './kicad';
 export { Dock, DOCK_MAX_WIDTH, DOCK_MIN_WIDTH, clampWidth, parseDockLayout } from './dock';
 export type { DockPanelSpec, DockSide } from './dock';
 export { SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, symeditIncludes } from './symedit';

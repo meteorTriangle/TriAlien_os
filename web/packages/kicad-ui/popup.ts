@@ -36,6 +36,8 @@ export interface PopupHost {
   close(): void;
   /** 該路徑的動態項目（沒有時用動作對照）。 */
   dynamic?(path: string): DynamicItem | undefined;
+  /** 動態子選單項目（例如 Open Recent）；回傳 undefined 時使用靜態定義。 */
+  submenu?(path: string): MenuEntry[] | undefined;
   /** 放選單的元素（預設 document.body；在 modal 對話框中要放進對話框，否則會被頂層的對話框蓋住）。 */
   parent?(): HTMLElement;
 }
@@ -178,7 +180,8 @@ export class MenuPopups {
       if (this.levels[depth + 1]?.owner === row) return;
       this.closeFrom(depth + 1);
       const r = row.getBoundingClientRect();
-      this.open(e.items, path, r.right, r.top, row);
+      const items = this.host.submenu?.(path) ?? e.items;
+      this.open(items.length > 0 ? items : [{ type: 'item', label: '(Empty)', key: '', checkable: false }], path, r.right, r.top, row);
     };
     row.addEventListener('pointerenter', () => {
       row.focus();
