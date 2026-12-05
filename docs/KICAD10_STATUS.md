@@ -255,7 +255,7 @@
 | 2.7 封裝編輯器 | 14 | 130 | 15 | 115 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 24 | 181 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 25 | 180 |
 | 2.11 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.12 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.13 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1192,7 +1192,7 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | View › Zoom In |  | 🔶 | `common.Control.zoomInCenter` |  |
 | View › Zoom Out |  | 🔶 | `common.Control.zoomOutCenter` |  |
 | View › Zoom to Fit | `Home` | 🔶 | `common.Control.zoomFitScreen` |  |
-| View › Zoom to All Objects | `Ctrl+Home` | ❌ | `common.Control.zoomFitObjects` | 尚未實作 |
+| View › Zoom to All Objects | `Ctrl+Home` | 🔶 | `common.Control.zoomFitObjects` |  |
 | View › Zoom to Selected Objects |  | ❌ |  | 尚未對應動作 |
 | View › Zoom to Selection Area | `Ctrl+F5` | ❌ |  | 尚未對應動作 |
 | View › Refresh | `F5` | 🔶 | `common.Control.zoomRedraw` |  |

@@ -92,6 +92,78 @@ function worldOf(ev: PointerEvent | WheelEvent): { x: number; y: number } {
   return { x: (flipView ? -sx : sx) / scale, y: sy / scale };
 }
 
+function boardBounds(board: BoardShape): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const expand = (x: number, y: number) => {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  };
+  if (Number.isFinite(board.bbox.minX) && board.bbox.maxX > board.bbox.minX) {
+    return board.bbox;
+  }
+  for (const fp of board.footprints) expand(fp.at.x, fp.at.y);
+  for (const tr of board.tracks) {
+    expand(tr.start.x, tr.start.y);
+    expand(tr.end.x, tr.end.y);
+  }
+  for (const v of board.vias) expand(v.at.x, v.at.y);
+  for (const z of board.zones) for (const p of z.outline) expand(p.x, p.y);
+  for (const g of board.graphics) {
+    if (g.kind === 'line' || g.kind === 'rect') {
+      expand(g.start.x, g.start.y);
+      expand(g.end.x, g.end.y);
+    }
+  }
+  return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+}
+
+function fitBoard(): void {
+  const r = canvas.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return;
+  const b = boardBounds(doc.shape());
+  if (!b) {
+    scale = 12;
+    pan = { x: 0, y: 0 };
+    return;
+  }
+  const bw = Math.max(5, b.maxX - b.minX);
+  const bh = Math.max(5, b.maxY - b.minY);
+  scale = Math.min((r.width * 0.85) / bw, (r.height * 0.85) / bh);
+  const cx = (b.minX + b.maxX) / 2;
+  const cy = (b.minY + b.maxY) / 2;
+  pan = { x: (flipView ? cx : -cx) * scale, y: -cy * scale };
+}
+
+function drawGraphic(g: BoardShape['graphics'][number], s: number, op: number): void {
+  if (op <= 0) return;
+  ctx.globalAlpha = op;
+  ctx.strokeStyle = LAYER_COLORS[g.layer] ?? (g.layer.includes('Silk') ? '#56b6c2' : g.layer.includes('CrtYd') ? '#9aa6b2' : '#e5c07b');
+  ctx.lineWidth = Math.max(1, (g.stroke.width || 0.1) * s);
+  if (g.kind === 'line') {
+    ctx.beginPath();
+    ctx.moveTo(g.start.x * s, g.start.y * s);
+    ctx.lineTo(g.end.x * s, g.end.y * s);
+    ctx.stroke();
+  } else if (g.kind === 'rect') {
+    ctx.strokeRect(g.start.x * s, g.start.y * s, (g.end.x - g.start.x) * s, (g.end.y - g.start.y) * s);
+  } else if (g.kind === 'circle') {
+    const rad = Math.hypot(g.end.x - g.center.x, g.end.y - g.center.y) * s;
+    ctx.beginPath();
+    ctx.arc(g.center.x * s, g.center.y * s, rad, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (g.kind === 'poly' && g.pts.length > 1) {
+    ctx.beginPath();
+    g.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x * s, p.y * s) : ctx.lineTo(p.x * s, p.y * s)));
+    ctx.closePath();
+    ctx.stroke();
+  }
+}
+
 function draw(): void {
   const r = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
@@ -144,19 +216,7 @@ function draw(): void {
 
   // 2. 板上獨立圖形（Edge.Cuts 等）
   for (const g of board.graphics) {
-    const op = layerOpacity(g.layer);
-    if (op <= 0) continue;
-    ctx.globalAlpha = op;
-    ctx.strokeStyle = LAYER_COLORS[g.layer] ?? '#e5c07b';
-    ctx.lineWidth = Math.max(1, (g.stroke.width || 0.1) * s);
-    if (g.kind === 'line') {
-      ctx.beginPath();
-      ctx.moveTo(g.start.x * s, g.start.y * s);
-      ctx.lineTo(g.end.x * s, g.end.y * s);
-      ctx.stroke();
-    } else if (g.kind === 'rect') {
-      ctx.strokeRect(g.start.x * s, g.start.y * s, (g.end.x - g.start.x) * s, (g.end.y - g.start.y) * s);
-    }
+    drawGraphic(g, s, layerOpacity(g.layer));
   }
 
   // 3. 走線
@@ -173,20 +233,45 @@ function draw(): void {
     ctx.stroke();
   }
 
-  // 4. 封裝焊盤
+  // 4. 封裝圖形與焊盤
   for (const fp of board.footprints) {
+    ctx.save();
+    ctx.translate(fp.at.x * s, fp.at.y * s);
+    if (fp.angle) ctx.rotate((-fp.angle * Math.PI) / 180);
+    for (const g of fp.shape.graphics) {
+      drawGraphic(g, s, layerOpacity(g.layer));
+    }
     for (const pp of fp.pads) {
       const l = pp.pad.layers[0] ?? 'F.Cu';
       const op = layerOpacity(l);
       if (op <= 0) continue;
       ctx.globalAlpha = op;
       ctx.fillStyle = pp.pad.type === 'thru_hole' ? '#c89b3c' : LAYER_COLORS[l] ?? '#d14b4b';
-      const px = (fp.at.x + pp.pad.at.x) * s;
-      const py = (fp.at.y + pp.pad.at.y) * s;
+      const px = pp.pad.at.x * s;
+      const py = pp.pad.at.y * s;
       const pw = pp.pad.size.x * s;
       const ph = pp.pad.size.y * s;
-      ctx.fillRect(px - pw / 2, py - ph / 2, pw, ph);
+      ctx.save();
+      ctx.translate(px, py);
+      const padRelAngle = pp.pad.angle - fp.angle;
+      if (padRelAngle) ctx.rotate((-padRelAngle * Math.PI) / 180);
+      if (pp.pad.shape === 'circle') {
+        ctx.beginPath();
+        ctx.arc(0, 0, pw / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+      }
+      if (pp.pad.drill && pp.pad.drill.x > 0) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#101216';
+        ctx.beginPath();
+        ctx.arc(0, 0, (pp.pad.drill.x * s) / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
+    ctx.restore();
   }
 
   // 5. 過孔
@@ -359,7 +444,8 @@ async function main(): Promise<void> {
   a('pcbnew.EditorControl.boardSetup', () => void openBoardSetup());
   a('common.Control.zoomInCenter', () => { scale *= 1.25; draw(); });
   a('common.Control.zoomOutCenter', () => { scale /= 1.25; draw(); });
-  a('common.Control.zoomFitScreen', () => { scale = 12; pan = { x: 0, y: 0 }; draw(); });
+  a('common.Control.zoomFitScreen', () => { fitBoard(); draw(); });
+  a('common.Control.zoomFitObjects', () => { fitBoard(); draw(); });
   a('common.Control.zoomRedraw', draw);
   a('common.Control.showProperties', () => dock.toggle('properties'), undefined, () => dock.isVisible('properties'));
   a('pcbnew.Control.showLayersManager', () => dock.toggle('appearance'), undefined, () => dock.isVisible('appearance'));
@@ -428,12 +514,25 @@ async function main(): Promise<void> {
       setStatus(`切換佈線姿態：${postureAFirst ? '先直後斜' : '先斜後直'}`);
     }
   });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  let panDrag: { x: number; y: number } | null = null;
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    scale *= e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    const r = canvas.getBoundingClientRect();
+    const mx = e.clientX - r.left - r.width / 2;
+    const my = e.clientY - r.top - r.height / 2;
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    pan.x = mx - (mx - pan.x) * factor;
+    pan.y = my - (my - pan.y) * factor;
+    scale *= factor;
     draw();
   }, { passive: false });
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button === 1 || e.button === 2) {
+      panDrag = { x: e.clientX, y: e.clientY };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     if (e.button !== 0) return;
     const w = worldOf(e);
     if (tool === 'via') {
@@ -462,6 +561,19 @@ async function main(): Promise<void> {
       }
     }
   });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!panDrag) return;
+    pan.x += e.clientX - panDrag.x;
+    pan.y += e.clientY - panDrag.y;
+    panDrag = { x: e.clientX, y: e.clientY };
+    draw();
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (panDrag) {
+      panDrag = null;
+      canvas.releasePointerCapture(e.pointerId);
+    }
+  });
 
   const args = await webos.args().catch(() => ({}) as Record<string, string>);
   if (args.path) {
@@ -473,7 +585,12 @@ async function main(): Promise<void> {
     }
   }
   refreshPanels();
+  fitBoard();
   draw();
+  requestAnimationFrame(() => {
+    fitBoard();
+    draw();
+  });
 }
 
 main().catch((e: unknown) => {
