@@ -3,6 +3,7 @@ import './style.css';
 import type { SList, Vec2 } from '@webos/eda-core';
 import {
   ALL_FIELDS,
+  COLORS,
   XProbeSchematic,
   applyAnnotation,
   attributeApplies,
@@ -13,6 +14,7 @@ import {
   exportNetlist,
   exportPdf,
   findReferenceProblems,
+  imageRect,
   isXProbeMessage,
   layoutText,
   makePowerSymbol,
@@ -75,6 +77,9 @@ import { alertDialog, confirmDialog, promptDialog } from '../shared/dialog';
 import {
   Interaction,
   ProjectState,
+  TABLE_CELL,
+  arcMid,
+  tableDims,
   Viewport,
   SheetHistory,
   bodyStyleOf,
@@ -170,6 +175,14 @@ const TOOLS: [ToolId, string, string][] = [
   ['text', '文字', 'eeschema.InteractiveDrawing.placeSchematicText'],
   ['sheet', '階層圖紙', 'eeschema.InteractiveDrawing.drawSheet'],
   ['symbol', '放置符號', 'eeschema.InteractiveDrawing.placeSymbol'],
+  ['gline', '圖形線', 'eeschema.InteractiveDrawingLineWireBus.drawLines'],
+  ['rect', '矩形', 'eeschema.InteractiveDrawing.drawRectangle'],
+  ['circle', '圓', 'eeschema.InteractiveDrawing.drawCircle'],
+  ['arc', '圓弧', 'eeschema.InteractiveDrawing.drawArc'],
+  ['bezier', '貝茲曲線', 'eeschema.InteractiveDrawing.drawBezier'],
+  ['textbox', '文字框', 'eeschema.InteractiveDrawing.drawTextBox'],
+  ['table', '表格', 'eeschema.InteractiveDrawing.drawTable'],
+  ['image', '圖片', 'eeschema.InteractiveDrawing.placeImage'],
 ];
 
 /** 依目前單位顯示長度（內部為 mm）。 */
@@ -232,6 +245,8 @@ function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
       ctx.fillStyle = p.fill;
       ctx.fill();
     }
+    // 點陣圖的命中框（stroke none）只在選取時畫外框
+    if (p.stroke === 'none' && !hl) return;
     ctx.strokeStyle = strokeOf(p, hl);
     ctx.lineWidth = Math.max(1, p.width * s * (hl ? 1.8 : 1));
     ctx.lineCap = 'round';
@@ -281,6 +296,116 @@ function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
   }
 }
 
+// ───────────── 點陣圖（Place Images）與圖形工具的預覽（D12A-48） ─────────────
+
+/** 圖檔節點 → 解碼後的點陣圖（解碼是非同步的，好了之後重畫）。以 data 字串為鍵，改內容時重新解碼。 */
+const imageCache = new WeakMap<SList, { data: string; bmp?: ImageBitmap }>();
+
+function imageData(n: SList): string {
+  return (n.child('data')?.items.filter((x): x is string => typeof x === 'string') ?? []).join('');
+}
+
+function base64Bytes(b64: string): Uint8Array {
+  const bin = atob(b64.replace(/[^A-Za-z0-9+/=]/g, ''));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function drawImages(sel: ReadonlySet<SList>, drag: Vec2): void {
+  for (const n of state.current.doc.root.children('image')) {
+    const data = imageData(n);
+    let c = imageCache.get(n);
+    if (!c || c.data !== data) {
+      const entry: { data: string; bmp?: ImageBitmap } = { data };
+      c = entry;
+      imageCache.set(n, entry);
+      void createImageBitmap(new Blob([base64Bytes(data) as BlobPart]))
+        .then((b) => {
+          entry.bmp = b;
+          draw();
+        })
+        .catch(() => undefined);
+    }
+    const r = imageRect(n);
+    if (!c.bmp || !r) continue;
+    const off = sel.has(n) ? drag : { x: 0, y: 0 };
+    const a = view.toScreen({ x: r.x + off.x, y: r.y + off.y });
+    ctx.imageSmoothingEnabled = r.w * view.scale < c.bmp.width;
+    ctx.drawImage(c.bmp, a.x, a.y, r.w * view.scale, r.h * view.scale);
+  }
+}
+
+/** 圖形工具（矩形、圓、弧、曲線、文字框、表格）的橡皮筋預覽：KiCad 用 Notes 的顏色畫出完成後的樣子。 */
+function drawShapePreview(): void {
+  const pts = it.previewPts();
+  if (pts.length < 2) return;
+  const S = (q: Vec2): Vec2 => view.toScreen(q);
+  ctx.strokeStyle = COLORS.notes;
+  ctx.lineWidth = Math.max(1, 0.1524 * view.scale);
+  ctx.beginPath();
+  const [a, b, c, d] = pts.map(S) as [Vec2, Vec2, Vec2 | undefined, Vec2 | undefined];
+  const rect = (): void => ctx.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+  switch (it.tool) {
+    case 'rect':
+    case 'textbox':
+      rect();
+      break;
+    case 'circle':
+      ctx.arc(a.x, a.y, Math.hypot(b.x - a.x, b.y - a.y), 0, Math.PI * 2);
+      break;
+    case 'arc': {
+      if (!c) {
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        break;
+      }
+      const m = S(arcMid(pts[0]!, pts[1]!, pts[2]!));
+      // 過起點、中點、終點的圓弧（螢幕座標）
+      const D = 2 * (a.x * (m.y - b.y) + m.x * (b.y - a.y) + b.x * (a.y - m.y));
+      if (Math.abs(D) < 1e-9) {
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        break;
+      }
+      const sq = (v: Vec2): number => v.x * v.x + v.y * v.y;
+      const ux = (sq(a) * (m.y - b.y) + sq(m) * (b.y - a.y) + sq(b) * (a.y - m.y)) / D;
+      const uy = (sq(a) * (b.x - m.x) + sq(m) * (a.x - b.x) + sq(b) * (m.x - a.x)) / D;
+      const ang = (v: Vec2): number => Math.atan2(v.y - uy, v.x - ux);
+      const a0 = ang(a);
+      const a1 = ang(b);
+      const am = ang(m);
+      const norm = (t: number): number => ((t % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      const ccw = norm(am - a0) > norm(a1 - a0);
+      ctx.arc(ux, uy, Math.hypot(a.x - ux, a.y - uy), a0, a1, ccw);
+      break;
+    }
+    case 'bezier':
+      ctx.moveTo(a.x, a.y);
+      if (!c) ctx.lineTo(b.x, b.y);
+      else ctx.bezierCurveTo(c.x, c.y, (d ?? c).x, (d ?? c).y, b.x, b.y);
+      break;
+    case 'table': {
+      const { cols, rows } = tableDims(pts[0]!, pts[1]!);
+      const tl = S({ x: Math.min(pts[0]!.x, pts[1]!.x), y: Math.min(pts[0]!.y, pts[1]!.y) });
+      const cw = TABLE_CELL.w * view.scale;
+      const rh = TABLE_CELL.h * view.scale;
+      for (let i = 0; i <= cols; i++) {
+        ctx.moveTo(tl.x + i * cw, tl.y);
+        ctx.lineTo(tl.x + i * cw, tl.y + rows * rh);
+      }
+      for (let j = 0; j <= rows; j++) {
+        ctx.moveTo(tl.x, tl.y + j * rh);
+        ctx.lineTo(tl.x + cols * cw, tl.y + j * rh);
+      }
+      setMessage(`Table  ${cols} Columns  ${rows} Rows`);
+      break;
+    }
+    default:
+  }
+  ctx.stroke();
+}
+
 function draw(): void {
   const dpr = window.devicePixelRatio || 1;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -308,6 +433,7 @@ function draw(): void {
     }
   }
   const drag = it.dragOffset;
+  drawImages(sel, drag);
   for (const p of scene.prims) {
     const src = p.src && (sel.has(p.src) ? p.src : (fieldOwner.get(p.src) ?? p.src));
     const hl = src && sel.has(src) ? SEL : src && probe.has(src) ? PROBE : undefined;
@@ -325,7 +451,8 @@ function draw(): void {
     ctx.stroke();
   }
   // 工具預覽
-  ctx.strokeStyle = it.tool === 'bus' ? '#000084' : '#009600';
+  drawShapePreview();
+  ctx.strokeStyle = it.tool === 'bus' ? '#000084' : it.tool === 'gline' ? COLORS.notes : '#009600';
   ctx.lineWidth = Math.max(1, 0.1524 * view.scale);
   if (it.path.length > 0) {
     ctx.beginPath();
@@ -526,10 +653,10 @@ async function placeDialog(title: string, fields: readonly PlaceField[]): Promis
 
 /** 放置前要先填對話框的工具（KiCad：標籤、文字點下去先開屬性對話框；圖紙拉完外框後開 Sheet Properties）。 */
 function needsPlaceDialog(): boolean {
-  return ['label', 'global', 'hier', 'directive', 'text'].includes(it.tool) || (it.tool === 'sheet' && it.drawingSheet);
+  return ['label', 'global', 'hier', 'directive', 'text'].includes(it.tool) || (it.tool === 'sheet' && it.drawingSheet) || ((it.tool === 'textbox' || it.tool === 'table') && it.shapeCompletes);
 }
 
-const PLACE_TITLES: Record<string, string> = { label: 'Place Label', global: 'Place Global Label', hier: 'Place Hierarchical Label', directive: 'Place Directive Label', text: 'Place Text' };
+const PLACE_TITLES: Record<string, string> = { label: 'Place Label', global: 'Place Global Label', hier: 'Place Hierarchical Label', directive: 'Place Directive Label', text: 'Place Text', textbox: 'Draw Text Box', table: 'Draw Table' };
 
 async function placeWithDialog(w: Vec2): Promise<void> {
   const prm = it.params;
@@ -560,11 +687,13 @@ async function placeWithDialog(w: Vec2): Promise<void> {
     afterInput();
     const ok = (await editProperties([node], dialogCtx())) === true;
     const text = node.argText(0) ?? '';
-    keep = ok && (tool === 'directive' || text.trim() !== '');
-    if (keep && tool !== 'directive') prm.text = text;
+    // 表格按 OK 就保留；文字框沒有文字時不留下（KiCad 相同）
+    keep = ok && (tool === 'directive' || tool === 'table' || text.trim() !== '');
+    if (keep && tool !== 'directive' && tool !== 'table' && tool !== 'textbox') prm.text = text;
   }
   if (keep) ed.history.commit();
   else ed.history.rollback();
+  if (tool === 'table') setMessage('');
   it.notify();
   canvas.focus();
   afterInput();
@@ -919,6 +1048,66 @@ function setTool(t: ToolId): void {
     it.params.symbol = undefined;
     void pickSymbol(true);
   }
+  if (t === 'image') void pickImage();
+}
+
+// ───────────── Place Images（D12A-48） ─────────────
+
+const IMAGE_FILTER: FileFilter = { label: 'Image files (*.png; *.jpg; *.jpeg; *.bmp; *.gif)', patterns: ['*.png', '*.jpg', '*.jpeg', '*.bmp', '*.gif'] };
+
+/** 圖檔 → base64 PNG（KiCad 存 PNG；其他格式在瀏覽器裡解碼後重新編碼）。 */
+async function toPngBase64(bytes: Uint8Array): Promise<string> {
+  const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  let png = bytes;
+  if (!isPng) {
+    const bmp = await createImageBitmap(new Blob([bytes as BlobPart]));
+    const cv = document.createElement('canvas');
+    cv.width = bmp.width;
+    cv.height = bmp.height;
+    cv.getContext('2d')!.drawImage(bmp, 0, 0);
+    const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('無法轉成 PNG');
+    png = new Uint8Array(await blob.arrayBuffer());
+  }
+  let bin = '';
+  for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** 讀使用者選的圖檔：WebOS 中用 KiCad 樣式的檔案對話框（VFS）；示範模式用瀏覽器的檔案選擇。 */
+async function readImageFile(): Promise<Uint8Array | null> {
+  if (webos.embedded) {
+    const path = await fileDialog({ title: 'Choose Image', mode: 'open', fs: dialogFs(), dir: parentOf(state.rootPath), filters: [IMAGE_FILTER], places: placesFor() });
+    return path ? new Uint8Array(await webos.fs.read(path)) : null;
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.png,.jpg,.jpeg,.bmp,.gif';
+    input.addEventListener('change', () => {
+      const f = input.files?.[0];
+      if (!f) return resolve(null);
+      void f.arrayBuffer().then((b) => resolve(new Uint8Array(b)), () => resolve(null));
+    });
+    input.addEventListener('cancel', () => resolve(null));
+    input.click();
+  });
+}
+
+/** KiCad 的 Place Images：先選圖檔，圖跟著游標，點一下放下（放一張後回到選取工具）。 */
+async function pickImage(): Promise<void> {
+  try {
+    const bytes = await readImageFile();
+    canvas.focus();
+    if (!bytes || it.tool !== 'image') {
+      if (it.tool === 'image') setTool('select');
+      return;
+    }
+    it.image = await toPngBase64(bytes);
+  } catch (e) {
+    setMessage(`無法讀取圖片：${errorText(e)}`, true);
+    setTool('select');
+  }
 }
 
 function wireCanvas(): void {
@@ -968,10 +1157,20 @@ function wireCanvas(): void {
         }
       }
       const hit = hitTest(scene, w, 4 / view.scale);
+      // 雙擊其他物件：開它的屬性對話框（KiCad 的雙擊＝Properties…）；放開滑鼠後才開，避免焦點被搶走
+      if (clicks >= 2 && hit && !e.shiftKey) {
+        const node = fieldOwner.get(hit) ?? hit;
+        it.selection.select(node);
+        renderProps();
+        canvas.releasePointerCapture(e.pointerId);
+        window.addEventListener('pointerup', () => void openPropertiesDialog(), { once: true });
+        draw();
+        return;
+      }
       it.down(w, hit, { shift: e.shiftKey });
       if (!hit && !e.shiftKey) rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
       renderProps();
-    } else if (clicks >= 2) it.finish();
+    } else if (clicks >= 2 && (it.tool === 'wire' || it.tool === 'bus' || it.tool === 'gline')) it.finish();
     else if ((it.tool === 'symbol' || it.tool === 'power') && !it.params.symbol) {
       // 放完一個（沒有勾 Place repeated copies）後再點畫布：重新開選擇器（KiCad）
       window.addEventListener('pointerup', () => void pickSymbol(it.tool === 'power'), { once: true });

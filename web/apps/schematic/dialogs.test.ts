@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SchematicDoc, isHidden } from '@webos/eda-core';
 import { demoSchematic, demoSymbolLib } from '@webos/eda-core/testing/fixtures';
+import { SchEditor } from '@webos/sch-tools';
 import { dialogKind, fieldRows, writeFields } from './dialogs';
 
 const doc = () => SchematicDoc.parse(demoSchematic(demoSymbolLib()).serialize());
@@ -21,6 +22,8 @@ describe('which KiCad properties dialog a selection opens', () => {
     expect(dialogKind([d.symbolNodes()[0]!, d.symbolNodes()[1]!])).toBeNull();
     expect(dialogKind([w1!, d.symbolNodes()[0]!])).toBeNull();
     expect(dialogKind([d.root.children('no_connect')[0]!])).toBeNull();
+    // 表格：Table Properties（D12A-48）
+    expect(dialogKind([new SchEditor(d).addTable({ x: 0, y: 0 }, [22.86], [2.54])])).toBe('table');
     expect(dialogKind([])).toBeNull();
   });
 });

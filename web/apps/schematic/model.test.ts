@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SchematicDoc, ProjectDoc, buildSymbol, getAt, newUuid, readPts, symPin } from '@webos/eda-core';
 import { demoSchematic, demoSymbolLib } from '@webos/eda-core/testing/fixtures';
 import { buildScene } from '@webos/sch-tools';
-import { GLOBAL_FP_LIB_TABLE, GLOBAL_SYM_LIB_TABLE, Interaction, ProjectState, SYMBOL_INDEX_PATH, SheetHistory, Viewport, bodyStyleOf, boxSelect, childSheetAt, childSheetOf, contextKindOf, describeProps, hitTest, libUriToPath, loadProject, nodeBounds, parseSymbolIndex, placedUnits, primDistance, snapPoint, symbolUnits, type FileIO } from './model';
+import { GLOBAL_FP_LIB_TABLE, GLOBAL_SYM_LIB_TABLE, Interaction, arcMid, tableDims, ProjectState, SYMBOL_INDEX_PATH, SheetHistory, Viewport, bodyStyleOf, boxSelect, childSheetAt, childSheetOf, contextKindOf, describeProps, hitTest, libUriToPath, loadProject, nodeBounds, parseSymbolIndex, placedUnits, primDistance, snapPoint, symbolUnits, type FileIO } from './model';
 
 class MemIO implements FileIO {
   files = new Map<string, string>();
@@ -491,5 +491,76 @@ describe('KiCad 官方函式庫（kicad: 磁碟）', () => {
     await state.loadSymbolLibraries(io);
     expect(state.hasGlobalLibraries).toBe(false);
     expect(await state.indexedSymbols(io)).toEqual([]);
+  });
+});
+
+describe('圖形工具（D12A-48）', () => {
+  it('arcMid: through the cursor, or KiCad\'s 90° arc bulging left when collinear', () => {
+    const m = arcMid({ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 5, y: 3 });
+    expect(m.x).toBeCloseTo(5);
+    expect(m.y).toBeCloseTo(3);
+    const d = arcMid({ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 });
+    expect(d.x).toBeCloseTo(5);
+    // 90° 的弧：弦長 10，拱高 10/√2·(1−1/√2) ≈ 2.07，往 (d.y, −d.x) = 上方
+    expect(d.y).toBeCloseTo(-2.071, 2);
+    // 游標在另一側（下方）時往下凸
+    expect(arcMid({ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 2, y: 4 }).y).toBeGreaterThan(0);
+  });
+
+  it('tableDims follows the recorded 2 × 8 drag (cell 22.86 × 2.54 mm)', () => {
+    expect(tableDims({ x: 0, y: 0 }, { x: 40.64, y: 17.78 })).toEqual({ cols: 2, rows: 7 });
+    expect(tableDims({ x: 0, y: 0 }, { x: 0, y: 0 })).toEqual({ cols: 1, rows: 1 });
+  });
+
+  it('draws shapes by clicks; lines end on a repeated point', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => {});
+    const root = () => state.current.doc.root;
+    it.setTool('rect');
+    it.click({ x: 10.16, y: 10.16 });
+    expect(it.shapeCompletes).toBe(true);
+    expect(it.previewPts()).toHaveLength(2);
+    it.click({ x: 20.32, y: 15.24 });
+    expect(root().children('rectangle')).toHaveLength(1);
+    expect(it.selection.items()[0]!.head).toBe('rectangle');
+    it.setTool('circle');
+    it.click({ x: 0, y: 0 });
+    it.click({ x: 2.54, y: 0 });
+    expect(root().child('circle')!.num('radius', 0)).toBeCloseTo(2.54);
+    it.setTool('arc');
+    it.click({ x: 0, y: 0 });
+    it.click({ x: 10.16, y: 0 });
+    it.click({ x: 5.08, y: 2.54 });
+    const arc = root().child('arc')!;
+    expect(arc.child('mid')!.argNum(1)).toBeCloseTo(2.54);
+    it.setTool('bezier');
+    for (const p of [{ x: 0, y: 0 }, { x: 10.16, y: 0 }, { x: 2.54, y: -5.08 }, { x: 7.62, y: -5.08 }]) it.click(p);
+    const bz = readPts(root().child('bezier')!.child('pts'));
+    expect(bz.map((p) => p.x)).toEqual([0, 2.54, 7.62, 10.16]);
+    it.setTool('gline');
+    it.click({ x: 0, y: 0 });
+    it.click({ x: 5.08, y: 5.08 });
+    it.click({ x: 5.08, y: 5.08 });
+    expect(root().children('polyline')).toHaveLength(2);
+    it.setTool('table');
+    it.click({ x: 0, y: 0 });
+    it.click({ x: 45.72, y: 5.08 });
+    expect(root().child('table')!.num('column_count', 0)).toBe(2);
+    it.setTool('textbox');
+    it.click({ x: 0, y: 0 });
+    it.cancel();
+    expect(it.shapePts).toEqual([]);
+  });
+
+  it('Place Images places the chosen image once and returns to the select tool', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => {});
+    it.setTool('image');
+    it.click({ x: 0, y: 0 });
+    expect(state.current.doc.root.children('image')).toHaveLength(0);
+    it.image = 'iVBORw0KGgo=';
+    it.click({ x: 5.08, y: 5.08 });
+    expect(state.current.doc.root.children('image')).toHaveLength(1);
+    expect(it.tool).toBe('select');
   });
 });

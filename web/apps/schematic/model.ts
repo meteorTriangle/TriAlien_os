@@ -443,7 +443,7 @@ function insidePoly(pts: Vec2[], q: Vec2): boolean {
   return inside;
 }
 
-const LAYER_PRIORITY: Record<string, number> = { junction: 0, noconnect: 0, label: 1, field: 2, pin: 3, symbol: 4, sheet: 4, text: 3, wire: 5, bus: 5, graphic: 6, frame: 99 };
+const LAYER_PRIORITY: Record<string, number> = { junction: 0, noconnect: 0, label: 1, field: 2, pin: 3, symbol: 4, sheet: 4, text: 3, wire: 5, bus: 5, graphic: 6, image: 7, frame: 99 };
 
 /**
  * 在 `q` 附近（容差 `tol` mm）取最合適的文件節點：距離近者優先，距離相近時依圖層優先序（接點、標籤在導線之上）。
@@ -460,7 +460,8 @@ export function hitTest(scene: Scene, q: Vec2, tol: number): SList | undefined {
     if (!p.src || p.layer === 'frame') continue;
     const d = primDistance(p, q);
     if (d <= tol) offer(p.src, d, p.layer);
-    if ((p.layer === 'symbol' || p.layer === 'sheet') && p.t !== 'text') {
+    // 外框內任一點都算命中：符號、圖紙、點陣圖、表格（KiCad 點表格的任一格選到整個表格）
+    if ((p.layer === 'symbol' || p.layer === 'sheet' || p.layer === 'image' || p.src.head === 'table') && p.t !== 'text') {
       const pts = p.t === 'poly' ? p.pts : [{ x: p.c.x - p.r, y: p.c.y - p.r }, { x: p.c.x + p.r, y: p.c.y + p.r }];
       const b = bodies.get(p.src) ?? { layer: p.layer, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
       for (const v of pts) {
@@ -580,7 +581,51 @@ export function nodeBounds(scene: Scene, node: SList): { minX: number; minY: num
 
 // ───────────── 工具互動 ─────────────
 
-export type ToolId = 'select' | 'wire' | 'bus' | 'label' | 'global' | 'hier' | 'directive' | 'power' | 'noconnect' | 'junction' | 'text' | 'sheet' | 'symbol' | 'busentry';
+export type ToolId =
+  | 'select' | 'wire' | 'bus' | 'label' | 'global' | 'hier' | 'directive' | 'power' | 'noconnect' | 'junction' | 'text' | 'sheet' | 'symbol' | 'busentry'
+  | 'gline' | 'rect' | 'circle' | 'arc' | 'bezier' | 'textbox' | 'table' | 'image';
+
+/** 圖形工具（Place → Draw …）完成一個圖形需要的點數（KiCad 的互動：矩形兩角、圓心與半徑、弧的起點終點與位置、曲線的起點終點與兩個控制點）。 */
+export const SHAPE_POINTS: Partial<Record<ToolId, number>> = { rect: 2, circle: 2, arc: 3, bezier: 4, textbox: 2, table: 2 };
+
+/** KiCad 表格的預設格子大小（mm）：900 × 100 mil。 */
+export const TABLE_CELL = { w: 22.86, h: 2.54 };
+
+/** Draw Tables 拉出的欄列數（KiCad：依拉出的大小除以預設格子，至少 1）。 */
+export function tableDims(a: Vec2, b: Vec2): { cols: number; rows: number } {
+  return { cols: Math.max(1, Math.round(Math.abs(b.x - a.x) / TABLE_CELL.w)), rows: Math.max(1, Math.round(Math.abs(b.y - a.y) / TABLE_CELL.h)) };
+}
+
+/**
+ * 弧的中點：起點 `s`、終點 `e` 與游標 `c` 三點決定的圓上，位於 s→e 中垂線、與 `c` 同側的點。
+ * 三點共線（或游標還沒離開弦）時用 KiCad 的預設：90° 的弧，往 s→e 的左邊（畫面上）凸出。
+ */
+export function arcMid(s: Vec2, e: Vec2, c: Vec2): Vec2 {
+  const m = { x: (s.x + e.x) / 2, y: (s.y + e.y) / 2 };
+  const d = { x: e.x - s.x, y: e.y - s.y };
+  const len = Math.hypot(d.x, d.y);
+  if (len === 0) return m;
+  const nrm = { x: d.y / len, y: -d.x / len };
+  const cross = d.x * (c.y - s.y) - d.y * (c.x - s.x);
+  if (Math.abs(cross) < 1e-9) {
+    const h = (len / 2) * (1 - Math.SQRT1_2) / Math.SQRT1_2;
+    return { x: m.x + nrm.x * h, y: m.y + nrm.y * h };
+  }
+  // 外接圓圓心
+  const ax = s.x, ay = s.y, bx = e.x, by = e.y, cx = c.x, cy = c.y;
+  const D = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / D;
+  const uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / D;
+  const r = Math.hypot(ax - ux, ay - uy);
+  const side = Math.sign((c.x - m.x) * nrm.x + (c.y - m.y) * nrm.y) || 1;
+  // 中垂線（m + t·nrm）與圓的交點中，位於游標那一側的
+  const off = { x: m.x - ux, y: m.y - uy };
+  const bq = off.x * nrm.x + off.y * nrm.y;
+  const cq = off.x * off.x + off.y * off.y - r * r;
+  const disc = Math.sqrt(Math.max(0, bq * bq - cq));
+  const t = side > 0 ? -bq + disc : -bq - disc;
+  return { x: m.x + nrm.x * t, y: m.y + nrm.y * t };
+}
 
 export interface ToolParams {
   text: string;
@@ -615,6 +660,10 @@ export class Interaction {
   /** 工具的預覽點（游標）。 */
   cursor: Vec2 = { x: 0, y: 0 };
   private sheetCorner?: Vec2;
+  /** 圖形工具已點下的點（矩形、圓、弧、曲線、文字框、表格）。 */
+  shapePts: Vec2[] = [];
+  /** Place Images 要放的圖（base64 PNG）。 */
+  image?: string;
   /**
    * 移動中的選取物件：`sticky` 是 KiCad 的 Move（M）／Drag（G）——物件跟著游標，按一下放下、Esc 取消；
    * 否則是按住滑鼠拖曳。`mode` 'drag' 時符號拉伸接上的導線，'move' 時不拉伸。`undoOnCancel`：取消時復原
@@ -657,6 +706,7 @@ export class Interaction {
 
   setTool(t: ToolId): void {
     this.cancel();
+    this.image = undefined;
     this.tool = t;
   }
 
@@ -664,6 +714,7 @@ export class Interaction {
   cancel(): void {
     const undo = this.drag?.sticky && this.drag.undoOnCancel;
     this.path = [];
+    this.shapePts = [];
     this.sheetCorner = undefined;
     this.drag = undefined;
     this.dragOffset = { x: 0, y: 0 };
@@ -673,6 +724,12 @@ export class Interaction {
   /** 階層圖紙工具已點下第一個角（下一點完成外框）。 */
   get drawingSheet(): boolean {
     return this.tool === 'sheet' && !!this.sheetCorner;
+  }
+
+  /** 圖形工具的下一點會完成圖形（文字框、表格完成後要開屬性對話框）。 */
+  get shapeCompletes(): boolean {
+    const need = SHAPE_POINTS[this.tool];
+    return need !== undefined && this.shapePts.length === need - 1;
   }
 
   /** 是否在 Move／Drag（物件跟著游標）中。 */
@@ -754,7 +811,8 @@ export class Interaction {
     const prm = this.params;
     switch (this.tool) {
       case 'wire':
-      case 'bus': {
+      case 'bus':
+      case 'gline': {
         const last = this.path[this.path.length - 1];
         if (last && last.x === p.x && last.y === p.y) return this.finish();
         this.path.push(p);
@@ -802,6 +860,32 @@ export class Interaction {
       case 'symbol':
         if (prm.symbol) this.placeChosen(p);
         break;
+      case 'rect':
+      case 'circle':
+      case 'arc':
+      case 'bezier':
+      case 'textbox':
+      case 'table': {
+        const last = this.shapePts[this.shapePts.length - 1];
+        // 第二點與第一點相同時不算（KiCad：零大小的圖形不建立）
+        if (last && last.x === p.x && last.y === p.y && this.tool !== 'bezier') break;
+        this.shapePts.push(p);
+        if (this.shapePts.length < SHAPE_POINTS[this.tool]!) break;
+        const n = this.createShape(this.tool, this.shapePts);
+        this.shapePts = [];
+        if (n) this.selection.select(n);
+        this.changed();
+        break;
+      }
+      case 'image':
+        if (this.image) {
+          const n = ed.addImage(p, this.image);
+          this.image = undefined;
+          this.tool = 'select';
+          this.selection.select(n);
+          this.changed();
+        }
+        break;
       case 'sheet':
         if (!this.sheetCorner) this.sheetCorner = p;
         else {
@@ -819,11 +903,43 @@ export class Interaction {
     }
   }
 
+  /** 依點建立圖形（`pts` 的數量為 SHAPE_POINTS）。 */
+  private createShape(tool: ToolId, pts: readonly Vec2[]): SList | undefined {
+    const ed = this.ed();
+    const [a, b, c, d] = pts as [Vec2, Vec2, Vec2, Vec2];
+    const tl = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) };
+    switch (tool) {
+      case 'rect':
+        return ed.addRectangle(a, b);
+      case 'circle':
+        return ed.addCircle(a, Math.hypot(b.x - a.x, b.y - a.y));
+      case 'arc':
+        return ed.addArc(a, arcMid(a, b, c), b);
+      case 'bezier':
+        // 點擊順序：起點、終點、第一控制點、第二控制點；檔案存 起點、控制點 1、控制點 2、終點
+        return ed.addBezier([a, c, d, b]);
+      case 'textbox':
+        return ed.addTextBox('', tl, { x: Math.abs(b.x - a.x), y: Math.abs(b.y - a.y) });
+      case 'table': {
+        const { cols, rows } = tableDims(a, b);
+        return ed.addTable(tl, Array<number>(cols).fill(TABLE_CELL.w), Array<number>(rows).fill(TABLE_CELL.h));
+      }
+      default:
+        return undefined;
+    }
+  }
+
+  /** 圖形工具的預覽：已點下的點加上游標（給畫布畫橡皮筋用）。 */
+  previewPts(): Vec2[] {
+    return SHAPE_POINTS[this.tool] !== undefined && this.shapePts.length > 0 ? [...this.shapePts, this.cursor] : [];
+  }
+
   /** 結束畫線（雙擊、Enter）。 */
   finish(): void {
-    if ((this.tool === 'wire' || this.tool === 'bus') && this.path.length >= 2) {
+    if ((this.tool === 'wire' || this.tool === 'bus' || this.tool === 'gline') && this.path.length >= 2) {
       const ed = this.ed();
       if (this.tool === 'wire') ed.addWirePath(this.path);
+      else if (this.tool === 'gline') ed.addLinePath(this.path);
       else ed.addBusPath(this.path);
       this.path = [];
       this.changed();

@@ -247,7 +247,7 @@
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
 | 2.1 專案管理器 | 12A | 93 | 0 | 93 |
-| 2.2 原理圖編輯器 | 13B | 175 | 63 | 112 |
+| 2.2 原理圖編輯器 | 13B | 175 | 71 | 104 |
 | 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 80 | 17 |
 | 2.4 符號編輯器 | 13B | 108 | 37 | 71 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
@@ -452,14 +452,14 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | Place › Sync All Sheet Pins... |  | ❌ | `eeschema.InteractiveDrawing.syncAllSheetsPins` | 尚未實作 |
 | Place › Import Sheet... |  | ❌ | `eeschema.InteractiveDrawing.importSheet` | 尚未實作 |
 | Place › Draw Text | `T` | 🔶 | `eeschema.InteractiveDrawing.placeSchematicText` |  |
-| Place › Draw Text Boxes |  | ❌ | `eeschema.InteractiveDrawing.drawTextBox` | 尚未實作 |
-| Place › Draw Tables |  | ❌ | `eeschema.InteractiveDrawing.drawTable` | 尚未實作 |
-| Place › Draw Rectangles |  | ❌ | `eeschema.InteractiveDrawing.drawRectangle` | 尚未實作 |
-| Place › Draw Circles |  | ❌ | `eeschema.InteractiveDrawing.drawCircle` | 尚未實作 |
-| Place › Draw Arcs |  | ❌ | `eeschema.InteractiveDrawing.drawArc` | 尚未實作 |
-| Place › Draw Bezier Curve |  | ❌ | `eeschema.InteractiveDrawing.drawBezier` | 尚未實作 |
-| Place › Draw Lines | `I` | ❌ | `eeschema.InteractiveDrawingLineWireBus.drawLines` | 尚未實作 |
-| Place › Place Images |  | ❌ | `eeschema.InteractiveDrawing.placeImage` | 尚未實作 |
+| Place › Draw Text Boxes |  | 🔶 | `eeschema.InteractiveDrawing.drawTextBox` |  |
+| Place › Draw Tables |  | 🔶 | `eeschema.InteractiveDrawing.drawTable` |  |
+| Place › Draw Rectangles |  | 🔶 | `eeschema.InteractiveDrawing.drawRectangle` |  |
+| Place › Draw Circles |  | 🔶 | `eeschema.InteractiveDrawing.drawCircle` |  |
+| Place › Draw Arcs |  | 🔶 | `eeschema.InteractiveDrawing.drawArc` |  |
+| Place › Draw Bezier Curve |  | 🔶 | `eeschema.InteractiveDrawing.drawBezier` |  |
+| Place › Draw Lines | `I` | 🔶 | `eeschema.InteractiveDrawingLineWireBus.drawLines` |  |
+| Place › Place Images |  | 🔶 | `eeschema.InteractiveDrawing.placeImage` |  |
 | Inspect › Show Bus Syntax Help |  | ❌ | `eeschema.InspectionTool.showBusSyntaxHelp` | 尚未實作 |
 | Inspect › Electrical Rules Checker |  | 🔶 | `eeschema.InspectionTool.runERC` |  |
 | Inspect › Previous Marker |  | 🔶 | `common.Checker.prevMarker` |  |

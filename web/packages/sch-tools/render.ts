@@ -25,7 +25,7 @@ import {
 } from '@webos/eda-core';
 import { parseMarkup, textWidthMm } from './font';
 
-export type Layer = 'frame' | 'wire' | 'bus' | 'junction' | 'noconnect' | 'label' | 'symbol' | 'pin' | 'field' | 'sheet' | 'text' | 'graphic';
+export type Layer = 'frame' | 'wire' | 'bus' | 'junction' | 'noconnect' | 'label' | 'symbol' | 'pin' | 'field' | 'sheet' | 'text' | 'graphic' | 'image';
 
 interface PrimBase {
   layer: Layer;
@@ -87,7 +87,9 @@ export const COLORS = {
   sheet: '#840084',
   sheetFill: '#ffffff',
   sheetPinName: '#006464',
-  text: '#0f0f0f',
+  text: '#0000c2',
+  /** KiCad 預設配色的 Notes（原理圖上的文字、文字方塊、表格、圖形線）。 */
+  notes: '#0000c2',
   /** KiCad 預設配色的 Hidden items（rgb(94, 194, 194)）：View → Show Hidden Pins／Fields 時顯示的隱藏項目。 */
   hidden: '#5ec2c2',
   frame: '#840000',
@@ -511,7 +513,7 @@ export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
     const fill = readFill(t);
     const fc = t.child('fill')?.child('color');
     const fillColor = fill === 'color' && fc ? rgba([fc.argNum(0), fc.argNum(1), fc.argNum(2), fc.argNum(3)], 'none') : 'none';
-    b.poly('text', [{ x: at.x, y: at.y }, { x: at.x + w, y: at.y }, { x: at.x + w, y: at.y + h }, { x: at.x, y: at.y + h }], { closed: true, width: st.width > 0 ? st.width : DEFAULT_WIRE_W, stroke: rgba(st.color, COLORS.text), fill: fillColor, dash: dashOf(st.type), src: t });
+    b.poly('text', [{ x: at.x, y: at.y }, { x: at.x + w, y: at.y }, { x: at.x + w, y: at.y + h }, { x: at.x, y: at.y + h }], { closed: true, width: st.width > 0 ? st.width : DEFAULT_WIRE_W, stroke: rgba(st.color, COLORS.notes), fill: fillColor, dash: dashOf(st.type), src: t });
     const style = readTextStyle(t.child('effects'));
     const m = t.child('margins');
     const mx = m ? m.argNum(0) : 0.9525;
@@ -519,7 +521,103 @@ export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
     (t.argText(0) ?? '').split('\n').forEach((line, i) => b.text('text', { x: at.x + mx, y: at.y + my + i * style.h * 1.5 }, line, { size: style.h, h: 'left', v: 'top', color: COLORS.text, src: t }));
   }
 
+  for (const t of doc.children('table')) drawTable(b, t);
+  for (const im of doc.children('image')) {
+    const r = imageRect(im);
+    if (r) b.poly('image', [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }], { closed: true, width: 0, stroke: 'none', src: im });
+  }
+
   return { prims: b.prims, paper, bounds: boundsOf(b.prims) };
+}
+
+/**
+ * 表格（KiCad 9 起的 `table`）：每格的文字（左上對齊、內距 margins），外框（border external）、標題列下的線（border header）、
+ * 列與欄的分隔線（separators）。全部的繪圖元素都屬於表格節點（點任何一格選到整個表格，與 KiCad 相同）。
+ */
+function drawTable(b: Builder, t: SList): void {
+  const cells = t.child('cells')?.children('table_cell') ?? [];
+  const cols = Math.max(1, t.num('column_count', 1));
+  const widths = t.child('column_widths')?.items.filter((x): x is number => typeof x === 'number') ?? [];
+  const heights = t.child('row_heights')?.items.filter((x): x is number => typeof x === 'number') ?? [];
+  const first = cells[0] ? getAt(cells[0]) : { x: 0, y: 0 };
+  const x0 = first.x;
+  const y0 = first.y;
+  const W = widths.reduce((a, c) => a + c, 0);
+  const H = heights.reduce((a, c) => a + c, 0);
+  const strokeOf = (n: SList | undefined): { width: number; stroke: string; dash: PolyPrim['dash'] } => {
+    const st = n ? readStroke(n) : { width: 0, type: 'solid', color: undefined };
+    return { width: st.width > 0 ? st.width : DEFAULT_WIRE_W, stroke: rgba(st.color, COLORS.notes), dash: dashOf(st.type) };
+  };
+  for (const c of cells) {
+    const at = getAt(c);
+    const style = readTextStyle(c.child('effects'));
+    const m = c.child('margins');
+    const fill = readFill(c);
+    const fc = c.child('fill')?.child('color');
+    if (fill === 'color' && fc) {
+      const sz = c.child('size');
+      const w = sz?.argNum(0) ?? 0;
+      const h = sz?.argNum(1) ?? 0;
+      b.poly('text', [{ x: at.x, y: at.y }, { x: at.x + w, y: at.y }, { x: at.x + w, y: at.y + h }, { x: at.x, y: at.y + h }], { closed: true, width: 0, stroke: 'none', fill: rgba([fc.argNum(0), fc.argNum(1), fc.argNum(2), fc.argNum(3)], 'none'), src: t });
+    }
+    (c.argText(0) ?? '').split('\n').forEach((line, i) => {
+      if (line) b.text('text', { x: at.x + (m ? m.argNum(0) : 0.9525), y: at.y + (m ? m.argNum(1) : 0.9525) + i * style.h * 1.5 }, line, { size: style.h, h: 'left', v: 'top', color: COLORS.notes, bold: style.bold, italic: style.italic, src: t });
+    });
+  }
+  const border = t.child('border');
+  const sep = t.child('separators');
+  const bs = strokeOf(border?.child('stroke') ? border : undefined);
+  const ss = strokeOf(sep?.child('stroke') ? sep : undefined);
+  const yes = (n: SList | undefined, k: string): boolean => (n?.text(k) ?? 'yes') === 'yes';
+  const line = (a: Vec2, c: Vec2, s: typeof bs): void => b.poly('text', [a, c], { ...s, src: t });
+  if (yes(border, 'external')) b.poly('text', [{ x: x0, y: y0 }, { x: x0 + W, y: y0 }, { x: x0 + W, y: y0 + H }, { x: x0, y: y0 + H }], { closed: true, ...bs, src: t });
+  let y = y0;
+  heights.forEach((h, i) => {
+    y += h;
+    if (i === heights.length - 1) return;
+    if (i === 0 && yes(border, 'header')) line({ x: x0, y }, { x: x0 + W, y }, bs);
+    else if (yes(sep, 'rows')) line({ x: x0, y }, { x: x0 + W, y }, ss);
+  });
+  let x = x0;
+  widths.slice(0, cols).forEach((w, i) => {
+    x += w;
+    if (i < widths.length - 1 && yes(sep, 'cols')) line({ x, y: y0 }, { x, y: y0 + H }, ss);
+  });
+}
+
+/** base64 圖片的像素大小（PNG 的 IHDR、JPEG 的 SOF）；讀不出時 undefined。 */
+export function imagePixelSize(base64: string): { w: number; h: number } | undefined {
+  let bin: string;
+  try {
+    bin = atob(base64.slice(0, 64 * 1024 - (64 * 1024) % 4).replace(/[^A-Za-z0-9+/=]/g, ''));
+  } catch {
+    return undefined;
+  }
+  const u8 = (i: number): number => bin.charCodeAt(i) & 0xff;
+  const u16 = (i: number): number => (u8(i) << 8) | u8(i + 1);
+  const u32 = (i: number): number => ((u16(i) << 16) | u16(i + 2)) >>> 0;
+  if (bin.startsWith('\x89PNG')) return { w: u32(16), h: u32(20) };
+  if (u8(0) === 0xff && u8(1) === 0xd8) {
+    for (let i = 2; i + 9 < bin.length; ) {
+      if (u8(i) !== 0xff) return undefined;
+      const marker = u8(i + 1);
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { w: u16(i + 7), h: u16(i + 5) };
+      i += 2 + u16(i + 2);
+    }
+  }
+  return undefined;
+}
+
+/** KiCad 的點陣圖：`at` 是中心，大小＝像素 ÷ 300 PPI（BITMAP_BASE 的預設）× scale。 */
+export function imageRect(n: SList): { x: number; y: number; w: number; h: number } | undefined {
+  const data = (n.child('data')?.items.filter((x): x is string => typeof x === 'string') ?? []).join('');
+  const px = imagePixelSize(data);
+  if (!px) return undefined;
+  const scale = n.num('scale', 1);
+  const w = (px.w / 300) * 25.4 * scale;
+  const h = (px.h / 300) * 25.4 * scale;
+  const at = getAt(n);
+  return { x: at.x - w / 2, y: at.y - h / 2, w, h };
 }
 
 function dashOf(type: string): PolyPrim['dash'] {
@@ -530,7 +628,7 @@ function drawShape(b: Builder, n: SList): void {
   const st = readStroke(n);
   const fill = readFill(n);
   const width = st.width > 0 ? st.width : DEFAULT_WIRE_W;
-  const stroke = rgba(st.color, COLORS.body);
+  const stroke = rgba(st.color, COLORS.notes);
   const fc = n.child('fill')?.child('color');
   const fillColor = fill === 'color' && fc ? rgba([fc.argNum(0), fc.argNum(1), fc.argNum(2), fc.argNum(3)], 'none') : fill === 'outline' ? stroke : fill === 'background' ? COLORS.bodyFill : 'none';
   const pt = (name: string): Vec2 => ({ x: n.child(name)?.argNum(0) ?? 0, y: n.child(name)?.argNum(1) ?? 0 });

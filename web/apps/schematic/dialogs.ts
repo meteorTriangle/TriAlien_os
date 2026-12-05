@@ -89,7 +89,7 @@ async function run(d: KiDialog, c: DialogContext, title: string, apply: () => vo
 
 // ───────────── 對話框的選擇 ─────────────
 
-type Kind = 'wire-bus' | 'junction' | 'line' | 'graphic' | 'label' | 'directive' | 'text' | 'text_box' | 'sheet' | 'symbol';
+type Kind = 'wire-bus' | 'junction' | 'line' | 'graphic' | 'label' | 'directive' | 'text' | 'text_box' | 'table' | 'sheet' | 'symbol';
 
 function kindOf(n: SList): Kind | null {
   switch (n.head) {
@@ -116,6 +116,8 @@ function kindOf(n: SList): Kind | null {
       return 'text';
     case 'text_box':
       return 'text_box';
+    case 'table':
+      return 'table';
     case 'sheet':
       return 'sheet';
     case 'symbol':
@@ -158,6 +160,8 @@ export function editProperties(nodes: readonly SList[], c: DialogContext): Promi
     case 'text':
     case 'text_box':
       return textDialog(n, c);
+    case 'table':
+      return tableDialog(n, c);
     case 'sheet':
       return sheetDialog(n, c);
     case 'symbol':
@@ -312,6 +316,71 @@ function graphicDialog(n: SList, c: DialogContext): Promise<boolean> {
       const f = n.child('fill') ?? n.set('fill', [list('type', sym('none'))], ['stroke']);
       if (fill.value !== null && fill.value !== fillName(n)) f.set('type', [sym(FILL_TYPES.find(([x]) => x === fill.value)?.[1] ?? 'none')]);
       if (fillColor.value !== null && fillColor.value !== colorOf(f)) f.set('color', colorNode(fillColor.value).items.slice(1), ['type']);
+    });
+  });
+}
+
+// ───────────── Table Properties（D12A-48） ─────────────
+
+/**
+ * KiCad 10 的 Table Properties：左邊 Cell contents 的格子（每格可直接編輯文字），右邊外框（External border、Header border）
+ * 與分隔線（Row lines、Column lines）各自的 Width／Color／Style。版面照錄製（kicad10/dialogs/draw/draw-table-dialog.*）。
+ */
+function tableDialog(n: SList, c: DialogContext): Promise<boolean> {
+  const d = new KiDialog({ title: 'Table Properties', units: c.units, className: 'kd-table-dlg' });
+  const cols = Math.max(1, n.num('column_count', 1));
+  const cells = n.child('cells')?.children('table_cell') ?? [];
+  const grid = document.createElement('div');
+  grid.className = 'kd-table-cells';
+  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(120px, 1fr))`;
+  const inputs = cells.map((cell) => {
+    const t = new TextCtrl(d, cell.argText(0) ?? '', { cls: 'kd-table-cell' });
+    // 被合併掉的格子（span 0 0）不能編輯
+    const sp = cell.child('span');
+    if (sp && sp.argNum(0) === 0) t.el.disabled = true;
+    grid.append(t.el);
+    return t;
+  });
+  const border = n.child('border');
+  const seps = n.child('separators');
+  const yes = (l: SList | undefined, k: string): boolean => (l?.text(k) ?? 'yes') !== 'no';
+  const lineCtrls = (l: SList | undefined) => ({
+    width: new UnitCtrl(d, l ? widthOf(l) : 0),
+    color: new ColorCtrl(d, colorOf(l?.child('stroke'))),
+    style: new ChoiceCtrl(d, LINE_STYLE_NAMES, (l ? styleOf(l, 'Solid') : 'Solid') as (typeof LINE_STYLE_NAMES)[number], { icon: styleIcon }),
+  });
+  const external = new CheckCtrl(d, 'External border', yes(border, 'external'));
+  const header = new CheckCtrl(d, 'Header border', yes(border, 'header'));
+  const rows = new CheckCtrl(d, 'Row lines', yes(seps, 'rows'));
+  const colLines = new CheckCtrl(d, 'Column lines', yes(seps, 'cols'));
+  const b = lineCtrls(border);
+  const s = lineCtrls(seps);
+  const lineGrid = (x: ReturnType<typeof lineCtrls>) => formGrid('auto 121px auto auto auto', label('Width:'), x.width.el, x.width.unitEl, label('Color:'), x.color.el, label('Style:'), span(x.style.el, 2, 6));
+  const sepRow = hbox(rows.el, colLines.el);
+  sepRow.style.marginTop = '18px';
+  const right = vbox(hbox(external.el, header.el), lineGrid(b), sepRow, lineGrid(s));
+  right.style.alignSelf = 'flex-start';
+  d.body.append(hbox(vbox(label('Cell contents:'), grid), right));
+  if (inputs[0]) d.initialFocus = inputs[0].el;
+  const writeLine = (l: SList, x: ReturnType<typeof lineCtrls>): void => {
+    if (x.width.changed && x.width.value !== null) setStroke(l, 'width', round6(Math.max(0, x.width.value)));
+    if (x.style.value !== null && x.style.value !== styleOf(l, 'Solid')) setStroke(l, 'type', styleFile(x.style.value));
+    if (x.color.value !== null && x.color.value !== colorOf(l.child('stroke'))) setStroke(l, 'color', colorNode(x.color.value));
+  };
+  return run(d, c, 'Table Properties', () => {
+    c.ed.ed.edit('edit table properties', n, () => {
+      cells.forEach((cell, i) => {
+        const v = inputs[i]!.value;
+        if (v !== null && v !== (cell.argText(0) ?? '')) cell.items[1] = v;
+      });
+      const bd = n.child('border') ?? n.set('border', [list('external', yesNo(true)), list('header', yesNo(true)), list('stroke', list('width', 0), list('type', sym('solid')))], ['column_count']);
+      if (external.value !== null) bd.set('external', [yesNo(external.value)]);
+      if (header.value !== null) bd.set('header', [yesNo(header.value)]);
+      writeLine(bd, b);
+      const sp = n.child('separators') ?? n.set('separators', [list('rows', yesNo(true)), list('cols', yesNo(true)), list('stroke', list('width', 0), list('type', sym('solid')))], ['border']);
+      if (rows.value !== null) sp.set('rows', [yesNo(rows.value)]);
+      if (colLines.value !== null) sp.set('cols', [yesNo(colLines.value)]);
+      writeLine(sp, s);
     });
   });
 }

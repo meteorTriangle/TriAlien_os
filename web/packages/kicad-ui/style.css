@@ -1869,3 +1869,22 @@
   gap: 16px;
   flex-wrap: wrap;
 }
+
+/* Table Properties：Cell contents 的格子（KiCad 的 WX_GRID，每格 300×47） */
+.kd-table-cells {
+  display: grid;
+  width: 600px;
+  max-height: 377px;
+  overflow: auto;
+  border: 1px solid #ddd;
+  background: #fff;
+  align-content: start;
+}
+.kd-table-cells .kd-table-cell {
+  height: 47px;
+  border: 0;
+  border-right: 1px solid #e5e5e5;
+  border-bottom: 1px solid #e5e5e5;
+  border-radius: 0;
+  background: #fff;
+}

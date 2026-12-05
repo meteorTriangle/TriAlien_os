@@ -29,6 +29,8 @@ import { analyzeJunctions } from './junction';
 export type { LabelShape };
 
 const SCH_TAIL = ['sheet_instances', 'symbol_instances', 'embedded_fonts', 'embedded_files'];
+const xy = (p: Vec2): SList => list('xy', round6(p.x), round6(p.y));
+const fillNone = (): SList => list('fill', list('type', sym('none')));
 const GRID = 1.27;
 
 export interface SchEditorOptions {
@@ -470,6 +472,89 @@ export class SchEditor {
       list('uuid', newUuid()),
     );
     return this.ed.addTop(n, SCH_ITEM_ORDER, SCH_TAIL);
+  }
+
+  // ───────────── 圖形（Place → Draw Lines／Rectangles／Circles／Arcs／Bezier、Images、Tables） ─────────────
+
+  private addGraphic(n: SList): SList {
+    return this.ed.addTop(n, SCH_ITEM_ORDER, SCH_TAIL);
+  }
+
+  /** 圖形線（KiCad 的 Draw Lines：每一段是一個兩點的 `polyline`，與導線相同）。 */
+  addLine(a: Vec2, b: Vec2): SList {
+    return this.addGraphic(list('polyline', list('pts', xy(a), xy(b)), strokeNode(0), list('uuid', newUuid())));
+  }
+
+  /** Draw Lines 的一串點：與導線相同以直角連接，每段一個 `polyline`。 */
+  addLinePath(points: readonly Vec2[], opts: { horizontalFirst?: boolean } = {}): SList[] {
+    return this.tx('add lines', () => {
+      const pts = orthoPath(points, opts.horizontalFirst ?? true);
+      const out: SList[] = [];
+      for (let i = 1; i < pts.length; i++) if (pts[i - 1]!.x !== pts[i]!.x || pts[i - 1]!.y !== pts[i]!.y) out.push(this.addLine(pts[i - 1]!, pts[i]!));
+      return out;
+    });
+  }
+
+  addRectangle(a: Vec2, b: Vec2): SList {
+    return this.addGraphic(list('rectangle', list('start', round6(a.x), round6(a.y)), list('end', round6(b.x), round6(b.y)), strokeNode(0), fillNone(), list('uuid', newUuid())));
+  }
+
+  addCircle(center: Vec2, radius: number): SList {
+    return this.addGraphic(list('circle', list('center', round6(center.x), round6(center.y)), list('radius', round6(radius)), strokeNode(0), fillNone(), list('uuid', newUuid())));
+  }
+
+  addArc(start: Vec2, mid: Vec2, end: Vec2): SList {
+    return this.addGraphic(list('arc', list('start', round6(start.x), round6(start.y)), list('mid', round6(mid.x), round6(mid.y)), list('end', round6(end.x), round6(end.y)), strokeNode(0), fillNone(), list('uuid', newUuid())));
+  }
+
+  addBezier(pts: readonly [Vec2, Vec2, Vec2, Vec2]): SList {
+    return this.addGraphic(list('bezier', list('pts', ...pts.map(xy)), strokeNode(0), fillNone(), list('uuid', newUuid())));
+  }
+
+  /** 點陣圖（KiCad 的 `image`：base64 PNG，每 76 字元一段，與 KiCad 存檔相同）。 */
+  addImage(at: Vec2, base64Png: string, scale = 1): SList {
+    const chunks: string[] = [];
+    for (let i = 0; i < base64Png.length; i += 76) chunks.push(base64Png.slice(i, i + 76));
+    return this.addGraphic(list('image', list('at', round6(at.x), round6(at.y)), ...(scale !== 1 ? [list('scale', round6(scale))] : []), list('uuid', newUuid()), list('data', ...chunks)));
+  }
+
+  /** 表格（KiCad 9 起的 `table`）：左上角、欄寬、列高；每格是一個 `table_cell`。 */
+  addTable(at: Vec2, colWidths: readonly number[], rowHeights: readonly number[]): SList {
+    const cells: SList[] = [];
+    let y = at.y;
+    for (const h of rowHeights) {
+      let x = at.x;
+      for (const w of colWidths) {
+        cells.push(
+          list(
+            'table_cell',
+            '',
+            list('exclude_from_sim', yesNo(false)),
+            list('at', round6(x), round6(y), 0),
+            list('size', round6(w), round6(h)),
+            list('margins', 0.9525, 0.9525, 0.9525, 0.9525),
+            list('span', 1, 1),
+            fillNone(),
+            effectsNode({ justify: ['left', 'top'] }),
+            list('uuid', newUuid()),
+          ),
+        );
+        x += w;
+      }
+      y += h;
+    }
+    return this.addGraphic(
+      list(
+        'table',
+        list('column_count', colWidths.length),
+        list('border', list('external', yesNo(true)), list('header', yesNo(true)), strokeNode(0, 'solid')),
+        list('separators', list('rows', yesNo(true)), list('cols', yesNo(true)), strokeNode(0, 'solid')),
+        list('column_widths', ...colWidths.map(round6)),
+        list('row_heights', ...rowHeights.map(round6)),
+        list('uuid', newUuid()),
+        list('cells', ...cells),
+      ),
+    );
   }
 
   // ───────────── 階層圖紙 ─────────────

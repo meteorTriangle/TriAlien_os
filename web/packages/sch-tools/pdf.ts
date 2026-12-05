@@ -32,7 +32,7 @@ function content(scene: Scene): string {
   const out: string[] = ['1 J 1 j'];
   const draw = (p: Prim): void => {
     if (p.t === 'poly') {
-      if (p.pts.length === 0) return;
+      if (p.pts.length === 0 || (p.stroke === 'none' && p.fill === 'none')) return;
       const filled = p.fill !== 'none';
       out.push(`${f(p.width * PT)} w ${rgb(p.stroke)} RG`);
       if (filled) out.push(`${rgb(p.fill)} rg`);

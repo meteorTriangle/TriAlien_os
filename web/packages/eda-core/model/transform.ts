@@ -98,6 +98,13 @@ export function transformSchItem(node: SList, t: Transform): void {
     sz?.items.splice(1, 2, round6(v.x), round6(v.y));
     return;
   }
+  if (node.head === 'image' || node.head === 'table') {
+    // 點陣圖與表格不旋轉／鏡射（WebOS 不支援），只依中心點的移動平移
+    const c = node.head === 'image' ? getAt(node) : tableCenter(node);
+    const p = applyT(t, { x: c.x, y: c.y });
+    transformCoords(node, { a: 1, b: 0, c: 0, d: 1, e: p.x - c.x, f: p.y - c.y }, { rotateAt: false });
+    return;
+  }
   if (node.head === 'sheet') {
     const a = getAt(node);
     const p = applyT(t, { x: a.x, y: a.y });
@@ -107,6 +114,19 @@ export function transformSchItem(node: SList, t: Transform): void {
     return;
   }
   transformCoords(node, t);
+}
+
+/** 表格的中心：第一格的 `at` 加上欄寬、列高總和的一半。 */
+function tableCenter(node: SList): Vec2 {
+  const a = node.child('cells')?.child('table_cell');
+  const at = a ? getAt(a) : { x: 0, y: 0 };
+  const sum = (h: string): number => {
+    const l = node.child(h);
+    let s = 0;
+    for (let i = 0; l && i < l.length - 1; i++) s += l.argNum(i);
+    return s;
+  };
+  return { x: at.x + sum('column_widths') / 2, y: at.y + sum('row_heights') / 2 };
 }
 
 /** 板上物件（`kicad_pcb`）：封裝只改自己的 `at`（內部座標是相對的），其他物件變換所有座標。 */
