@@ -1,5 +1,13 @@
 # 開發進度
 
+## 2026-12-05 狀態盤點與 12A 並排截圖重拍
+
+- **檢查**（x86_64，commit `fca3295`）：`go vet`、`go test ./...` 通過；`tsc` 通過；vitest 1064 通過、70 略過。未跑瀏覽器 E2E、`make test-race`、arm64 建置、`kicad-cli` 差分。
+- **並排截圖**：KiCad 10.0.8（`webos-kicad-ui:10.0.8`，無網路容器）與臨時 WebOS 實例（headless Chromium，1400×900），demo `complex_hierarchy` 的原理圖與符號 `7805`。**待使用者確認**。截圖不進版本控制。
+- **看到的差異（原理圖）**：沒有 Selection Filter 面板；圖框缺參考格編號與完整標題欄；階層圖紙的框線與文字是紫色（KiCad 為暗紅框、青色名稱）；`PWR_FLAG` 的值文字沒有顯示；欄位下方的紫色標記沒有出現（用途未查）；面板標題是 Hierarchy Navigator（KiCad 畫面為 Schematic Hierarchy）；狀態列格式不同；畫布底色與格點密度不同。
+- **看到的差異（符號編輯器）**：沒有 Selection Filter 面板與下方訊息面板；腳位電氣型別文字（Input、Power output）沒有顯示；沒有原點座標軸；Reference／Value 欄位是灰色（KiCad 為青色）；畫布底色是白色；函式庫面板的版面與搜尋列不同，且有中文按鈕。
+- **截圖限制**：WebOS 在桌面視窗內（多了標題列與工作列，畫布較小）；擷取用的 headless 環境缺中文與符號字型，方塊字不是介面本身的差異。原理圖載入時有 3 個 `/api/fs/stat` 404。
+
 ## Phase 16：PCB 進階佈線與調校 — 進行中
 
 - **2026-12-05**：新增 `pcb-core/router.ts`（45°/90°/弧形轉角、`/` 姿態切換、差分對雙線 `routeDiffPair`、Highlight／Walkaround／Shove 衝突模式、蛇形調校 `buildMeander` 與時域延遲 `lengthToDelayPs`）與 `pcb-core/freerouting.ts`（Specctra DSN 匯出／SES 解析）；`apps/pcb-editor` 接上差分對佈線與 `/` 姿態切換。
@@ -70,7 +78,7 @@ v3 需求（完整 KiCad 10、介面與快捷鍵一致）見 [KICAD10_PARITY.md]
 
 **本機部署（2026-11-01 起改為 Docker Compose）**：`webos-gateway.service` 與 `webos-manager.service` 已停用（`systemctl --user disable`），改由 `docker compose up -d` 執行 `gateway` 與 `manager` 兩個容器（映像基底 `kicad/kicad:10.0.8`，資料目錄仍是 `./data`，帳號與檔案完整保留）。`.env` 為本機專用（已列入 .gitignore）：`WEBOS_BIND=0.0.0.0`、`WEBOS_GATEWAY_TRUST_PROXY=true`、`WEBOS_GATEWAY_TRUST_PROXY_CIDRS=172.30.0.1`（主機上的 cloudflared 從 Docker 橋接閘道位址連入）。舊的 `~/.config/webos/config.yaml` 與 systemd drop-in 已不再使用，可刪除。
 
-**下一步**：Phase 14 其餘（封裝編輯器、3D 模型管理）與 Phase 15（PCB 編輯器核心）；Phase 19／20（Markdown、Office）尚未開始；v2 補修只剩 R8 的 RPi4 實測（需要硬體）。
+**下一步**（2026-12-05 更新）：Phase 12A、13B、14、15、16 同時開著，先停止擴充新功能，依 PLAN 的順序逐一收尾：(1) 使用者確認 12A 並排截圖，並決定 12A 剩餘項目現在補或併入 13B；(2) 13B 驗收（ERC 與網表的 `kicad-cli` 差分、變體／群組／跳線的 UI 與往返、瀏覽器實測）；(3) 之後依序 14、15、16。Phase 19／20 尚未開始；v2 補修只剩 R8 的 RPi4 實測（需要硬體）。
 
 ## Phase 12：eda-core（格式與資料模型）— 已完成（有已知缺口）
 
