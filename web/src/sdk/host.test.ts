@@ -32,6 +32,7 @@ function deps() {
     setTitle: vi.fn(),
     closeWindow: vi.fn(),
     focusWindow: vi.fn(),
+    setFullscreen: vi.fn(async (_id: string, on: boolean) => ({ fullscreen: on, keyboardLocked: on })),
     notify: vi.fn(),
     jobs: { submit: vi.fn(async () => ({ id: 'j1' })), get: vi.fn(), cancel: vi.fn(async () => ({ id: 'j1' })) } as unknown as HostDeps['jobs'],
   };
@@ -114,6 +115,9 @@ describe('dispatch', () => {
     expect(d.closeWindow).toHaveBeenCalledWith('w1');
     await call('window.focus');
     expect(d.focusWindow).toHaveBeenCalledWith('w1');
+    expect((await call('window.fullscreen', { on: true })).result).toEqual({ fullscreen: true, keyboardLocked: true });
+    expect(d.setFullscreen).toHaveBeenCalledWith('w1', true);
+    await expect(call('window.fullscreen', { on: 'yes' })).rejects.toThrow('invalid parameter: on');
     expect((await call('app.args')).result).toEqual({ path: 'user:/a' });
     await call('app.launch', { appId: 'about', args: { a: 'b', n: 1, __proto__: 'x' } });
     expect(d.launch).toHaveBeenCalledWith('about', { a: 'b' });

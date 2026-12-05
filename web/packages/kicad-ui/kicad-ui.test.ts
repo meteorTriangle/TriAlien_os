@@ -21,7 +21,7 @@ const ev = (key: string, mods: Partial<KeyEventLike> = {}): KeyEventLike & { pre
 
 describe('recorded KiCad 10 menus', () => {
   it('every recorded window parses into a non-empty menu tree', () => {
-    const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md' && !f.startsWith('schematic-context-'));
+    const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'hotkeys-context.md' && !f.startsWith('schematic-context-'));
     expect(files.length).toBe(13);
     for (const f of files) {
       const menus = parseMenuMarkdown(readFileSync(new URL(f, dir), 'utf8'));
@@ -173,6 +173,21 @@ describe('ActionManager', () => {
     expect(am.keyText('common.Control.close')).toBe('Ctrl+W / Ctrl+Alt+W');
     expect(am.keyText('common.Interactive.cancel')).toBe('Esc');
     expect(am.keyText('common.Control.save')).toBe('Ctrl+S');
+    expect(am.keyText('common.Control.new')).toBe('Ctrl+N / Ctrl+Alt+N');
+  });
+
+  it('keyboard lock (EDA fullscreen) drops the alternates and notifies menus and toolbars', () => {
+    const { am } = mk();
+    let changes = 0;
+    am.onChange(() => void changes++);
+    am.setKeyboardLocked(true);
+    expect(changes).toBe(1);
+    expect(am.keyText('common.Control.close')).toBe('Ctrl+W');
+    expect(am.keyText('common.Control.new')).toBe('Ctrl+N');
+    // 鎖定時替代鍵不再分派（與 KiCad 相同，只有原本的鍵）
+    expect(am.handleKeydown(ev('n', { code: 'KeyN', ctrlKey: true, altKey: true }))).toBe(false);
+    am.setKeyboardLocked(false);
+    expect(changes).toBe(2);
     expect(am.keyText('common.Control.new')).toBe('Ctrl+N / Ctrl+Alt+N');
   });
 });

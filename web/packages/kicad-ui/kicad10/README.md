@@ -11,6 +11,10 @@ Phase 12A 起所有 EDA App 的介面與快捷鍵以這裡的記錄為準（`doc
 | `pcb-editor.md`、`footprint-editor.md`、`3d-viewer.md`、`footprint-library-browser.md` | PCB 相關視窗 | 同上 |
 | `gerber-viewer.md`、`drawing-sheet-editor.md`、`image-converter.md`、`pcb-calculator.md` | 其他工具 | 同上 |
 | `schematic-context-<種類>.md` | 原理圖編輯器選取工具的右鍵選單，14 種物件（none＝空白處、symbol、multi-unit-symbol、power-symbol、wire、bus、junction、no-connect、label、global-label、hierarchical-label、directive-label、text、sheet） | 同上（`ctxdemo.py` 產生示範原理圖，D12A-20） |
+| `titles.tsv` | 專案管理器、原理圖、符號編輯器在各狀態下的視窗標題（根圖紙／子圖、已修改、唯讀、未載入符號） | `scripts/kicad10-ui/titles.sh <complex_hierarchy demo 資料夾>`（D12A-33） |
+| `actions.tsv` | 全部 864 個動作在快捷鍵清單中的區段、名稱與說明（區段空白＝KiCad 不列出的內部動作） | `scripts/kicad10-ui/actions.sh`：給每個動作一組獨特的（快捷鍵、替代鍵）寫進 `user.hotkeys`，開啟「Preferences → Hotkeys」後從 AT-SPI 讀出清單，以按鍵反查動作（D12A-35） |
+| `hotkeys-readonly.tsv` | 清單中不能修改的列（Common 的 Close、Quit 與 Gestures 區段） | 同上 |
+| `hotkeys-context.md` | 清單中指令列的右鍵選單 | 同上 |
 | `toolbars/eeschema-toolbars.json`、`toolbars/symbol_editor-toolbars.json` | 預設工具列（左、右、上；含動作名稱、群組、分隔線、控制項），KiCad 自己的格式 | 見下「工具列」 |
 
 ## 重新產生
@@ -33,6 +37,10 @@ DOCKER_BUILD_NETWORK=host scripts/kicad10-ui/record.sh  # 建置容器解析不�
 KiCad 的工具列不在 AT-SPI 中，但 KiCad 10 可以自訂工具列：在某個編輯器的「Preferences → <編輯器> → Toolbars」勾選「Customize toolbars」後按 OK，KiCad 會把**目前（＝預設）的工具列**連同動作名稱寫到 `~/.config/kicad/10.0/toolbars/<編輯器>-toolbars.json`。
 
 做法（半自動，D12A-11）：在輔助映像中開啟該編輯器 → 用 `menus.py open "<視窗>" "Preferences/Preferences"` 開設定 → 截圖找到該編輯器的「Toolbars」頁的位置 → 以 `xdotool` 點該頁、點「Customize toolbars」、點 OK → 複製 JSON。從該編輯器自己的視窗開設定時，它的節點是展開的。頁面樹不在 AT-SPI 中，用鍵盤或連續查詢 AT-SPI 走訪會讓 KiCad 的無障礙橋接卡住，所以每個編輯器手動點一次。已記錄：原理圖編輯器、符號編輯器；其餘在對應的 Phase 開工時記錄。
+
+## 偏好設定的頁面樹
+
+左側的頁面樹（`web/packages/kicad-ui/preferences.ts` 的 `PREFERENCES_PAGES`）不在 AT-SPI 中（GTK 版的 wxTreeCtrl 是自繪的），是從截圖**人工抄錄**的：在輔助映像中從原理圖編輯器開 Preferences，以 `xdotool` 依序展開各群組後截圖（D12A-35）。KiCad 版本更新時要重新截圖核對。
 
 ## 尚未記錄
 

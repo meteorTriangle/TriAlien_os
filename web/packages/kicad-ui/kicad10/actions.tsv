@@ -1,0 +1,866 @@
+# 由 scripts/kicad10-ui/actions.sh 從 KiCad 10.0.8 的「偏好設定 → Hotkeys」產生，請勿手動編輯。
+# 動作名稱	區段	顯示名稱	說明（區段與名稱空白＝KiCad 不列在快捷鍵清單中的內部動作）
+3DViewer.Control			
+3DViewer.Control.attribute_dnp	3D Viewer	Show 3D Models marked DNP	Show 3D models even if marked 'Do Not Place'
+3DViewer.Control.attribute_not_in_posfile	3D Viewer	Show 3D Models not in POS File	Show 3D models even if not found in .pos file
+3DViewer.Control.attributesOther	3D Viewer	Show Unspecified 3D Models	Show 3D models for 'unspecified' type footprints
+3DViewer.Control.attributesSMD	3D Viewer	Show SMD 3D Models	Show 3D models for 'Surface mount' type footprints
+3DViewer.Control.attributesTHT	3D Viewer	Show Through Hole 3D Models	Show 3D models for 'Through hole' type footprints
+3DViewer.Control.copyToClipboard	3D Viewer	Copy 3D image to clipboard	Copy the current 3D image to the clipboard
+3DViewer.Control.exportImage	3D Viewer	Export Image	Export the Current View as an image file
+3DViewer.Control.flipView	3D Viewer	Flip Board	Flip the board view
+3DViewer.Control.homeView	3D Viewer	Home View	Redraw at the home position and zoom
+3DViewer.Control.materialCAD	3D Viewer	Render CAD Colors	Use a CAD color style based on the diffuse color of the material
+3DViewer.Control.materialDiffuse	3D Viewer	Render Solid Colors	Use only the diffuse color property from 3D model file
+3DViewer.Control.materialNormal	3D Viewer	Render Realistic Materials	Use all material properties from each 3D model file
+3DViewer.Control.moveDown	3D Viewer	Move Board Down	
+3DViewer.Control.moveLeft	3D Viewer	Move Board Left	
+3DViewer.Control.moveRight	3D Viewer	Move Board Right	
+3DViewer.Control.moveUp	3D Viewer	Move Board Up	
+3DViewer.Control.noGrid	3D Viewer	No 3D Grid	
+3DViewer.Control.pivotCenter	3D Viewer	Set Pivot	Place point around which the board will be rotated (middle mouse click)
+3DViewer.Control.reloadBoard	3D Viewer	Reload board	Reload board and refresh 3D view
+3DViewer.Control.rotateXclockwise	3D Viewer	Rotate X Clockwise	
+3DViewer.Control.rotateXcounterclockwise	3D Viewer	Rotate X Counterclockwise	
+3DViewer.Control.rotateYclockwise	3D Viewer	Rotate Y Clockwise	
+3DViewer.Control.rotateYcounterclockwise	3D Viewer	Rotate Y Counterclockwise	
+3DViewer.Control.rotateZclockwise	3D Viewer	Rotate Z Clockwise	
+3DViewer.Control.rotateZcounterclockwise	3D Viewer	Rotate Z Counterclockwise	
+3DViewer.Control.show10mmGrid	3D Viewer	3D Grid 10mm	
+3DViewer.Control.show1mmGrid	3D Viewer	3D Grid 1mm	
+3DViewer.Control.show2_5mmGrid	3D Viewer	3D Grid 2.5mm	
+3DViewer.Control.show5mmGrid	3D Viewer	3D Grid 5mm	
+3DViewer.Control.showBoundingBoxes	3D Viewer	Show Model Bounding Boxes	Show 3D model bounding boxes in realtime renderer
+3DViewer.Control.showLayersManager	3D Viewer	Show Appearance Manager	Show/hide the appearance manager
+3DViewer.Control.showNavigator	3D Viewer	Show 3D Navigator	
+3DViewer.Control.toggleOrtho	3D Viewer	Toggle Orthographic Projection	Enable/disable orthographic projection
+3DViewer.Control.toggleRaytacing	3D Viewer	Use raytracing	Render current view using Raytracing
+3DViewer.Control.viewBack	3D Viewer	View Back	
+3DViewer.Control.viewBottom	3D Viewer	View Bottom	
+3DViewer.Control.viewFront	3D Viewer	View Front	
+3DViewer.Control.viewLeft	3D Viewer	View Left	
+3DViewer.Control.viewRight	3D Viewer	View Right	
+3DViewer.Control.viewTop	3D Viewer	View Top	
+common.API.pluginsReload	Common	Refresh Plugins	Reload all python plugins and refresh plugin menus
+common.Checker.excludeMarker	Common	Exclude Marker	Mark current violation in Checker window as an exclusion
+common.Checker.nextMarker	Common	Next Marker	
+common.Checker.prevMarker	Common	Previous Marker	
+common.Control.activatePointEditor			
+common.Control.addLibrary	Common	Add Library	Add an existing library folder
+common.Control.centerContents			
+common.Control.centerJustify	Common	Center Justify	Center-justify fields and text items
+common.Control.centerSelection	Common	Pan to Center Selected Objects	
+common.Control.collapseAll	Common	Collapse All	
+common.Control.cursor45Crosshairs	Common	45 Degree Crosshairs	Display full-window crosshairs aligned at 45 and 135 degrees
+common.Control.cursorClick	Common	Click	Performs left mouse button click
+common.Control.cursorDblClick	Common	Double-click	Performs left mouse button double-click
+common.Control.cursorDown	Common	Cursor Down	
+common.Control.cursorDownFast	Common	Cursor Down Fast	
+common.Control.cursorFullCrosshairs	Common	Full-Window Crosshairs	Display full-window crosshairs aligned at 0 and 90 degrees
+common.Control.cursorLeft	Common	Cursor Left	
+common.Control.cursorLeftFast	Common	Cursor Left Fast	
+common.Control.cursorRight	Common	Cursor Right	
+common.Control.cursorRightFast	Common	Cursor Right Fast	
+common.Control.cursorSmallCrosshairs	Common	Small crosshairs	Use small crosshairs aligned at 0 and 90 degrees
+common.Control.cursorUp	Common	Cursor Up	
+common.Control.cursorUpFast	Common	Cursor Up Fast	
+common.Control.ddaddLibrary			
+common.Control.editGridOrigin	Common	Grid Origin	Set the grid origin point
+common.Control.editGrids	Common	Edit Grids	Edit grid definitions
+common.Control.expandAll	Common	Expand All	
+common.Control.gridFast1	Common	Switch to Fast Grid 1	
+common.Control.gridFast2	Common	Switch to Fast Grid 2	
+common.Control.gridFastCycle	Common	Cycle Fast Grid	
+common.Control.gridNext	Common	Switch to Next Grid	
+common.Control.gridPreset			
+common.Control.gridPrev	Common	Switch to Previous Grid	
+common.Control.gridResetOrigin	Common	Reset Grid Origin	
+common.Control.gridSetOrigin	Common	Grid Origin	Place the grid origin point
+common.Control.hideLibraryTree	Common	Hide Library Tree	
+common.Control.highContrastMode	Common	Inactive Layer View Mode	Toggle inactive layers between normal and dimmed
+common.Control.highContrastModeCycle	Common	Inactive Layer View Mode (3-state)	Cycle inactive layers between normal, dimmed, and hidden
+common.Control.imperialUnits	Common	Inches	
+common.Control.leftJustify	Common	Left Justify	Left-justify fields and text items
+common.Control.libraryTreeSearch	Common	Focus Library Tree Search Field	
+common.Control.magneticSnapActiveLayer	Common	Snap to Objects on the Active Layer Only	Enables snapping to objects on the active layer only
+common.Control.magneticSnapAllLayers	Common	Snap to Objects on All Layers	Enables snapping to objects on all visible layers
+common.Control.magneticSnapToggle	Common	Toggle Snapping Between Active and All Layers	Toggles between snapping on all visible layers and only the active area
+common.Control.metricUnits	Common	Millimeters	
+common.Control.mils	Common	Mils	
+common.Control.new	Common	New	Create a new document in the editor
+common.Control.newLibrary	Common	New Library	Create a new library folder
+common.Control.open	Common	Open	Open existing document
+common.Control.openDirectory	Common	Open in file explorer	Open a library file with system file explorer
+common.Control.openWithTextEditor	Common	Edit in a Text Editor	Open a library file with a text editor
+common.Control.pageSettings	Common	Page Settings	Settings for paper size and title block info
+common.Control.panDown	Common	Pan Down	
+common.Control.panLeft	Common	Pan Left	
+common.Control.panRight	Common	Pan Right	
+common.Control.panUp	Common	Pan Up	
+common.Control.pinLibrary	Common	Pin Library	Keep the library at the top of the list
+common.Control.plot	Common	Plot	
+common.Control.print	Common	Print	
+common.Control.quit	Common	Quit	Close the current editor
+common.Control.redoZoom	Common	Redo Last Zoom	Return zoom to level prior to last zoom undo
+common.Control.refreshPreview			
+common.Control.resetLocalCoords	Common	Reset Local Coordinates	
+common.Control.revert	Common	Revert	Throw away changes
+common.Control.rightJustify	Common	Right Justify	Right-justify fields and text items
+common.Control.save	Common	Save	Save changes
+common.Control.saveAll	Common	Save All	Save all changes
+common.Control.saveAs	Common	Save As	Save current document to another location
+common.Control.saveCopy	Common	Save a Copy	Save a copy of the current document to another location
+common.Control.selectColumns	Common	Select Columns	
+common.Control.show3DViewer	Common	3D Viewer	Show 3D viewer window
+common.Control.showCalculatorTools	Common	Calculator Tools	Run component calculations, track width calculations, etc.
+common.Control.showContextMenu	Common	Show Context Menu	Perform the right-mouse-button action
+common.Control.showDatasheet	Common	Show Datasheet	Open the datasheet in a browser
+common.Control.showFootprintBrowser	Common	Footprint Library Browser	
+common.Control.showFootprintEditor	Common	Footprint Editor	Create, delete and edit board footprints
+common.Control.showLibraryTree	Common	Library Tree	
+common.Control.showProjectManager	Common	Switch to Project Manager	Show project window
+common.Control.showProperties	Common	Properties	Show/hide the properties manager
+common.Control.showSymbolBrowser	Common	Symbol Library Browser	
+common.Control.showSymbolEditor	Common	Symbol Editor	Create, delete and edit schematic symbols
+common.Control.toggleBoundingBoxes	Common	Draw Bounding Boxes	
+common.Control.toggleCursor	Common	Always Show Crosshairs	Display crosshairs even when not drawing objects
+common.Control.toggleGrid	Common	Show Grid	Display background grid in the edit window
+common.Control.toggleGridOverrides	Common	Grid Overrides	Enables item-specific grids that override the current grid
+common.Control.togglePolarCoords	Common	Polar Coordinates	Switch between polar and cartesian coordinate systems
+common.Control.toggleUnits	Common	Switch units	Switch between imperial and metric units
+common.Control.undoZoom	Common	Undo Last Zoom	Return zoom to level prior to last zoom action
+common.Control.unpinLibrary	Common	Unpin Library	No longer keep the library at the top of the list
+common.Control.updateFind			
+common.Control.updatePcbFromSchematic	Common	Update PCB from Schematic	Update PCB with changes made to schematic
+common.Control.updatePreferences			
+common.Control.updateSchematicFromPCB	Common	Update Schematic from PCB	Update schematic with changes made to PCB
+common.Control.updateUnits			
+common.Control.zoomCenter	Common	Center on Cursor	
+common.Control.zoomFitObjects	Common	Zoom to All Objects	Zoom to all objects on screen
+common.Control.zoomFitScreen	Common	Zoom to Fit	Zoom to worksheet area if exists or edited object
+common.Control.zoomFitSelection	Common	Zoom to Selected Objects	Zoom to items currently selected
+common.Control.zoomIn	Common	Zoom In at Cursor	
+common.Control.zoomInCenter	Common	Zoom In	
+common.Control.zoomInHorizontally	Common	Zoom In Horizontally	Zoom in horizontally the plot area
+common.Control.zoomInVertically	Common	Zoom In Vertically	Zoom in vertically the plot area
+common.Control.zoomOut	Common	Zoom Out at Cursor	
+common.Control.zoomOutCenter	Common	Zoom Out	
+common.Control.zoomOutHorizontally	Common	Zoom Out Horizontally	Zoom out horizontally the plot area
+common.Control.zoomOutVertically	Common	Zoom Out Vertically	Zoom out vertically the plot area
+common.Control.zoomPreset			
+common.Control.zoomRedraw	Common	Refresh	
+common.Control.zoomTool	Common	Zoom to Selection Area	Zoom to an area selection created by a mouse drag
+common.Embed.embededFile	Common	Embedded Files	Manage embedded files
+common.Embed.extractFile	Common	Extract File	Extract an embedded file
+common.Embed.removeFile	Common	Remove File	Remove an embedded file
+common.Groups.groupProperties			
+common.Groups.selectNewGroupMember			
+common.Interactive.addToGroup	Common	Add Items	Add items to group
+common.Interactive.cancel	Common	Cancel	Cancel current tool
+common.Interactive.copy	Common	Copy	Copy selected item(s) to clipboard
+common.Interactive.copyAsText	Common	Copy as Text	Copy selected item(s) to clipboard as text
+common.Interactive.cut	Common	Cut	Cut selected item(s) to clipboard
+common.Interactive.cycleArcEditMode	Common	Cycle Arc Editing Mode	Switch to a different method of editing arcs
+common.Interactive.delete	Common	Delete	Delete selected item(s)
+common.Interactive.deleteTool	Common	Interactive Delete Tool	Delete clicked items
+common.Interactive.duplicate	Common	Duplicate	Duplicates the selected item(s)
+common.Interactive.find	Common	Find	
+common.Interactive.findAndReplace	Common	Find and Replace	
+common.Interactive.findNext	Common	Find Next	
+common.Interactive.findNextMarker	Common	Find Next Marker	
+common.Interactive.findPrevious	Common	Find Previous	
+common.Interactive.finish	Common	Finish	Finish current tool
+common.Interactive.group	Common	Group Items	Group the selected items so that they are treated as a single item
+common.Interactive.groupEnter	Common	Enter Group	Enter the group to edit items
+common.Interactive.groupLeave	Common	Leave Group	Leave the current group
+common.Interactive.measureTool	Common	Measure Tool	Interactively measure distance between points
+common.Interactive.paste	Common	Paste	Paste item(s) from clipboard
+common.Interactive.pasteSpecial	Common	Paste Special	Paste item(s) from clipboard with options
+common.Interactive.redo	Common	Redo	
+common.Interactive.removeFromGroup	Common	Remove Items	Remove items from group
+common.Interactive.replaceAll	Common	Replace All	
+common.Interactive.replaceAndFindNext	Common	Replace and Find Next	
+common.Interactive.search	Common	Search	Show/hide the search panel
+common.Interactive.selectAll	Common	Select All	Select all items on screen
+common.Interactive.selectSetLasso	Common	Lasso	Set selection mode to use polygon lasso
+common.Interactive.selectSetRect	Common	Rectangle	Set selection mode to use rectangle
+common.Interactive.undo	Common	Undo	
+common.Interactive.ungroup	Common	Ungroup Items	Ungroup any selected groups
+common.Interactive.unselectAll	Common	Unselect All	Unselect all items on screen
+common.Interactive.updateMenu			
+common.InteractivePicker.pickerSubTool			
+common.InteractivePicker.pickerTool			
+common.InteractiveSelection			
+common.InteractiveSelection.Rows	Common	Select Row(s)	Select complete row(s) containing the current selected cell(s)
+common.InteractiveSelection.SelectColumns	Common	Select Column(s)	Select complete column(s) containing the current selected cell(s)
+common.InteractiveSelection.SelectTable	Common	Select Table	Select parent table of selected cell(s)
+common.InteractiveSelection.clear			
+common.InteractiveSelection.cursor			
+common.InteractiveSelection.reselectItem			
+common.InteractiveSelection.selectItem			
+common.InteractiveSelection.selectItems			
+common.InteractiveSelection.selectionMenu			
+common.InteractiveSelection.selectionTool	Common	Select item(s)	
+common.InteractiveSelection.unselectItem			
+common.InteractiveSelection.unselectItems			
+common.SuiteControl.about	Common	About KiCad	
+common.SuiteControl.configurePaths	Common	Configure Paths	Edit path configuration environment variables
+common.SuiteControl.donate	Common	Donate	Open "Donate to KiCad" in a web browser
+common.SuiteControl.getInvolved	Common	Get Involved	Open "Contribute to KiCad" in a web browser
+common.SuiteControl.gettingStarted	Common	Getting Started with KiCad	Open “Getting Started in KiCad” guide for beginners
+common.SuiteControl.help	Common	Help	Open product documentation in a web browser
+common.SuiteControl.listHotKeys	Common	List Hotkeys	Displays current hotkeys table and corresponding commands
+common.SuiteControl.openPreferences	Common	Preferences	Show preferences for all open tools
+common.SuiteControl.reportBug	Common	Report Bug	Report a problem with KiCad
+common.SuiteControl.showDesignBLockLibTable	Common	Manage Design Block Libraries	Edit the global and project design block library lists
+common.SuiteControl.showFootprintLibTable	Common	Manage Footprint Libraries	Edit the global and project footprint library lists
+common.SuiteControl.showSymbolLibTable	Common	Manage Symbol Libraries	Edit the global and project symbol library lists
+common.TableEditor.addColAfter	Common	Add Column After	Insert a new table column after the selected cell(s)
+common.TableEditor.addColBefore	Common	Add Column Before	Insert a new table column before the selected cell(s)
+common.TableEditor.addRowAbove	Common	Add Row Above	Insert a new table row above the selected cell(s)
+common.TableEditor.addRowBelow	Common	Add Row Below	Insert a new table row below the selected cell(s)
+common.TableEditor.deleteColumns	Common	Delete Column(s)	Delete columns containing the currently selected cell(s)
+common.TableEditor.deleteRows	Common	Delete Row(s)	Delete rows containing the currently selected cell(s)
+common.TableEditor.exportTableCSV	Common	Export Table to CSV	Export table contents to CSV file with resolved text variables
+common.TableEditor.mergeCells	Common	Merge Cells	Turn selected table cells into a single cell
+common.TableEditor.unmergeCell	Common	Unmerge Cells	Turn merged table cells back into separate cells.
+eeschema.Align.alignBottom	Schematic Editor	Align to Bottom	Aligns selected items to the bottom edge of the item under the cursor
+eeschema.Align.alignCenterX	Schematic Editor	Align to Horizontal Center	Aligns selected items to the horizontal center of the item under the cursor
+eeschema.Align.alignCenterY	Schematic Editor	Align to Vertical Center	Aligns selected items to the vertical center of the item under the cursor
+eeschema.Align.alignLeft	Schematic Editor	Align to Left	Aligns selected items to the left edge of the item under the cursor
+eeschema.Align.alignRight	Schematic Editor	Align to Right	Aligns selected items to the right edge of the item under the cursor
+eeschema.Align.alignTop	Schematic Editor	Align to Top	Aligns selected items to the top edge of the item under the cursor
+eeschema.AlignToGrid	Schematic Editor	Align Items to Grid	
+eeschema.EditorControl.addVariant	Schematic Editor	Add Design Variant	Add new design variant to the schematic.
+eeschema.EditorControl.angleSnapModeChanged			
+eeschema.EditorControl.annotate	Schematic Editor	Annotate Schematic	Fill in schematic symbol reference designators
+eeschema.EditorControl.annotateAutomatically	Schematic Editor	Annotate Automatically	Toggle automatic annotation of new symbols
+eeschema.EditorControl.assignFootprints	Schematic Editor	Assign Footprints	Run footprint assignment tool
+eeschema.EditorControl.clearHighlight	Schematic Editor	Clear Net Highlighting	Clear any existing net highlighting
+eeschema.EditorControl.ddAddImage			
+eeschema.EditorControl.ddAppendFile			
+eeschema.EditorControl.ddImportGraphics			
+eeschema.EditorControl.drawSheetOnClipboard	Schematic Editor	Export Drawing to Clipboard	Export drawing of current sheet to clipboard
+eeschema.EditorControl.editLibSymbolWithSymbolEditor	Schematic Editor	Edit Library Symbol	Open the library symbol in the Symbol Editor
+eeschema.EditorControl.editPageNumber	Schematic Editor	Edit Sheet Page Number	Edit the page number of the current or selected sheet
+eeschema.EditorControl.editSymbolFields	Schematic Editor	Bulk Edit Symbol Fields	Edit a table of fields from all symbols in the schematic
+eeschema.EditorControl.editSymbolLibraryLinks	Schematic Editor	Bulk Edit Symbol Library Links	Edit a table of links between schematic and library symbols
+eeschema.EditorControl.editVariantDescription	Schematic Editor	Edit Variant Description	Edit the description of an existing design variant.
+eeschema.EditorControl.editWithSymbolEditor	Schematic Editor	Edit with Symbol Editor	Open the selected symbol in the Symbol Editor
+eeschema.EditorControl.exportNetlist	Schematic Editor	Export Netlist	Export file containing netlist in one of several formats
+eeschema.EditorControl.exportSymbolsToLibrary	Schematic Editor	Export Symbols	Add symbols from schematic to a new or an existing symbol library (does not remove other symbols from this library)
+eeschema.EditorControl.generateBOM	Schematic Editor	Generate Bill of Materials	Generate a bill of materials for the current schematic
+eeschema.EditorControl.generateBOMExternal	Schematic Editor	Generate Bill of Materials (External)	Generate a bill of materials for the current schematic using external generator
+eeschema.EditorControl.generateBOMLegacy	Schematic Editor	Generate Legacy Bill of Materials	Generate a bill of materials for the current schematic (Legacy Generator)
+eeschema.EditorControl.highlightNet	Schematic Editor	Highlight Net	Highlight net under cursor
+eeschema.EditorControl.highlightNetTool	Schematic Editor	Highlight Nets	Highlight wires and pins of a net
+eeschema.EditorControl.importFPAssignments	Schematic Editor	Import Footprint Assignments	Import symbol footprint assignments from .cmp file created by board editor
+eeschema.EditorControl.importGraphics	Schematic Editor	Import Graphics	Import 2D drawing file
+eeschema.EditorControl.importNonKicadSchematic	Schematic Editor	Import Non-KiCad Schematic	Replace current schematic sheet with one imported from another application
+eeschema.EditorControl.incrementAnnotations	Schematic Editor	Increment Annotations From	Increment a subset of reference designators starting at a particular symbol
+eeschema.EditorControl.lineMode45	Schematic Editor	Line Mode for Wires and Buses	Constrain drawing and dragging to horizontal, vertical, or 45-degree angle motions
+eeschema.EditorControl.lineModeFree	Schematic Editor	Line Mode for Wires and Buses	Draw and drag at any angle
+eeschema.EditorControl.lineModeNext	Schematic Editor	Line Mode for Wires and Buses	Switch to next angle snapping mode
+eeschema.EditorControl.lineModeOrthonal	Schematic Editor	Line Mode for Wires and Buses	Constrain drawing and dragging to horizontal or vertical motions
+eeschema.EditorControl.markSimExclusions	Schematic Editor	Mark items excluded from simulation	Draw 'X's over items which have been excluded from simulation
+eeschema.EditorControl.nextNetItem	Schematic Editor	Next Net Item	Select next item on the current net
+eeschema.EditorControl.nextUnit	Schematic Editor	Next Symbol Unit	Open the next unit of the symbol
+eeschema.EditorControl.previousNetItem	Schematic Editor	Previous Net Item	Select previous item on the current net
+eeschema.EditorControl.previousUnit	Schematic Editor	Previous Symbol Unit	Open the previous unit of the symbol
+eeschema.EditorControl.remapSymbols	Schematic Editor	Remap Legacy Library Symbols	Remap library symbol references in legacy schematics to the symbol library table
+eeschema.EditorControl.removeVariant	Schematic Editor	Remove Design Variant	Remove an existing design variant from the schematic.
+eeschema.EditorControl.rescueSymbols	Schematic Editor	Rescue Symbols	Find old symbols in project and rename/rescue them
+eeschema.EditorControl.restartMove			
+eeschema.EditorControl.saveCurrSheetCopyAs	Schematic Editor	Save Current Sheet Copy As	Save a copy of the current sheet to another location or name
+eeschema.EditorControl.schematicSetup	Schematic Editor	Schematic Setup	Edit schematic setup including annotation styles and electrical rules
+eeschema.EditorControl.selectOnPCB	Schematic Editor	Select on PCB	Select corresponding items in PCB editor
+eeschema.EditorControl.setDNP	Schematic Editor	Do not Populate	Set the do not populate attribute
+eeschema.EditorControl.setExcludeFromBOM	Schematic Editor	Exclude from Bill of Materials	Set the exclude from bill of materials attribute
+eeschema.EditorControl.setExcludeFromBoard	Schematic Editor	Exclude from Board	Set the exclude from board attribute
+eeschema.EditorControl.setExcludeFromPosFiles	Schematic Editor	Exclude from Position Files	Set the exclude from position files attribute
+eeschema.EditorControl.setExcludeFromSimulation	Schematic Editor	Exclude from Simulation	Set the exclude from simulation attribute
+eeschema.EditorControl.showDirectiveLabels	Schematic Editor	Show Directive Labels	
+eeschema.EditorControl.showERCErrors	Schematic Editor	Show ERC Errors	Show markers for electrical rules checker errors
+eeschema.EditorControl.showERCExclusions	Schematic Editor	Show ERC Exclusions	Show markers for excluded electrical rules checker violations
+eeschema.EditorControl.showERCWarnings	Schematic Editor	Show ERC Warnings	Show markers for electrical rules checker warnings
+eeschema.EditorControl.showHiddenFields	Schematic Editor	Show Hidden Fields	
+eeschema.EditorControl.showHiddenPins	Schematic Editor	Show Hidden Pins	
+eeschema.EditorControl.showNetNavigator	Schematic Editor	Net Navigator	Show/hide the net navigator
+eeschema.EditorControl.showOperatingPointCurrents	Schematic Editor	Show OP Currents	Show operating point current data from simulation
+eeschema.EditorControl.showOperatingPointVoltages	Schematic Editor	Show OP Voltages	Show operating point voltage data from simulation
+eeschema.EditorControl.showPcbNew	Schematic Editor	Switch to PCB Editor	Open PCB in board editor
+eeschema.EditorControl.showSimulator	Schematic Editor	Simulator	Show simulation window for running SPICE or IBIS simulations.
+eeschema.EditorControl.togglePinAltIcons	Schematic Editor	Show Pin Alternate Icons	Show indicator icons for pins with alternate modes
+eeschema.EditorControl.updateNetHighlighting			
+eeschema.EditorTool.showHierarchy	Schematic Editor	Hierarchy Navigator	Show/hide the schematic sheet hierarchy navigator
+eeschema.InspectionTool.checkSymbol	Schematic Editor	Symbol Checker	Show the symbol checker window
+eeschema.InspectionTool.diffSymbol	Schematic Editor	Compare Symbol with Library	Show differences between schematic symbol and its library equivalent
+eeschema.InspectionTool.runERC	Schematic Editor	Electrical Rules Checker	Show the electrical rules checker window
+eeschema.InspectionTool.showBusSyntaxHelp	Schematic Editor	Show Bus Syntax Help	
+eeschema.Interactive.decrementPrimary	Schematic Editor	Decrement Primary	Decrement the primary field of the selected item(s)
+eeschema.Interactive.decrementSecondary	Schematic Editor	Decrement Secondary	Decrement the secondary field of the selected item(s)
+eeschema.Interactive.increment	Schematic Editor	Increment	Increment the selected item(s)
+eeschema.Interactive.incrementPrimary	Schematic Editor	Increment Primary	Increment the primary field of the selected item(s)
+eeschema.Interactive.incrementSecondary	Schematic Editor	Increment Secondary	Increment the secondary field of the selected item(s)
+eeschema.InteractiveDrawing.autoplaceAllSheetPins	Schematic Editor	Autoplace All Sheet Pins	Imports and auto places all sheet pins
+eeschema.InteractiveDrawing.closeOutline	Schematic Editor	Close Outline	Close the in-progress outline
+eeschema.InteractiveDrawing.deleteLastPoint	Schematic Editor	Delete Last Point	Delete the last point added to the current item
+eeschema.InteractiveDrawing.drawArc	Schematic Editor	Draw Arcs	
+eeschema.InteractiveDrawing.drawBezier	Schematic Editor	Draw Bezier Curve	
+eeschema.InteractiveDrawing.drawCircle	Schematic Editor	Draw Circles	
+eeschema.InteractiveDrawing.drawRectangle	Schematic Editor	Draw Rectangles	
+eeschema.InteractiveDrawing.drawRuleArea	Schematic Editor	Draw Rule Areas	
+eeschema.InteractiveDrawing.drawSheet	Schematic Editor	Draw Hierarchical Sheets	
+eeschema.InteractiveDrawing.drawSheetFromDesignBlock	Schematic Editor	Draw Sheet from Design Block	Copy design block into project as a sheet on current sheet
+eeschema.InteractiveDrawing.drawSheetFromFile	Schematic Editor	Draw Sheet from File	Copy sheet into project and draw on current sheet
+eeschema.InteractiveDrawing.drawTable	Schematic Editor	Draw Tables	
+eeschema.InteractiveDrawing.drawTextBox	Schematic Editor	Draw Text Boxes	
+eeschema.InteractiveDrawing.importSheet	Schematic Editor	Import Sheet	Import sheet into project
+eeschema.InteractiveDrawing.placeBusWireEntry	Schematic Editor	Place Wire to Bus Entries	
+eeschema.InteractiveDrawing.placeClassLabel	Schematic Editor	Place Directive Labels	
+eeschema.InteractiveDrawing.placeDesignBlock	Schematic Editor	Place Design Block	Add selected design block to current sheet
+eeschema.InteractiveDrawing.placeGlobalLabel	Schematic Editor	Place Global Labels	
+eeschema.InteractiveDrawing.placeHierarchicalLabel	Schematic Editor	Place Hierarchical Labels	
+eeschema.InteractiveDrawing.placeImage	Schematic Editor	Place Images	
+eeschema.InteractiveDrawing.placeJunction	Schematic Editor	Place Junctions	
+eeschema.InteractiveDrawing.placeLabel	Schematic Editor	Place Net Labels	
+eeschema.InteractiveDrawing.placeLinkedDesignBlock	Schematic Editor	Place Linked Design Block	Place design block linked to selected group
+eeschema.InteractiveDrawing.placeNextSymbolUnit	Schematic Editor	Place Next Symbol Unit	Place the next unit of the current symbol that is missing from the schematic
+eeschema.InteractiveDrawing.placeNoConnect	Schematic Editor	Place No Connect Flags	
+eeschema.InteractiveDrawing.placePowerSymbol	Schematic Editor	Place Power Symbols	
+eeschema.InteractiveDrawing.placeSchematicText	Schematic Editor	Draw Text	
+eeschema.InteractiveDrawing.placeSheetPin	Schematic Editor	Place Pins from Sheet	Add sheet pins from existing hierarchical labels found on that sheet
+eeschema.InteractiveDrawing.placeSymbol	Schematic Editor	Place Symbols	
+eeschema.InteractiveDrawing.saveToLinkedDesignBlock	Schematic Editor	Save to Linked Design Block	Save selected group to linked design block
+eeschema.InteractiveDrawing.syncAllSheetsPins	Schematic Editor	Sync All Sheet Pins	Synchronize all sheet pins and hierarchical labels
+eeschema.InteractiveDrawing.syncSheetPins	Schematic Editor	Sync Selected Sheet Pins	Synchronize selected sheet pins and hierarchical labels
+eeschema.InteractiveDrawingLineWireBus.drawBuses	Schematic Editor	Draw Buses	
+eeschema.InteractiveDrawingLineWireBus.drawLines	Schematic Editor	Draw Lines	
+eeschema.InteractiveDrawingLineWireBus.drawWires	Schematic Editor	Draw Wires	
+eeschema.InteractiveDrawingLineWireBus.switchPosture	Schematic Editor	Switch Segment Posture	Switches posture of the current segment.
+eeschema.InteractiveDrawingLineWireBus.undoLastSegment	Schematic Editor	Undo Last Segment	Walks the current line back one segment.
+eeschema.InteractiveDrawingLineWireBus.unfoldBus	Schematic Editor	Unfold from Bus	Break a wire out of a bus
+eeschema.InteractiveEdit.assignNetclass	Schematic Editor	Assign Netclass	Assign a netclass to nets matching a pattern
+eeschema.InteractiveEdit.autoplaceFields	Schematic Editor	Autoplace Fields	Runs the automatic placement algorithm on the symbol's (or sheet's) fields
+eeschema.InteractiveEdit.breakWire	Schematic Editor	Break	Divide into connected segments
+eeschema.InteractiveEdit.changeSymbol	Schematic Editor	Change Symbol	Assign a different symbol from the library
+eeschema.InteractiveEdit.changeSymbols	Schematic Editor	Change Symbols	Assign different symbols from the library
+eeschema.InteractiveEdit.cleanupSheetPins	Schematic Editor	Cleanup Sheet Pins	Delete unreferenced sheet pins
+eeschema.InteractiveEdit.convertStackedPins	Schematic Editor	Convert Stacked Pins	Convert multiple pins at the same location to a single pin with stacked notation
+eeschema.InteractiveEdit.editFootprint	Schematic Editor	Edit Footprint	
+eeschema.InteractiveEdit.editReference	Schematic Editor	Edit Reference Designator	
+eeschema.InteractiveEdit.editTextAndGraphics	Schematic Editor	Edit Text & Graphics Properties	Edit text and graphics properties globally across schematic
+eeschema.InteractiveEdit.editValue	Schematic Editor	Edit Value	
+eeschema.InteractiveEdit.explodeStackedPin	Schematic Editor	Explode Stacked Pin	Convert a pin with stacked notation to multiple individual pins
+eeschema.InteractiveEdit.findNetInInspector	Schematic Editor	Find in Net Navigator	Locate the selected net in the net navigator
+eeschema.InteractiveEdit.mirrorH	Schematic Editor	Mirror Horizontally	Flips selected item(s) from left to right
+eeschema.InteractiveEdit.mirrorV	Schematic Editor	Mirror Vertically	Flips selected item(s) from top to bottom
+eeschema.InteractiveEdit.pinTable	Schematic Editor	Pin Table	Displays pin table for bulk editing of pins
+eeschema.InteractiveEdit.properties	Schematic Editor	Properties	
+eeschema.InteractiveEdit.repeatDrawItem	Schematic Editor	Repeat Last Item	Duplicates the last drawn item
+eeschema.InteractiveEdit.rotateCCW	Schematic Editor	Rotate Counterclockwise	
+eeschema.InteractiveEdit.rotateCW	Schematic Editor	Rotate Clockwise	
+eeschema.InteractiveEdit.slice	Schematic Editor	Slice	Divide into unconnected segments
+eeschema.InteractiveEdit.swap	Schematic Editor	Swap	Swap positions of selected items
+eeschema.InteractiveEdit.swapPinLabels	Schematic Editor	Swap Pin Labels	Swap the labels attached to selected pins
+eeschema.InteractiveEdit.swapPins	Schematic Editor	Swap Pins	Swap the selected symbol pins' positions
+eeschema.InteractiveEdit.swapUnitLabels	Schematic Editor	Swap Unit Labels	Swap labels between selected units
+eeschema.InteractiveEdit.symbolProperties	Schematic Editor	Symbol Properties	
+eeschema.InteractiveEdit.toCLabel	Schematic Editor	Change to Directive Label	Change existing item to a directive label
+eeschema.InteractiveEdit.toGLabel	Schematic Editor	Change to Global Label	Change existing item to a global label
+eeschema.InteractiveEdit.toHLabel	Schematic Editor	Change to Hierarchical Label	Change existing item to a hierarchical label
+eeschema.InteractiveEdit.toLabel	Schematic Editor	Change to Label	Change existing item to a label
+eeschema.InteractiveEdit.toText	Schematic Editor	Change to Text	Change existing item to a text comment
+eeschema.InteractiveEdit.toTextBox	Schematic Editor	Change to Text Box	Change existing item to a text box
+eeschema.InteractiveEdit.toggleDeMorgan	Schematic Editor	Cycle Body Style	Switch between De Morgan (or other) representations
+eeschema.InteractiveEdit.updateSymbol	Schematic Editor	Update Symbol	Update symbol to include any changes from the library
+eeschema.InteractiveEdit.updateSymbols	Schematic Editor	Update Symbols from Library	Update symbols to include any changes from the library
+eeschema.InteractiveMove.drag	Schematic Editor	Drag	Move items while keeping their connections
+eeschema.InteractiveMove.move	Schematic Editor	Move	
+eeschema.InteractiveSelection.SelectConnection	Schematic Editor	Select/Expand Connection	Selects a connection or expands an existing selection to pins, symbols, or entire connections
+eeschema.InteractiveSelection.SelectNode	Schematic Editor	Select Node	Select a connection item under the cursor
+eeschema.InteractiveSelection.SyncSelection			
+eeschema.NavigateTool.back	Schematic Editor	Navigate Back	Move backward in sheet navigation history
+eeschema.NavigateTool.changeSheet	Schematic Editor	Change Sheet	Change to provided sheet's contents in the schematic editor
+eeschema.NavigateTool.enterSheet	Schematic Editor	Enter Sheet	Display the selected sheet's contents in the schematic editor
+eeschema.NavigateTool.forward	Schematic Editor	Navigate Forward	Move forward in sheet navigation history
+eeschema.NavigateTool.leaveSheet	Schematic Editor	Leave Sheet	Display the parent sheet in the schematic editor
+eeschema.NavigateTool.next	Schematic Editor	Next Sheet	Move to next sheet by number
+eeschema.NavigateTool.previous	Schematic Editor	Previous Sheet	Move to previous sheet by number
+eeschema.NavigateTool.up	Schematic Editor	Navigate Up	Navigate up one sheet in the hierarchy
+eeschema.PinEditing.pushPinLength	Schematic Editor	Push Pin Length	Copy pin length to other pins in symbol
+eeschema.PinEditing.pushPinNameSize	Schematic Editor	Push Pin Name Size	Copy pin name size to other pins in symbol
+eeschema.PinEditing.pushPinNumSize	Schematic Editor	Push Pin Number Size	Copy pin number size to other pins in symbol
+eeschema.PointEditor.addCorner	Schematic Editor	Create Corner	
+eeschema.PointEditor.removeCorner	Schematic Editor	Remove Corner	
+eeschema.RemoteSymbols.showPanel	Schematic Editor	Remote Symbols	Show/hide the remote symbol panel
+eeschema.SchDesignBlockControl.deleteDesignBlock	Schematic Editor	Delete Design Block	Remove the selected design block from its library
+eeschema.SchDesignBlockControl.editDesignBlockProperties	Schematic Editor	Properties	Edit properties of design block
+eeschema.SchDesignBlockControl.saveSelectionAsDesignBlock	Schematic Editor	Save Selection as Design Block	Create a new design block from the current selection
+eeschema.SchDesignBlockControl.saveSheetAsDesignBlock	Schematic Editor	Save Current Sheet as Design Block	Create a new design block from the current sheet
+eeschema.SchDesignBlockControl.showDesignBlockPanel	Schematic Editor	Design Blocks	Show/hide design blocks library
+eeschema.SchDesignBlockControl.updateDesignBlockFromSelection	Schematic Editor	Update Design Block from Selection	Set design block schematic to current selection
+eeschema.SchDesignBlockControl.updateDesignBlockFromSheet	Schematic Editor	Update Design Block from Current Sheet	Set design block schematic to current sheet
+eeschema.Simulation.editUserDefinedSignals	Schematic Editor	User-defined Signals	Add, edit or delete user-defined simulation signals
+eeschema.Simulation.newAnalysisTab	Schematic Editor	New Analysis Tab	Create a new tab containing a simulation analysis
+eeschema.Simulation.openWorkbook	Schematic Editor	Open Workbook	Open a saved set of analysis tabs and settings
+eeschema.Simulation.probe	Schematic Editor	Probe Schematic	Add a simulator probe
+eeschema.Simulation.runSimulation	Schematic Editor	Run Simulation	
+eeschema.Simulation.saveWorkbook	Schematic Editor	Save Workbook	Save the current set of analysis tabs and settings
+eeschema.Simulation.saveWorkbookAs	Schematic Editor	Save Workbook As	Save the current set of analysis tabs and settings to another location
+eeschema.Simulation.showNetlist	Schematic Editor	Show SPICE Netlist	
+eeschema.Simulation.simAnalysisProperties	Schematic Editor	Edit Analysis Tab	Edit the current analysis tab's SPICE command and plot setup
+eeschema.Simulation.stopSimulation	Schematic Editor	Stop Simulation	
+eeschema.Simulation.tune	Schematic Editor	Add Tuned Value	Select a value to be tuned
+eeschema.Simulator.exportCSV	Schematic Editor	Export Current Plot as CSV	
+eeschema.Simulator.exportPNG	Schematic Editor	Export Current Plot as PNG	
+eeschema.Simulator.exportPlotToSchematic	Schematic Editor	Export Current Plot to Schematic	
+eeschema.Simulator.exportToClipboard	Schematic Editor	Export Current Plot to Clipboard	
+eeschema.Simulator.toggleDarkModePlots	Schematic Editor	Dark Mode Plots	Draw plots with a black background
+eeschema.Simulator.toggleDottedSecondary	Schematic Editor	Dotted Current/Phase	Draw secondary signal trace (current or phase) with a dotted line
+eeschema.Simulator.toggleLegend	Schematic Editor	Show Legend	
+eeschema.Simulator.toggleSimConsole	Schematic Editor	Show Simulation Console Panel	
+eeschema.Simulator.toggleSimSidePanel	Schematic Editor	Show Simulation Side Panel	
+eeschema.SymbolDrawing.drawSymbolLines	Schematic Editor	Draw Lines	Draw connected graphic lines
+eeschema.SymbolDrawing.drawSymbolPolygon	Schematic Editor	Draw Polygons	
+eeschema.SymbolDrawing.drawSymbolTextBox	Schematic Editor	Draw Text Boxes	
+eeschema.SymbolDrawing.placeSymbolAnchor	Schematic Editor	Move Symbol Anchor	
+eeschema.SymbolDrawing.placeSymbolPin	Schematic Editor	Draw Pins	
+eeschema.SymbolDrawing.placeSymbolText	Schematic Editor	Draw Text	
+eeschema.SymbolLibraryControl.addSymbolToSchematic	Schematic Editor	Add Symbol to Schematic	Add the current symbol to the schematic
+eeschema.SymbolLibraryControl.copySymbol	Schematic Editor	Copy	
+eeschema.SymbolLibraryControl.cutSymbol	Schematic Editor	Cut	
+eeschema.SymbolLibraryControl.deleteSymbol	Schematic Editor	Delete Symbol	Remove the selected symbol from its library
+eeschema.SymbolLibraryControl.deriveFromExistingSymbol	Schematic Editor	Derive from Existing Symbol	Create a new symbol, derived from an existing symbol
+eeschema.SymbolLibraryControl.duplicateSymbol	Schematic Editor	Duplicate Symbol	
+eeschema.SymbolLibraryControl.editSymbol	Schematic Editor	Edit Symbol	Show selected symbol on editor canvas
+eeschema.SymbolLibraryControl.exportSymbol	Schematic Editor	Export	Export a symbol to a new library file
+eeschema.SymbolLibraryControl.exportSymbolAsSVG	Schematic Editor	Export Symbol as SVG	Create SVG file from the current symbol
+eeschema.SymbolLibraryControl.exportSymbolView	Schematic Editor	Export View as PNG	Create PNG file from the current view
+eeschema.SymbolLibraryControl.flattenSymbol	Schematic Editor	Flatten Symbol	Remove inheritance from symbol
+eeschema.SymbolLibraryControl.importSymbol	Schematic Editor	Import Symbol	Import a symbol to the current library
+eeschema.SymbolLibraryControl.newSymbol	Schematic Editor	New Symbol	Create a new symbol in an existing library
+eeschema.SymbolLibraryControl.nextSymbol	Schematic Editor	Display next symbol	
+eeschema.SymbolLibraryControl.pasteSymbol	Schematic Editor	Paste Symbol	
+eeschema.SymbolLibraryControl.previousSymbol	Schematic Editor	Display previous symbol	
+eeschema.SymbolLibraryControl.renameFootprint	Schematic Editor	Rename Symbol	
+eeschema.SymbolLibraryControl.saveLibraryAs	Schematic Editor	Save Library As	Save the current library to a new file
+eeschema.SymbolLibraryControl.saveSymbolAs	Schematic Editor	Save As	Save the current symbol to a different library or name
+eeschema.SymbolLibraryControl.saveSymbolCopyAs	Schematic Editor	Save Copy As	Save a copy of the current symbol to a different library or name
+eeschema.SymbolLibraryControl.showElectricalTypes	Schematic Editor	Show Pin Electrical Types	Annotate pins with their electrical types
+eeschema.SymbolLibraryControl.showHiddenFields	Schematic Editor	Show Hidden Fields	
+eeschema.SymbolLibraryControl.showHiddenPins	Schematic Editor	Show Hidden Pins	
+eeschema.SymbolLibraryControl.showLibraryFieldsTable	Schematic Editor	Bulk Edit Symbol Fields	Edit a table of fields from all symbols in the library
+eeschema.SymbolLibraryControl.showPinNumbers	Schematic Editor	Show Pin Numbers	Annotate pins with their numbers
+eeschema.SymbolLibraryControl.showRelatedLibraryFieldsTable	Schematic Editor	Bulk Edit Related Symbol Fields	Edit a table of fields from all symbols related to the selected symbol
+eeschema.SymbolLibraryControl.toggleSyncedPinsMode	Schematic Editor	Synchronized Pins Mode	Synchronized Pins Mode When enabled propagates all changes (except pin numbers) to other units. Enabled by default for multiunit parts with interchangeable units.
+eeschema.SymbolLibraryControl.updateSymbolFields	Schematic Editor	Update Symbol Fields	Update symbol to match changes made in parent symbol
+gerbview.Control.clearAllLayers	Gerber Viewer	Clear All Layers	
+gerbview.Control.clearLayer	Gerber Viewer	Clear Current Layer	
+gerbview.Control.dcodeDisplay	Gerber Viewer	Show DCodes	Show dcode numbers
+gerbview.Control.exportToPcbnew	Gerber Viewer	Export to PCB Editor	Export data as a KiCad PCB file
+gerbview.Control.flashedDisplayOutlines	Gerber Viewer	Sketch Flashed Items	Show flashed items in outline mode
+gerbview.Control.flipGerberView	Gerber Viewer	Flip Gerber View	Show as mirror image
+gerbview.Control.highlightAttribute	Gerber Viewer	Highlight Attribute	
+gerbview.Control.highlightClear	Gerber Viewer	Clear Highlight	
+gerbview.Control.highlightComponent	Gerber Viewer	Highlight Component	
+gerbview.Control.highlightDCode	Gerber Viewer	Highlight DCode	
+gerbview.Control.highlightNet	Gerber Viewer	Highlight Net	
+gerbview.Control.layerChanged			
+gerbview.Control.layerNext	Gerber Viewer	Next Layer	
+gerbview.Control.layerPrev	Gerber Viewer	Previous Layer	
+gerbview.Control.linesDisplayOutlines	Gerber Viewer	Sketch Lines	Show lines in outline mode
+gerbview.Control.loadGerbFiles			
+gerbview.Control.loadZipFile			
+gerbview.Control.moveLayerDown	Gerber Viewer	Move Layer Down	
+gerbview.Control.moveLayerUp	Gerber Viewer	Move Layer Up	
+gerbview.Control.negativeObjectDisplay	Gerber Viewer	Ghost Negative Objects	Show negative objects in ghost color
+gerbview.Control.openAutodetected	Gerber Viewer	Open Autodetected File(s)	Open Autodetected file(s) on a new layer.
+gerbview.Control.openDrillFile	Gerber Viewer	Open Excellon Drill File(s)	Open Excellon drill file(s) on a new layer.
+gerbview.Control.openGerber	Gerber Viewer	Open Gerber Plot File(s)	Open Gerber plot file(s) on a new layer.
+gerbview.Control.openJobFile	Gerber Viewer	Open Gerber Job File	Open a Gerber job file and its associated gerber plot files
+gerbview.Control.openZipFile	Gerber Viewer	Open Zip Archive File	Open a zipped archive (Gerber and Drill) file
+gerbview.Control.polygonsDisplayOutlines	Gerber Viewer	Sketch Polygons	Show polygons in outline mode
+gerbview.Control.reloadAllLayers	Gerber Viewer	Reload All Layers	
+gerbview.Control.toggleForceOpacityMode	Gerber Viewer	Show with Forced Opacity Mode	Show layers using opacity color forced mode
+gerbview.Control.toggleLayerManager	Gerber Viewer	Show Layers Manager	
+gerbview.Control.toggleXORMode	Gerber Viewer	Show in XOR Mode	Show layers in exclusive-or compare mode
+gerbview.Inspection.showDCodes	Gerber Viewer	List DCodes	List D-codes defined in Gerber files
+gerbview.Inspection.showSource	Gerber Viewer	Show Source	Show source file for the current layer
+pcbnew.AlignAndDistribute.alignBottom	PCB Editor	Align to Bottom	Aligns selected items to the bottom edge of the item under the cursor
+pcbnew.AlignAndDistribute.alignCenterX	PCB Editor	Align to Horizontal Center	Aligns selected items to the horizontal center of the item under the cursor
+pcbnew.AlignAndDistribute.alignCenterY	PCB Editor	Align to Vertical Center	Aligns selected items to the vertical center of the item under the cursor
+pcbnew.AlignAndDistribute.alignLeft	PCB Editor	Align to Left	Aligns selected items to the left edge of the item under the cursor
+pcbnew.AlignAndDistribute.alignRight	PCB Editor	Align to Right	Aligns selected items to the right edge of the item under the cursor
+pcbnew.AlignAndDistribute.alignTop	PCB Editor	Align to Top	Aligns selected items to the top edge of the item under the cursor
+pcbnew.AlignAndDistribute.distributeHorizontallyCenters	PCB Editor	Distribute Horizontally by Centers	Distributes selected items between the left-most item and the right-most item so that the item centers are equally distributed
+pcbnew.AlignAndDistribute.distributeHorizontallyGaps	PCB Editor	Distribute Horizontally with Even Gaps	Distributes selected items between the left-most item and the right-most item so that the gaps between items are equal
+pcbnew.AlignAndDistribute.distributeVerticallyCenters	PCB Editor	Distribute Vertically by Centers	Distributes selected items between the top-most item and the bottom-most item so that the item centers are equally distributed
+pcbnew.AlignAndDistribute.distributeVerticallyGaps	PCB Editor	Distribute Vertically with Even Gaps	Distributes selected items between the top-most item and the bottom-most item so that the gaps between items are equal
+pcbnew.Array.createArray	PCB Editor	Create Array	
+pcbnew.Autoplacer.autoplaceOffboard	PCB Editor	Place Off-Board Footprints	Performs automatic placement of components outside board area
+pcbnew.Autoplacer.autoplaceSelected	PCB Editor	Place Selected Footprints	Performs automatic placement of selected components
+pcbnew.Control.DdAppendBoard			
+pcbnew.Control.changeTrackLayerNext	PCB Editor	Switch Track to Next Layer	Switch track to next enabled copper layer
+pcbnew.Control.changeTrackLayerPrev	PCB Editor	Switch Track to Previous Layer	Switch track to previous enabled copper layer
+pcbnew.Control.ddImportFootprint			
+pcbnew.Control.flipBoard	PCB Editor	Flip Board View	View board from the opposite side
+pcbnew.Control.fpAutoZoom	PCB Editor	Automatic zoom	Automatic Zoom on footprint change
+pcbnew.Control.graphicOutlines	PCB Editor	Sketch Graphic Items	Show graphic items in outline mode
+pcbnew.Control.hideDynamicRatsnest			
+pcbnew.Control.layerAlphaDec	PCB Editor	Decrease Layer Opacity	Make the current layer more transparent
+pcbnew.Control.layerAlphaInc	PCB Editor	Increase Layer Opacity	Make the current layer less transparent
+pcbnew.Control.layerBottom	PCB Editor	Switch to Copper (B.Cu) Layer	
+pcbnew.Control.layerChanged			
+pcbnew.Control.layerInner1	PCB Editor	Switch to Inner Layer 1	
+pcbnew.Control.layerInner10	PCB Editor	Switch to Inner Layer 10	
+pcbnew.Control.layerInner11	PCB Editor	Switch to Inner Layer 11	
+pcbnew.Control.layerInner12	PCB Editor	Switch to Inner Layer 12	
+pcbnew.Control.layerInner13	PCB Editor	Switch to Inner Layer 13	
+pcbnew.Control.layerInner14	PCB Editor	Switch to Inner Layer 14	
+pcbnew.Control.layerInner15	PCB Editor	Switch to Inner Layer 15	
+pcbnew.Control.layerInner16	PCB Editor	Switch to Inner Layer 16	
+pcbnew.Control.layerInner17	PCB Editor	Switch to Inner Layer 17	
+pcbnew.Control.layerInner18	PCB Editor	Switch to Inner Layer 18	
+pcbnew.Control.layerInner19	PCB Editor	Switch to Inner Layer 19	
+pcbnew.Control.layerInner2	PCB Editor	Switch to Inner Layer 2	
+pcbnew.Control.layerInner20	PCB Editor	Switch to Inner Layer 20	
+pcbnew.Control.layerInner21	PCB Editor	Switch to Inner Layer 21	
+pcbnew.Control.layerInner22	PCB Editor	Switch to Inner Layer 22	
+pcbnew.Control.layerInner23	PCB Editor	Switch to Inner Layer 23	
+pcbnew.Control.layerInner24	PCB Editor	Switch to Inner Layer 24	
+pcbnew.Control.layerInner25	PCB Editor	Switch to Inner Layer 25	
+pcbnew.Control.layerInner26	PCB Editor	Switch to Inner Layer 26	
+pcbnew.Control.layerInner27	PCB Editor	Switch to Inner Layer 27	
+pcbnew.Control.layerInner28	PCB Editor	Switch to Inner Layer 28	
+pcbnew.Control.layerInner29	PCB Editor	Switch to Inner Layer 29	
+pcbnew.Control.layerInner3	PCB Editor	Switch to Inner Layer 3	
+pcbnew.Control.layerInner30	PCB Editor	Switch to Inner Layer 30	
+pcbnew.Control.layerInner4	PCB Editor	Switch to Inner Layer 4	
+pcbnew.Control.layerInner5	PCB Editor	Switch to Inner Layer 5	
+pcbnew.Control.layerInner6	PCB Editor	Switch to Inner Layer 6	
+pcbnew.Control.layerInner7	PCB Editor	Switch to Inner Layer 7	
+pcbnew.Control.layerInner8	PCB Editor	Switch to Inner Layer 8	
+pcbnew.Control.layerInner9	PCB Editor	Switch to Inner Layer 9	
+pcbnew.Control.layerNext	PCB Editor	Switch to Next Layer	
+pcbnew.Control.layerPairPresetCycle	PCB Editor	Cycle Layer Pair Presets	Cycle between preset layer pairs
+pcbnew.Control.layerPrev	PCB Editor	Switch to Previous Layer	
+pcbnew.Control.layerToggle	PCB Editor	Toggle Layer	Switch between layers in active layer pair
+pcbnew.Control.layerTop	PCB Editor	Switch to Component (F.Cu) layer	
+pcbnew.Control.localRatsnestTool	PCB Editor	Local Ratsnest	Toggle ratsnest display of selected item(s)
+pcbnew.Control.netColorMode	PCB Editor	Net Color Mode (3-state)	Cycle between using net and netclass colors for all nets, just ratsnests, and none
+pcbnew.Control.nextFootprint	PCB Editor	Display next footprint	
+pcbnew.Control.padDisplayMode	PCB Editor	Sketch Pads	Show pads in outline mode
+pcbnew.Control.previousFootprint	PCB Editor	Display previous footprint	
+pcbnew.Control.ratsnestLineMode	PCB Editor	Curved Ratsnest Lines	Show ratsnest with curved lines
+pcbnew.Control.ratsnestModeCycle	PCB Editor	Ratsnest Mode (3-state)	Cycle between showing ratsnests for all layers, just visible layers, and none
+pcbnew.Control.rehatchShapes			
+pcbnew.Control.repairBoard	PCB Editor	Repair Board	Run various diagnostics and attempt to repair board
+pcbnew.Control.showLayersManager	PCB Editor	Appearance	Show/hide the appearance manager
+pcbnew.Control.showNetInspector	PCB Editor	Net Inspector	Show/hide the net inspector
+pcbnew.Control.showPadNumbers	PCB Editor	Show Pad Numbers	
+pcbnew.Control.showPythonConsole	PCB Editor	Scripting Console	Show the Python scripting console
+pcbnew.Control.showRatsnest	PCB Editor	Show Ratsnest	Show lines/arcs representing missing connections on the board
+pcbnew.Control.textOutlines	PCB Editor	Sketch Text Items	Show footprint texts in line mode
+pcbnew.Control.trackDisplayMode	PCB Editor	Sketch Tracks	Show tracks in outline mode
+pcbnew.Control.updateLocalRatsnest			
+pcbnew.Control.viaDisplayMode	PCB Editor	Sketch Vias	Show vias in outline mode
+pcbnew.Control.zoneDisplayDisable	PCB Editor	Draw Zone Outlines	Show only zone boundaries
+pcbnew.Control.zoneDisplayEnable	PCB Editor	Draw Zone Fills	Show filled areas of zones
+pcbnew.Control.zoneDisplayOutlines			
+pcbnew.Control.zoneDisplayTesselation			
+pcbnew.Control.zoneDisplayToggle	PCB Editor	Toggle Zone Display	Cycle between showing zone fills and just their outlines
+pcbnew.Control.zonesManager	PCB Editor	Zone Manager	Show the zone manager dialog
+pcbnew.Convert.convertToArc	PCB Editor	Create Arc from Selection	Creates an arc from the selected line segment
+pcbnew.Convert.convertToKeepout	PCB Editor	Create Rule Area from Selection	Creates a rule area from the selection
+pcbnew.Convert.convertToLines	PCB Editor	Create Lines from Selection	Creates graphic lines from the selection
+pcbnew.Convert.convertToPoly	PCB Editor	Create Polygon from Selection	Creates a graphic polygon from the selection
+pcbnew.Convert.convertToTracks	PCB Editor	Create Tracks from Selection	Creates tracks from the selected graphic lines
+pcbnew.Convert.convertToZone	PCB Editor	Create Zone from Selection	Creates a copper zone from the selection
+pcbnew.Convert.outsetItems	PCB Editor	Create Outsets from Selection	Create outset lines from the selected item
+pcbnew.DRCTool.runDRC	PCB Editor	Design Rules Checker	Show the design rules checker window
+pcbnew.DRETool.drcRuleEditor	PCB Editor	DRC Rule Editor	Open DRC rule editor window
+pcbnew.EditorControl.EditFpInFpEditor	PCB Editor	Open in Footprint Editor	
+pcbnew.EditorControl.EditLibFpInFpEditor	PCB Editor	Edit Library Footprint	
+pcbnew.EditorControl.angleSnapModeChanged			
+pcbnew.EditorControl.appendBoard	PCB Editor	Append Board	Open another board and append its contents to this board
+pcbnew.EditorControl.assignNetclass	PCB Editor	Assign Netclass	Assign a netclass to nets matching a pattern
+pcbnew.EditorControl.autoTrackWidth	PCB Editor	Automatically select track width	When routing from an existing track use its width instead of the current width setting
+pcbnew.EditorControl.boardSetup	PCB Editor	Board Setup	Edit board setup including layers, design rules and various defaults
+pcbnew.EditorControl.clearHighlight	PCB Editor	Clear Net Highlighting	
+pcbnew.EditorControl.collect3DModels	PCB Editor	Collect And Embed 3D Models	Collect footprint 3D models and embed them into the board
+pcbnew.EditorControl.drillOrigin	PCB Editor	Drill/Place File Origin	Place origin point for drill files and component placement files
+pcbnew.EditorControl.drillResetOrigin	PCB Editor	Reset Drill Origin	
+pcbnew.EditorControl.drillSetOrigin			
+pcbnew.EditorControl.exportFootprintAssociations	PCB Editor	Export Footprint Association (.cmp) File	Export footprint association file (*.cmp) for schematic back annotation
+pcbnew.EditorControl.exportFootprints	PCB Editor	Export Footprints	Add footprints from board to a new or an existing footprint library (does not remove other footprints from this library)
+pcbnew.EditorControl.exportGenCAD	PCB Editor	Export GenCAD	Export GenCAD board representation
+pcbnew.EditorControl.exportHyperlynx	PCB Editor	Hyperlynx	
+pcbnew.EditorControl.exportIDF	PCB Editor	Export IDFv3	Export IDF 3D board representation
+pcbnew.EditorControl.exportSTEP	PCB Editor	Export STEP/GLB/BREP/XAO/PLY/STL	Export STEP, GLB, BREP, XAO, PLY or STL 3D board representation
+pcbnew.EditorControl.exportSpecctraDSN	PCB Editor	Export Specctra DSN	Export Specctra DSN routing info
+pcbnew.EditorControl.exportVRML	PCB Editor	Export VRML	Export VRML 3D board representation
+pcbnew.EditorControl.generateBOM	PCB Editor	Bill of Materials	Create bill of materials from board
+pcbnew.EditorControl.generateD356File	PCB Editor	IPC-D-356 Netlist File	Generate IPC-D-356 netlist file
+pcbnew.EditorControl.generateDrillFiles	PCB Editor	Drill Files (.drl)	Generate Excellon drill file(s)
+pcbnew.EditorControl.generateGerbers	PCB Editor	Gerbers (.gbr)	Generate Gerbers for fabrication
+pcbnew.EditorControl.generateIPC2581File	PCB Editor	IPC-2581 File (.xml)	Generate an IPC-2581 file
+pcbnew.EditorControl.generateODBPPFile	PCB Editor	ODB++ Output File	Generate ODB++ output files
+pcbnew.EditorControl.generatePosFile	PCB Editor	Component Placement (.pos, .gbr)	Generate component placement file(s) for pick and place
+pcbnew.EditorControl.generateReportFile	PCB Editor	Footprint Report (.rpt)	Create report of all footprints from current board
+pcbnew.EditorControl.hideNet	PCB Editor	Hide Net in Ratsnest	Hide the selected net in the ratsnest of unconnected net lines/arcs
+pcbnew.EditorControl.highlightItem			
+pcbnew.EditorControl.highlightNet	PCB Editor	Highlight Net	Highlight net under cursor
+pcbnew.EditorControl.highlightNetSelection	PCB Editor	Highlight Net	Highlight all copper items on the selected net(s)
+pcbnew.EditorControl.importNetlist	PCB Editor	Import Netlist	Read netlist and update board connectivity
+pcbnew.EditorControl.importSpecctraSession	PCB Editor	Import Specctra Session	Import routed Specctra session (*.ses) file
+pcbnew.EditorControl.lineMode45	PCB Editor	Line Modes	Constrain drawing and dragging to horizontal, vertical, or 45-degree angle motions
+pcbnew.EditorControl.lineModeFree	PCB Editor	Line Modes	Draw and drag at any angle
+pcbnew.EditorControl.lineModeNext	PCB Editor	Line Modes	Switch to next angle snapping mode
+pcbnew.EditorControl.lineModeOrthonal	PCB Editor	Line Modes	Constrain drawing and dragging to horizontal or vertical motions
+pcbnew.EditorControl.lock	PCB Editor	Lock	Prevent items from being moved and/or resized on the canvas
+pcbnew.EditorControl.openNonKicadBoard	PCB Editor	Import Non-KiCad Board File	Import board file from other applications
+pcbnew.EditorControl.placeFootprint	PCB Editor	Place Footprints	
+pcbnew.EditorControl.rescueAutosave	PCB Editor	Rescue	Clear board and get last rescue file automatically saved by PCB editor
+pcbnew.EditorControl.showEeschema	PCB Editor	Switch to Schematic Editor	Open schematic in schematic editor
+pcbnew.EditorControl.showNet	PCB Editor	Show Net in Ratsnest	Show the selected net in the ratsnest of unconnected net lines/arcs
+pcbnew.EditorControl.toggleLastNetHighlight	PCB Editor	Toggle Last Net Highlight	Toggle between last two highlighted nets
+pcbnew.EditorControl.toggleLock	PCB Editor	Toggle Lock	Lock or unlock selected items
+pcbnew.EditorControl.toggleNetHighlight	PCB Editor	Toggle Net Highlight	
+pcbnew.EditorControl.trackViaSizeChanged			
+pcbnew.EditorControl.trackWidthDec	PCB Editor	Switch Track Width to Previous	Change track width to previous pre-defined size
+pcbnew.EditorControl.trackWidthInc	PCB Editor	Switch Track Width to Next	Change track width to next pre-defined size
+pcbnew.EditorControl.unlock	PCB Editor	Unlock	Allow items to be moved and/or resized on the canvas
+pcbnew.EditorControl.viaSizeDec	PCB Editor	Decrease Via Size	Change via size to previous pre-defined size
+pcbnew.EditorControl.viaSizeInc	PCB Editor	Increase Via Size	Change via size to next pre-defined size
+pcbnew.EditorControl.zoneDuplicate	PCB Editor	Duplicate Zone onto Layer	
+pcbnew.EditorControl.zoneMerge	PCB Editor	Merge Zones	
+pcbnew.EditorControl.zonePriorityLower	PCB Editor	Lower	
+pcbnew.EditorControl.zonePriorityMoveToBottom	PCB Editor	Move to Bottom	
+pcbnew.EditorControl.zonePriorityMoveToTop	PCB Editor	Move to Top	
+pcbnew.EditorControl.zonePriorityRaise	PCB Editor	Raise	
+pcbnew.FpWizard.exportFpToEditor	PCB Editor	Export footprint to editor	Export footprint to editor
+pcbnew.FpWizard.resetWizardPrms	PCB Editor	Reset wizard parameters	Reset wizard parameters to default
+pcbnew.FpWizard.selectNextWizardPage	PCB Editor	Select next wizard page	Select next parameters page
+pcbnew.FpWizard.selectPreviousWizardPage	PCB Editor	Select previous wizard page	Select previous parameters page
+pcbnew.FpWizard.showWizards	PCB Editor	Show wizards selector	Select wizard script to run
+pcbnew.Generator.genCacnelEdit			
+pcbnew.Generator.genFinishEdit			
+pcbnew.Generator.genRemove			
+pcbnew.Generator.genStartEdit			
+pcbnew.Generator.genUpdateEdit			
+pcbnew.Generator.regenerateAll	PCB Editor	Rebuild All Generators	Rebuilds geometry of all generators
+pcbnew.Generator.regenerateAllTuning	PCB Editor	Update All Tuning Patterns	Attempt to re-tune existing tuning patterns within their bounds
+pcbnew.Generator.regenerateSelected	PCB Editor	Rebuild Selected Generators	Rebuilds geometry of selected generator(s)
+pcbnew.Generator.showManager	PCB Editor	Generators Manager	Show a manager dialog for Generator objects
+pcbnew.GlobalEdit.changeFootprint	PCB Editor	Change Footprint	Assign a different footprint from the library
+pcbnew.GlobalEdit.changeFootprints	PCB Editor	Change Footprints	Assign different footprints from the library
+pcbnew.GlobalEdit.cleanupGraphics	PCB Editor	Cleanup Graphics	Cleanup redundant items, etc.
+pcbnew.GlobalEdit.cleanupTracksAndVias	PCB Editor	Cleanup Tracks & Vias	Cleanup redundant items, shorting items, etc.
+pcbnew.GlobalEdit.editTeardrops	PCB Editor	Edit Teardrops	Add, remove or edit teardrops globally across board
+pcbnew.GlobalEdit.editTextAndGraphics	PCB Editor	Edit Text & Graphics Properties	Edit Text and graphics properties globally across board
+pcbnew.GlobalEdit.editTracksAndVias	PCB Editor	Edit Track & Via Properties	Edit track and via properties globally across board
+pcbnew.GlobalEdit.globalDeletions	PCB Editor	Global Deletions	Delete tracks, footprints and graphic items from board
+pcbnew.GlobalEdit.migrate3DModels	PCB Editor	Migrate 3D Models	Replace obsolete WRL 3D model references with current STEP models
+pcbnew.GlobalEdit.removeUnusedPads	PCB Editor	Remove Unused Pads	Remove or restore the unconnected inner layers on through hole pads and vias
+pcbnew.GlobalEdit.swapLayers	PCB Editor	Swap Layers	Move tracks or drawings from one layer to another
+pcbnew.GlobalEdit.updateFootprint	PCB Editor	Update Footprint	Update footprint to include any changes from the library
+pcbnew.GlobalEdit.updateFootprints	PCB Editor	Update Footprints from Library	Update footprints to include any changes from the library
+pcbnew.InspectionTool.DiffFootprint	PCB Editor	Compare Footprint with Library	Show differences between board footprint and its library equivalent
+pcbnew.InspectionTool.InspectClearance	PCB Editor	Clearance Resolution	Show clearance resolution for the active layer between two selected objects
+pcbnew.InspectionTool.InspectConstraints	PCB Editor	Constraints Resolution	Show constraints resolution for the selected object
+pcbnew.InspectionTool.ShowBoardStatistics	PCB Editor	Show Board Statistics	Shows board statistics
+pcbnew.InspectionTool.ShowFootprintAssociations	PCB Editor	Show Footprint Associations	Show footprint library and schematic symbol associations
+pcbnew.InteractiveDrawing.alignedDimension	PCB Editor	Draw Aligned Dimensions	
+pcbnew.InteractiveDrawing.applyDesignBlockLayout	PCB Editor	Apply Design Block Layout	Apply linked design block layout to selected group
+pcbnew.InteractiveDrawing.arc	PCB Editor	Draw Arcs	
+pcbnew.InteractiveDrawing.arcPosture	PCB Editor	Switch Arc Posture	
+pcbnew.InteractiveDrawing.barcode	PCB Editor	Add Barcode	Add a barcode
+pcbnew.InteractiveDrawing.bezier	PCB Editor	Draw Bezier Curve	
+pcbnew.InteractiveDrawing.centerDimension	PCB Editor	Draw Center Dimensions	
+pcbnew.InteractiveDrawing.changeDimensionArrows	PCB Editor	Switch Dimension Arrows	Switch between inward and outward dimension arrows
+pcbnew.InteractiveDrawing.circle	PCB Editor	Draw Circles	
+pcbnew.InteractiveDrawing.closeOutline	PCB Editor	Close Outline	Close the in progress outline
+pcbnew.InteractiveDrawing.ddImportGraphics			
+pcbnew.InteractiveDrawing.decWidth	PCB Editor	Decrease Line Width	
+pcbnew.InteractiveDrawing.deleteLastPoint	PCB Editor	Delete Last Point	Delete the last point added to the current item
+pcbnew.InteractiveDrawing.drawTable	PCB Editor	Draw Tables	
+pcbnew.InteractiveDrawing.graphicPolygon	PCB Editor	Draw Polygons	
+pcbnew.InteractiveDrawing.incWidth	PCB Editor	Increase Line Width	
+pcbnew.InteractiveDrawing.leader	PCB Editor	Draw Leaders	
+pcbnew.InteractiveDrawing.line	PCB Editor	Draw Lines	
+pcbnew.InteractiveDrawing.orthogonalDimension	PCB Editor	Draw Orthogonal Dimensions	
+pcbnew.InteractiveDrawing.placeCharacteristics	PCB Editor	Add Board Characteristics	Add a board characteristics table on a graphic layer
+pcbnew.InteractiveDrawing.placeDesignBlock	PCB Editor	Place Design Block	Add selected design block to current board
+pcbnew.InteractiveDrawing.placeImportedGraphics	PCB Editor	Import Graphics	Import 2D drawing file
+pcbnew.InteractiveDrawing.placeLinkedDesignBlock	PCB Editor	Place Linked Design Block	Place design block linked to selected group
+pcbnew.InteractiveDrawing.placePoint	PCB Editor	Place Point	Add reference/snap points
+pcbnew.InteractiveDrawing.placeReferenceImage	PCB Editor	Place Reference Images	Add bitmap images to be used as reference (images will not be included in any output)
+pcbnew.InteractiveDrawing.placeStackup	PCB Editor	Add Stackup Table	Add a board stackup table on a graphic layer
+pcbnew.InteractiveDrawing.radialDimension	PCB Editor	Draw Radial Dimensions	
+pcbnew.InteractiveDrawing.rectangle	PCB Editor	Draw Rectangles	
+pcbnew.InteractiveDrawing.ruleArea	PCB Editor	Draw Rule Areas	
+pcbnew.InteractiveDrawing.saveToLinkedDesignBlock	PCB Editor	Save to Linked Design Block	Save selected group to linked design block
+pcbnew.InteractiveDrawing.setAnchor	PCB Editor	Place the Footprint Anchor	Set the anchor point of the footprint
+pcbnew.InteractiveDrawing.similarZone	PCB Editor	Add a Similar Zone	Add a zone with the same settings as an existing zone
+pcbnew.InteractiveDrawing.text	PCB Editor	Draw Text	
+pcbnew.InteractiveDrawing.textbox	PCB Editor	Draw Text Boxes	
+pcbnew.InteractiveDrawing.via	PCB Editor	Place Vias	Place free-standing vias
+pcbnew.InteractiveDrawing.zone	PCB Editor	Draw Filled Zones	
+pcbnew.InteractiveDrawing.zoneCutout	PCB Editor	Add a Zone Cutout	Add a cutout to an existing zone or rule area
+pcbnew.InteractiveEdit.FindMove	PCB Editor	Get and Move Footprint	Selects a footprint by reference designator and places it under the cursor for moving
+pcbnew.InteractiveEdit.chamferLines	PCB Editor	Chamfer Lines	Cut away corners between selected lines
+pcbnew.InteractiveEdit.changeTrackWidth	PCB Editor	Change Track Width	Updates selected track & via sizes
+pcbnew.InteractiveEdit.deleteFull	PCB Editor	Delete Full Track	Deletes selected item(s) and copper connections
+pcbnew.InteractiveEdit.dogboneCorners	PCB Editor	Dogbone Corners	Add dogbone corners to selected lines
+pcbnew.InteractiveEdit.duplicateIncrementPads	PCB Editor	Duplicate and Increment	Duplicates the selected item(s), incrementing pad numbers
+pcbnew.InteractiveEdit.editVertices	PCB Editor	Edit Corners	Edit polygon corners using a table
+pcbnew.InteractiveEdit.extendLines	PCB Editor	Extend Lines to Meet	Extend lines to meet each other
+pcbnew.InteractiveEdit.filletLines	PCB Editor	Fillet Lines	Adds arcs tangent to the selected lines
+pcbnew.InteractiveEdit.filletTracks	PCB Editor	Fillet Tracks	Adds arcs tangent to the selected straight track segments
+pcbnew.InteractiveEdit.flip	PCB Editor	Change Side / Flip	Flips selected item(s) to opposite side of board
+pcbnew.InteractiveEdit.healShapes	PCB Editor	Heal Shapes	Connect shapes, possibly extending or cutting them, or adding extra geometry
+pcbnew.InteractiveEdit.intersectPolygons	PCB Editor	Intersect Polygons	Create the intersection of the selected polygons
+pcbnew.InteractiveEdit.mergePolygons	PCB Editor	Merge Polygons	Merge selected polygons into a single polygon
+pcbnew.InteractiveEdit.mirrorHoriontally	PCB Editor	Mirror Horizontally	Mirrors selected item(s) across the Y axis
+pcbnew.InteractiveEdit.mirrorVertically	PCB Editor	Mirror Vertically	Mirrors selected item(s) across the X axis
+pcbnew.InteractiveEdit.moveCorner	PCB Editor	Move Corner To	Move the active corner to an exact location
+pcbnew.InteractiveEdit.moveExact	PCB Editor	Move Exactly	Moves the selected item(s) by an exact amount
+pcbnew.InteractiveEdit.moveMidpoint	PCB Editor	Move Midpoint To	Move the active midpoint to an exact location
+pcbnew.InteractiveEdit.packAndMoveFootprints	PCB Editor	Pack and Move Footprints	Sorts selected footprints by reference, packs based on size and initiates movement
+pcbnew.InteractiveEdit.properties	PCB Editor	Properties	
+pcbnew.InteractiveEdit.rotateCcw	PCB Editor	Rotate Counterclockwise	
+pcbnew.InteractiveEdit.rotateCw	PCB Editor	Rotate Clockwise	
+pcbnew.InteractiveEdit.simplifyPolygons	PCB Editor	Simplify Polygons	Simplify polygon outlines, removing superfluous points
+pcbnew.InteractiveEdit.skip	PCB Editor	Skip	Skip to next item
+pcbnew.InteractiveEdit.subtractPolygons	PCB Editor	Subtract Polygons	Subtract selected polygons from the last one selected
+pcbnew.InteractiveEdit.swap	PCB Editor	Swap	Swap positions of selected items
+pcbnew.InteractiveEdit.swapGateNets	PCB Editor	Swap Gate Nets	Swap nets between gates of a footprint and their connected copper
+pcbnew.InteractiveEdit.swapPadNets	PCB Editor	Swap Pad Nets	Swap nets between two selected pads and their connected copper
+pcbnew.InteractiveEdit.toggleExcludeFromBOM	PCB Editor	Exclude from Bill of Materials	Toggle the exclude from bill of materials attribute
+pcbnew.InteractiveEdit.toggleExcludeFromPosFiles	PCB Editor	Exclude from Position Files	Toggle the exclude from position files attribute
+pcbnew.InteractiveMove.copyWithReference	PCB Editor	Copy with Reference	Copy selected item(s) to clipboard with a specified starting point
+pcbnew.InteractiveMove.move	PCB Editor	Move	
+pcbnew.InteractiveMove.moveIndividually	PCB Editor	Move Individually	Moves the selected items one-by-one
+pcbnew.InteractiveMove.moveWithReference	PCB Editor	Move with Reference	Moves the selected item(s) with a specified starting point
+pcbnew.InteractiveRouter.AttemptFinish	PCB Editor	Attempt Finish	Attempts to complete current route to nearest ratsnest end.
+pcbnew.InteractiveRouter.Autoroute	PCB Editor	Attempt Finish Selected (Autoroute)	Sequentially attempt to automatically route all selected pads.
+pcbnew.InteractiveRouter.BreakTrack	PCB Editor	Break Track	Splits the track segment into two segments connected at the cursor position.
+pcbnew.InteractiveRouter.CancelCurrentItem	PCB Editor	Cancel Current Item	Skip current item and route next selected item.
+pcbnew.InteractiveRouter.ContinueFromEnd	PCB Editor	Route From Other End	Commits current segments and starts next segment from nearest ratsnest end.
+pcbnew.InteractiveRouter.CustomTrackViaSize	PCB Editor	Custom Track/Via Size	Shows a dialog for changing the track width and via size.
+pcbnew.InteractiveRouter.CycleRouterMode	PCB Editor	Cycle Router Mode	Cycle router to the next mode
+pcbnew.InteractiveRouter.DiffPair	PCB Editor	Route Differential Pair	Route differential pairs
+pcbnew.InteractiveRouter.DiffPairDialog	PCB Editor	Differential Pair Dimensions	Open Differential Pair Dimension settings
+pcbnew.InteractiveRouter.Drag45Degree	PCB Editor	Drag 45 Degree Mode	Drags the track segment while keeping connected tracks at 45 degrees.
+pcbnew.InteractiveRouter.DragFreeAngle	PCB Editor	Drag Free Angle	Drags the nearest joint in the track without restricting the track angle.
+pcbnew.InteractiveRouter.HighlightMode	PCB Editor	Router Highlight Mode	Switch router to highlight mode
+pcbnew.InteractiveRouter.InlineDrag			
+pcbnew.InteractiveRouter.PlaceBlindVia	PCB Editor	Place Blind/Buried Via	Adds a blind or buried via at the end of currently routed track.
+pcbnew.InteractiveRouter.PlaceMicroVia	PCB Editor	Place Microvia	Adds a microvia at the end of currently routed track.
+pcbnew.InteractiveRouter.PlaceVia	PCB Editor	Place Through Via	Adds a through-hole via at the end of currently routed track.
+pcbnew.InteractiveRouter.RouteSelected	PCB Editor	Route Selected	Sequentially route selected items from ratsnest anchor.
+pcbnew.InteractiveRouter.RouteSelectedFromEnd	PCB Editor	Route Selected From Other End	Sequentially route selected items from other end of ratsnest anchor.
+pcbnew.InteractiveRouter.SelLayerAndPlaceBlindVia	PCB Editor	Select Layer and Place Blind/Buried Via	Select a layer, then add a blind or buried via at the end of currently routed track.
+pcbnew.InteractiveRouter.SelLayerAndPlaceMicroVia	PCB Editor	Select Layer and Place Micro Via	Select a layer, then add a micro via at the end of currently routed track.
+pcbnew.InteractiveRouter.SelLayerAndPlaceVia	PCB Editor	Select Layer and Place Through Via	Select a layer, then add a through-hole via at the end of currently routed track.
+pcbnew.InteractiveRouter.SelectLayerPair	PCB Editor	Set Layer Pair	Change active layer pair for routing
+pcbnew.InteractiveRouter.SettingsDialog	PCB Editor	Interactive Router Settings	Open Interactive Router settings
+pcbnew.InteractiveRouter.ShoveMode	PCB Editor	Router Shove Mode	Switch router to shove mode
+pcbnew.InteractiveRouter.SingleTrack	PCB Editor	Route Single Track	Route tracks
+pcbnew.InteractiveRouter.SwitchPosture	PCB Editor	Switch Track Posture	Switches posture of the currently routed track.
+pcbnew.InteractiveRouter.SwitchRounding45	PCB Editor	Track Corner Mode 45	Switch to 45° corner when routing tracks.
+pcbnew.InteractiveRouter.SwitchRounding90	PCB Editor	Track Corner Mode 90	Switch to 90° corner when routing tracks.
+pcbnew.InteractiveRouter.SwitchRoundingArc45	PCB Editor	Track Corner Mode Arc 45	Switch to arc 45° corner when routing tracks.
+pcbnew.InteractiveRouter.SwitchRoundingArc90	PCB Editor	Track Corner Mode Arc 90	Switch to arc 90° corner when routing tracks.
+pcbnew.InteractiveRouter.SwitchRoundingToNext	PCB Editor	Track Corner Mode Switch	Switches between sharp/rounded and 45°/90° corners when routing tracks.
+pcbnew.InteractiveRouter.UndoLastSegment	PCB Editor	Undo Last Segment	Walks the current track back one segment.
+pcbnew.InteractiveRouter.WalkaroundMode	PCB Editor	Router Walkaround Mode	Switch router to walkaround mode
+pcbnew.InteractiveSelection.DeselectNet	PCB Editor	Deselect All Tracks in Net	Deselects all tracks & vias belonging to the same net.
+pcbnew.InteractiveSelection.FilterSelection	PCB Editor	Filter Selected Items	Remove items from the selection by type
+pcbnew.InteractiveSelection.GrabUnconnected	PCB Editor	Grab Nearest Unconnected Footprints	Selects and initiates moving the nearest unconnected footprint on each selected net.
+pcbnew.InteractiveSelection.SelectConnection	PCB Editor	Select/Expand Connection	Selects a connection or expands an existing selection to junctions, pads, or entire connections
+pcbnew.InteractiveSelection.SelectNet	PCB Editor	Select All Tracks in Net	Selects all tracks & vias belonging to the same net.
+pcbnew.InteractiveSelection.SelectOnSchematic	PCB Editor	Select on Schematic	Selects corresponding items in Schematic editor
+pcbnew.InteractiveSelection.SelectOnSheet	PCB Editor	Sheet	Selects all footprints and tracks in the schematic sheet
+pcbnew.InteractiveSelection.SelectSameSheet	PCB Editor	Items in Same Hierarchical Sheet	Selects all footprints and tracks in the same schematic sheet
+pcbnew.InteractiveSelection.SelectUnconnected	PCB Editor	Select All Unconnected Footprints	Selects all unconnected footprints belonging to each selected net.
+pcbnew.InteractiveSelection.SyncSelection			
+pcbnew.InteractiveSelection.SyncSelectionWithNets			
+pcbnew.InteractiveSelection.unrouteSegment	PCB Editor	Unroute Segment	Unroutes segment to the nearest segment.
+pcbnew.InteractiveSelection.unrouteSelected	PCB Editor	Unroute Selected	Unroutes selected items to the nearest pad.
+pcbnew.LengthTuner.Settings	PCB Editor	Length Tuning Settings	Displays tuning pattern properties dialog
+pcbnew.LengthTuner.TuneDiffPair	PCB Editor	Tune Length of a Differential Pair	
+pcbnew.LengthTuner.TuneDiffPairSkew	PCB Editor	Tune Skew of a Differential Pair	
+pcbnew.LengthTuner.TuneSingleTrack	PCB Editor	Tune Length of a Single Track	
+pcbnew.MicrowaveTool.createFunctionShape	PCB Editor	Draw Microwave Polygonal Shapes	Create a microwave polygonal shape from a list of vertices
+pcbnew.MicrowaveTool.createGap	PCB Editor	Draw Microwave Gaps	Create gap of specified length for microwave applications
+pcbnew.MicrowaveTool.createLine	PCB Editor	Draw Microwave Lines	Create line of specified length for microwave applications
+pcbnew.MicrowaveTool.createStub	PCB Editor	Draw Microwave Stubs	Create stub of specified length for microwave applications
+pcbnew.MicrowaveTool.createStubArc	PCB Editor	Draw Microwave Arc Stubs	Create stub (arc) of specified size for microwave applications
+pcbnew.ModuleEditor.checkFootprint	PCB Editor	Footprint Checker	Show the footprint checker window
+pcbnew.ModuleEditor.copyFootprint	PCB Editor	Copy Footprint	
+pcbnew.ModuleEditor.createFootprint	PCB Editor	Create Footprint	Create a new footprint using the Footprint Wizard
+pcbnew.ModuleEditor.cutFootprint	PCB Editor	Cut Footprint	
+pcbnew.ModuleEditor.deleteFootprint	PCB Editor	Delete Footprint from Library	
+pcbnew.ModuleEditor.duplicateFootprint	PCB Editor	Duplicate Footprint	
+pcbnew.ModuleEditor.editFootprint	PCB Editor	Edit Footprint	Show selected footprint on editor canvas
+pcbnew.ModuleEditor.exportFootprint	PCB Editor	Export Current Footprint	Export edited footprint to file
+pcbnew.ModuleEditor.footprintProperties	PCB Editor	Footprint Properties	
+pcbnew.ModuleEditor.importFootprint	PCB Editor	Import Footprint	Import footprint from file
+pcbnew.ModuleEditor.loadFootprintFromBoard	PCB Editor	Load footprint from current PCB	Load footprint from current board
+pcbnew.ModuleEditor.newFootprint	PCB Editor	New Footprint	Create a new, empty footprint
+pcbnew.ModuleEditor.padTable	PCB Editor	Pad Table	Displays pad table for bulk editing of pads
+pcbnew.ModuleEditor.pasteFootprint	PCB Editor	Paste Footprint	
+pcbnew.ModuleEditor.renameFootprint	PCB Editor	Rename Footprint	
+pcbnew.ModuleEditor.repairFootprint	PCB Editor	Repair Footprint	Run various diagnostics and attempt to repair footprint
+pcbnew.ModuleEditor.saveFootprintToBoard	PCB Editor	Insert footprint into PCB	Insert footprint into current board
+pcbnew.Multichannel.generatePlacementRuleAreas	PCB Editor	Generate Placement Rule Areas	Creates best-fit placement rule areas
+pcbnew.Multichannel.repeatLayout	PCB Editor	Repeat Layout	Clones placement & routing across multiple identical channels
+pcbnew.PadTool.ApplyPadSettings	PCB Editor	Paste Default Pad Properties to Selected	Replace the current pad's properties with those copied earlier
+pcbnew.PadTool.CopyPadSettings	PCB Editor	Copy Pad Properties to Default	Copy current pad's properties
+pcbnew.PadTool.PushPadSettings	PCB Editor	Push Pad Properties to Other Pads	Copy the current pad's properties to other pads
+pcbnew.PadTool.defaultPadProperties	PCB Editor	Default Pad Properties	Edit the pad properties used when creating new pads
+pcbnew.PadTool.enumeratePads	PCB Editor	Renumber Pads	Renumber pads by clicking on them in the desired order
+pcbnew.PadTool.explodePad	PCB Editor	Edit Pad as Graphic Shapes	Ungroups a custom-shaped pad for editing as individual graphic shapes
+pcbnew.PadTool.placePad	PCB Editor	Add Pad	Add a pad
+pcbnew.PadTool.recombinePad	PCB Editor	Finish Pad Edit	Regroups all touching graphic shapes into the edited pad
+pcbnew.PcbDesignBlockControl.deleteDesignBlock	PCB Editor	Delete Design Block	Remove the selected design block from its library
+pcbnew.PcbDesignBlockControl.editDesignBlockProperties	PCB Editor	Properties	Edit properties of design block
+pcbnew.PcbDesignBlockControl.saveBoardAsDesignBlock	PCB Editor	Save Board as Design Block	Create a new design block from the current board
+pcbnew.PcbDesignBlockControl.saveSelectionAsDesignBlock	PCB Editor	Save Selection as Design Block	Create a new design block from the current selection
+pcbnew.PcbDesignBlockControl.showDesignBlockPanel	PCB Editor	Design Blocks	Show/hide design blocks library
+pcbnew.PcbDesignBlockControl.updateDesignBlockFromBoard	PCB Editor	Update Design Block from Board	Set design block layout to current board
+pcbnew.PcbDesignBlockControl.updateDesignBlockFromSelection	PCB Editor	Update Design Block from Selection	Set design block layout to current selection
+pcbnew.Picker.selectItemInteractively			
+pcbnew.Picker.selectPointInteractively			
+pcbnew.PointEditor.addCorner	PCB Editor	Create Corner	Create a corner
+pcbnew.PointEditor.arcKeepCenter	PCB Editor	Keep Arc Center, Adjust Radius	Switch arc editing mode to keep center, adjust radius and endpoints
+pcbnew.PointEditor.arcKeepEndpoint	PCB Editor	Keep Arc Endpoints or Direction of Starting Point	Switch arc editing mode to keep endpoints, or to keep direction of the other point
+pcbnew.PointEditor.arcKeepRadius	PCB Editor	Keep Arc Radius and Center, adjust angle	Switch arc editing mode to maintaining radius when endpoint are moved
+pcbnew.PointEditor.chamferCorner	PCB Editor	Chamfer Corner	Chamfer corner
+pcbnew.PointEditor.removeCorner	PCB Editor	Remove Corner	Remove corner
+pcbnew.PositionRelative.interactiveOffsetTool	PCB Editor	Interactive Offset Tool	Interactive tool for offsetting items by exact amounts
+pcbnew.PositionRelative.positionRelative	PCB Editor	Position Relative To	Positions the selected item(s) by an exact amount relative to another
+pcbnew.ReannotateTool.ShowReannotateDialog	PCB Editor	Geographical Reannotate	Reannotate PCB in geographical order
+pcbnew.ScriptingTool.pluginsShowFolder	PCB Editor	Open Plugin Directory	Opens the directory in the default system file manager
+pcbnew.TableEditor.editTable	PCB Editor	Edit Table	
+pcbnew.ZoneFiller.zoneFill	PCB Editor	Draft Fill Selected Zone(s)	Update copper fill of selected zone(s) without regard to other interacting zones
+pcbnew.ZoneFiller.zoneFillAll	PCB Editor	Fill All Zones	Update copper fill of all zones
+pcbnew.ZoneFiller.zoneFillDirty			
+pcbnew.ZoneFiller.zoneUnfill	PCB Editor	Unfill Selected Zone(s)	Remove copper fill from selected zone(s)
+pcbnew.ZoneFiller.zoneUnfillAll	PCB Editor	Unfill All Zones	Remove copper fill from all zones
+pcbnew.lengthTuner.AmplDecrease	PCB Editor	Decrease Amplitude	Decrease tuning pattern amplitude by one step.
+pcbnew.lengthTuner.AmplIncrease	PCB Editor	Increase Amplitude	Increase tuning pattern amplitude by one step.
+pcbnew.lengthTuner.SpacingDecrease	PCB Editor	Decrease Spacing	Decrease tuning pattern spacing by one step.
+pcbnew.lengthTuner.SpacingIncrease	PCB Editor	Increase Spacing	Increase tuning pattern spacing by one step.
+plEditor.EditorControl.LayoutEditMode	Drawing Sheet Editor	Show Title Block in Edit Mode	Text placeholders are shown as ${keyword} tokens
+plEditor.EditorControl.LayoutNormalMode	Drawing Sheet Editor	Show Title Block in Preview Mode	Text placeholders will be replaced with preview data
+plEditor.EditorControl.PreviewSettings	Drawing Sheet Editor	Page Preview Settings	Edit preview data for page size and title block
+plEditor.EditorControl.ShowInspector	Drawing Sheet Editor	Show Design Inspector	
+plEditor.InteractiveDrawing.drawLine	Drawing Sheet Editor	Draw Lines	
+plEditor.InteractiveDrawing.drawRectangle	Drawing Sheet Editor	Draw Rectangles	
+plEditor.InteractiveDrawing.placeImage	Drawing Sheet Editor	Place Bitmaps	
+plEditor.InteractiveDrawing.placeText	Drawing Sheet Editor	Draw Text	
+plEditor.InteractiveEdit.appendWorksheet	Drawing Sheet Editor	Append Existing Drawing Sheet	Append an existing drawing sheet file to the current file
+plEditor.InteractiveMove.move	Drawing Sheet Editor	Move	

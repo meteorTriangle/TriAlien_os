@@ -1,5 +1,7 @@
 // 動作的顯示名稱（KiCad 英文原名）：工具列提示、尚未支援的訊息。
-// 來源：各編輯器的選單對照（選單項目名稱）＋只出現在工具列的動作（名稱取自 KiCad 10.0.8 的 Preferences → Toolbars 頁）。
+// 來源：各編輯器的選單對照（選單項目名稱）＋只出現在工具列的動作（名稱取自 KiCad 10.0.8 的 Preferences → Toolbars 頁）
+// ＋其餘動作用 KiCad 快捷鍵清單中的名稱（kicad10/actions.tsv）。
+import { actionInfo } from './hotkeys';
 import { normLabel } from './menu-data';
 
 const labels = new Map<string, string>();
@@ -13,9 +15,9 @@ export function registerLabels(map: Readonly<Record<string, string>>): void {
   for (const [id, label] of Object.entries(map)) labels.set(id, label);
 }
 
-/** 動作名稱；沒有登錄時以動作名稱最後一段產生（camelCase → 空白分隔）。 */
+/** 動作名稱：登錄的名稱 → KiCad 快捷鍵清單中的名稱 → 以動作名稱最後一段產生（camelCase → 空白分隔）。 */
 export function actionLabel(id: string): string {
-  const l = labels.get(id);
+  const l = labels.get(id) ?? actionInfo(id)?.label;
   if (l) return l;
   const last = id.split('.').pop() ?? id;
   return last.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());

@@ -7,6 +7,7 @@ import {
   EESCHEMA_MENU_ACTIONS,
   EESCHEMA_MENUS,
   FIXED_KEYS,
+  HOTKEY_DIALOG_ACTIONS,
   KICAD10_HOTKEYS,
   SCH_CONTEXT_ACTIONS,
   SCH_CONTEXT_DYNAMIC,
@@ -38,6 +39,8 @@ function implementedIn(app: string): Set<string> {
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.ts') && !x.endsWith('.test.ts'))) {
     const src = readFileSync(new URL(f, dir), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     for (const m of src.matchAll(/'((?:eeschema|common|pcbnew|3DViewer)\.[A-Za-z0-9_.]+)'/g)) if (KNOWN.has(m[1])) ids.add(m[1]);
+    // kicad-ui 提供的共用實作（Preferences、List Hotkeys）
+    if (/\bimplementHotkeyDialogs\(/.test(src)) for (const id of HOTKEY_DIALOG_ACTIONS) ids.add(id);
   }
   return ids;
 }
@@ -154,7 +157,7 @@ describe('docs/KICAD10_STATUS.md (PARITY §5)', () => {
   });
 
   it('every recorded window is tracked', () => {
-    const files = readdirSync(kicad10).filter((f) => f.endsWith('.md') && f !== 'README.md' && !f.startsWith('schematic-context-')).map((f) => f.replace(/\.md$/, ''));
+    const files = readdirSync(kicad10).filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'hotkeys-context.md' && !f.startsWith('schematic-context-')).map((f) => f.replace(/\.md$/, ''));
     expect(windows().map((w) => w.file).filter((f) => !f.includes('*')).sort()).toEqual(files.sort());
   });
 

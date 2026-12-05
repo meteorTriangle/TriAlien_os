@@ -29,6 +29,8 @@ export interface AppDef {
   adminOnly?: boolean; // 只有管理員看得到（伺服器端仍會檢查權限）
   /** 不在桌面圖示與開始選單列出（由其他 App 或檔案關聯開啟，例如 KiCad 專案管理員底下的各編輯器）。 */
   hidden?: boolean;
+  /** EDA App：標題列提供「EDA 全螢幕」（全螢幕＋Keyboard Lock，PARITY §3.3）。 */
+  keyboardLock?: boolean;
 }
 
 const BUILTIN_PRIORITY = 100;
@@ -73,8 +75,9 @@ export const BUILTIN_APPS: AppDef[] = [
     url: '/apps/kicad-project/',
     fileHandlers: byExt(['.kicad_pro'], 'open', BUILTIN_PRIORITY),
     services: ['eda-service'],
+    keyboardLock: true,
   },
-  { id: 'schematic', title: '原理圖編輯器', icon: '🔧', url: '/apps/schematic/', fileHandlers: byExt(['.kicad_sch'], 'open', BUILTIN_PRIORITY), hidden: true },
+  { id: 'schematic', title: '原理圖編輯器', icon: '🔧', url: '/apps/schematic/', fileHandlers: byExt(['.kicad_sch'], 'open', BUILTIN_PRIORITY), hidden: true, keyboardLock: true },
   // 逐步淘汰：只剩電路板仍以它開啟（PCB 編輯器尚未提供），原理圖／專案降為「預覽」。
   {
     id: 'kicad-viewer',
@@ -86,7 +89,7 @@ export const BUILTIN_APPS: AppDef[] = [
     hidden: true,
   },
   { id: 'gl-demo', title: '繪圖示範', icon: '🎨', url: '/apps/gl-demo/', fileHandlers: [] },
-  { id: 'symbol-editor', title: '符號編輯器', icon: '🔣', url: '/apps/symbol-editor/', fileHandlers: byExt(['.kicad_sym'], 'open', BUILTIN_PRIORITY), hidden: true },
+  { id: 'symbol-editor', title: '符號編輯器', icon: '🔣', url: '/apps/symbol-editor/', fileHandlers: byExt(['.kicad_sym'], 'open', BUILTIN_PRIORITY), hidden: true, keyboardLock: true },
   { id: 'git', title: 'Git', icon: '🌿', url: '/apps/git/', fileHandlers: [], services: ['git-service'] },
   { id: 'services', title: '服務管理員', icon: '⚙️', url: '/apps/services/', fileHandlers: [], adminOnly: true },
   { id: 'about', title: '關於 WebOS', icon: 'ℹ️', url: '/apps/about/', fileHandlers: [] },

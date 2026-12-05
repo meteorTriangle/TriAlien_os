@@ -1,0 +1,15 @@
+# 由 scripts/kicad10-ui/actions.sh 產生，請勿手動編輯。KiCad 快捷鍵清單中不能修改的列（依清單順序）。
+# 區段	指令	按鍵	替代鍵
+Common	Close	Ctrl+W	
+Common	Quit	Ctrl+Q	
+Gestures	Accept Autocomplete	Return	Num Pad Enter
+Gestures	Cancel Autocomplete	Esc	
+Gestures	Toggle Checkbox	Space	
+Gestures	Pan Left/Right	Ctrl+Wheel	
+Gestures	Pan Up/Down	Shift+Wheel	
+Gestures	Finish Drawing	DblClick	
+Gestures	Add to Selection	Shift+Click	
+Gestures	Highlight Net	Ctrl+Click	
+Gestures	Remove from Selection	Ctrl+Shift+Click	
+Gestures	Ignore Grid Snaps	Ctrl+	
+Gestures	Ignore Other Snaps	Shift+	

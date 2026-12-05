@@ -9,9 +9,12 @@ export class ContextMenu {
   private off: (() => void) | null = null;
   private closeListeners = new Set<() => void>();
 
-  /** @param map 正規化路徑（例如 'Transform Selection/Rotate Clockwise'）→ KiCad 動作名稱 */
-  constructor(actions: ActionManager, map: Readonly<Record<string, string>>) {
-    this.popups = new MenuPopups(actions, map, { close: () => this.close(), dynamic: (p) => this.dyn[p] });
+  /**
+   * @param map 正規化路徑（例如 'Transform Selection/Rotate Clockwise'）→ KiCad 動作名稱
+   * @param parent 放選單的元素（modal 對話框中的選單要放進對話框）
+   */
+  constructor(actions: ActionManager, map: Readonly<Record<string, string>>, parent?: () => HTMLElement) {
+    this.popups = new MenuPopups(actions, map, { close: () => this.close(), dynamic: (p) => this.dyn[p], parent });
   }
 
   get isOpen(): boolean {

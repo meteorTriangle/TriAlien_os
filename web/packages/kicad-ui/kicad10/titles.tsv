@@ -1,0 +1,10 @@
+project	complex_hierarchy — KiCad 10.0
+schematic-root	complex_hierarchy — Schematic Editor
+schematic-sheet	ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor
+schematic-sheet-modified	*ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor
+symbol-none	[no symbol loaded] — Symbol Editor
+symbol	complex_hierarchy:7805 — Symbol Editor
+symbol-modified	*complex_hierarchy:7805 — Symbol Editor
+schematic-root-modified	*complex_hierarchy — Schematic Editor
+schematic-read-only	complex_hierarchy [Read Only] — Schematic Editor
+project-read-only	complex_hierarchy [Read Only] — KiCad 10.0

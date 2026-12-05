@@ -7,6 +7,7 @@ import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { formatBytes } from '../../src/lib/format';
 import { baseName, parentOf } from '../../src/lib/paths';
+import { onReadOnlyVolume, projectManagerTitle } from '@webos/kicad-ui';
 import { WebOS } from '../../src/sdk/client';
 import { KIND_LABELS, defaultOutputDir, discoverHierarchy, jobText, parseExportResult, violationsText, type ExportKind } from '../kicad/model';
 import { KIND_ICON, openerFor, parseRecent, projectTools, projectTree, pushRecent, resolveProject, stemOf, type KiProject, type TreeItem } from './model';
@@ -267,7 +268,11 @@ async function loadProject(path: string): Promise<void> {
     }
   }
   if (project.pro) saveRecent(pushRecent(loadRecent(), project.pro));
-  void webos.setTitle(`KiCad — ${project.name}`).catch(() => undefined);
+  const writable = await webos.fs
+    .volumes()
+    .then((vs) => new Set(vs.filter((v) => v.writable).map((v) => v.name)))
+    .catch(() => null);
+  void webos.setTitle(projectManagerTitle({ project: project.pro ?? project.name, readOnly: !!writable && onReadOnlyVolume(project.dir, writable) })).catch(() => undefined);
   buildUI();
   webos.on('job', (data) => onJob(data as JobInfo));
   webos.on('fs', () => void refreshFiles());

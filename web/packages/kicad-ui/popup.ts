@@ -36,6 +36,8 @@ export interface PopupHost {
   close(): void;
   /** 該路徑的動態項目（沒有時用動作對照）。 */
   dynamic?(path: string): DynamicItem | undefined;
+  /** 放選單的元素（預設 document.body；在 modal 對話框中要放進對話框，否則會被頂層的對話框蓋住）。 */
+  parent?(): HTMLElement;
 }
 
 export class MenuPopups {
@@ -73,7 +75,7 @@ export class MenuPopups {
       rows.push(row);
       box.append(row);
     }
-    document.body.append(box);
+    (this.host.parent?.() ?? document.body).append(box);
     const w = box.offsetWidth;
     const h = box.offsetHeight;
     let left = x;

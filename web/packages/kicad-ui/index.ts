@@ -36,4 +36,30 @@ export {
 } from './sch-context';
 export type { SchContextKind } from './sch-context';
 export { menuPaths, normLabel, parseMenuMarkdown } from './menu-data';
+export {
+  HOTKEY_CONTEXT_MENU,
+  HOTKEY_SECTIONS,
+  HotkeyEditor,
+  KICAD10_ACTIONS,
+  KICAD10_READONLY_HOTKEYS,
+  actionInfo,
+  createHotkeyStore,
+  kicadKeyText,
+  parseActions,
+} from './hotkeys';
+export type { ActionInfo, HotkeyConflict, HotkeyRow, HotkeySection, ReadonlyHotkey } from './hotkeys';
+export {
+  HOTKEY_DIALOG_ACTIONS,
+  HotkeysPanel,
+  PREFERENCES_PAGES,
+  confirmHotkeyConflict,
+  implementHotkeyDialogs,
+  menuFriendlyNames,
+  openHotkeyList,
+  openPreferences,
+  setHotkeyDialog,
+} from './preferences';
+export type { HotkeyDialogsOptions, HotkeyListOptions, HotkeysPanelOptions, PreferencesOptions, PrefsPage, SetHotkeyResult } from './preferences';
+export { TITLE_SEP, onReadOnlyVolume, projectManagerTitle, schematicTitle, sheetPathHumanReadable, symbolEditorTitle } from './title';
+export type { ProjectManagerTitle, SchematicTitle, SymbolEditorTitle } from './title';
 export type { MenuEntry } from './menu-data';

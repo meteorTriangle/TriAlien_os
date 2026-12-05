@@ -7,6 +7,7 @@
 > - 「瀏覽器」：**保留**＝一般視窗模式下 Chromium／Firefox 不讓網頁攔截（關分頁、開新視窗等），必須走 §3.3 的替代方案；攔截＝瀏覽器有預設行為但網頁可以 `preventDefault()`。空白＝沒有已知衝突。Phase 12A 的實測結果（§5）：**攔截 ✓**＝在原理圖／符號編輯器中實測通過；**攔截 ✓鍵**＝該編輯器尚未遷移，只做了按鍵層的實測（送得到網頁、攔下後沒有副作用），該編輯器遷移時再做編輯器實測。
 > - 「動作名稱」：這一列對應的 KiCad 動作（`user.hotkeys` 的名稱）。同一個鍵在同一範圍對到多個動作時依英文名稱指定。`common.Control.close` 不是 KiCad 的動作名稱（KiCad 的 Close 是 wx 標準選單項目），是 WebOS 為 Ctrl+W 取的固定鍵名稱，與 Quit 的 Ctrl+Q 一樣不寫進 `user.hotkeys`（D12A-28）。
 > - 編輯器自己的動作會蓋掉同鍵的共用動作（與 KiCad 相同）：原理圖的 `H`、`Ctrl+L`、`Alt+3`，符號編輯器的 `Ctrl+N`、`Ctrl+Shift+S`。`End` 同時是 Double-click 與 Finish，KiCad 依目前工具決定。
+> - 本表是**預設值**。使用者可在原理圖或符號編輯器的 Preferences → Preferences…（`Ctrl+,`）→ Hotkeys 修改，或以 Import Hotkeys... 匯入自己在 KiCad 的 `user.hotkeys`；`Ctrl+F1` 列出目前的快捷鍵（D12A-35）。
 > - 驗收（PARITY §3）：本表每一列都要綁到同名動作，且有自動化測試逐列比對；新版 KiCad 10.0.x 手冊有差異時，更新本表並記入 `DECISIONS.md`。
 
 
@@ -282,4 +283,16 @@
 
 對照組（不呼叫 `preventDefault()`）：`Space`／`PgDn` 會捲動、`Tab` 會移動焦點，實測工具都偵測得到。
 
-**限制**：headless 瀏覽器與 Playwright 注入的按鍵不會經過瀏覽器介面層的快捷鍵（對照組中 `F5` 不會重新整理、`Ctrl+P` 不會開列印、`Alt+←` 不會上一頁），所以「保留」鍵與這類介面層快捷鍵能否被攔下，仍以瀏覽器的規則為準：Chromium 與 Firefox 都是先把按鍵交給網頁、網頁沒有 `preventDefault()` 才執行，只有「保留」欄的鍵例外。要在桌面瀏覽器確認時，在原理圖編輯器按 `F5`、`Ctrl+P`、`Ctrl+F`、`Ctrl+L`、`Alt+←`，應只看到 KiCad 的動作或「尚未支援」提示。
+`kicad-hotkeys.cjs` 的限制：headless 瀏覽器與 Playwright 注入的按鍵不會經過瀏覽器介面層的快捷鍵（對照組中 `F5` 不會重新整理、`Ctrl+P` 不會開列印、`Alt+←` 不會上一頁），所以另以真實按鍵實測（下一節）。
+
+### 5.1 真實按鍵與 EDA 全螢幕
+
+`scripts/e2e/kicad-realkeys.cjs`（2026-12-04；有視窗的 Chromium 147.0.7727.15 與 Firefox 148.0.2，Xvfb＋openbox，按鍵以 `xdotool` 經 X 伺服器的 XTEST 送出，與使用者實際按鍵走同一條路；D12A-34）：
+
+| 實測 | Chromium | Firefox | 內容 |
+|---|---|---|---|
+| 一般視窗：原理圖編輯器的「攔截」鍵＋保留鍵的替代鍵 | 39／39 | 39／39 | 原理圖與共用範圍的 38 個「攔截」鍵（含 `F5`、`Ctrl+P`、`Ctrl+F`、`Ctrl+L`、`Alt+←`、`Ctrl+O`、`Ctrl+S`、`F1`、`F3`、`Ctrl+,`）都觸發該 KiCad 動作、被 `preventDefault()`；沒有重新載入、沒有回上一頁（分頁有真正的上一頁可去）、焦點沒有跑到網址列、沒有新分頁；`Ctrl+Alt+N`（New 的替代鍵）觸發 New。 |
+| 對照組 | 2／2 | 2／2 | 在不攔截按鍵的空白分頁，同樣的 `Alt+←` 真的回上一頁、`F5` 真的重新載入——證明上面的按鍵確實經過瀏覽器的快捷鍵處理，是被 App 攔下的。 |
+| EDA 全螢幕（標題列 ⛶） | 5／5 | 3／3 | Chromium（Keyboard Lock）：進入全螢幕；`Ctrl+N` 觸發 New、沒有開新視窗；短按 `Esc` 是 KiCad 的取消、不離開全螢幕；`F5` 照常攔下；`Ctrl+W` 關掉 WebOS 的原理圖視窗（不是瀏覽器分頁）、離開全螢幕、焦點回到桌面。Firefox（沒有 Keyboard Lock）：進入全螢幕；`Ctrl+Alt+N` 照常可用；短按 `Esc` 離開全螢幕（瀏覽器的規則，按鍵不會送到 App）。 |
+
+保留鍵的結論：Chromium 進入 EDA 全螢幕後與 KiCad 完全相同；一般視窗與 Firefox 使用替代鍵（選單與工具列提示會顯示，例如 `Ctrl+W / Ctrl+Alt+W`；全螢幕鎖定時只顯示 `Ctrl+W`）。

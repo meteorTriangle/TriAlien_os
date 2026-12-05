@@ -54,7 +54,7 @@ KiCad 的每個工具在 WebOS 中是一個 App（獨立視窗，可同時開多
   - PCB：屬性、外觀（層／物件／網路三個分頁＋層預設與視圖）、選取過濾器、搜尋、網路檢查器（Net Inspector）、設計區塊。
 - 面板可拖動、浮動、隱藏，版面依每個編輯器記憶（比照 KiCad 的視窗狀態保存）。
 - 【v10】**工具列可自訂**（新增／移除／重排；設定存在使用者偏好）。
-- WebOS 視窗的標題列格式比照 KiCad：`<檔名> [<專案名>/<路徑>] — <工具名>`，未存檔加 `*`。
+- WebOS 視窗的標題列格式比照 KiCad：`[*]<目前圖紙的檔名> [<根檔名>/<圖紙路徑>] — Schematic Editor`（根圖紙不加中括號）、`[*]<庫>:<符號> — Symbol Editor`、`<專案> — KiCad 10.0`，未存檔加 `*`，另有 `[Read Only]`、`[Unsaved]`。格式由 KiCad 10.0.8 實際讀出（`kicad10/titles.tsv`；2026-12-04 完成，D12A-33）。
 
 ### 2.2 選單、工具列、右鍵選單
 - **選單樹（名稱、順序、分隔線、子選單、勾選狀態、顯示的快捷鍵）與 KiCad 10.0.8 完全相同**。Phase 12A 的第一步：在 KiCad 10.0.8 實際操作，把每個工具的選單樹、三條工具列的按鈕順序、主要右鍵選單逐項記錄成 `web/packages/kicad-ui/kicad10/<工具>.md`（附截圖，截圖不入 repo 也可，但清單要入 repo），之後的實作與驗收都以這份清單為準。
@@ -94,13 +94,13 @@ KiCad 的每個工具在 WebOS 中是一個 App（獨立視窗，可同時開多
 - macOS：`Ctrl` 顯示與運作為 `Cmd`，與 KiCad macOS 版相同。
 
 ### 3.2 自訂
-- 「偏好設定 → 快捷鍵」頁面與 KiCad 相同：依工具分組、搜尋、指定、衝突提示、還原預設。
-- **匯入／匯出 KiCad 的 `user.hotkeys` 檔**（格式相同：每行「動作名稱 TAB 按鍵」），使用者可直接搬用自己在 KiCad 的設定。`Ctrl+F1` 顯示快捷鍵清單。
+- 「偏好設定 → 快捷鍵」頁面與 KiCad 相同：依工具分組、搜尋、指定、衝突提示、還原預設（2026-12-05 完成，D12A-35；名稱、說明、區段與右鍵選單取自 KiCad 10.0.8 本身）。
+- **匯入／匯出 KiCad 的 `user.hotkeys` 檔**（格式相同：每行「動作名稱 TAB 按鍵」），使用者可直接搬用自己在 KiCad 的設定。`Ctrl+F1` 顯示快捷鍵清單。匯入在快捷鍵頁的 Import Hotkeys...；KiCad 10 的快捷鍵頁沒有匯出按鈕（按 OK 時寫出設定資料夾中的 `user.hotkeys`），WebOS 的自訂值存在使用者設定，匯出方式待定（例如讓 Open Preferences Directory 對應到使用者的設定資料夾）。
 - 現有 `@webos/settings` 的 `Shortcuts` 要擴充：動作 ID 用 KiCad 的動作名稱（例如 `eeschema.InteractiveDrawing.drawWire`，Phase 12A 在 KiCad 匯出的 `user.hotkeys` 確認實際名稱）、工具／上下文範圍、替代鍵（KiCad 每個動作可有兩個鍵）。
 
 ### 3.3 瀏覽器保留鍵
 一般視窗模式下，`Ctrl+N`、`Ctrl+T`、`Ctrl+W`、`Ctrl+Shift+N`、`Ctrl+Shift+T`、`Ctrl+Shift+W` 等鍵瀏覽器不讓網頁攔截（`KICAD10_HOTKEYS.md` 標為「保留」）。處理方式：
-1. **全螢幕＋Keyboard Lock**（Chromium：`navigator.keyboard.lock()`，須由 WebOS 頂層視窗呼叫，再把按鍵轉給 App 的 iframe）：與 KiCad 完全相同。WebOS 提供「EDA 全螢幕模式」開關，預設提示使用者。
+1. **全螢幕＋Keyboard Lock**（Chromium：`navigator.keyboard.lock()`，須由 WebOS 頂層視窗呼叫，再把按鍵轉給 App 的 iframe）：與 KiCad 完全相同。WebOS 提供「EDA 全螢幕模式」開關，預設提示使用者（2026-12-04 完成，D12A-34：標題列 ⛶ 與視窗選單，第一次開啟 EDA App 時提示；以真實按鍵在 Chromium 與 Firefox 驗收，見 `KICAD10_HOTKEYS.md` §5.1）。
 2. **一般模式**：保留鍵自動加上替代鍵（規則固定：`Ctrl` → `Ctrl+Alt`，例如 `Ctrl+W` → `Ctrl+Alt+W`；若與其他預設鍵衝突，改用 `Alt+Shift`），選單與快捷鍵清單顯示替代鍵，並標示「瀏覽器保留」。
 3. 標為「攔截」的鍵（`F1`、`F3`、`F5`、`Ctrl+L`、`Ctrl+P`、`PgUp`、`Space`…）一律 `preventDefault()`，Phase 12A 以 Playwright 在 Chromium 與 Firefox 實測每一個鍵，結果回寫 `KICAD10_HOTKEYS.md`（2026-12-04 完成，見該檔 §5）。
 4. WebOS 殼層自己的快捷鍵在 EDA App 取得焦點時讓位（不得吃掉 KiCad 的鍵）；殼層需要的鍵改用 `Super` 或殼層選單。

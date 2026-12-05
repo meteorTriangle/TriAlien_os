@@ -20,6 +20,10 @@ export interface ViewHooks {
   onFrame(winId: string, iframe: HTMLIFrameElement): void;
   onRemove(winId: string): void;
   onContextMenu(winId: string, x: number, y: number): void;
+  /** 標題列是否顯示「EDA 全螢幕」按鈕（宣告 keyboardLock 的 App）。 */
+  fullscreenable?(win: WinState): boolean;
+  /** 按了「EDA 全螢幕」按鈕（在點擊事件中呼叫，可直接 requestFullscreen）。 */
+  onFullscreen?(winId: string): void;
 }
 
 interface Parts {
@@ -41,6 +45,16 @@ export class WindowView {
     wm.on((e) => this.onEvent(e));
   }
 
+  /** 視窗的根元素（全螢幕用）。 */
+  rootOf(winId: string): HTMLDivElement | undefined {
+    return this.els.get(winId)?.root;
+  }
+
+  /** 視窗的 App iframe（尚未載入時 undefined）。 */
+  frameOf(winId: string): HTMLIFrameElement | undefined {
+    return this.els.get(winId)?.root.querySelector<HTMLIFrameElement>('.win-body > iframe') ?? undefined;
+  }
+
   /** 視窗 id 對應的 iframe（供焦點偵測）。 */
   winIdOf(el: Element | null): string | undefined {
     return (el?.closest('.win') as HTMLElement | null)?.dataset.id;
@@ -54,15 +68,27 @@ export class WindowView {
       case 'change':
         this.update(e.win);
         break;
-      case 'close':
-        this.els.get(e.id)?.root.remove();
+      case 'close': {
+        const root = this.els.get(e.id)?.root;
+        // 關掉的是有鍵盤焦點的視窗（例如 App 自己以 Ctrl+W 關閉）：焦點交給下一個視窗，否則留在桌面，避免鍵盤失去焦點
+        const hadFocus = !!root && root.contains(document.activeElement);
+        root?.remove();
         this.els.delete(e.id);
         this.hooks.onRemove(e.id);
+        if (hadFocus) queueMicrotask(() => this.restoreFocus());
         break;
+      }
       case 'focus':
         for (const [id, p] of this.els) p.root.classList.toggle('focused', id === e.id);
         break;
     }
+  }
+
+  private restoreFocus() {
+    const next = this.wm.focused();
+    const frame = next ? this.frameOf(next) : undefined;
+    if (frame) frame.focus();
+    else window.focus();
   }
 
   private create(win: WinState) {
@@ -76,7 +102,14 @@ export class WindowView {
       { class: 'win-titlebar' },
       h('span', { class: 'win-icon' }, this.hooks.iconFor(win)),
       title,
-      h('div', { class: 'win-buttons' }, btn('–', '最小化', () => this.wm.minimize(id)), maxBtn, btn('×', '關閉', () => this.wm.close(id), 'close')),
+      h(
+        'div',
+        { class: 'win-buttons' },
+        this.hooks.fullscreenable?.(win) ? btn('⛶', 'EDA 全螢幕（鎖定鍵盤：Ctrl+W、Ctrl+N 等鍵交給 App；按住 Esc 離開）', () => this.hooks.onFullscreen?.(id), 'fullscreen') : null,
+        btn('–', '最小化', () => this.wm.minimize(id)),
+        maxBtn,
+        btn('×', '關閉', () => this.wm.close(id), 'close'),
+      ),
     );
     const url = this.hooks.urlFor(win);
     const body = h('div', { class: 'win-body' });

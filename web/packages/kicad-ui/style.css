@@ -287,3 +287,318 @@
 .kui-menu:focus {
   outline: none;
 }
+
+/* ---- KiCad 式對話框（preferences.ts：Preferences、Hotkey List、Set Hotkey、Hotkey conflict） ---- */
+.kui-dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 16px 48px rgba(20, 30, 50, 0.3);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+.kui-dialog::backdrop {
+  background: rgba(20, 30, 50, 0.2);
+}
+
+.kui-dialog:focus {
+  outline: none;
+}
+
+.kui-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.kui-dialog-title {
+  flex: none;
+  padding: 5px 10px;
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  text-align: center;
+  user-select: none;
+}
+
+.kui-dialog-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.kui-dialog-buttons {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.kui-spacer {
+  flex: 1;
+}
+
+.kui-btn {
+  min-width: 76px;
+  border-radius: 4px;
+}
+
+/* Preferences */
+.kui-prefs {
+  width: min(980px, calc(100vw - 24px));
+  height: min(680px, calc(100vh - 24px));
+  max-width: none;
+  max-height: none;
+}
+
+.kui-prefs-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 6px;
+}
+
+.kui-prefs-tree {
+  flex: none;
+  width: 214px;
+  overflow: auto;
+  padding: 4px 0;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  user-select: none;
+}
+
+.kui-prefs-tree:focus-visible {
+  outline: 1px solid var(--sel-line);
+}
+
+.kui-prefs-node {
+  display: flex;
+  align-items: center;
+  height: 21px;
+  padding-right: 6px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.kui-prefs-node.level1 {
+  padding-left: 15px;
+}
+
+.kui-prefs-twisty {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.kui-prefs-label {
+  padding: 1px 3px;
+}
+
+.kui-prefs-node.selected .kui-prefs-label {
+  background: var(--sel-line);
+  color: #fff;
+}
+
+.kui-prefs-node.unsupported .kui-prefs-label {
+  color: var(--muted);
+}
+
+.kui-prefs-node.selected.unsupported .kui-prefs-label {
+  color: #fff;
+}
+
+.kui-prefs-page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.kui-prefs-unsupported {
+  margin: auto;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.8;
+}
+
+.kui-prefs-unsupported-title {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* Hotkeys 頁／Hotkey List */
+.kui-hklist {
+  width: min(600px, calc(100vw - 24px));
+  height: min(430px, calc(100vh - 24px));
+  max-width: none;
+  max-height: none;
+}
+
+.kui-hk {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kui-hk-filter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.kui-hk-filter:focus-within {
+  border-color: var(--sel-line);
+}
+
+.kui-hk-filter-icon {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.kui-hk-filter-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+
+.kui-hk-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.kui-hk-list:focus-visible {
+  outline: 1px solid var(--sel-line);
+}
+
+.kui-hk-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  user-select: none;
+}
+
+.kui-hk-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 24px;
+  padding: 0 7px;
+  background: var(--bg-alt);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kui-hk-table th:nth-child(1) {
+  width: 42%;
+}
+
+.kui-hk-table th:nth-child(2),
+.kui-hk-table th:nth-child(3) {
+  width: 17%;
+}
+
+.kui-hk-table td {
+  height: 23px;
+  padding: 0 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kui-hk-section td {
+  padding-left: 4px;
+}
+
+.kui-hk-twisty {
+  display: inline-block;
+  width: 18px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.kui-hk-row .kui-hk-cmd {
+  padding-left: 50px;
+}
+
+.kui-hk-row.readonly {
+  color: var(--muted);
+}
+
+.kui-hk-table tr.selected td {
+  background: var(--sel-line);
+  color: #fff;
+}
+
+.kui-hk-table tr.selected .kui-hk-twisty {
+  color: #fff;
+}
+
+.kui-hk-buttons {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+
+/* Set Hotkey、Hotkey conflict */
+.kui-sethk {
+  min-width: 310px;
+}
+
+.kui-sethk-prompt {
+  margin: 0;
+}
+
+.kui-sethk-sep {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.kui-sethk-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 10px;
+  padding: 4px 0;
+}
+
+.kui-sethk-buttons {
+  display: flex;
+  justify-content: center;
+}
+
+.kui-confirm {
+  width: min(460px, calc(100vw - 24px));
+}
+
+.kui-confirm-text {
+  margin: 4px 4px 8px;
+  line-height: 1.5;
+}

@@ -7,10 +7,13 @@ import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { baseName, joinPath, parentOf } from '../../src/lib/paths';
 import { WebOS } from '../../src/sdk/client';
+import type { Settings } from '@webos/settings';
+import { openUserSettings } from '../shared/user-settings';
+import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
 import { LibrarySet, SIDE_ANGLE, STROKE_TYPES, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type FieldInfo, type GraphicSpec, type ItemInfo, type ItemRef, type PinPatch, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { ActionManager, Dock, KICAD10_HOTKEYS, MenuBar, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, Toolbar, actionLabel, symeditIncludes } from '@webos/kicad-ui';
+import { ActionManager, Dock, KICAD10_HOTKEYS, MenuBar, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, Toolbar, actionLabel, implementHotkeyDialogs, onReadOnlyVolume, symbolEditorTitle, symeditIncludes } from '@webos/kicad-ui';
 import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinRows, sameRef, sceneBBox, sideFor, sideLabel, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
 
 const webos = new WebOS();
@@ -31,6 +34,8 @@ const libs = new LibrarySet();
 const open = new Map<string, OpenLib>();
 let curLib: OpenLib | null = null;
 let curSym = '';
+/** 可寫的磁碟（啟動時向殼層查詢）；位於其他磁碟的符號庫在標題顯示 [Read Only Library]。 */
+let writableVolumes: ReadonlySet<string> | null = null;
 let unit = 1;
 let bodyStyle = 1;
 let selection: ItemRef[] = [];
@@ -687,17 +692,32 @@ function selectionCenter(): Vec2 {
 
 const MENU_LABEL = new Map(Object.entries(SYMEDIT_MENU_ACTIONS).map(([path, id]) => [id, path.replace(/\//g, ' → ')]));
 
-function setupActions(): void {
+function setupActions(settings: Settings): void {
   actions = new ActionManager({
     hotkeys: KICAD10_HOTKEYS,
     scopes: SYMEDIT_SCOPES,
     include: symeditIncludes,
+    settings,
     blocked: () => !!document.querySelector('dialog[open]') || !!menubar?.isOpen,
     onUnsupported: (id) => {
       const k = actions.keyText(id);
       message = `尚未支援：${MENU_LABEL.get(id) ?? actionLabel(id)}${k ? `（${k}）` : ''}`;
       refreshStatus();
     },
+  });
+  // EDA 全螢幕＋Keyboard Lock（殼層標題列的 ⛶）：鎖定時 Ctrl+W 等保留鍵直接使用
+  if (webos.embedded) webos.on('window', (d) => actions.setKeyboardLocked((d as WindowState).keyboardLocked === true));
+  // Preferences（Ctrl+,）的 Hotkeys 頁與 List Hotkeys（Ctrl+F1）：自訂的快捷鍵存在使用者設定，與原理圖編輯器共用
+  implementHotkeyDialogs(actions, {
+    editor: 'Symbol Editor',
+    settings,
+    menus: SYMEDIT_MENUS,
+    menuActions: SYMEDIT_MENU_ACTIONS,
+    notify: (t) => {
+      message = t;
+      refreshStatus();
+    },
+    onClose: () => canvas.focus(),
   });
   const a = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean): void => void actions.implement(id, { run, enabled, checked });
   const hasSym = (): boolean => !!sym();
@@ -1323,8 +1343,14 @@ function refresh(): void {
     }
   });
   actions.notify();
-  const dirty = curLib?.ed.dirty ?? false;
-  void webos.setTitle(`符號編輯器${curLib ? ` — ${curLib.name}${dirty ? ' *' : ''}` : ''}`).catch(() => undefined);
+  // KiCad 的標題以目前的符號為單位；這裡的修改標記是整個符號庫的（SymbolEditor 只記錄整庫的復原歷史）
+  const title = symbolEditorTitle({
+    lib: curLib?.name,
+    symbol: sym() || undefined,
+    modified: curLib?.ed.dirty ?? false,
+    readOnlyLib: !!curLib?.path && !!writableVolumes && onReadOnlyVolume(curLib.path, writableVolumes),
+  });
+  void webos.setTitle(title).catch(() => undefined);
   renderTree();
   renderSide();
   renderBottom();
@@ -1335,7 +1361,7 @@ function refresh(): void {
 // ---- 啟動 ----
 
 async function boot(): Promise<void> {
-  setupActions();
+  setupActions(await openUserSettings(webos));
   build();
   setTool('select');
   setUnits(display.units);
@@ -1344,7 +1370,13 @@ async function boot(): Promise<void> {
     if (!closing && [...open.values()].some((l) => l.ed.dirty)) e.preventDefault();
   });
   let args: Record<string, string> = {};
-  if (webos.embedded) args = await webos.args().catch(() => ({}) as Record<string, string>);
+  if (webos.embedded) {
+    args = await webos.args().catch(() => ({}) as Record<string, string>);
+    writableVolumes = await webos.fs
+      .volumes()
+      .then((vs) => new Set(vs.filter((v) => v.writable).map((v) => v.name)))
+      .catch(() => null);
+  }
   else {
     const q = new URLSearchParams(location.search);
     if (q.get('path')) args = { path: q.get('path')! };

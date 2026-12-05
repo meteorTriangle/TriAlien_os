@@ -230,6 +230,8 @@ export interface ShortcutsOptions {
   platform?: Platform;
   /** 使用者覆寫存放的設定鍵；預設 'shortcuts.overrides'。 */
   settingKey?: string;
+  /** 共用另一個 Shortcuts 已宣告的設定鍵（同一個 Settings 不能重複宣告；例如快捷鍵設定頁與編輯器共用覆寫）。 */
+  overridesKey?: SettingKey<Record<string, string>>;
   /** 'Ctrl' 在 macOS 上視為 Cmd（KiCad 的語意）。預設否。 */
   ctrlIsMod?: boolean;
   /**
@@ -295,9 +297,14 @@ export class Shortcuts {
     this.settings = opts.settings;
     this.reserved = new Set((opts.reserved ?? []).map((t) => this.idOf(t)).filter((x): x is string => x !== null));
     if (opts.settings) {
-      this.overrides = opts.settings.define(opts.settingKey ?? 'shortcuts.overrides', { default: {}, validate: is.stringRecord });
+      this.overrides = opts.overridesKey ?? opts.settings.define(opts.settingKey ?? 'shortcuts.overrides', { default: {}, validate: is.stringRecord });
       this.offSettings = opts.settings.onKey(this.overrides, () => this.emit());
     }
+  }
+
+  /** 使用者覆寫的設定鍵（沒有 settings 時為 null）；給共用同一份覆寫的 Shortcuts 用（overridesKey）。 */
+  get overridesKey(): SettingKey<Record<string, string>> | null {
+    return this.overrides;
   }
 
   /** 登錄命令；回傳取消登錄的函式。id 重複時丟出錯誤，預設組合鍵格式錯誤時也會丟出錯誤。 */

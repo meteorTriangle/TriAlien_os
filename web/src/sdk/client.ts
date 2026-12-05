@@ -1,6 +1,6 @@
 // App 端的 SDK（在 iframe 內使用）。所有功能都透過 postMessage 請殼層代為執行。
 import type { FileInfo, JobInfo, VolumeInfo } from '../api';
-import { PROTO, isEvent, isProgress, isResponse, type HandlersResult, type Method, type Topic } from './protocol';
+import { PROTO, isEvent, isProgress, isResponse, type HandlersResult, type Method, type Topic, type WindowState } from './protocol';
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; onProgress?: (loaded: number, total: number) => void };
 
@@ -95,6 +95,8 @@ export class WebOS {
   setDefaultApp = (path: string, key: string | null) => this.call<null>('app.setDefault', { path, key });
   setTitle = (title: string) => this.call<null>('window.setTitle', { title });
   close = () => this.call<null>('window.close');
+  /** EDA 全螢幕＋Keyboard Lock（要在使用者操作的事件中呼叫）；狀態改變時也會送出 'window' 事件。 */
+  fullscreen = (on: boolean) => this.call<WindowState>('window.fullscreen', { on });
   notify = (title: string, body = '') => this.call<null>('notify', { title, body });
 
   /** 背景任務；進度與結果用 on('job') 接收。 */

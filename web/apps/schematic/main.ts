@@ -44,7 +44,10 @@ import {
   Toolbar,
   actionLabel,
   composeContextMenu,
+  implementHotkeyDialogs,
+  onReadOnlyVolume,
   replaceSubmenu,
+  schematicTitle,
   unitLetter,
   unitSubmenu,
   withoutEntries,
@@ -55,6 +58,9 @@ import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { baseName } from '../../src/lib/paths';
 import { WebOS } from '../../src/sdk/client';
+import type { Settings } from '@webos/settings';
+import { openUserSettings } from '../shared/user-settings';
+import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, confirmDialog, promptDialog } from '../shared/dialog';
 import {
   Interaction,
@@ -356,8 +362,21 @@ function refresh(): void {
   draw();
 }
 
+/** 可寫的磁碟（啟動時向殼層查詢）；位於其他磁碟的檔案在標題顯示 [Read Only]。 */
+let writableVolumes: ReadonlySet<string> | null = null;
+
 function updateTitle(): void {
-  void webos.setTitle(`原理圖 — ${baseName(state.rootPath)}${state.dirty ? ' •' : ''}`).catch(() => undefined);
+  const doc = state.current.doc;
+  const file = state.paths.get(doc) ?? state.current.file;
+  const title = schematicTitle({
+    file,
+    rootFile: state.rootPath,
+    namePath: state.current.namePath,
+    modified: state.dirty,
+    readOnly: !!writableVolumes && onReadOnlyVolume(file, writableVolumes),
+    unsaved: state.newDocs.has(doc),
+  });
+  void webos.setTitle(title).catch(() => undefined);
 }
 
 // ───────────── 階層導覽 ─────────────
@@ -1041,17 +1060,22 @@ function setupProbe(): void {
 
 const MENU_LABEL = new Map(Object.entries(EESCHEMA_MENU_ACTIONS).map(([path, id]) => [id, path.replace(/\//g, ' → ')]));
 
-function setupActions(): void {
+function setupActions(settings: Settings): void {
   actions = new ActionManager({
     hotkeys: KICAD10_HOTKEYS,
     scopes: EESCHEMA_SCOPES,
     include: eeschemaIncludes,
+    settings,
     blocked: () => !!document.querySelector('dialog[open]') || !!menubar?.isOpen || !!ctxMenu?.isOpen,
     onUnsupported: (id) => {
       const k = actions.keyText(id);
       setMessage(`尚未支援：${MENU_LABEL.get(id) ?? id}${k ? `（${k}）` : ''}`);
     },
   });
+  // EDA 全螢幕＋Keyboard Lock（殼層標題列的 ⛶）：鎖定時 Ctrl+W 等保留鍵直接使用
+  if (webos.embedded) webos.on('window', (d) => actions.setKeyboardLocked((d as WindowState).keyboardLocked === true));
+  // Preferences（Ctrl+,）的 Hotkeys 頁與 List Hotkeys（Ctrl+F1）：自訂的快捷鍵存在使用者設定，與符號編輯器共用
+  implementHotkeyDialogs(actions, { editor: 'Schematic Editor', settings, menus: EESCHEMA_MENUS, menuActions: EESCHEMA_MENU_ACTIONS, notify: (t) => setMessage(t), onClose: () => canvas.focus() });
   const a = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean): void => void actions.implement(id, { run, enabled, checked });
   const hasSel = () => it.selection.size > 0;
   const edit = (fn: () => void) => () => {
@@ -1464,6 +1488,10 @@ async function main(): Promise<void> {
       io = makeIo();
       loadedMtime = (await webos.fs.stat(path).catch(() => undefined))?.mod_time ?? '';
       state = await loadProject(io, path);
+      writableVolumes = await webos.fs
+        .volumes()
+        .then((vs) => new Set(vs.filter((v) => v.writable).map((v) => v.name)))
+        .catch(() => null);
     } else if (!webos.embedded) state = await demoProject();
     else {
       app.append(h('div', { class: 'empty' }, '請在檔案管理員中雙擊 .kicad_sch 檔案，並選擇「原理圖編輯器」。'));
@@ -1484,7 +1512,7 @@ async function main(): Promise<void> {
       renderProps();
     });
   });
-  setupActions();
+  setupActions(await openUserSettings(webos));
   buildUi();
   wireCanvas();
   setupProbe();

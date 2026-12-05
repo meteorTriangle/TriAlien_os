@@ -1,6 +1,6 @@
 // 殼層端的 SDK：接收 App（iframe）的請求，代為呼叫 API。只接受同源、且來自已開啟視窗的 iframe 的訊息。
 import { ApiError, fsApi, jobsApi, type Me } from '../api';
-import { PROTO, TOPICS, isRequest, str, type HandlersResult, type Request, type Response, type Topic } from './protocol';
+import { PROTO, TOPICS, isRequest, str, type HandlersResult, type Request, type Response, type Topic, type WindowState } from './protocol';
 
 /** fs.read 一次讀入記憶體的上限；更大的檔案請用 fs.downloadUrl。 */
 export const MAX_READ_BYTES = 64 << 20;
@@ -17,6 +17,8 @@ export interface HostDeps {
   setTitle(winId: string, title: string): void;
   closeWindow(winId: string): void;
   focusWindow(winId: string): void;
+  /** EDA 全螢幕（只限宣告 keyboardLock 的 App；其他 App 丟出錯誤）。 */
+  setFullscreen(winId: string, on: boolean): Promise<WindowState>;
   notify(title: string, body: string): void;
   jobs: typeof jobsApi;
 }
@@ -79,6 +81,9 @@ export async function dispatch(deps: HostDeps, ctx: Ctx, req: Request): Promise<
     case 'window.focus':
       deps.focusWindow(ctx.winId);
       return { result: null };
+    case 'window.fullscreen':
+      if (typeof p.on !== 'boolean') throw new Error('invalid parameter: on');
+      return { result: await deps.setFullscreen(ctx.winId, p.on) };
     case 'notify':
       deps.notify(str(p, 'title', 200), typeof p.body === 'string' ? p.body.slice(0, 1000) : '');
       return { result: null };
@@ -174,6 +179,13 @@ export class SdkHost {
       if (f.winId !== winId) continue;
       for (const ac of f.inflight.values()) ac.abort(); // 關閉視窗時中止上傳
       this.frames.delete(src);
+    }
+  }
+
+  /** 把事件推送給指定視窗的 App（該 App 有訂閱該主題時）。 */
+  sendTo(winId: string, topic: Topic, data: unknown) {
+    for (const [src, f] of this.frames) {
+      if (f.winId === winId && f.topics.has(topic)) (src as Window).postMessage({ proto: PROTO, event: topic, data }, this.origin);
     }
   }
 

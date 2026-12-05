@@ -76,6 +76,13 @@ export class ActionManager {
     for (const [id, fixed] of Object.entries(FIXED_KEYS))
       if (wanted(id) && !this.shortcuts.def(id)) this.shortcuts.register({ id, combo: '', fixed, exported: false, scope: id.split('.')[0], handler: () => this.dispatch(id) });
     this.shortcuts.setScopes(opts.scopes);
+    // 快捷鍵改變（使用者自訂、鍵盤鎖定）時，選單與工具列的提示也要更新
+    this.shortcuts.onChange(() => this.emit());
+  }
+
+  /** EDA 全螢幕＋Keyboard Lock 的狀態（殼層的 'window' 事件）：鎖定時瀏覽器保留鍵直接分派，不再顯示替代鍵。 */
+  setKeyboardLocked(locked: boolean): void {
+    this.shortcuts.setKeyboardLocked(locked);
   }
 
   /** 接上動作的實作；回傳解除的函式。未登錄的 id（例如沒有快捷鍵資料的動作）也可以實作，只是沒有快捷鍵。 */

@@ -23,7 +23,7 @@
 | 右鍵選單依選取內容組成 | 12A | ✅ | 14 種物件與記錄相同（D12A-20～24） | 原理圖；其他編輯器隨各 Phase |
 | 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面 | 12A | 🔶 | D12A-19，瀏覽器實測 | 不能浮動；選取過濾器、搜尋、網路導覽、設計區塊面板未做 |
 | 訊息面板與狀態列欄位（縮放、X／Y、dx／dy／dist、格點、單位、工具提示） | 12A | 🔶 | D12A-24（Z 數值與 KiCad 相同） | 有縮放、X／Y、單位；訊息面板、相對座標、格點欄位未做 |
-| 視窗標題 `<檔名> [<專案>/<路徑>] — <工具>`，未存檔加 `*` | 12A | ❌ |  | 目前是「原理圖 — 檔名 •」 |
+| 視窗標題（KiCad 10.0.8 的格式：`*ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor`、`complex_hierarchy:7805 — Symbol Editor`、`complex_hierarchy — KiCad 10.0`，含 `[Read Only]`、`[Unsaved]`） | 12A | ✅ | `title.test.ts` 對照 KiCad 讀出的 `kicad10/titles.tsv`（D12A-33） | 符號編輯器的 `*` 依整個庫是否修改（KiCad 依目前符號） |
 | 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | ❌ |  | 目前的對話框是各 App 自己的 `<dialog>` |
 | VFS 檔案對話框（取代原生檔案對話框，PARITY §6） | 12A | 🔶 |  | 符號編輯器有開啟對話框；版面未比照 KiCad，原理圖的 Open／Save As 未做 |
 | 介面深淺色跟隨 WebOS | 12A | 🔶 | 樣式只用殼層的色彩變數 | WebOS 殼層與 App 目前只有淺色（`settings/theme.ts` 已有，只有 gl-demo 使用）；畫布配色見「色彩主題」 |
@@ -37,10 +37,10 @@
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
 | 全部 864 個動作與預設鍵、KiCad 鍵名、範圍分派、文字欄位與 IME 不觸發 | 12A | ✅ | `kicad-hotkeys.test.ts`；`kicad-ui.test.ts` 逐列比對 `KICAD10_HOTKEYS.md`（PARITY §3.4） |  |
-| `user.hotkeys` 匯入／匯出 | 12A | ✅ | KiCad 10.0.8 自己寫出的預設檔與自訂檔（`kicad10/custom.hotkeys`）逐位元組往返（D12A-28） | 匯入匯出的介面在偏好設定頁（下一列） |
-| 偏好設定的快捷鍵頁（分組、搜尋、指定、衝突、還原）、`Ctrl+F1` 快捷鍵清單 | 12A | ❌ |  |  |
+| `user.hotkeys` 匯入／匯出 | 12A | ✅ | KiCad 10.0.8 自己寫出的預設檔與自訂檔（`kicad10/custom.hotkeys`）逐位元組往返（D12A-28）；Import Hotkeys... 瀏覽器實測（D12A-35） | 匯入在快捷鍵頁；KiCad 10 的快捷鍵頁沒有匯出按鈕（設定按 OK 時寫出 `user.hotkeys`），WebOS 存在使用者設定 |
+| 偏好設定的快捷鍵頁（分組、搜尋、指定、衝突、還原）、`Ctrl+F1` 快捷鍵清單 | 12A | ✅ | `hotkeys.test.ts`（區段與順序、篩選與 KiCad 相同、待套用、衝突、匯入）；瀏覽器實測原理圖與符號編輯器（D12A-35） | 改完兩個編輯器立即套用 |
 | 瀏覽器保留鍵的替代鍵（選單顯示） | 12A | ✅ | 測試：每個保留鍵都有替代鍵；Close／Quit 固定鍵（D12A-28） |  |
-| EDA 全螢幕＋Keyboard Lock | 12A | ❌ |  | `Shortcuts.setKeyboardLocked` 已支援，殼層尚未提供開關 |
+| EDA 全螢幕＋Keyboard Lock | 12A | ✅ | `fullscreen.test.ts`；`scripts/e2e/kicad-realkeys.cjs` 真實按鍵（Chromium 全螢幕 5/5、Firefox 3/3；D12A-34、`KICAD10_HOTKEYS.md` §5.1） | Keyboard Lock 只有 Chromium；Firefox／Safari 只有全螢幕，保留鍵用替代鍵 |
 | 「攔截」鍵：Chromium、Firefox 實測 | 12A | ✅ | `scripts/e2e/kicad-hotkeys.cjs`；`KICAD10_HOTKEYS.md` §5 | headless 的限制見該節 |
 | 殼層快捷鍵在 EDA App 取得焦點時讓位 | 12A | ✅ | 同上：按鍵實測中桌面沒有任何反應 |  |
 
@@ -68,7 +68,7 @@
 | 列印 | 12A | 🚫 |  | 替代：產生 PDF 後由 PDF 檢視器列印（PARITY §6，待核准）；尚未接上 |
 | 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 |  | 原理圖畫出內建的圖框與標題欄近似版；不讀 `.kicad_wks`，沒有頁面設定對話框 |
 | 文字變數（`${…}`，專案與系統變數） | 12A | ❌ |  |  |
-| 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | ❌ |  |  |
+| 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35） | 只有 Hotkeys 頁可用，其他頁標示尚未支援 |
 | 函式庫表：讀取全域與專案的 `sym-lib-table` | 12A | 🔶 | `apps/schematic/model.test.ts`（`kicad:` 磁碟） | 管理對話框、`fp-lib-table`、`design-block-lib-table` 未做 |
 | KiCad 官方函式庫（部署時下載、唯讀 `kicad:` 磁碟、符號索引） | 12A | ✅ | `internal/kicadlib` 測試；與 KiCad 安裝逐位元組相同（D12A-25、26） |  |
 | 【v9】嵌入檔案 | 12A | 🔶 | eda-core 往返保留 | 沒有管理介面 |
@@ -243,9 +243,9 @@
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
 | 2.1 專案管理器 | 12A | 93 | 0 | 93 |
-| 2.2 原理圖編輯器 | 13B | 175 | 49 | 126 |
+| 2.2 原理圖編輯器 | 13B | 175 | 51 | 124 |
 | 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 80 | 17 |
-| 2.4 符號編輯器 | 13B | 108 | 35 | 73 |
+| 2.4 符號編輯器 | 13B | 108 | 37 | 71 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
 | 2.6 模擬器 | 13C | 84 | 0 | 84 |
 | 2.7 封裝編輯器 | 14 | 130 | 0 | 130 |
@@ -485,7 +485,7 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | Preferences › Configure Paths… |  | ❌ | `common.SuiteControl.configurePaths` | 尚未實作 |
 | Preferences › Manage Symbol Libraries… |  | ❌ | `common.SuiteControl.showSymbolLibTable` | 尚未實作 |
 | Preferences › Manage Design Block Libraries... |  | ❌ |  | 尚未對應動作 |
-| Preferences › Preferences... | `Ctrl+,` | ❌ | `common.SuiteControl.openPreferences` | 尚未實作 |
+| Preferences › Preferences... | `Ctrl+,` | 🔶 | `common.SuiteControl.openPreferences` |  |
 | Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › العربية |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › فارسی |  | ❌ |  | 尚未對應動作 |
@@ -533,7 +533,7 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | Preferences › Set Language › 繁體中文 |  | ❌ |  | 尚未對應動作 |
 | Help › Help |  | ❌ | `common.SuiteControl.help` | 尚未實作 |
 | Help › Getting Started with KiCad |  | ❌ | `common.SuiteControl.gettingStarted` | 尚未實作 |
-| Help › List Hotkeys... | `Ctrl+F1` | ❌ | `common.SuiteControl.listHotKeys` | 尚未實作 |
+| Help › List Hotkeys... | `Ctrl+F1` | 🔶 | `common.SuiteControl.listHotKeys` |  |
 | Help › Get Involved |  | ❌ | `common.SuiteControl.getInvolved` | 尚未實作 |
 | Help › Donate |  | ❌ | `common.SuiteControl.donate` | 尚未實作 |
 | Help › Report Bug |  | ❌ | `common.SuiteControl.reportBug` | 尚未實作 |
@@ -704,7 +704,7 @@ Phase 13B；記錄：`kicad10/symbol-editor.md`。已遷移到 KiCad 框架（`a
 | Inspect › Symbol Checker |  | 🔶 | `eeschema.InspectionTool.checkSymbol` |  |
 | Preferences › Configure Paths… |  | ❌ | `common.SuiteControl.configurePaths` | 尚未實作 |
 | Preferences › Manage Symbol Libraries… |  | ❌ | `common.SuiteControl.showSymbolLibTable` | 尚未實作 |
-| Preferences › Preferences... | `Ctrl+,` | ❌ | `common.SuiteControl.openPreferences` | 尚未實作 |
+| Preferences › Preferences... | `Ctrl+,` | 🔶 | `common.SuiteControl.openPreferences` |  |
 | Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › العربية |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › فارسی |  | ❌ |  | 尚未對應動作 |
@@ -752,7 +752,7 @@ Phase 13B；記錄：`kicad10/symbol-editor.md`。已遷移到 KiCad 框架（`a
 | Preferences › Set Language › 繁體中文 |  | ❌ |  | 尚未對應動作 |
 | Help › Help |  | ❌ | `common.SuiteControl.help` | 尚未實作 |
 | Help › Getting Started with KiCad |  | ❌ | `common.SuiteControl.gettingStarted` | 尚未實作 |
-| Help › List Hotkeys... | `Ctrl+F1` | ❌ | `common.SuiteControl.listHotKeys` | 尚未實作 |
+| Help › List Hotkeys... | `Ctrl+F1` | 🔶 | `common.SuiteControl.listHotKeys` |  |
 | Help › Get Involved |  | ❌ | `common.SuiteControl.getInvolved` | 尚未實作 |
 | Help › Donate |  | ❌ | `common.SuiteControl.donate` | 尚未實作 |
 | Help › Report Bug |  | ❌ | `common.SuiteControl.reportBug` | 尚未實作 |

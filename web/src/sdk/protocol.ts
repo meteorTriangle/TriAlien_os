@@ -15,6 +15,7 @@ export const METHODS = [
   'window.setTitle',
   'window.close',
   'window.focus', // App 內的點擊不會傳到殼層，SDK 自動送出
+  'window.fullscreen', // { on: boolean } → WindowState：EDA 全螢幕＋Keyboard Lock（需要使用者剛操作過；只限宣告 keyboardLock 的 App）
   'notify',
   'events.subscribe', // { topics: ('fs'|'job'|'sys')[] }
   'fs.list',
@@ -52,8 +53,16 @@ export interface HandlersResult {
   custom: boolean;
 }
 
+/** 視窗狀態（'window' 事件與 window.fullscreen 的結果）。 */
+export interface WindowState {
+  /** 視窗是否在 EDA 全螢幕中。 */
+  fullscreen: boolean;
+  /** 是否已鎖定鍵盤（navigator.keyboard.lock()，Chromium）：瀏覽器保留鍵（Ctrl+W、Ctrl+N…）會送到 App。 */
+  keyboardLocked: boolean;
+}
+
 export type Method = (typeof METHODS)[number];
-export const TOPICS = ['fs', 'job', 'sys', 'git.sync'] as const;
+export const TOPICS = ['fs', 'job', 'sys', 'git.sync', 'window'] as const;
 export type Topic = (typeof TOPICS)[number];
 
 export interface Request {

@@ -3,9 +3,10 @@ import { api, fsApi, jobsApi, servicesApi, type Me, type ServiceInfo } from './a
 import { appsFor, buildAssociations, extOf, handlerKey, handlersFor, pickHandler, serviceApp, type AppDef, type Associations, type Handler, type RegistryService } from './apps';
 import { clear, h } from './dom';
 import { EventStream, wsURL } from './events';
+import { EdaFullscreen, keyboardLockApi } from './fullscreen';
 import { SdkHost } from './sdk/host';
 import { ServiceLeases } from './services';
-import type { HandlersResult } from './sdk/protocol';
+import type { HandlersResult, Topic, WindowState } from './sdk/protocol';
 import { Notifier, closeMenu, showMenu } from './ui';
 import { WindowManager, parseLayout, type WinState } from './wm/model';
 import { WindowView, type StartupUI } from './wm/view';
@@ -40,6 +41,7 @@ export class Desktop {
   private wm: WindowManager;
   private view!: WindowView;
   private host!: SdkHost;
+  private fullscreen!: EdaFullscreen;
   private events!: EventStream;
   private notifier!: Notifier;
   private tasks!: HTMLElement;
@@ -79,10 +81,22 @@ export class Desktop {
       startup: (w, ui) => this.startup(w, ui),
       onFrame: (id, frame) => this.host.attach(id, frame),
       onRemove: (id) => {
+        this.fullscreen.closing(id);
         this.leases.close(id);
         this.host.detach(id);
       },
       onContextMenu: (id, x, y) => this.windowMenu(id, x, y),
+      fullscreenable: (w) => this.apps.get(w.appId)?.keyboardLock === true,
+      onFullscreen: (id) => void this.toggleFullscreen(id),
+    });
+    this.fullscreen = new EdaFullscreen({
+      doc: document,
+      keyboard: keyboardLockApi(),
+      onChange: (id, st) => {
+        this.host.sendTo(id, 'window', st);
+        this.root.classList.toggle('eda-fullscreen', st.fullscreen);
+        if (st.fullscreen) this.view.frameOf(id)?.focus();
+      },
     });
     this.host = new SdkHost({
       me: () => this.me,
@@ -96,6 +110,7 @@ export class Desktop {
       setTitle: (id, title) => this.wm.setTitle(id, title),
       closeWindow: (id) => this.wm.close(id),
       focusWindow: (id) => this.wm.focus(id),
+      setFullscreen: (id, on) => this.setFullscreen(id, on),
       notify: (title, body) => this.notifier.show(title, body),
       jobs: jobsApi,
     });
@@ -121,7 +136,7 @@ export class Desktop {
       url: wsURL(location),
       onEvent: (topic, data) => {
         if (topic === 'service') this.leases.onServiceState(data as ServiceInfo);
-        else this.host.broadcast(topic, data);
+        else if (topic !== 'window') this.host.broadcast(topic as Topic, data); // 'window' 只由殼層送給個別視窗
         if (topic === 'job') this.onJob(data as JobUpdate);
         if (topic === 'sys') this.onSys(data as SysSnapshot);
       },
@@ -141,6 +156,8 @@ export class Desktop {
     clearTimeout(this.saveTimer);
     clearInterval(this.clockTimer);
     this.leases.closeAllOnUnload();
+    void this.fullscreen?.exit();
+    this.fullscreen?.dispose();
     for (const fn of this.cleanup) fn();
     for (const w of this.wm.list()) this.host.detach(w.id);
     closeMenu();
@@ -252,9 +269,49 @@ export class Desktop {
     showMenu(x, y, [
       { label: w.minimized ? '還原' : '最小化', action: () => (w.minimized ? this.wm.focus(id) : this.wm.minimize(id)) },
       { label: w.maximized ? '取消最大化' : '最大化', action: () => this.wm.toggleMaximize(id) },
+      ...(this.apps.get(w.appId)?.keyboardLock
+        ? [{ label: this.fullscreen.active() === id ? '結束 EDA 全螢幕' : 'EDA 全螢幕（鎖定鍵盤）', action: () => void this.toggleFullscreen(id) }]
+        : []),
       { label: '', separator: true },
       { label: '關閉', action: () => this.wm.close(id) },
     ]);
+  }
+
+  // ---- EDA 全螢幕（PARITY §3.3） ----
+
+  private async setFullscreen(id: string, on: boolean): Promise<WindowState> {
+    const w = this.wm.get(id);
+    if (!w || this.apps.get(w.appId)?.keyboardLock !== true) throw new Error('fullscreen is not available for this app');
+    if (!on) {
+      if (this.fullscreen.active() === id) await this.fullscreen.exit();
+      return this.fullscreen.state(id);
+    }
+    const root = this.view.rootOf(id);
+    if (!root) throw new Error('window not found');
+    if (w.minimized) this.wm.focus(id);
+    return this.fullscreen.enter(id, root);
+  }
+
+  private async toggleFullscreen(id: string): Promise<void> {
+    try {
+      await this.setFullscreen(id, this.fullscreen.active() !== id);
+    } catch (e) {
+      this.notifier.show('無法進入全螢幕', e instanceof Error ? e.message : '', 'error');
+    }
+  }
+
+  /** 第一次開啟 EDA App 時提示 EDA 全螢幕（PARITY §3.3：預設提示使用者）。 */
+  private hintFullscreen(appId: string) {
+    if (this.apps.get(appId)?.keyboardLock !== true) return;
+    const key = `webos.hint.edaFullscreen:${this.me.user_id}`;
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+    } catch {
+      return;
+    }
+    const lock = keyboardLockApi() ? '' : '（這個瀏覽器不支援鍵盤鎖定，保留鍵請用選單上的替代鍵，例如 Ctrl+Alt+W）';
+    this.notifier.show('提示：EDA 全螢幕', `按視窗標題列的 ⛶ 進入全螢幕，Ctrl+W、Ctrl+N 等瀏覽器保留的快捷鍵就會照 KiCad 運作；按住 Esc 離開。${lock}`);
   }
 
   // ---- App 與檔案關聯 ----
@@ -286,6 +343,7 @@ export class Desktop {
   launch(appId: string, args: Record<string, string> = {}) {
     const app = this.apps.get(appId);
     if (!app) throw new Error(`unknown app: ${appId}`);
+    this.hintFullscreen(app.id);
     return this.wm.open(app.id, args.path ? `${app.title} — ${args.path.slice(args.path.lastIndexOf('/') + 1)}` : app.title, { args });
   }
 

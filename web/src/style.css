@@ -196,6 +196,17 @@ button.primary:disabled {
   border-radius: 0;
 }
 
+.win:fullscreen {
+  /* EDA 全螢幕（PARITY §3.3）：瀏覽器的 :fullscreen 樣式已讓它填滿螢幕 */
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.win:fullscreen .win-resize {
+  display: none;
+}
+
 .win-titlebar {
   flex: none;
   height: 32px;
