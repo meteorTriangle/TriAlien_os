@@ -11,10 +11,11 @@ import type { Settings } from '@webos/settings';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
-import { LibrarySet, SIDE_ANGLE, STROKE_TYPES, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type FieldInfo, type GraphicSpec, type ItemInfo, type ItemRef, type PinPatch, type Vec2 } from '@webos/sym-editor';
+import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type FieldInfo, type GraphicSpec, type ItemInfo, type ItemRef, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { ActionManager, Dock, KICAD10_HOTKEYS, MenuBar, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, Toolbar, actionLabel, implementHotkeyDialogs, onReadOnlyVolume, symbolEditorTitle, symeditIncludes } from '@webos/kicad-ui';
-import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinRows, sameRef, sceneBBox, sideFor, sideLabel, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
+import { ActionManager, Dock, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
+import { symSelectionProps } from './props';
+import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
 
 const webos = new WebOS();
 const app = document.getElementById('app')!;
@@ -66,10 +67,10 @@ const canvas = h('canvas', { class: 'canvas', tabindex: '0', 'aria-label': '符�
 const unitSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Unit', title: 'Unit' });
 const styleSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Body Style', title: 'Body Style' });
 const gridSel = h('select', { 'aria-label': '格點', title: '格點' }, ...['0.635', '1.27', '2.54'].map((g) => h('option', { value: g, selected: g === String(grid) }, `${g} mm`)));
-const fillSel = h('select', { 'aria-label': '新圖形填色', title: '新畫的矩形、圓、弧、多段線的填色' }, ...[['none', '不填'], ['outline', '填線色'], ['background', '填背景色']].map(([v, l]) => h('option', { value: v }, l)));
 const statusL = h('span', { class: 'grow' });
 const statusR = h('span', { class: 'muted' });
 const statusUnits = h('span', { class: 'muted' });
+/** File → Symbol Properties 對話框的內容（符號操作、單元、旗標、欄位表）。 */
 const side = h('div', { class: 'side-right' });
 const bottom = h('div', { class: 'bottom' });
 const libPanel = h('div', { class: 'side-left' });
@@ -79,12 +80,14 @@ let menubar: MenuBar | undefined;
 let dock: Dock;
 // 預設單位與 KiCad 10 的符號編輯器相同（mils）
 const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenFields: false, electricalTypes: false };
+/** KiCad 的 Properties 面板（props.ts）。 */
+const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 
 function build(): void {
   libPanel.append(h('div', { class: 'panel-head' }, h('span', { class: 'grow' }), btn('＋庫', '建立新符號庫（記憶體中，儲存時指定路徑）', () => void newLibrary()), btn('開啟…', '開啟 .kicad_sym 或 sym-lib-table', () => void openDialog())), treeFilter, tree);
   dock = new Dock('webos.symbol-editor.dock', [
     { id: 'libtree', title: 'Libraries', el: libPanel, side: 'left' },
-    { id: 'properties', title: 'Properties', el: side, side: 'left' },
+    { id: 'properties', title: 'Properties', el: propGrid.el, side: 'left' },
   ]);
   dock.onChange(() => {
     actions.notify();
@@ -118,9 +121,6 @@ function build(): void {
   gridSel.addEventListener('change', () => {
     grid = Number(gridSel.value);
     draw();
-  });
-  fillSel.addEventListener('change', () => {
-    drawStyle.fill = fillSel.value as typeof drawStyle.fill;
   });
   setupCanvas();
   window.addEventListener('resize', () => resize());
@@ -496,6 +496,20 @@ function draw(): void {
     c.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y));
     c.setLineDash([]);
   }
+  // 游標（KiCad 的 GAL 游標，與原理圖相同）：吸附後的位置畫 80 px 的十字，rgb(15,15,15)；選取工具中以一半的不透明度
+  if (lastMouse) {
+    const s = toScreen(view, cursor);
+    const x = Math.round(s.x) + 0.5;
+    const y = Math.round(s.y) + 0.5;
+    c.strokeStyle = drafter.tool === 'select' ? 'rgba(15, 15, 15, 0.5)' : 'rgb(15, 15, 15)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(x - 40, y);
+    c.lineTo(x + 40, y);
+    c.moveTo(x, y - 40);
+    c.lineTo(x, y + 40);
+    c.stroke();
+  }
 }
 
 const graphicOpsOf = (g: GraphicSpec): DrawOp[] => graphicOps(g);
@@ -754,7 +768,7 @@ function setupActions(settings: Settings): void {
   a('eeschema.SymbolLibraryControl.saveLibraryAs', () => void saveLibAs(curLib!), hasLib);
   a('common.Control.revert', () => void revertLib(curLib!), () => !!curLib?.path && curLib.ed.dirty);
   a('eeschema.SymbolLibraryControl.exportSymbolView', exportPng, hasSym);
-  a('eeschema.InteractiveEdit.symbolProperties', () => dock.show('properties', true), hasSym);
+  a('eeschema.InteractiveEdit.symbolProperties', openSymbolProperties, hasSym);
   a('common.Control.quit', () => void quit(), () => webos.embedded);
   a('common.Control.close', () => void quit(), () => webos.embedded);
 
@@ -932,16 +946,6 @@ function renderSide(): void {
   const e = ed();
   if (!e || !sym()) return void side.append(h('div', { class: 'empty' }, '選取左側的符號，或「＋」新增'));
   const name = curSym;
-  if (['rectangle', 'circle', 'arc', 'polyline', 'polygon', 'bezier', 'line'].includes(drafter.tool)) {
-    const width = h('input', { type: 'text', value: String(drawStyle.width), size: '6', 'aria-label': '線寬' });
-    width.addEventListener('change', () => {
-      const n = Number(width.value);
-      if (Number.isFinite(n) && n >= 0) drawStyle.width = n;
-      else width.value = String(drawStyle.width);
-    });
-    fillSel.value = drawStyle.fill;
-    side.append(h('section', { class: 'sec' }, h('h3', {}, '繪圖預設'), h('div', { class: 'row' }, h('span', { class: 'lbl' }, '線寬 (mm)'), width), h('div', { class: 'row' }, h('span', { class: 'lbl' }, '填色'), fillSel)));
-  }
   const props = e.props(name);
   const derived = e.parentOf(name);
   const sec = (title: string, ...kids: (Node | null)[]) => h('section', { class: 'sec' }, h('h3', {}, title), ...kids);
@@ -987,11 +991,43 @@ function renderSide(): void {
   const fields = h('div', { class: 'fields' });
   for (const f of e.fields(name)) fields.append(fieldRow(e, name, f));
   side.append(sec('欄位', fields, h('div', { class: 'row' }, btn('新增欄位…', '新增自訂欄位', () => void addField()))));
+}
 
-  // 選取的項目
+/** Properties 面板：沒有選取時是符號本身，選取時是選取的項目。修改經過 run（錯誤顯示在上方、重畫）。 */
+function renderProps(): void {
+  const e = ed();
+  if (!e) return propGrid.show('No objects selected', []);
   const sel = items().filter((i) => selection.some((s) => sameRef(s, i.ref)));
-  if (sel.length === 1) side.append(inspector(e, sel[0]!));
-  else if (sel.length > 1) side.append(sec(`已選 ${sel.length} 個項目`, h('div', { class: 'muted' }, 'R 旋轉、X／Y 鏡射、Delete 刪除、Ctrl+D 複製')));
+  const { title, groups } = symSelectionProps(sel, { e, name: sym(), changed: () => undefined });
+  const guarded: PropGroup[] = groups.map((g) => ({ ...g, rows: g.rows.map((r) => (r.set ? { ...r, set: (v) => void run(() => r.set!(v)) } : r)) }));
+  propGrid.show(title, guarded);
+}
+
+let symPropsDialog: HTMLDialogElement | null = null;
+
+/**
+ * File → Symbol Properties（KiCad 的 Library Symbol Properties 對話框）：符號操作（複製、更名、衍生、刪除、移到庫）、
+ * 單元與 De Morgan、旗標、欄位表（新增、刪除、顯示）。內容隨修改更新。
+ */
+function openSymbolProperties(): void {
+  if (!symPropsDialog) {
+    const dlg = h('dialog', { class: 'dlg sym-props-dialog', 'aria-label': 'Library Symbol Properties' });
+    const close = (): void => {
+      dlg.close();
+      canvas.focus();
+    };
+    dlg.append(h('div', { class: 'sym-props-body' }, h('h2', {}, 'Library Symbol Properties'), side, h('div', { class: 'dlg-buttons' }, btn('Close', '', close, 'primary'))));
+    dlg.addEventListener('cancel', (ev) => {
+      ev.preventDefault();
+      close();
+    });
+    document.body.append(dlg);
+    symPropsDialog = dlg;
+  }
+  renderSide();
+  symPropsDialog.showModal();
+  // 跟 KiCad 的對話框一樣，焦點放在第一個輸入欄（不是捲動區）
+  symPropsDialog.querySelector<HTMLElement>('.side-right input[type=text], .side-right select')?.focus();
 }
 
 function fieldRow(e: SymbolEditor, name: string, f: FieldInfo): HTMLElement {
@@ -1042,38 +1078,6 @@ async function symbolAction(kind: 'copy' | 'rename' | 'derive' | 'delete' | 'mov
       curSym = v;
     }
   });
-}
-
-function inspector(e: SymbolEditor, i: ItemInfo): HTMLElement {
-  const sec = h('section', { class: 'sec' }, h('h3', {}, i.kind === 'pin' ? `腳位 ${i.pin.number}` : i.kind === 'graphic' ? `圖形：${i.graphic.kind}` : '文字框'));
-  const num = (v: number, set: (n: number) => void): HTMLInputElement => input(String(v), (t) => (Number.isFinite(Number(t)) && t.trim() !== '' ? set(Number(t)) : showError('請輸入數字')), { size: '7' });
-  const row = (label: string, ...kids: Node[]) => h('div', { class: 'row' }, h('span', { class: 'lbl' }, label), ...kids);
-  if (i.kind === 'pin') {
-    const p = i.pin;
-    const upd = (patch: PinPatch): void => void run(() => e.updatePin(i.ref, patch));
-    sec.append(
-      row('編號', input(p.number, (v) => upd({ number: v }))),
-      row('名稱', input(p.name, (v) => upd({ name: v }))),
-      row('電氣類型', select(PIN_TYPES, p.type, (v) => upd({ type: v as never }))),
-      row('圖形樣式', select(PIN_STYLES, p.style, (v) => upd({ style: v as never }))),
-      row('朝向', select(['left', 'right', 'top', 'bottom'], sideLabel(p.angle), (v) => upd({ angle: SIDE_ANGLE[v as 'left'] }))),
-      row('長度', num(p.length, (n) => upd({ length: n }))),
-      row('X', num(p.at.x, (n) => upd({ at: { x: n, y: p.at.y } }))),
-      row('Y', num(p.at.y, (n) => upd({ at: { x: p.at.x, y: n } }))),
-      check(p.hidden, (v) => upd({ hidden: v }), '隱藏'),
-      row('替代名稱', input(p.alternates.map((a) => a.name).join('|'), (v) => upd({ alternates: v.split('|').map((s) => s.trim()).filter(Boolean).map((name) => ({ name, type: p.alternates.find((a) => a.name === name)?.type ?? p.type })) }))),
-    );
-  } else if (i.kind === 'graphic') {
-    const g = i.graphic;
-    const upd = (patch: Parameters<SymbolEditor['updateGraphic']>[1]): void => void run(() => e.updateGraphic(i.ref, patch));
-    if (g.kind !== 'text') {
-      sec.append(row('線寬', num(g.stroke?.width ?? 0, (n) => upd({ stroke: { width: n } }))), row('線型', select(STROKE_TYPES, g.stroke?.type ?? 'default', (v) => upd({ stroke: { type: v as never } }))), row('填色', select(['none', 'outline', 'background'], g.fill ?? 'none', (v) => upd({ fill: v as never }))));
-    }
-    if (g.kind === 'rectangle') sec.append(row('起點 X', num(g.start.x, (n) => upd({ start: { x: n, y: g.start.y } }))), row('起點 Y', num(g.start.y, (n) => upd({ start: { x: g.start.x, y: n } }))), row('終點 X', num(g.end.x, (n) => upd({ end: { x: n, y: g.end.y } }))), row('終點 Y', num(g.end.y, (n) => upd({ end: { x: g.end.x, y: n } }))));
-    if (g.kind === 'circle') sec.append(row('圓心 X', num(g.center.x, (n) => upd({ center: { x: n, y: g.center.y } }))), row('圓心 Y', num(g.center.y, (n) => upd({ center: { x: g.center.x, y: n } }))), row('半徑', num(g.radius, (n) => upd({ radius: n }))));
-    if (g.kind === 'text') sec.append(row('文字', input(g.text, (v) => upd({ text: v }))), row('大小', num(g.size ?? 1.27, (n) => upd({ size: n }))), row('角度', num(g.angle ?? 0, (n) => upd({ angle: n }))));
-  }
-  return sec;
 }
 
 // ---- 下方：腳位表、檢查 ----
@@ -1314,7 +1318,7 @@ function refreshStatus(): void {
 
 function refreshSelection(): void {
   refreshStatus();
-  renderSide();
+  renderProps();
   renderBottom();
   draw();
 }
@@ -1352,7 +1356,8 @@ function refresh(): void {
   });
   void webos.setTitle(title).catch(() => undefined);
   renderTree();
-  renderSide();
+  renderProps();
+  if (symPropsDialog?.open) renderSide();
   renderBottom();
   refreshStatus();
   draw();

@@ -15,6 +15,7 @@ Phase 12A 起所有 EDA App 的介面與快捷鍵以這裡的記錄為準（`doc
 | `actions.tsv` | 全部 864 個動作在快捷鍵清單中的區段、名稱與說明（區段空白＝KiCad 不列出的內部動作） | `scripts/kicad10-ui/actions.sh`：給每個動作一組獨特的（快捷鍵、替代鍵）寫進 `user.hotkeys`，開啟「Preferences → Hotkeys」後從 AT-SPI 讀出清單，以按鍵反查動作（D12A-35） |
 | `hotkeys-readonly.tsv` | 清單中不能修改的列（Common 的 Close、Quit 與 Gestures 區段） | 同上 |
 | `hotkeys-context.md` | 清單中指令列的右鍵選單 | 同上 |
+| `panels/properties.md` | 原理圖與符號編輯器 Properties 面板的標題、分組與列（wxPropertyGrid 不在 AT-SPI 中） | `scripts/kicad10-ui/properties/` 截圖後**人工抄錄**（D12A-36） |
 | `toolbars/eeschema-toolbars.json`、`toolbars/symbol_editor-toolbars.json` | 預設工具列（左、右、上；含動作名稱、群組、分隔線、控制項），KiCad 自己的格式 | 見下「工具列」 |
 
 ## 重新產生

@@ -9,12 +9,16 @@ export interface DialogButton {
 }
 
 /** 自訂內容的對話框；回傳關閉函式。Esc 關閉。 */
-export function openModal(title: string, body: HTMLElement, buttons: DialogButton[] = [{ label: '關閉' }], opts: { wide?: boolean } = {}): () => void {
+export function openModal(title: string, body: HTMLElement, buttons: DialogButton[] = [{ label: '關閉' }], opts: { wide?: boolean; onClose?: () => void } = {}): () => void {
   const bar = h('div', { class: 'dlg-buttons' });
   const dlg = h('dialog', { class: opts.wide ? 'dlg sch-wide' : 'dlg' }, h('div', { class: 'sch-dlg-body' }, h('h2', {}, title), body, bar));
+  let closed = false;
   const close = (): void => {
+    if (closed) return;
+    closed = true;
     dlg.close();
     dlg.remove();
+    opts.onClose?.();
   };
   for (const b of buttons) {
     const el = h('button', { type: 'button', class: b.kind ?? '' }, b.label);

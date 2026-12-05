@@ -602,3 +602,138 @@
   margin: 4px 4px 8px;
   line-height: 1.5;
 }
+
+/* ---- Properties 面板（property-grid.ts，KiCad 的 wxPropertyGrid） ---- */
+.kui-pg {
+  --kui-pg-split: 50%;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: 13px;
+  color: var(--fg);
+  user-select: none;
+}
+
+.kui-pg-head {
+  flex: none;
+  padding: 5px 6px;
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kui-pg-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+}
+
+.kui-pg-cat {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  cursor: default;
+}
+
+.kui-pg-twisty {
+  flex: none;
+  width: 18px;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.kui-pg-row {
+  display: grid;
+  grid-template-columns: calc(var(--kui-pg-split) - 19px) 5px 1fr;
+  height: 22px;
+  /* KiCad：分組底下的列左邊留一條與分組標題同色的邊 */
+  border-left: 16px solid var(--bg-alt);
+  border-bottom: 1px solid var(--line);
+}
+
+.kui-pg-name,
+.kui-pg-value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kui-pg-name {
+  display: block;
+  line-height: 21px;
+}
+
+.kui-pg-grip {
+  cursor: col-resize;
+  border-left: 1px solid var(--line);
+}
+
+.kui-pg-value {
+  position: relative;
+  cursor: text;
+  user-select: text;
+}
+
+.kui-pg-value:focus-visible {
+  outline: 1px solid var(--sel-line);
+  outline-offset: -1px;
+}
+
+.kui-pg-row.readonly .kui-pg-value {
+  color: var(--muted);
+  cursor: default;
+}
+
+.kui-pg-check {
+  margin: 0;
+}
+
+.kui-pg-editor {
+  width: 100%;
+  height: 20px;
+  margin: 0 -4px;
+  padding: 0 3px;
+  border: 1px solid var(--sel-line);
+  border-radius: 0;
+  font: inherit;
+  background: var(--bg);
+}
+
+.kui-pg-swatch {
+  --kui-pg-color: transparent;
+  flex: none;
+  width: 42px;
+  height: 21px;
+  margin-left: -5px;
+  background: var(--kui-pg-color);
+}
+
+/* 預設（透明）的顏色：KiCad 畫成棋盤格 */
+.kui-pg-swatch.transparent {
+  background: repeating-conic-gradient(#d0d0d0 0 25%, #ffffff 0 50%) 0 0 / 10px 10px;
+}
+
+/* 顏色選擇器疊在色塊上（看不見），點色塊就開選擇器 */
+.kui-pg-color-input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 42px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}

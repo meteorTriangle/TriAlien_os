@@ -1006,6 +1006,13 @@ export class SymbolEditor {
     });
   }
 
+  /** 對單一項目（圖形、腳位、文字框）做任意的可復原修改（Properties 面板用）。 */
+  editItem(ref: ItemRef, label: string, fn: (node: SList) => void): void {
+    const n = this.own(ref.symbol);
+    const node = this.resolveRef(ref);
+    this.mutate(label, n, () => fn(node));
+  }
+
   updateGraphic(ref: ItemRef, patch: GraphicPatch): void {
     const n = this.own(ref.symbol);
     const node = this.resolveRef(ref);

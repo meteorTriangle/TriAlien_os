@@ -644,6 +644,11 @@ export class Interaction {
     if (undo) this.undo();
   }
 
+  /** 階層圖紙工具已點下第一個角（下一點完成外框）。 */
+  get drawingSheet(): boolean {
+    return this.tool === 'sheet' && !!this.sheetCorner;
+  }
+
   /** 是否在 Move／Drag（物件跟著游標）中。 */
   get moving(): boolean {
     return !!this.drag?.sticky;

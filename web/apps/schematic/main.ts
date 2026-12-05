@@ -20,7 +20,6 @@ import {
   replaceHits,
   sceneToSvg,
   searchDesign,
-  sheetPinStatus,
   syncSheetPins,
   type LabelOrText,
   type Prim,
@@ -41,10 +40,12 @@ import {
   MenuBar,
   SCH_CONTEXT_ACTIONS,
   SCH_GRID_PRESETS,
+  PropertyGrid,
   Toolbar,
   actionLabel,
   composeContextMenu,
   implementHotkeyDialogs,
+  kicadLengthFormat,
   onReadOnlyVolume,
   replaceSubmenu,
   schematicTitle,
@@ -84,6 +85,7 @@ import {
 } from './model';
 import { demoDocument } from './demo';
 import { checkbox, field, openModal, select } from './ui';
+import { selectionProps } from './props';
 
 /** 連點判定的間隔（毫秒）。 */
 const DOUBLE_CLICK_MS = 400;
@@ -109,16 +111,13 @@ const ctx = canvas.getContext('2d')!;
 const statusCursor = h('span', { class: 'muted' }, '');
 const statusMsg = h('span', { class: 'grow' }, '');
 const hierBox = h('div', { class: 'sch-hier' });
-const paramsBox = h('div', { class: 'sch-params' });
-const propsBox = h('div', { class: 'sch-props' });
 const ercBox = h('div', { class: 'sch-erc' });
-const rightTabs = h('div', { class: 'sch-tabs' });
 const statusZoom = h('span', { class: 'muted' }, '');
 const statusUnits = h('span', { class: 'muted' }, '');
 /** KiCad 左工具列的顯示選項（與 KiCad 原理圖編輯器的預設相同：顯示格點、mils、小十字游標）。 */
 const display = { grid: true, units: 'mils' as 'in' | 'mils' | 'mm', crosshair: 'small' as 'small' | 'full' | '45' };
+const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 let dock: Dock;
-let tab: 'props' | 'erc' = 'props';
 let ercItems: ReturnType<ProjectState['runErc']>['items'] = [];
 let ercMarks: { sheet: number; pos: Vec2 }[] = [];
 let probeHighlight: SList[] = [];
@@ -316,27 +315,31 @@ function draw(): void {
     });
     ctx.stroke();
   }
-  if (it.tool !== 'select' || display.crosshair !== 'small') {
+  // 游標（KiCad 的 GAL 游標）：在吸附後的位置畫十字，顏色是預設配色的 cursor rgb(15,15,15)、1 px；
+  // 小十字長 80 px。選取工具中是「強制顯示」的游標，KiCad 以一半的不透明度畫（KiCad 10.0.8 截圖實測：底色 245 上為 130）
+  if (lastMouse) {
     const c = view.toScreen(it.cursor);
-    ctx.strokeStyle = '#4c8dff';
+    const x = Math.round(c.x) + 0.5;
+    const y = Math.round(c.y) + 0.5;
+    ctx.strokeStyle = it.tool === 'select' ? 'rgba(15, 15, 15, 0.5)' : 'rgb(15, 15, 15)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     if (display.crosshair === 'full') {
-      ctx.moveTo(0, c.y);
-      ctx.lineTo(w, c.y);
-      ctx.moveTo(c.x, 0);
-      ctx.lineTo(c.x, hgt);
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, hgt);
     } else if (display.crosshair === '45') {
       const d = Math.max(w, hgt);
-      ctx.moveTo(c.x - d, c.y - d);
-      ctx.lineTo(c.x + d, c.y + d);
-      ctx.moveTo(c.x - d, c.y + d);
-      ctx.lineTo(c.x + d, c.y - d);
+      ctx.moveTo(x - d, y - d);
+      ctx.lineTo(x + d, y + d);
+      ctx.moveTo(x - d, y + d);
+      ctx.lineTo(x + d, y - d);
     } else {
-      ctx.moveTo(c.x - 8, c.y);
-      ctx.lineTo(c.x + 8, c.y);
-      ctx.moveTo(c.x, c.y - 8);
-      ctx.lineTo(c.x, c.y + 8);
+      ctx.moveTo(x - 40, y);
+      ctx.lineTo(x + 40, y);
+      ctx.moveTo(x, y - 40);
+      ctx.lineTo(x, y + 40);
     }
     ctx.stroke();
   }
@@ -440,85 +443,118 @@ function jumpTo(sheetIndex: number, node: SList | undefined, pos?: Vec2): void {
   refresh();
 }
 
-// ───────────── 工具參數與屬性面板 ─────────────
+// ───────────── 屬性面板與放置對話框 ─────────────
 
-function renderParams(): void {
-  clear(paramsBox);
-  const prm = it.params;
-  paramsBox.append(h('div', { class: 'sch-title' }, '工具參數'));
-  const needText = ['label', 'global', 'hier', 'directive', 'text'].includes(it.tool);
-  if (needText) {
-    const t = h('input', { type: 'text', value: prm.text, spellcheck: 'false' });
-    t.addEventListener('input', () => (prm.text = t.value));
-    paramsBox.append(field(it.tool === 'text' ? '文字' : it.tool === 'directive' ? 'Netclass' : '標籤名稱', t));
-  }
-  if (it.tool === 'global' || it.tool === 'hier') paramsBox.append(field('形狀', select([['input', '輸入'], ['output', '輸出'], ['bidirectional', '雙向'], ['tri_state', '三態'], ['passive', '被動']], prm.shape, (v) => (prm.shape = v as typeof prm.shape))));
-  if (it.tool === 'power') paramsBox.append(field('電源', select(['GND', 'VCC', '+5V', '+3V3', '+12V', 'VDD', 'PWR_FLAG'].map((v) => [v, v] as [string, string]), prm.powerName, (v) => (prm.powerName = v))));
-  if (it.tool === 'sheet') {
-    const n = h('input', { type: 'text', value: prm.sheetName });
-    n.addEventListener('input', () => (prm.sheetName = n.value));
-    const f = h('input', { type: 'text', value: prm.sheetFile });
-    f.addEventListener('input', () => (prm.sheetFile = f.value));
-    paramsBox.append(field('名稱', n), field('檔名', f), h('div', { class: 'muted sch-small' }, '點兩個對角位置建立圖紙；檔案不存在時會建立空白子圖。'));
-  }
-  if (it.tool === 'symbol') paramsBox.append(h('div', { class: 'muted sch-small' }, prm.symbol ? `符號：${prm.symbol.libId}（點擊放置）` : '尚未選擇符號'), h('button', { type: 'button', onclick: () => void pickSymbol() }, '選擇符號…'));
-  if (it.tool === 'wire' || it.tool === 'bus') paramsBox.append(h('div', { class: 'muted sch-small' }, '點擊加入折點（自動補直角），雙擊或 Enter 結束，Esc 取消。T 字連接自動補接點。'));
-  if (it.tool === 'select') paramsBox.append(h('div', { class: 'muted sch-small' }, '點選／框選；拖曳移動（符號會拉伸接上的導線）；R 旋轉、X／Y 鏡射、Del 刪除。'));
+/** KiCad 的 Properties 面板：選取物件的種類與欄位（apps/schematic/props.ts）。 */
+function renderProps(): void {
+  const { title, groups } = selectionProps(it.selection.items(), { ed: state.editorFor(), doc: state.current.doc, changed: () => it.notify() });
+  propGrid.show(title, groups);
 }
 
-function renderProps(): void {
-  clear(propsBox);
-  const items = it.selection.items();
-  if (items.length === 0) {
-    propsBox.append(h('div', { class: 'muted sch-pad' }, '沒有選取物件'));
-    return;
-  }
-  if (items.length > 1) {
-    propsBox.append(h('div', { class: 'muted sch-pad' }, `已選取 ${items.length} 個物件`));
-    return;
-  }
-  const node = items[0]!;
-  const info = describeProps(node);
-  propsBox.append(h('div', { class: 'sch-title' }, info.title));
-  for (const r of info.rows) {
-    const input = h('input', { type: 'text', value: r.value, spellcheck: 'false' });
-    if (!r.editable) input.disabled = true;
-    else
-      input.addEventListener('change', () => {
-        it.setField(node, r.name, input.value);
+interface PlaceField {
+  label: string;
+  value: string;
+  choices?: readonly string[];
+}
+
+/**
+ * KiCad 放置物件時跳出的屬性對話框（Label／Text／Sheet Properties，簡化成必要的欄位）。
+ * OK 或 Enter 回傳各欄位的值，Cancel／Esc 回傳 null。
+ */
+function placeDialog(title: string, fields: readonly PlaceField[]): Promise<string[] | null> {
+  return new Promise((resolve) => {
+    const inputs = fields.map((f) => (f.choices ? select(f.choices.map((c) => [c, c] as [string, string]), f.value) : h('input', { type: 'text', value: f.value, spellcheck: 'false', autocomplete: 'off' })));
+    let result: string[] | null = null;
+    const ok = (): void => {
+      result = inputs.map((i) => i.value);
+    };
+    const close = openModal(title, h('div', { class: 'sch-col' }, ...fields.map((f, i) => field(f.label, inputs[i]!))), [{ label: 'Cancel' }, { label: 'OK', kind: 'primary', onClick: ok }], {
+      onClose: () => resolve(result),
+    });
+    for (const i of inputs) {
+      i.addEventListener('keydown', (ev) => {
+        if ((ev as KeyboardEvent).key !== 'Enter') return;
+        ev.preventDefault();
+        ok();
+        close();
       });
-    propsBox.append(field(r.name, input));
-  }
-  if (node.head === 'symbol') {
-    const unit = node.num('unit', 1);
-    const libName = node.text('lib_id') ?? '';
-    const def = state.current.doc.libSymbolNode(node.text('lib_name') ?? libName);
-    const units = def ? Math.max(1, ...def.children('symbol').map((s) => Number(/_(\d+)_\d+$/.exec(s.argText(0) ?? '')?.[1] ?? 1))) : 1;
-    if (units > 1) {
-      propsBox.append(field('單元', select(Array.from({ length: units }, (_, i) => [String(i + 1), String.fromCharCode(65 + i)] as [string, string]), String(unit), (v) => {
-        state.editorFor().setUnit(node, Number(v));
-        it.notify();
-      })));
     }
-  }
-  if (node.head === 'sheet') {
-    const idx = state.design.sheets.findIndex((s) => s.sheetNode === node);
-    const child = idx >= 0 ? state.design.sheets[idx]! : undefined;
-    if (child) {
-      const st = sheetPinStatus(node, child.doc);
-      propsBox.append(h('div', { class: 'muted sch-small' }, `腳位與階層標籤：缺腳位 ${st.missingPins.length}、缺標籤 ${st.missingLabels.length}、形狀不符 ${st.shapeMismatch.length}`));
-      propsBox.append(
-        h('button', { type: 'button', onclick: () => gotoSheet(idx) }, '進入圖紙'),
-        h('button', {
-          type: 'button',
-          onclick: () => {
-            syncSheetPins(state.editorFor(state.current), node, state.editorFor(child), { addPins: true, addLabels: true, fixShapes: true });
-            it.notify();
-          },
-        }, '同步腳位'),
-      );
+    const first = inputs[0];
+    first?.focus();
+    if (first instanceof HTMLInputElement) first.select();
+  });
+}
+
+/** 標籤形狀（Global／Hierarchical Label 對話框的 Shape）。 */
+const SHAPES: readonly [string, string][] = [
+  ['Input', 'input'],
+  ['Output', 'output'],
+  ['Bidirectional', 'bidirectional'],
+  ['Tri-State', 'tri_state'],
+  ['Passive', 'passive'],
+];
+
+/** 放置前要先填對話框的工具（KiCad：標籤、文字點下去先開屬性對話框；圖紙拉完外框後開 Sheet Properties）。 */
+function needsPlaceDialog(): boolean {
+  return ['label', 'global', 'hier', 'directive', 'text'].includes(it.tool) || (it.tool === 'sheet' && it.drawingSheet);
+}
+
+async function placeWithDialog(w: Vec2): Promise<void> {
+  const prm = it.params;
+  const tool = it.tool;
+  let r: string[] | null;
+  switch (tool) {
+    case 'label':
+      r = await placeDialog('Label Properties', [{ label: 'Label:', value: prm.text }]);
+      if (r) prm.text = r[0]!;
+      break;
+    case 'global':
+    case 'hier': {
+      const shape = SHAPES.find(([, v]) => v === prm.shape)?.[0] ?? 'Bidirectional';
+      r = await placeDialog(tool === 'global' ? 'Global Label Properties' : 'Hierarchical Label Properties', [
+        { label: 'Label:', value: prm.text },
+        { label: 'Shape:', value: shape, choices: SHAPES.map(([n]) => n) },
+      ]);
+      if (r) {
+        prm.text = r[0]!;
+        prm.shape = (SHAPES.find(([n]) => n === r![1])?.[1] ?? 'bidirectional') as typeof prm.shape;
+      }
+      break;
     }
+    case 'directive':
+      r = await placeDialog('Directive Label Properties', [{ label: 'Netclass:', value: prm.text }]);
+      if (r) prm.text = r[0]!;
+      break;
+    case 'text':
+      r = await placeDialog('Text Properties', [{ label: 'Text:', value: prm.text }]);
+      if (r) prm.text = r[0]!;
+      break;
+    case 'sheet':
+      r = await placeDialog('Sheet Properties', [
+        { label: 'Sheet name:', value: prm.sheetName },
+        { label: 'Sheet file:', value: prm.sheetFile },
+      ]);
+      if (r) {
+        prm.sheetName = r[0]!;
+        prm.sheetFile = /\.kicad_sch$/i.test(r[1]!) ? r[1]! : `${r[1]}.kicad_sch`;
+      } else it.cancel();
+      break;
+    default:
+      r = null;
   }
+  canvas.focus();
+  // 對話框開著時工具可能被換掉（例如按了工具列）：只在同一個工具下放置
+  if (r && it.tool === tool && (r[0] ?? '').trim() !== '') it.click(w);
+  afterInput();
+}
+
+/** KiCad 的 Place Power Symbol：啟用工具時先選電源符號；取消就回到選取工具。 */
+async function pickPower(): Promise<void> {
+  const names = ['GND', 'VCC', '+5V', '+3V3', '+12V', 'VDD', 'PWR_FLAG'];
+  const r = await placeDialog('Choose Power Symbol', [{ label: 'Power symbol:', value: names.includes(it.params.powerName) ? it.params.powerName : 'GND', choices: names }]);
+  if (r && it.tool === 'power') it.params.powerName = r[0]!;
+  else if (!r && it.tool === 'power') setTool('select');
+  canvas.focus();
 }
 
 // ───────────── 符號選擇 ─────────────
@@ -611,16 +647,48 @@ function runErcPanel(): void {
   const res = state.runErc();
   ercItems = res.items;
   ercMarks = res.items.flatMap((i) => i.violation.items.slice(0, 1).map((x) => ({ sheet: x.sheet?.index ?? 0, pos: x.pos })));
-  tab = 'erc';
-  renderRight();
+  renderErc();
   draw();
+}
+
+let ercDialog: HTMLDialogElement | null = null;
+
+/**
+ * KiCad 的 Inspect → Electrical Rules Checker（DIALOG_ERC）：非 modal 的視窗，開著時仍可在畫布上操作；
+ * 點違規項目跳到該位置。「整理接點」（依規則補齊／清除接點）也放在這裡。
+ */
+function openErcDialog(): void {
+  if (!ercDialog) {
+    const junctions = h('button', { type: 'button', title: '依規則補齊／清除接點', onclick: () => {
+      const r = state.editorFor().updateJunctions();
+      it.notify();
+      setMessage(`接點：新增 ${r.added}、刪除 ${r.removed}`);
+    } }, '整理接點');
+    const dlg = h('dialog', { class: 'dlg sch-erc-dialog', 'aria-label': 'Electrical Rules Checker' });
+    const close = (): void => {
+      dlg.close();
+      canvas.focus();
+    };
+    dlg.append(h('div', { class: 'sch-dlg-body' }, h('h2', {}, 'Electrical Rules Checker'), ercBox, h('div', { class: 'dlg-buttons' }, junctions, h('button', { type: 'button', onclick: close }, 'Close'))));
+    // 視窗裡的按鍵不交給編輯器的快捷鍵；Esc 關閉
+    dlg.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        close();
+      }
+    });
+    document.body.append(dlg);
+    ercDialog = dlg;
+  }
+  renderErc();
+  if (!ercDialog.open) ercDialog.show();
 }
 
 function renderErc(): void {
   clear(ercBox);
   const errors = ercItems.filter((i) => i.violation.severity === 'error').length;
   ercBox.append(
-    h('div', { class: 'sch-title' }, 'ERC'),
     h('div', { class: 'sch-row' }, h('button', { type: 'button', class: 'primary', onclick: runErcPanel }, '執行 ERC'), h('span', { class: 'muted' }, ercItems.length ? `${errors} 個錯誤、${ercItems.length - errors} 個警告` : '尚未執行')),
   );
   const list = h('div', { class: 'sch-list' });
@@ -641,17 +709,6 @@ function renderErc(): void {
     list.append(row);
   });
   ercBox.append(list);
-}
-
-function renderRight(): void {
-  clear(rightTabs);
-  for (const [id, label] of [['props', '屬性'], ['erc', 'ERC']] as const) {
-    rightTabs.append(h('button', { type: 'button', class: tab === id ? 'sch-tab active' : 'sch-tab', onclick: () => { tab = id; renderRight(); } }, label));
-  }
-  propsBox.hidden = tab !== 'props';
-  ercBox.hidden = tab !== 'erc';
-  if (tab === 'erc') renderErc();
-  else renderProps();
 }
 
 // ───────────── 註記、BOM／匯出、搜尋 ─────────────
@@ -808,7 +865,7 @@ const evPos = (e: MouseEvent | WheelEvent): Vec2 => {
 };
 
 function syncToolUi(): void {
-  renderParams();
+  canvas.classList.toggle('drawing', it.tool !== 'select');
   draw();
   actions?.notify();
 }
@@ -816,7 +873,9 @@ function syncToolUi(): void {
 function setTool(t: ToolId): void {
   it.setTool(t);
   syncToolUi();
-  if (t === 'symbol' && !it.params.symbol) void pickSymbol();
+  // KiCad：Place Symbol（A）每次都先開符號選擇器；右鍵選單的 Place unit 已指定單元（once）就直接放
+  if (t === 'symbol' && !it.params.symbol?.once) void pickSymbol();
+  if (t === 'power') void pickPower();
 }
 
 function wireCanvas(): void {
@@ -866,7 +925,11 @@ function wireCanvas(): void {
       if (!hit && !e.shiftKey) rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
       renderProps();
     } else if (clicks >= 2) it.finish();
-    else it.click(w);
+    else if (needsPlaceDialog()) {
+      // 放開滑鼠後才開對話框：按下時瀏覽器會把焦點移到被點的位置，搶走對話框輸入框的焦點
+      window.addEventListener('pointerup', () => void placeWithDialog(w), { once: true });
+      return;
+    } else it.click(w);
     // 放置符號的其他單元（Place unit）放一個後回到選取工具
     if (it.tool !== toolBefore) syncToolUi();
     afterInput();
@@ -1066,7 +1129,8 @@ function setupActions(settings: Settings): void {
     scopes: EESCHEMA_SCOPES,
     include: eeschemaIncludes,
     settings,
-    blocked: () => !!document.querySelector('dialog[open]') || !!menubar?.isOpen || !!ctxMenu?.isOpen,
+    // 非 modal 的視窗（ERC）開著時快捷鍵照常作用
+    blocked: () => !!document.querySelector('dialog:modal') || !!menubar?.isOpen || !!ctxMenu?.isOpen,
     onUnsupported: (id) => {
       const k = actions.keyText(id);
       setMessage(`尚未支援：${MENU_LABEL.get(id) ?? id}${k ? `（${k}）` : ''}`);
@@ -1145,7 +1209,7 @@ function setupActions(settings: Settings): void {
   a('eeschema.NavigateTool.next', () => gotoSheet(state.currentIndex + 1), () => state.currentIndex < state.design.sheets.length - 1);
 
   a('eeschema.EditorControl.annotate', annotateDialog);
-  a('eeschema.InspectionTool.runERC', runErcPanel);
+  a('eeschema.InspectionTool.runERC', openErcDialog);
   a('eeschema.EditorControl.generateBOM', exportDialog);
   a('eeschema.EditorControl.exportNetlist', exportDialog);
   a('common.Control.plot', exportDialog);
@@ -1410,15 +1474,10 @@ let closing = false;
 // ───────────── 起動 ─────────────
 
 function buildUi(): void {
-  const junctions = h('button', { type: 'button', class: 'sch-small-btn', title: '依規則補齊／清除接點', onclick: () => {
-    const r = state.editorFor().updateJunctions();
-    it.notify();
-    setMessage(`接點：新增 ${r.added}、刪除 ${r.removed}`);
-  } }, '整理接點');
   // KiCad 的版面：可停靠面板（屬性、階層）→ 左工具列 → 畫布 → 右工具列 →（停在右側的面板）。
   // 面板要先建立：選單與工具列建立時就會查詢 View → Panels 的勾選狀態
   dock = new Dock('webos.schematic.dock', [
-    { id: 'properties', title: 'Properties', el: h('div', { class: 'sch-side' }, rightTabs, propsBox, ercBox, paramsBox, h('div', { class: 'sch-panel-foot' }, junctions)), side: 'left' },
+    { id: 'properties', title: 'Properties', el: propGrid.el, side: 'left' },
     { id: 'hierarchy', title: 'Hierarchy Navigator', el: hierBox, side: 'left' },
   ]);
   dock.onChange(() => {
@@ -1428,7 +1487,7 @@ function buildUi(): void {
   menubar = new MenuBar(EESCHEMA_MENUS, actions, EESCHEMA_MENU_ACTIONS);
   ctxMenu = new ContextMenu(actions, SCH_CONTEXT_ACTIONS);
   ctxMenu.onClose(() => {
-    if (!document.querySelector('dialog[open]')) canvas.focus();
+    if (!document.querySelector('dialog:modal')) canvas.focus();
     draw();
   });
   const variant = (): HTMLElement => {
@@ -1518,7 +1577,7 @@ async function main(): Promise<void> {
   setupProbe();
   new ResizeObserver(resize).observe(canvas);
   rebuildScene();
-  renderRight();
+  renderProps();
   renderHier();
   syncToolUi();
   requestAnimationFrame(() => {
