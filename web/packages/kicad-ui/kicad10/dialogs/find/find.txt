@@ -1,0 +1,29 @@
+# frame 'Find' 650x268 @376,347
+filler @1,20 648x243
+  panel @1,20 648x243
+    label 'Search for:' @11,38 71x17
+    combo box @85,30 445x34
+      menu [hidden] @-2147484024,-2147483995 1x1
+      text [focused,editable] @85,30 409x34
+    label 'Replace with:' [hidden] @-2147484024,-2147483995 1x1
+    combo box [hidden] @-2147484024,-2147483995 1x1
+      menu [hidden] @-2147484024,-2147483995 1x1
+      text [editable,hidden] @-2147484024,-2147483995 1x1
+    label 'Direction:' [hidden] @-2147484024,-2147483995 1x1
+    radio button 'Forward' [checked,hidden] @-2147484024,-2147483995 1x1
+    radio button 'Backward' [hidden] @-2147484024,-2147483995 1x1
+    check box 'Match case' @11,74 153x21
+    check box 'Whole words only' @194,74 153x21
+    check box 'Regular Expression' @377,74 153x21
+    check box 'Search pin names and numbers' @11,108 233x21
+    check box 'Include hidden fields' @11,134 162x21
+    check box 'Search the current sheet only' @11,160 219x21
+    check box 'Search the current selection only' @11,186 242x21
+    check box 'Replace matches in reference designators' [hidden] @-2147484024,-2147483995 1x1
+    check box 'Search net names' @377,108 145x21
+    button 'Find' @552,32 85x34
+    button 'Replace' [disabled,hidden] @-2147484024,-2147483995 1x1
+    button 'Replace All' [disabled,hidden] @-2147484024,-2147483995 1x1
+    button 'Close' @552,72 85x34
+    separator @6,222 638x2
+    button 'Show search panel (Ctrl+G)' @459,229 180x24

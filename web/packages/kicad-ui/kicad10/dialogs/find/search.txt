@@ -1,0 +1,143 @@
+# frame 'sp — Schematic Editor' 1400x900 @0,0
+filler @0,19 1400x881
+  menu bar @0,19 1400x25
+  panel @0,44 1400x834
+    panel @0,844 1399x34
+    scroll pane @342,116 1023x605
+      panel @342,116 1023x605
+        panel @342,116 1024x606
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel @1366,82 34x761
+    panel @307,82 34x761
+    panel @0,44 1399x38
+      combo box '< Default >' @1288,46 111x34
+        menu [hidden] @-2147483648,-2147483648 1x1
+          menu item '< Default >' [hidden] @-2147483648,-2147483648 1x1
+          menu item '---' [hidden] @-2147483648,-2147483648 1x1
+          menu item 'Add New Design Variant...' [hidden] @-2147483648,-2147483648 1x1
+    panel @1,415 300x291
+      scroll pane @1,415 300x291
+        panel @1,415 300x291
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel @341,744 1025x100
+      text 'Search' [focused,editable] @341,744 993x34
+        icon 'edit-find-symbolic' [disabled] @350,753 16x16
+      separator @1338,747 2x28
+      panel @1340,748 26x26
+      page tab list @341,778 1025x62
+        page tab 'Symbols' [selected] @362,782 56x30
+          panel @342,816 1023x23
+            scroll pane @342,816 1022x22
+              panel @342,816 1022x22
+                panel @342,841 2120x145
+                panel @342,816 1022x22
+              scroll bar value=0 @342,832 1022x6
+              scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        page tab 'Power' @450,782 40x30
+          panel [hidden] @-2147483648,-2147483648 1023x23
+            scroll pane [hidden] @-2147483648,-2147483648 1022x22
+              panel [hidden] @-2147483648,-2147483648 1022x22
+                panel [hidden] @-2147483648,-2147483648 600x145
+                panel [hidden] @-2147483648,-2147483648 1022x22
+              scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+              scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        page tab 'Text' @525,782 27x30
+          panel [hidden] @-2147483648,-2147483648 1023x23
+            scroll pane [hidden] @-2147483648,-2147483648 1022x22
+              panel [hidden] @-2147483648,-2147483648 1022x22
+                panel [hidden] @-2147483648,-2147483648 840x145
+                panel [hidden] @-2147483648,-2147483648 1022x22
+              scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+              scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        page tab 'Labels' @584,782 42x30
+          panel [hidden] @-2147483648,-2147483648 1023x23
+            scroll pane [hidden] @-2147483648,-2147483648 1022x22
+              panel [hidden] @-2147483648,-2147483648 1022x22
+                panel [hidden] @-2147483648,-2147483648 640x145
+                panel [hidden] @-2147483648,-2147483648 1022x22
+              scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+              scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        page tab 'Groups' @658,782 46x30
+          panel [hidden] @-2147483648,-2147483648 1023x23
+            scroll pane [hidden] @-2147483648,-2147483648 1022x22
+              panel [hidden] @-2147483648,-2147483648 1022x22
+                panel [hidden] @-2147483648,-2147483648 560x145
+                panel [hidden] @-2147483648,-2147483648 1022x22
+              scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+              scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel @1,100 300x291
+      label 'No objects selected' @6,105 290x17
+      scroll pane @1,127 300x264
+        panel @1,127 300x264
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel [hidden] @-2147483648,-2147483648 1x1
+      combo box [disabled,hidden] @-2147483648,-2147483648 1x1
+        menu [hidden] @-2147483648,-2147483648 1x1
+      panel [hidden] @-2147483648,-2147483648 1x1
+      panel [hidden] @-2147483648,-2147483648 1x1
+    panel @0,729 302x115
+      check box 'All items' [checked] @5,734 79x20
+      check box 'Rule Areas' [checked] @96,734 91x20
+      check box 'Locked items' [hidden] @-2147483648,-2147483648 1x1
+      check box 'Symbols' [checked] @5,754 79x20
+      check box 'Pins' [checked] @96,754 52x20
+      check box 'Wires' [checked] @5,774 61x20
+      check box 'Labels' [checked] @96,774 66x20
+      check box 'Graphics' [checked] @5,794 81x20
+      check box 'Images' [checked] @96,794 72x20
+      check box 'Text' [checked] @5,814 52x20
+      check box 'Other items' [checked] @96,814 99x20
+    panel [hidden] @-2147483648,-2147483648 1x1
+      panel [hidden] @-2147483648,-2147483648 1x1
+        panel [hidden] @-2147483648,-2147483648 1x1
+          panel [hidden] @-2147483648,-2147483648 1x1
+            panel [hidden] @-2147483648,-2147483648 1x1
+              text 'Search' [editable,hidden] @-2147483648,-2147483648 1x1
+                icon 'edit-find-symbolic' [hidden] @-2147483648,-2147483648 1x1
+              separator [hidden] @-2147483648,-2147483648 1x1
+              panel [hidden] @-2147483648,-2147483648 1x1
+              scroll pane [hidden] @-2147483648,-2147483648 1x1
+                tree table [hidden] @-2147483648,-2147483648 1x1
+                  table column header 'Item' [hidden] @-2147483648,-2147483648 1x1
+                  table column header 'Description' [hidden] @-2147483648,-2147483648 1x1
+                  table cell [hidden] @-2147483648,-2147483648 -20x0
+                  table cell [hidden] @143,0 0x0
+                scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+                scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+              scroll pane [hidden] @-2147483648,-2147483648 1x1
+                panel [hidden] @-2147483648,-2147483648 1x1
+                scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+                scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+          panel [hidden] @-2147483648,-2147483648 1x1
+            panel [hidden] @-2147483648,-2147483648 1x1
+              scroll pane [hidden] @-2147483648,-2147483648 1x1
+                panel [hidden] @-2147483648,-2147483648 1x1
+                  panel [hidden] @-2147483648,-2147483648 1x1
+                scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+                scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+              panel [hidden] @-2147483648,-2147483648 1x1
+                label [hidden] @-2147483648,-2147483648 1x1
+      check box 'Place repeated copies' [hidden] @-2147483648,-2147483648 1x1
+      check box 'Place as group' [checked,hidden] @-2147483648,-2147483648 1x1
+      check box 'Place as sheet' [hidden] @-2147483648,-2147483648 1x1
+      check box 'Keep annotations' [hidden] @-2147483648,-2147483648 1x1
+    panel @341,82 1024x33
+      icon @347,88 16x21
+      label 'This file was created by an older version of KiCad. It will be converted to the new format when saved.' @369,90 974x17
+      button [hidden] @-2147483648,-2147483648 1x1
+      button @1343,82 22x33
+    panel [hidden] @-2147483648,-2147483648 1x1
+      text 'Search' [editable,hidden] @-2147483648,-2147483648 1x1
+        icon 'edit-find-symbolic' [disabled,hidden] @-2147483648,-2147483648 1x1
+      panel [hidden] @-2147483648,-2147483648 1x1
+      scroll pane [hidden] @-2147483648,-2147483648 1x1
+        panel [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+  panel @0,878 1400x22
+    label @1242,880 81x17
+    progress bar value=1 [hidden] @-2147483648,-2147483648 66x18
+    panel [hidden] @-2147483648,-2147483648 1x1

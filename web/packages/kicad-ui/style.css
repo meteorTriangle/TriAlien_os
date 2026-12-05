@@ -1918,6 +1918,31 @@
 }
 
 .kui-prefs-form { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
-.kui-prefs-section { font-weight: 600; margin-top: 8px; border-bottom: 1px solid var(--border, #8884); padding-bottom: 2px; }
+.kui-prefs-section { font-weight: 600; margin-top: 8px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 .kui-prefs-row { display: flex; align-items: center; gap: 8px; }
 .kui-prefs-row input[type='number'] { width: 7em; }
+
+.kui-search-pane { position: relative; flex: none; height: 200px; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--bg); min-height: 0; }
+.kui-search-pane[hidden] { display: none; }
+.kui-search-grip { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; }
+.kui-search-title { display: flex; justify-content: space-between; align-items: center; padding: 1px 6px; font-size: 12px; background: var(--bg-alt); }
+.kui-search-close { border: 0; background: none; color: inherit; cursor: pointer; }
+.kui-search-input { margin: 4px; }
+.kui-search-tabs { display: flex; gap: 2px; padding: 0 4px; border-bottom: 1px solid var(--line); }
+.kui-search-tab { border: 0; border-bottom: 2px solid transparent; background: none; color: inherit; padding: 3px 12px; cursor: pointer; }
+.kui-search-tab.selected { border-bottom-color: var(--accent); }
+.kui-search-table { flex: 1; overflow: auto; font-size: 12px; }
+.kui-search-table table { border-collapse: collapse; width: 100%; }
+.kui-search-table th { position: sticky; top: 0; background: var(--bg-alt); text-align: left; font-weight: 500; cursor: pointer; border-right: 1px solid var(--line); padding: 2px 6px; }
+.kui-search-table td { padding: 1px 6px; white-space: nowrap; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.kui-search-table tr.selected { background: var(--accent); color: #fff; }
+.kui-search-table td { cursor: default; user-select: none; }
+.kui-search-more { padding: 4px 6px; opacity: 0.7; }
+.kui-find { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); margin: 0; z-index: 40; }
+.kui-find-body { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; padding: 10px 12px; }
+.kui-find-fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+.kui-find-checks { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 24px; margin-top: 8px; justify-content: start; }
+.kui-find-checks .wide { grid-column: 1 / -1; }
+.kui-find-buttons { display: flex; flex-direction: column; gap: 6px; min-width: 100px; }
+.kui-find-foot { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 4px; display: flex; justify-content: space-between; gap: 12px; }
+.kui-find-link { border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 0; }

@@ -21,7 +21,7 @@
 | 工具列（按鈕、群組、控制項、提示） | 12A | ✅ | `kicad-ui.test.ts`（工具列動作與圖示） | 原理圖、符號編輯器 |
 | 【v10】可自訂工具列 | 12A | 🔶 | `kicad-ui/toolbar-custom.ts` + `toolbar-custom.test.ts` | 模型與持久化完成；設定頁 UI 待接 |
 | 右鍵選單依選取內容組成 | 12A | ✅ | 14 種物件與記錄相同（D12A-20～24） | 原理圖；其他編輯器隨各 Phase |
-| 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面 | 12A | 🔶 | D12A-19，瀏覽器實測 | 不能浮動；搜尋、網路導覽、設計區塊面板未做 |
+| 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面 | 12A | 🔶 | D12A-19，瀏覽器實測 | 不能浮動；網路導覽、設計區塊面板未做 |
 | 訊息面板與狀態列欄位（縮放、X／Y、dx／dy／dist、格點、單位、工具提示） | 12A | 🔶 | D12A-24（Z 數值與 KiCad 相同） | 有縮放、X／Y、單位；訊息面板、相對座標、格點欄位未做 |
 | 視窗標題（KiCad 10.0.8 的格式：`*ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor`、`complex_hierarchy:7805 — Symbol Editor`、`complex_hierarchy — KiCad 10.0`，含 `[Read Only]`、`[Unsaved]`） | 12A | ✅ | `title.test.ts` 對照 KiCad 讀出的 `kicad10/titles.tsv`（D12A-33） | 符號編輯器的 `*` 依整個庫是否修改（KiCad 依目前符號） |
 | 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | 🔶 | D12A-41；`kicad-ui/dialog.test.ts`（29 種算式與 KiCad 比對、復原順序）；瀏覽器實測 | 框架完成；原理圖（D12A-42）與符號編輯器（D12A-44）的屬性對話框已改用。其他 App 的對話框還沒改 |
@@ -52,8 +52,8 @@
 | 復原／重做 | 12A | 🔶 | Phase 13 模型測試；`dialog.test.ts` | 原理圖、符號編輯器；對話框內復原已做（D12A-41）；工具進行中的復原未做 |
 | 剪下／複製／貼上（KiCad 剪貼簿格式）、`Copy as Text` | 12A | 🔶 | D12A-23 | 原理圖；符號編輯器未做 |
 | `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | ❌ |  |  |
-| 尋找（`Ctrl+F`）、尋找取代（`Ctrl+Alt+F`） | 12A | 🔶 | Phase 13 | 原理圖沿用 Phase 13 的搜尋取代，介面不是 KiCad 的對話框 |
-| 搜尋面板（`Ctrl+G`）、標記導覽（`Ctrl+Shift+F3`） | 12A | ❌ |  |  |
+| 尋找（`Ctrl+F`）、尋找取代（`Ctrl+Alt+F`） | 12A | ✅ | D12A-50；錄製 `kicad10/dialogs/find/`；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。「Search net names」停用；其他編輯器在各自 Phase |
+| 搜尋面板（`Ctrl+G`）、標記導覽（`Ctrl+Shift+F3`） | 12A | ✅ | D12A-50；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。Symbols 分頁 Y 之後的欄位（排除屬性等）與面板齒輪選單未做 |
 | 滑鼠：滾輪縮放、中鍵／右鍵拖曳平移 | 12A | 🔶 | D12A-22 | 原理圖、符號編輯器 |
 | 游標：KiCad 預設的小十字（黑色 1 px、±40 px；選取工具半透明） | 12A | 🔶 | 顏色與大小取自 KiCad 10.0.8 截圖；瀏覽器實測（D12A-40） | 原理圖、符號編輯器；全視窗十字、45° 十字（偏好設定的游標選項）未做 |
 | 「偏好設定 → 滑鼠與觸控板」全部選項、觸控板手勢 | 12A | ❌ |  |  |

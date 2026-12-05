@@ -142,3 +142,4 @@ export type { UndoStep } from './dialog-undo';
 export { evalExpr, fmtEvaluated, fmtLength, MM_PER, UNIT_LABEL } from './unit-expr';
 export { AutoSaver, DEFAULT_SAVE_SETTINGS, FileWatcher, backupProject, backupTime, collectProjectFiles, normalizeSaveSettings, saveSettingsStore, type AutoSaveHost, type BackupFs, type FileStamp, type SaveSettings } from './autosave';
 export { createZip, extractZip, sanitizeZipPath, type ZipEntry } from './zip';
+export { SearchPane, paneMatcher, sortPaneRows, type PaneRow, type PaneTab, type SearchPaneOptions } from './search-pane';

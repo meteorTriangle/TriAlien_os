@@ -19,6 +19,7 @@ export * from './svg';
 export * from './pdf';
 export * from './font';
 export * from './search';
+export * from './search-rows';
 export * from './xprobe';
 export * from './variants';
 export * from './groups';

@@ -2,7 +2,10 @@
 import './style.css';
 import type { SList, Vec2 } from '@webos/eda-core';
 import {
-  ALL_FIELDS,
+  SEARCH_TABS,
+  searchRows,
+  type SearchRow,
+  type SearchTab,
   COLORS,
   XProbeSchematic,
   applyAnnotation,
@@ -20,16 +23,13 @@ import {
   makePowerSymbol,
   planAnnotation,
   postXProbe,
-  replaceHits,
   sceneToSvg,
-  searchDesign,
   syncSheetPins,
   type LabelOrText,
   type Prim,
   type RenderOptions,
   type SchAttribute,
   type Scene,
-  type SearchField,
 } from '@webos/sch-tools';
 import {
   ActionManager,
@@ -62,6 +62,7 @@ import {
   boxInPolygon,
   composeContextMenu,
   implementHotkeyDialogs,
+  SearchPane,
   isCrossingBox,
   kicadLengthFormat,
   onReadOnlyVolume,
@@ -80,6 +81,7 @@ import { baseName, parentOf } from '../../src/lib/paths';
 import { WebOS } from '../../src/sdk/client';
 import type { Settings } from '@webos/settings';
 import type { FileDialogFs, FileFilter } from '@webos/kicad-ui';
+import { Finder, openFindDialog } from './find';
 import { SaveGuard } from '../shared/save-guard';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
@@ -595,6 +597,7 @@ function refresh(): void {
   renderHier();
   renderProps();
   updateTitle();
+  queueSearchRefresh();
   draw();
 }
 
@@ -1031,53 +1034,71 @@ function exportDialog(): void {
   );
 }
 
-function searchDialog(): void {
-  const q = h('input', { type: 'search', placeholder: '搜尋…' });
-  const rep = h('input', { type: 'text', placeholder: '取代為…' });
-  const rx = checkbox('正規表示式', false);
-  const cs = checkbox('區分大小寫', false);
-  const ww = checkbox('整字比對', false);
-  const kinds = ALL_FIELDS.map((f) => ({ f, cb: checkbox({ reference: '參考編號', value: '值', footprint: '封裝', datasheet: 'Datasheet', field: '其他欄位', text: '文字', label: '標籤', sheet: '圖紙' }[f], true) }));
-  const list = h('div', { class: 'sch-list' });
-  let hits = searchDesign(state.design, { query: '' });
-  const opts = (): Parameters<typeof searchDesign>[1] => ({ query: q.value, regex: rx.input.checked, caseSensitive: cs.input.checked, wholeWord: ww.input.checked, fields: kinds.filter((k) => k.cb.input.checked).map((k) => k.f as SearchField) });
-  const run = (): void => {
-    hits = searchDesign(state.design, opts());
-    clear(list);
-    hits.slice(0, 500).forEach((hit) => {
-      const row = h('div', { class: 'sch-list-row', tabindex: 0 }, h('div', {}, hit.text.slice(0, 80)), h('div', { class: 'muted sch-small' }, `${hit.kind}${hit.fieldName ? `/${hit.fieldName}` : ''} · ${hit.sheet.namePath}`));
-      const go = (): void => jumpTo(hit.sheet.index, hit.node.head === 'pin' ? undefined : hit.node);
-      row.addEventListener('click', go);
-      list.append(row);
-    });
-    if (hits.length === 0) list.append(h('div', { class: 'muted sch-pad' }, q.value ? '沒有符合的項目' : '輸入搜尋字串'));
-    count.textContent = `${hits.length} 筆`;
-  };
-  const count = h('span', { class: 'muted' }, '');
-  for (const el of [q]) el.addEventListener('input', run);
-  for (const c of [rx, cs, ww, ...kinds.map((k) => k.cb)]) c.input.addEventListener('change', run);
-  openModal(
-    '搜尋與取代',
-    h('div', { class: 'sch-col' }, q, h('div', { class: 'sch-row sch-wrap' }, rx.el, cs.el, ww.el), h('div', { class: 'sch-row sch-wrap' }, ...kinds.map((k) => k.cb.el)), count, list, rep),
-    [
-      {
-        label: '全部取代',
-        kind: 'danger',
-        onClick: async () => {
-          if (hits.length === 0) return false;
-          if (!(await confirmDialog('全部取代', `將取代 ${hits.length} 筆符合項目（可用 Ctrl+Z 復原各檔案的變更）。`, '取代', true))) return false;
-          const n = replaceHits(hits, opts(), rep.value, state.editorOfDoc);
-          it.notify();
-          setMessage(`已取代 ${n} 處`);
-          run();
-          return false;
-        },
-      },
-      { label: '關閉' },
-    ],
-    { wide: true },
-  );
-  q.focus();
+// ───────────── 尋找與搜尋面板 ─────────────
+
+const SEARCH_KEY = 'webos.schematic.search';
+let finder: Finder;
+let searchPane: SearchPane<SearchRow & { cells: string[] }>;
+let searchQueued = false;
+
+const searchVisible = (): boolean => !searchPane.el.hidden;
+
+function setSearchVisible(on: boolean): void {
+  searchPane.el.hidden = !on;
+  localStorage.setItem(SEARCH_KEY, on ? '1' : '0');
+  if (on) {
+    searchPane.refresh();
+    searchPane.input.focus();
+  } else canvas.focus();
+  actions.notify();
+  requestAnimationFrame(resize);
+}
+
+/** 文件改變後更新面板（同一輪內的多次變更只更新一次）。 */
+function queueSearchRefresh(): void {
+  if (!searchPane || !searchVisible() || searchQueued) return;
+  searchQueued = true;
+  queueMicrotask(() => {
+    searchQueued = false;
+    searchPane.refresh();
+  });
+}
+
+function lengthText(mm: number): string {
+  const [v, unit] = display.units === 'mm' ? [mm, 'mm'] : display.units === 'in' ? [mm / 25.4, 'in'] : [mm / 0.0254, 'mils'];
+  return `${Math.round(v * 1e4) / 1e4} ${unit}`;
+}
+
+function paneRows(tab: string): (SearchRow & { cells: string[] })[] {
+  return searchRows(state.design, tab as SearchTab).map((r) => ({ ...r, cells: [...r.cells, r.page, r.at ? lengthText(r.at.x) : '', r.at ? lengthText(r.at.y) : ''] }));
+}
+
+function buildSearch(): void {
+  searchPane = new SearchPane({
+    tabs: SEARCH_TABS.map((t) => ({ id: t.id, title: t.title, columns: [...t.columns, 'Page', 'X', 'Y'] })),
+    rows: paneRows,
+    select: (r) => jumpTo(r.sheet.index, r.node),
+    activate: (r) => {
+      jumpTo(r.sheet.index, r.node);
+      void openPropertiesDialog();
+    },
+    close: () => setSearchVisible(false),
+  });
+  searchPane.el.hidden = localStorage.getItem(SEARCH_KEY) !== '1';
+  if (searchVisible()) searchPane.refresh();
+  finder = new Finder({
+    design: () => state.design,
+    currentSheet: () => state.currentIndex,
+    selection: () => [...it.selection.items()],
+    jump: (hit) => jumpTo(hit.sheet.index, hit.node.head === 'pin' ? undefined : hit.node),
+    editorOfDoc: (d) => state.editorOfDoc(d),
+    edited: () => it.notify(),
+    message: (t) => setMessage(t),
+  });
+}
+
+function showFind(replace: boolean): void {
+  openFindDialog({ finder, replace, showSearchPanel: () => setSearchVisible(true), onClose: () => canvas.focus() });
 }
 
 // ───────────── 儲存 ─────────────
@@ -1662,9 +1683,12 @@ function setupActions(settings: Settings): void {
   });
   a('common.Interactive.delete', edit(() => it.deleteSelection()), hasSel);
   a('common.Interactive.unselectAll', edit(() => it.selection.clear()), hasSel);
-  a('common.Interactive.find', searchDialog);
-  a('common.Interactive.findAndReplace', searchDialog);
-  a('common.Interactive.search', searchDialog);
+  a('common.Interactive.find', () => showFind(false));
+  a('common.Interactive.findAndReplace', () => showFind(true));
+  const hasQuery = () => !!finder?.settings.query;
+  a('common.Interactive.findNext', () => void finder.step(1), hasQuery);
+  a('common.Interactive.findPrevious', () => void finder.step(-1), hasQuery);
+  a('common.Interactive.search', () => setSearchVisible(!searchVisible()), undefined, () => !!searchPane && searchVisible());
   a('common.Interactive.measureTool', () => {
     if (measure.active) {
       measure.cancel();
@@ -1723,6 +1747,7 @@ function setupActions(settings: Settings): void {
   const hasMarks = (): boolean => ercMarks.some(markVisible);
   a('common.Checker.prevMarker', () => stepMarker(-1), hasMarks);
   a('common.Checker.nextMarker', () => stepMarker(1), hasMarks);
+  a('common.Interactive.findNextMarker', () => stepMarker(1), hasMarks);
   const parentIndex = () => state.current.parent?.index;
   const selectedChild = () => (it.selection.size === 1 ? childSheetOf(state, it.selection.items()[0]) : undefined);
   a('eeschema.NavigateTool.enterSheet', () => {
@@ -2132,6 +2157,7 @@ function buildUi(): void {
     actions.notify();
     requestAnimationFrame(resize);
   });
+  buildSearch();
   menubar = new MenuBar(EESCHEMA_MENUS, actions, EESCHEMA_MENU_ACTIONS);
   ctxMenu = new ContextMenu(actions, SCH_CONTEXT_ACTIONS);
   ctxMenu.onClose(() => {
@@ -2149,7 +2175,7 @@ function buildUi(): void {
   app.append(
     menubar.el,
     top.el,
-    h('div', { class: 'kui-workspace' }, dock.left, leftTb.el, h('div', { class: 'sch-stage' }, canvas), rightTb.el, dock.right),
+    h('div', { class: 'kui-workspace' }, dock.left, leftTb.el, h('div', { class: 'sch-center' }, h('div', { class: 'sch-stage' }, canvas), searchPane.el), rightTb.el, dock.right),
     h('div', { class: 'statusbar' }, statusMsg, statusZoom, statusCursor, statusRel, statusGrid, statusUnits),
   );
 }

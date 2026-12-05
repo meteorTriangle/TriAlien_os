@@ -1,8 +1,9 @@
-import { SList, readSymbolInstance, type SchematicDoc } from '@webos/eda-core';
+import { SList, extractSymbol, isHidden, readSymbolInstance, symbolItems, type SchematicDoc } from '@webos/eda-core';
 import { instanceRef, type Design, type SheetInst } from './design';
 import type { SchEditor } from './ops';
 
-export type SearchField = 'reference' | 'value' | 'footprint' | 'datasheet' | 'field' | 'text' | 'label' | 'sheet';
+/** `pin`（接腳名稱與編號）只在 `SearchOptions.pins` 開啟時搜尋，不能取代。 */
+export type SearchField = 'reference' | 'value' | 'footprint' | 'datasheet' | 'field' | 'text' | 'label' | 'sheet' | 'pin';
 
 export const ALL_FIELDS: readonly SearchField[] = ['reference', 'value', 'footprint', 'datasheet', 'field', 'text', 'label', 'sheet'];
 
@@ -13,6 +14,14 @@ export interface SearchOptions {
   wholeWord?: boolean;
   /** 搜尋範圍；省略＝全部。 */
   fields?: readonly SearchField[];
+  /** KiCad「Include hidden fields」；省略＝包含。 */
+  includeHidden?: boolean;
+  /** KiCad「Search pin names and numbers」。 */
+  pins?: boolean;
+  /** 只搜尋這個圖紙實例（Search the current sheet only）。 */
+  sheetIndex?: number;
+  /** 只搜尋這些物件（Search the current selection only）。 */
+  only?: ReadonlySet<SList>;
 }
 
 export interface SearchHit {
@@ -48,6 +57,7 @@ export function searchDesign(design: Design, o: SearchOptions): SearchHit[] {
   const want = new Set(o.fields ?? ALL_FIELDS);
   const hits: SearchHit[] = [];
   const test = (kind: SearchField, sheet: SheetInst, node: SList, text: string, fieldName?: string): void => {
+    if (o.only && !o.only.has(node)) return;
     re.lastIndex = 0;
     const m = re.exec(text);
     if (m && m[0] !== '') hits.push({ kind, fieldName, sheet, node, text, start: m.index, end: m.index + m[0].length });
@@ -56,17 +66,24 @@ export function searchDesign(design: Design, o: SearchOptions): SearchHit[] {
   for (const inst of design.sheets) {
     const firstTime = !seen.has(inst.doc);
     seen.add(inst.doc);
+    if (o.sheetIndex !== undefined && inst.index !== o.sheetIndex) continue;
     for (const node of inst.doc.symbolNodes()) {
       const s = readSymbolInstance(node);
-      if (want.has('reference')) test('reference', inst, node, instanceRef(s, inst).ref);
-      if (!firstTime) continue;
+      const hidden = new Set(o.includeHidden === false ? node.children('property').filter(isHidden).map((p) => p.argText(0)) : []);
+      const { ref, unit } = instanceRef(s, inst);
+      if (want.has('reference') && !hidden.has('Reference')) test('reference', inst, node, ref);
+      if (o.pins) {
+        const lib = inst.doc.libSymbolNode(s.libName ?? s.libId) ?? inst.doc.libSymbolNode(s.libId);
+        if (lib) for (const p of symbolItems(extractSymbol(lib), unit, s.bodyStyle).pins) for (const t of [p.name, p.number]) if (t && t !== '~') test('pin', inst, node, t, p.number);
+      }
+      if (!firstTime && o.sheetIndex === undefined) continue;
       for (const [name, value] of s.properties) {
-        if (name === 'Reference') continue;
+        if (name === 'Reference' || hidden.has(name)) continue;
         const kind: SearchField = name === 'Value' ? 'value' : name === 'Footprint' ? 'footprint' : name === 'Datasheet' ? 'datasheet' : 'field';
         if (want.has(kind)) test(kind, inst, node, value, kind === 'field' ? name : name);
       }
     }
-    if (!firstTime) continue;
+    if (!firstTime && o.sheetIndex === undefined) continue;
     if (want.has('text')) {
       for (const head of ['text', 'text_box'] as const) for (const t of inst.doc.children(head)) test('text', inst, t, t.argText(0) ?? '');
     }
@@ -106,6 +123,7 @@ export function replaceHits(hits: readonly SearchHit[], o: SearchOptions, replac
     const ed = editorFor(doc);
     ed.tx('replace', () => {
       for (const h of list) {
+        if (h.kind === 'pin') continue;
         const next = replaceText(h.text, o, replacement);
         if (next === h.text) continue;
         n++;
