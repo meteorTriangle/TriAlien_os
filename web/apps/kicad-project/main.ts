@@ -38,7 +38,7 @@ import { KIND_LABELS, defaultOutputDir, discoverHierarchy, jobText, parseExportR
 import { KIND_ICON, openerFor, parseRecent, projectTools, projectTree, pushRecent, resolveProject, stemOf, type KiProject, type TreeItem } from './model';
 import { defaultPrl, parsePrl, serializePrl, type KicadPrl } from './prl';
 import { PROJECT_TEMPLATES, generateProjectFiles } from './templates';
-import { createZip, extractZip } from './zip';
+import { createZip, extractZip } from '@webos/kicad-ui';
 
 const RECENT_KEY = 'kicad-project.recent';
 const PRO_FILTER: FileFilter = { label: 'KiCad Project Files (*.kicad_pro)', patterns: ['*.kicad_pro'] };

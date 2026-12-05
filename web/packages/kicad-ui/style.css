@@ -1916,3 +1916,8 @@
   padding: 3px 12px;
   opacity: 0.6;
 }
+
+.kui-prefs-form { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
+.kui-prefs-section { font-weight: 600; margin-top: 8px; border-bottom: 1px solid var(--border, #8884); padding-bottom: 2px; }
+.kui-prefs-row { display: flex; align-items: center; gap: 8px; }
+.kui-prefs-row input[type='number'] { width: 7em; }

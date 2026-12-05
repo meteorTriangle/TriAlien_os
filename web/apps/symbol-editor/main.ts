@@ -9,6 +9,7 @@ import { errorText } from '../../src/lib/errors';
 import { baseName, joinPath, parentOf } from '../../src/lib/paths';
 import { WebOS } from '../../src/sdk/client';
 import type { Settings } from '@webos/settings';
+import { SaveGuard } from '../shared/save-guard';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
@@ -37,6 +38,7 @@ const libs = new LibrarySet();
 const open = new Map<string, OpenLib>();
 let curLib: OpenLib | null = null;
 let curSym = '';
+let guard: SaveGuard;
 /** 可寫的磁碟（啟動時向殼層查詢）；位於其他磁碟的符號庫在標題顯示 [Read Only Library]。 */
 let writableVolumes: ReadonlySet<string> | null = null;
 let unit = 1;
@@ -292,6 +294,7 @@ async function openFile(path: string): Promise<OpenLib> {
   const st = await files.stat(path);
   const text = await files.read(path);
   const l = addLib(libraryNameFromFile(path), path, SymbolEditor.parse(text), st.mod_time, false);
+  if (webos.embedded) await guard.watcher.track(path);
   selectSymbol(l, l.ed.names()[0] ?? '');
   return l;
 }
@@ -307,12 +310,34 @@ async function newLibrary(): Promise<void> {
     const fi = await files.write(path, ed.serialize());
     ed.markSaved();
     const l = addLib(libraryNameFromFile(path), path, ed, fi.mod_time, false);
+    if (webos.embedded) await guard.watcher.track(path);
     if (choice.project()) await addToProjectTable(l.name, path);
     message = `已建立 ${baseName(path)}`;
     selectSymbol(l, '');
   } catch (e) {
     showError(`無法建立「${path}」：${errorText(e)}`);
   }
+}
+
+/** 自動儲存：只寫有路徑、可寫且沒有被別人改過的庫；不開任何對話框。 */
+async function autoSave(): Promise<void> {
+  const skipped: string[] = [];
+  for (const l of [...open.values()]) {
+    if (!l.ed.dirty || !l.path || (writableVolumes && onReadOnlyVolume(l.path, writableVolumes))) continue;
+    const st = await files.stat(l.path).catch(() => null);
+    if (st && l.mtime && st.mod_time !== l.mtime) skipped.push(baseName(l.path));
+    else await writeLib(l, l.path, true);
+  }
+  if (skipped.length) showError(`未自動儲存：${skipped.join('、')} 已被其他程式修改`);
+}
+
+async function externalChange(paths: string[]): Promise<void> {
+  for (const l of [...open.values()]) {
+    if (!l.path || !paths.includes(l.path)) continue;
+    const warn = l.ed.dirty ? '重新載入會放棄尚未儲存的變更。' : '';
+    if (await confirmDialog('檔案已被其他程式修改', `「${baseName(l.path)}」已在磁碟上變更，要重新載入嗎？${warn}`, '重新載入', l.ed.dirty)) await reloadLib(l);
+  }
+  canvas.focus();
 }
 
 async function saveLib(l: OpenLib | null): Promise<void> {
@@ -327,14 +352,23 @@ async function saveLib(l: OpenLib | null): Promise<void> {
   }
 }
 
-async function writeLib(l: OpenLib, path: string): Promise<void> {
-  const fi = await files.write(path, l.ed.serialize());
-  l.path = path;
-  l.mtime = fi.mod_time;
-  l.fresh = false;
-  l.ed.markSaved();
-  message = `已儲存 ${baseName(path)}`;
+async function writeLib(l: OpenLib, path: string, auto = false): Promise<void> {
+  await guard.own(async () => {
+    const fi = await files.write(path, l.ed.serialize());
+    l.path = path;
+    l.mtime = fi.mod_time;
+    l.fresh = false;
+    l.ed.markSaved();
+    if (webos.embedded) await guard.watcher.track(path);
+  });
+  message = `${auto ? '已自動儲存' : '已儲存'} ${baseName(path)}`;
   refresh();
+  if (projectDir && path.startsWith(joinPath(projectDir, ''))) await backupCurrentProject(projectDir);
+}
+
+async function backupCurrentProject(dir: string): Promise<void> {
+  const pro = (await files.list(dir).catch(() => [])).find((e) => !e.is_dir && e.name.endsWith('.kicad_pro'));
+  if (pro) await guard.backup(dir, pro.name.replace(/\.kicad_pro$/, ''));
 }
 
 /** File → Add Library（KiCad：開檔對話框 Add Symbol Library）。 */
@@ -1049,11 +1083,18 @@ async function saveLibAs(l: OpenLib): Promise<void> {
 
 async function revertLib(l: OpenLib): Promise<void> {
   if (!l.path || !(await confirmDialog('Revert', `放棄「${l.name}」未儲存的修改，重新讀取檔案？`, '重新讀取', true))) return;
+  await reloadLib(l);
+}
+
+async function reloadLib(l: OpenLib): Promise<void> {
+  if (!l.path) return;
   try {
     const st = await files.stat(l.path);
     const fresh = SymbolEditor.parse(await files.read(l.path));
     l.ed = fresh;
     l.mtime = st.mod_time;
+    if (webos.embedded) await guard.watcher.track(l.path);
+    drafter.cancel();
     libs.close(l.name);
     libs.adopt(l.name, fresh);
     selection = [];
@@ -1556,7 +1597,17 @@ function refresh(): void {
 // ---- 啟動 ----
 
 async function boot(): Promise<void> {
-  setupActions(await openUserSettings(webos));
+  const settings = await openUserSettings(webos);
+  guard = new SaveGuard({
+    webos,
+    settings,
+    isDirty: () => [...open.values()].some((l) => l.ed.dirty && !!l.path),
+    idle: () => !drafter.active && !drag && !marquee && !panning,
+    autoSave,
+    externalChange,
+    message: (t, error) => (error ? showError(t) : void ((message = t), refresh())),
+  });
+  setupActions(settings);
   build();
   setTool('select');
   setUnits(display.units);
@@ -1601,6 +1652,7 @@ async function boot(): Promise<void> {
   }
   refresh();
   fit();
+  guard.start();
 }
 
 void boot();

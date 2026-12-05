@@ -179,6 +179,11 @@ export class ProjectState {
 
   editorOfDoc = (doc: SchematicDoc): SchEditor => this.editorFor(this.design.sheets.find((s) => s.doc === doc) ?? this.current);
 
+  /** 開啟中的原理圖檔案路徑。 */
+  filePaths(): string[] {
+    return [...this.paths.values()];
+  }
+
   /** 有未儲存變更的文件。 */
   dirtyDocs(): SchematicDoc[] {
     const out: SchematicDoc[] = [];
@@ -764,6 +769,11 @@ export class Interaction {
     this.drag = undefined;
     this.dragOffset = { x: 0, y: 0 };
     if (undo) this.undo();
+  }
+
+  /** 沒有進行中的繪製、放置或移動（可以安全地自動儲存）。 */
+  get idle(): boolean {
+    return this.tool === 'select' && !this.path.length && !this.shapePts.length && !this.drag && !this.sheetCorner;
   }
 
   /** 階層圖紙工具已點下第一個角（下一點完成外框）。 */

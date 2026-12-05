@@ -21,3 +21,12 @@ describe('zip archive/unarchive', () => {
     await expect(extractZip(new Uint8Array([1, 2, 3, 4]))).rejects.toThrow(/EOCD/);
   });
 });
+
+describe('large entries', () => {
+  it('round-trips data larger than the stream buffers', async () => {
+    const data = new TextEncoder().encode(Array.from({ length: 200000 }, (_, i) => `(wire ${i * 7919})`).join('\n'));
+    const [out] = await extractZip(await createZip([{ name: 'big.kicad_sch', data }]));
+    expect(out!.data.length).toBe(data.length);
+    expect(out!.data.every((b, i) => b === data[i])).toBe(true); // toEqual 比對大型陣列太慢
+  }, 10000);
+});

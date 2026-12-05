@@ -21,7 +21,7 @@
 | 工具列（按鈕、群組、控制項、提示） | 12A | ✅ | `kicad-ui.test.ts`（工具列動作與圖示） | 原理圖、符號編輯器 |
 | 【v10】可自訂工具列 | 12A | 🔶 | `kicad-ui/toolbar-custom.ts` + `toolbar-custom.test.ts` | 模型與持久化完成；設定頁 UI 待接 |
 | 右鍵選單依選取內容組成 | 12A | ✅ | 14 種物件與記錄相同（D12A-20～24） | 原理圖；其他編輯器隨各 Phase |
-| 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面 | 12A | 🔶 | D12A-19，瀏覽器實測 | 不能浮動；選取過濾器、搜尋、網路導覽、設計區塊面板未做 |
+| 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面 | 12A | 🔶 | D12A-19，瀏覽器實測 | 不能浮動；搜尋、網路導覽、設計區塊面板未做 |
 | 訊息面板與狀態列欄位（縮放、X／Y、dx／dy／dist、格點、單位、工具提示） | 12A | 🔶 | D12A-24（Z 數值與 KiCad 相同） | 有縮放、X／Y、單位；訊息面板、相對座標、格點欄位未做 |
 | 視窗標題（KiCad 10.0.8 的格式：`*ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor`、`complex_hierarchy:7805 — Symbol Editor`、`complex_hierarchy — KiCad 10.0`，含 `[Read Only]`、`[Unsaved]`） | 12A | ✅ | `title.test.ts` 對照 KiCad 讀出的 `kicad10/titles.tsv`（D12A-33） | 符號編輯器的 `*` 依整個庫是否修改（KiCad 依目前符號） |
 | 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | 🔶 | D12A-41；`kicad-ui/dialog.test.ts`（29 種算式與 KiCad 比對、復原順序）；瀏覽器實測 | 框架完成；原理圖（D12A-42）與符號編輯器（D12A-44）的屬性對話框已改用。其他 App 的對話框還沒改 |
@@ -58,7 +58,7 @@
 | 游標：KiCad 預設的小十字（黑色 1 px、±40 px；選取工具半透明） | 12A | 🔶 | 顏色與大小取自 KiCad 10.0.8 截圖；瀏覽器實測（D12A-40） | 原理圖、符號編輯器；全視窗十字、45° 十字（偏好設定的游標選項）未做 |
 | 「偏好設定 → 滑鼠與觸控板」全部選項、觸控板手勢 | 12A | ❌ |  |  |
 | 選取：點選、加選、框選 | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 左→右包含、右→左相交已對齊 KiCad |
-| 【v10】套索選取、釐清選取選單、選取過濾器、雙擊開屬性 | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 套索選取、雙擊開屬性已完成；釐清選取選單與選取過濾器未做 |
+| 【v10】套索選取、釐清選取選單、選取過濾器、雙擊開屬性 | 12A | ✅ | `kicad-ui/selection-filter.test.ts`、`apps/schematic/select.test.ts`；瀏覽器實測 | 原理圖與符號編輯器。原理圖接腳尚不能單獨選取（過濾器的 Pins 停用） |
 | 格點：格點清單（右鍵 Grid 子選單）、顯示格點 | 12A | ✅ | D12A-24、`canvas-ops.ts` |  |
 | 快速格點（`Alt+1`／`Alt+2`）、格點覆寫（`Ctrl+Shift+G`）、格點原點、吸附切換 | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 快速格點、格點覆寫、格點原點已在原理圖接線 |
 | 單位切換（`Ctrl+U`）、in／mils／mm，預設 mils | 12A | ✅ | 瀏覽器實測（`Ctrl+U` 觸發）；並排截圖（D12A-32） |  |
@@ -67,15 +67,15 @@
 | 點編輯器（拖曳頂點、中點、圓心半徑）、弧編輯模式（`Ctrl+Space`） | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `canvas-ops.test.ts` | 頂點／中點／弧模式純函式完成；畫布拖曳互動未接 |
 | 測量工具（`Ctrl+Shift+M`） | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 畫布量測線與距離／角度提示完成 |
 | 列印 | 12A | 🚫 |  | 替代：產生 PDF 後由 PDF 檢視器列印（PARITY §6，待核准）；尚未接上 |
-| 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 |  | 原理圖畫出內建的圖框與標題欄近似版；不讀 `.kicad_wks`，沒有頁面設定對話框 |
-| 文字變數（`${…}`，專案與系統變數） | 12A | 🔶 | `kicad-ui/page-setup.ts` + `page-setup.test.ts` | 遞迴展開與循環保護完成；UI 待接 |
-| 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35） | 只有 Hotkeys 頁可用，其他頁標示尚未支援 |
+| 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 | `sch-tools/drawing-sheet.ts` + `drawing-sheet.test.ts`；瀏覽器對照 KiCad | 可讀 `.kicad_wks` 並畫出預設圖框；沒有頁面設定對話框、不能指定專案自訂圖框 |
+| 文字變數（`${…}`，專案與系統變數） | 12A | 🔶 | `kicad-ui/page-setup.ts` + `page-setup.test.ts`、`sch-tools/drawing-sheet.test.ts` | 原理圖畫面與匯出會展開（含圖框欄位）；沒有編輯文字變數的介面 |
+| 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35、49） | Hotkeys 與 Common（自動儲存、備份）可用，其他頁標示尚未支援 |
 | 函式庫表：讀取全域與專案的 `sym-lib-table` | 12A | 🔶 | `apps/schematic/model.test.ts`（`kicad:` 磁碟） | 管理對話框、`fp-lib-table`、`design-block-lib-table` 未做 |
 | KiCad 官方函式庫（部署時下載、唯讀 `kicad:` 磁碟、符號索引） | 12A | ✅ | `internal/kicadlib` 測試；與 KiCad 安裝逐位元組相同（D12A-25、26） |  |
 | 【v9】嵌入檔案 | 12A | 🔶 | eda-core 往返保留 | 沒有管理介面 |
 | Cross-probing（`BroadcastChannel`）、`F8` 更新 PCB、反向註解 | 12A、13B、15 | 🔶 |  | 有訊息格式與原理圖的 Select on PCB；沒有 PCB 端 |
-| 外部改動時提示重新載入 | 12A | 🔶 |  | 存檔時比對修改時間；開啟中的檔案被改動不會提示 |
-| 自動儲存與 `<專案>-backups/` 備份 | 12A | 🔶 | `kicad-ui/backup.ts` + `backup.test.ts` | 命名與保留修剪規則完成；排程觸發待接 |
+| 外部改動時提示重新載入 | 12A | ✅ | D12A-49；`kicad-ui/autosave.test.ts`；瀏覽器實測 | 原理圖與符號編輯器；其他 KiCad 編輯器在各自 Phase 接上同一模組 |
+| 自動儲存與 `<專案>-backups/` 備份 | 12A | ✅ | D12A-49；`kicad-ui/autosave.test.ts`；瀏覽器實測自動儲存後產生備份 zip | 原理圖與符號編輯器；設定在 Preferences → Common |
 
 ### 1.4 專案管理器（12A，PARITY §4.1）
 

@@ -80,6 +80,7 @@ import { baseName, parentOf } from '../../src/lib/paths';
 import { WebOS } from '../../src/sdk/client';
 import type { Settings } from '@webos/settings';
 import type { FileDialogFs, FileFilter } from '@webos/kicad-ui';
+import { SaveGuard } from '../shared/save-guard';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, confirmDialog, promptDialog } from '../shared/dialog';
@@ -132,7 +133,7 @@ let state: ProjectState;
 let io: FileIO;
 let it: Interaction;
 let scene: Scene | undefined;
-let loadedMtime = '';
+let guard: SaveGuard;
 
 const view = new Viewport();
 const canvas = h('canvas', { class: 'sch-canvas', tabindex: 0 });
@@ -1081,20 +1082,82 @@ function searchDialog(): void {
 
 // ───────────── 儲存 ─────────────
 
-async function save(): Promise<void> {
+/** 寫出有變更的文件。自動儲存遇到外部改動或唯讀磁碟時放棄；手動儲存會先詢問。 */
+async function save(auto = false): Promise<void> {
   try {
-    if (!state.dirty) return setMessage('沒有未儲存的變更');
-    if (webos.embedded && loadedMtime) {
-      const st = await webos.fs.stat(state.rootPath).catch(() => undefined);
-      if (st && st.mod_time !== loadedMtime && !(await confirmDialog('檔案已被其他程式修改', '磁碟上的檔案在載入後變更過，仍要覆蓋嗎？', '覆蓋', true))) return;
+    if (!state.dirty) return auto ? undefined : setMessage('沒有未儲存的變更');
+    if (auto && writableVolumes && onReadOnlyVolume(state.rootPath, writableVolumes)) return;
+    if (webos.embedded) {
+      const dirty = state.dirtyDocs().flatMap((d) => state.paths.get(d) ?? []);
+      const changed = await guard.watcher.changed(dirty);
+      if (changed.length) {
+        if (auto) return setMessage(`未自動儲存：${changed.map(baseName).join('、')} 已被其他程式修改`, true);
+        if (!(await confirmDialog('檔案已被其他程式修改', `${changed.map(baseName).join('、')} 在載入後變更過，仍要覆蓋嗎？`, '覆蓋', true))) return;
+      }
     }
-    const written = await state.save(io);
-    if (webos.embedded) loadedMtime = (await webos.fs.stat(state.rootPath).catch(() => undefined))?.mod_time ?? loadedMtime;
-    setMessage(`已儲存 ${written.length} 個檔案`);
+    const written = await guard.own(async () => {
+      const w = await state.save(io);
+      if (webos.embedded) await guard.watcher.track(...w);
+      return w;
+    });
+    setMessage(`${auto ? '已自動儲存' : '已儲存'} ${written.length} 個檔案`);
     refresh();
+    if (written.length) await guard.backup(state.dir, state.projectName);
   } catch (e) {
     setMessage(`儲存失敗：${errorText(e)}`, true);
   }
+}
+
+/** 從磁碟重新載入整個原理圖（保留目前圖紙與檢視；復原歷史清空，與 KiCad 的重新載入相同）。 */
+async function reload(): Promise<void> {
+  try {
+    const sheet = state.current.instancePath;
+    const next = await loadProject(io, state.rootPath);
+    const tool = it.tool;
+    it.cancel();
+    state = next;
+    const i = state.design.sheets.findIndex((s) => s.instancePath === sheet);
+    if (i >= 0) state.currentIndex = i;
+    bindInteraction();
+    it.setTool(tool);
+    ercItems = [];
+    ercMarks = [];
+    markerIndex = -1;
+    probeHighlight = [];
+    await state.loadSymbolLibraries(io).catch(() => undefined);
+    await guard.watcher.track(...state.filePaths());
+    rebuildScene();
+    renderProps();
+    renderHier();
+    renderErc();
+    syncToolUi();
+    refresh();
+    setMessage('已從磁碟重新載入');
+  } catch (e) {
+    setMessage(`重新載入失敗：${errorText(e)}`, true);
+  }
+}
+
+async function externalChange(paths: string[]): Promise<void> {
+  const names = paths.map(baseName).join('、');
+  const warn = state.dirty ? '重新載入會放棄尚未儲存的變更。' : '';
+  if (await confirmDialog('檔案已被其他程式修改', `${names} 已在磁碟上變更，要重新載入嗎？${warn}`, '重新載入', state.dirty)) await reload();
+  else setMessage(`${names} 與磁碟上的版本不同；儲存時會再詢問`, true);
+  canvas.focus();
+}
+
+function bindInteraction(): void {
+  it = new Interaction(state, refresh);
+  // 屬性面板跟著選取（右鍵、Change To、Duplicate 等改變選取時）
+  let propsQueued = false;
+  it.selection.on(() => {
+    if (propsQueued) return;
+    propsQueued = true;
+    queueMicrotask(() => {
+      propsQueued = false;
+      renderProps();
+    });
+  });
 }
 
 // ───────────── 輸入事件 ─────────────
@@ -2131,7 +2194,6 @@ async function main(): Promise<void> {
   try {
     if (webos.embedded && path.endsWith('.kicad_sch')) {
       io = makeIo();
-      loadedMtime = (await webos.fs.stat(path).catch(() => undefined))?.mod_time ?? '';
       state = await loadProject(io, path);
       writableVolumes = await webos.fs
         .volumes()
@@ -2146,18 +2208,10 @@ async function main(): Promise<void> {
     app.append(h('div', { class: 'empty error' }, `無法開啟：${errorText(e)}`));
     return;
   }
-  it = new Interaction(state, refresh);
-  // 屬性面板跟著選取（右鍵、Change To、Duplicate 等改變選取時）
-  let propsQueued = false;
-  it.selection.on(() => {
-    if (propsQueued) return;
-    propsQueued = true;
-    queueMicrotask(() => {
-      propsQueued = false;
-      renderProps();
-    });
-  });
-  setupActions(await openUserSettings(webos));
+  bindInteraction();
+  const settings = await openUserSettings(webos);
+  guard = new SaveGuard({ webos, settings, isDirty: () => state.dirty, idle: () => it.idle && !rubber && !panning, autoSave: () => save(true), externalChange, message: setMessage });
+  setupActions(settings);
   buildUi();
   wireCanvas();
   setupProbe();
@@ -2172,6 +2226,7 @@ async function main(): Promise<void> {
     refresh();
   });
   void state.loadSymbolLibraries(io).catch(() => undefined);
+  if (webos.embedded) void guard.watcher.track(...state.filePaths()).then(() => guard.start());
   setMessage(webos.embedded ? '' : '示範模式（不在 WebOS 殼層中）：儲存會下載檔案');
   window.addEventListener('beforeunload', (e) => {
     if (state.dirty && !closing) e.preventDefault();

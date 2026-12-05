@@ -7,6 +7,7 @@
 // 修改按 OK 才生效（HotkeyEditor.apply），寫進與編輯器共用的 kicad.hotkeys 設定，原理圖與符號編輯器都會立即套用。
 import { parseCombo, type Settings, type Shortcuts } from '@webos/settings';
 import type { ActionManager } from './actions';
+import { DEFAULT_SAVE_SETTINGS, normalizeSaveSettings, saveSettingsStore, type SaveSettings } from './autosave';
 import { ContextMenu } from './context-menu';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
@@ -403,6 +404,8 @@ export interface PreferencesOptions extends Omit<HotkeysPanelOptions, 'readOnly'
   store: Shortcuts;
   /** 目前的編輯器：它的群組在頁面樹中展開（KiCad 相同）。 */
   editor: 'Schematic Editor' | 'Symbol Editor';
+  /** 自動儲存與備份的設定（Common 頁）。 */
+  save?: ReturnType<typeof saveSettingsStore>;
   /** 一開始顯示的頁面（預設是上次的頁面，第一次是 Hotkeys）。 */
   page?: string;
   /** 對話框關閉後（App 把焦點還給畫布）。 */
@@ -414,12 +417,66 @@ let lastPage = 'Hotkeys';
 
 const pageLabel = (path: string): string => path.split('/').pop()!;
 
+/** Common 頁目前支援的部分：自動儲存與專案備份。 */
+function saveSettingsPage(initial: SaveSettings): { el: HTMLElement; value(): SaveSettings; reset(): void } {
+  const root = el('div', 'kui-prefs-form');
+  const backup = el('input', '') as HTMLInputElement;
+  backup.type = 'checkbox';
+  const field = (label: string, input: HTMLInputElement, unit = '') => {
+    const row = el('label', 'kui-prefs-row');
+    row.append(el('span', '', label), input, el('span', '', unit));
+    return row;
+  };
+  const num = () => {
+    const i = el('input', '') as HTMLInputElement;
+    i.type = 'number';
+    i.min = '0';
+    return i;
+  };
+  const auto = num();
+  const minSec = num();
+  const count = num();
+  const size = num();
+  auto.name = 'autoSaveSec';
+  backup.name = 'backup';
+  minSec.name = 'backupMinSec';
+  count.name = 'backupMaxCount';
+  size.name = 'backupMaxMB';
+  const fill = (v: SaveSettings) => {
+    auto.value = String(v.autoSaveSec);
+    backup.checked = v.backup;
+    minSec.value = String(v.backupMinSec);
+    count.value = String(v.backupMaxCount);
+    size.value = String(v.backupMaxMB);
+  };
+  root.append(
+    el('div', 'kui-prefs-section', 'Auto Save'),
+    field('Auto save interval (0 = off):', auto, 'seconds'),
+    el('div', 'kui-prefs-section', 'Project Backup'),
+    field('Automatically backup projects', backup),
+    field('Minimum time between backups:', minSec, 'seconds'),
+    field('Maximum backups to keep:', count),
+    field('Maximum total backup size:', size, 'MB'),
+  );
+  fill(initial);
+  return {
+    el: root,
+    value: () => normalizeSaveSettings({ autoSaveSec: auto.valueAsNumber, backup: backup.checked, backupMinSec: minSec.valueAsNumber, backupMaxCount: count.valueAsNumber, backupMaxMB: size.valueAsNumber }),
+    reset: () => fill(DEFAULT_SAVE_SETTINGS),
+  };
+}
+
 /** 偏好設定對話框（Preferences → Preferences…，Ctrl+,）。 */
 export function openPreferences(opts: PreferencesOptions): { close(): void } {
   const editor = new HotkeyEditor(opts.store);
+  const common = opts.save ? saveSettingsPage(opts.save.get()) : undefined;
+  const supported = (path: string): boolean => SUPPORTED_PAGES.has(path) || (path === 'Common' && !!common);
   let m: Modal | null = null;
   const finish = (ok: boolean) => {
-    if (ok) editor.apply();
+    if (ok) {
+      editor.apply();
+      if (common) opts.save!.set(common.value());
+    }
     panel.close();
     m?.close();
     opts.onClose?.();
@@ -438,7 +495,7 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
     if (page === 'Hotkeys') {
       editor.resetAll();
       panel.render();
-    }
+    } else if (page === 'Common') common?.reset();
   });
   const openDir = unsupportedButton('Open Preferences Directory');
   const bar = el('div', 'kui-dialog-buttons');
@@ -464,7 +521,7 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
           r.setAttribute('aria-selected', 'true');
         }
         r.append(el('span', 'kui-prefs-twisty', group ? (expanded.has(path) ? '▾' : '▸') : ''), el('span', 'kui-prefs-label', label));
-        if (!SUPPORTED_PAGES.has(path) && !group) r.classList.add('unsupported');
+        if (!supported(path) && !group) r.classList.add('unsupported');
         tree.append(r);
       };
       row(p.name, p.name, 0, !!p.children);
@@ -483,12 +540,13 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
     lastPage = path;
     renderTree();
     reset.textContent = `Reset ${pageLabel(path)} to Defaults`;
-    reset.disabled = !SUPPORTED_PAGES.has(path);
+    reset.disabled = !supported(path);
     reset.title = reset.disabled ? UNSUPPORTED_TITLE : '';
     if (path === 'Hotkeys') content.replaceChildren(panel.el);
+    else if (path === 'Common' && common) content.replaceChildren(common.el);
     else {
       const note = el('div', 'kui-prefs-unsupported');
-      note.append(el('div', 'kui-prefs-unsupported-title', pageLabel(path)), el('div', '', '此頁的設定尚未支援。目前可用的是 Hotkeys 頁。'));
+      note.append(el('div', 'kui-prefs-unsupported-title', pageLabel(path)), el('div', '', '此頁的設定尚未支援。'));
       content.replaceChildren(note);
     }
   };
@@ -593,6 +651,6 @@ export function implementHotkeyDialogs(actions: ActionManager, o: HotkeyDialogsO
   };
   const busy = () => !!document.querySelector('dialog.kui-dialog[open]');
   const [prefs, list] = HOTKEY_DIALOG_ACTIONS;
-  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor })));
+  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, save: saveSettingsStore(o.settings) })));
   actions.implement(list, () => void (busy() || openHotkeyList(common())));
 }

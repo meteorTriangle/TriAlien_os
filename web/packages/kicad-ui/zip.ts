@@ -1,4 +1,4 @@
-// 純 TypeScript ZIP 封存與解封存（供 KiCad 專案封存／解封存使用，不引入外部套件）。
+// 純 TypeScript ZIP 封存與解封存（供 KiCad 專案封存／解封存與自動備份使用，不引入外部套件）。
 // 寫出支援 Store（0）或 Deflate（8，瀏覽器有 CompressionStream 時）；讀取支援 Store（0）與 Deflate（8）。
 
 export interface ZipEntry {
@@ -30,15 +30,19 @@ export function sanitizeZipPath(raw: string): string {
   return parts.join('/');
 }
 
+/**
+ * 資料送進壓縮／解壓串流。讀寫要同時進行：先等寫入完成再讀，超過串流緩衝的資料會永遠卡住。
+ */
+async function pipe(stream: { readable: ReadableStream; writable: WritableStream }, data: Uint8Array): Promise<Uint8Array> {
+  const w = stream.writable.getWriter();
+  const [buf] = await Promise.all([new Response(stream.readable).arrayBuffer(), w.write(data as unknown as BufferSource).then(() => w.close())]);
+  return new Uint8Array(buf);
+}
+
 async function deflateRaw(data: Uint8Array): Promise<Uint8Array | null> {
   if (typeof CompressionStream === 'undefined') return null;
   try {
-    const cs = new CompressionStream('deflate-raw');
-    const w = cs.writable.getWriter();
-    await w.write(data as unknown as BufferSource);
-    await w.close();
-    const buf = await new Response(cs.readable).arrayBuffer();
-    return new Uint8Array(buf);
+    return await pipe(new CompressionStream('deflate-raw'), data);
   } catch {
     return null;
   }
@@ -46,12 +50,7 @@ async function deflateRaw(data: Uint8Array): Promise<Uint8Array | null> {
 
 async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream === 'undefined') throw new Error('deflate decompression is not supported in this environment');
-  const ds = new DecompressionStream('deflate-raw');
-  const w = ds.writable.getWriter();
-  await w.write(data as unknown as BufferSource);
-  await w.close();
-  const buf = await new Response(ds.readable).arrayBuffer();
-  return new Uint8Array(buf);
+  return pipe(new DecompressionStream('deflate-raw'), data);
 }
 
 const enc = new TextEncoder();
