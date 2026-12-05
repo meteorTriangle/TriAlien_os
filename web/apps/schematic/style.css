@@ -20,6 +20,9 @@
   touch-action: none;
 }
 
+.sch-canvas.zooming {
+  cursor: zoom-in;
+}
 .sch-canvas.drawing {
   cursor: crosshair;
 }
@@ -213,4 +216,287 @@ dialog.dlg .sch-check {
 dialog.dlg .sch-check input[type='checkbox'] {
   width: auto;
   flex: none;
+}
+
+/* ───── Choose Symbol／Choose Power Symbol（D12A-46；尺寸照 KiCad 10.0.8 錄製 kicad10/dialogs/chooser/） ───── */
+.sch-chooser {
+  width: 882px;
+}
+.sch-chooser .kd-body {
+  padding: 5px;
+  overflow: hidden;
+}
+.sch-chooser .kd-footer {
+  gap: 30px;
+  font-size: 13px;
+}
+.sch-ch-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sch-ch-top {
+  display: flex;
+  gap: 10px;
+  height: 626px;
+}
+.sch-chooser-power .sch-ch-top {
+  height: 450px;
+}
+.sch-ch-left {
+  width: 430px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sch-ch-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sch-ch-searchrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  flex: none;
+}
+.sch-ch-searchbox {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid #b6b6b3;
+  border-radius: 5px;
+  background: #fff;
+  padding: 0 6px;
+  gap: 6px;
+}
+.sch-ch-searchbox:focus-within {
+  border: 2px solid #3584e4;
+  padding: 0 5px;
+}
+.sch-ch-mag {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: #2e3436;
+}
+.sch-ch-search {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+  background: transparent;
+}
+.sch-ch-clear,
+.sch-ch-gear {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 15px;
+  color: #444;
+}
+.sch-ch-gear {
+  width: 26px;
+  height: 26px;
+}
+.sch-ch-menu {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 4px 0;
+  background: #fff;
+  border: 1px solid #b6b6b3;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+.sch-ch-menu hr {
+  width: 100%;
+  margin: 3px 0;
+  border: none;
+  border-top: 1px solid #ddd;
+}
+.sch-ch-menuitem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 4px 12px 4px 6px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sch-ch-menuitem:hover {
+  background: #3584e4;
+  color: #fff;
+}
+.sch-ch-check {
+  width: 16px;
+}
+.sch-ch-tree {
+  height: 417px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #cdc7c2;
+  background: #fff;
+  font-size: 13px;
+}
+.sch-chooser-power .sch-ch-tree {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.sch-ch-head {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  height: 25px;
+  flex: none;
+  border-bottom: 1px solid #e1dedb;
+  color: #8a8a8a;
+  font-weight: bold;
+}
+.sch-ch-head span {
+  padding: 4px 6px;
+}
+.sch-ch-head span + span {
+  border-left: 1px solid #e1dedb;
+}
+.sch-ch-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+.sch-ch-spacer {
+  position: relative;
+}
+.sch-ch-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 25px;
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  align-items: center;
+  white-space: nowrap;
+  cursor: default;
+}
+.sch-ch-row.selected {
+  background: #3584e4;
+  color: #fff;
+}
+.sch-ch-item {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.sch-ch-exp {
+  width: 21px;
+  flex: none;
+  text-align: center;
+  font-size: 14px;
+}
+.sch-ch-label.italic {
+  font-style: italic;
+}
+.sch-ch-desc {
+  overflow: hidden;
+  padding-left: 4px;
+}
+.sch-ch-details {
+  height: 170px;
+  flex: none;
+  margin-top: 5px;
+  overflow: auto;
+  padding: 8px 10px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.3;
+  user-select: text;
+}
+.sch-chooser-power .sch-ch-details {
+  height: 181px;
+}
+.sch-ch-dname {
+  font-weight: bold;
+}
+.sch-ch-dfrom {
+  font-style: italic;
+}
+.sch-ch-details hr {
+  margin: 10px 0;
+  border: none;
+  border-top: 1px solid #aaa;
+}
+.sch-ch-fields th {
+  text-align: left;
+  padding: 2px 18px 2px 4px;
+  white-space: nowrap;
+}
+.sch-ch-fields td {
+  word-break: break-all;
+}
+.sch-ch-preview {
+  height: 300px;
+  flex: none;
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sch-chooser-power .sch-ch-preview {
+  flex: 1;
+  height: auto;
+}
+.sch-ch-preview {
+  position: relative;
+}
+.sch-ch-preview svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* KiCad 的預覽用固定的螢幕線寬（GAL 的最小線寬），不隨縮放變粗 */
+.sch-ch-preview svg [stroke-width] {
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+.sch-ch-none {
+  color: #006464;
+  font-size: 13px;
+}
+.sch-ch-fp {
+  height: 34px;
+  flex: none;
+  margin-top: 5px;
+  font-size: 13px;
+}
+.sch-ch-fppreview {
+  flex: 1;
+  min-height: 0;
+  background: #001023;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sch-ch-fpnote {
+  color: #c8c8c8;
+  font-size: 13px;
+  white-space: pre-line;
+  text-align: center;
 }

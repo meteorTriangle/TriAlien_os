@@ -193,7 +193,7 @@ func TestInstallSymbolsAndFootprints(t *testing.T) {
 	want := SymbolIndex{Format: IndexFormat, Version: "1.2.3", Libraries: []SymbolLibrary{
 		{Name: "Lib", Symbols: []SymbolEntry{
 			{Name: "Dual", Description: "two units", Units: 2},
-			{Name: "Dual2", Description: "derived", Units: 2},
+			{Name: "Dual2", Description: "derived", Units: 2, Extends: "Dual"},
 			{Name: "R", Description: `Resistor "thin"`, Keywords: "R res"},
 		}},
 		{Name: "Other", Symbols: []SymbolEntry{{Name: "GND", Description: "ground", Power: true}}},

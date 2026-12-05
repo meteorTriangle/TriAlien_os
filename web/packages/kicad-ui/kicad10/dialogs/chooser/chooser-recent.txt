@@ -1,0 +1,45 @@
+# frame 'Choose Symbol (22921 items loaded)' 882x725 @260,119
+filler @1,20 880x700
+  panel @1,20 880x700
+    panel @1,20 880x656
+      panel @1,20 880x656
+        panel @1,20 440x656
+          panel @6,25 430x646
+            text 'Search' text='LM358' [focused,editable] @6,25 398x34
+              icon 'edit-find-symbolic' @15,34 16x16
+              icon 'edit-clear-symbolic' @379,34 16x16
+            separator @408,28 2x28
+            panel @410,29 26x26
+            scroll pane @6,59 430x437
+              tree table @7,60 428x435
+                table column header 'Item' @7,60 300x25
+                table column header 'Description' @307,60 600x25
+              scroll bar value=0 @7,489 428x6
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+            scroll pane @6,501 430x170
+              panel @6,501 430x170
+              scroll bar value=0 @6,665 430x6
+              scroll bar value=0 @430,501 6x170
+        panel @446,20 435x656
+          panel @451,25 425x315
+            scroll pane @451,30 425x310
+              panel @451,30 425x310
+                panel @451,30 426x311
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+            panel [hidden] @-2147483908,-2147483767 1x1
+              label [hidden] @-2147483908,-2147483767 1x1
+          panel @451,345 425x34
+            panel @451,345 425x34
+          panel @451,379 425x292
+            scroll pane @451,379 425x292
+              panel @451,379 425x292
+                panel @451,379 426x293
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+            panel [hidden] @-2147483908,-2147483767 425x292
+              label [hidden] @-2147483908,-2147483767 1x17
+    check box 'Place repeated copies' @11,687 171x21
+    check box 'Place all units' [checked] @212,687 119x21
+    button 'OK' @779,681 85x34
+    button 'Cancel' @688,681 85x34

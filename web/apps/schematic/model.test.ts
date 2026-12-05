@@ -150,6 +150,27 @@ describe('工具互動（全部經 SchEditor，可復原）', () => {
     expect(doc.symbols().length).toBe(before + 1);
   });
 
+  it('Choose Symbol options: Place all units, then repeated copies or back to the chooser (D12A-46)', async () => {
+    const { io, state } = await project();
+    const it = new Interaction(state, () => {});
+    const doc = state.current.doc;
+    const libSymbol = (await state.loadSymbolLibraries(io)).get('Demo')!.resolve('RES')!;
+    const units = (): (number | undefined)[] => doc.symbolNodes().filter((n) => n.text('lib_id') === 'Demo:RES').map((n) => Number(n.text('unit')));
+    const before = units().length;
+    it.setTool('symbol');
+    it.params.symbol = { libId: 'Demo:RES', libSymbol, unit: 1, units: 3, allUnits: true, repeat: false, firstUnit: 1 };
+    for (const x of [30, 40, 50]) it.click({ x, y: 50.8 });
+    expect(units().slice(before)).toEqual([1, 2, 3]);
+    // 都放完、沒有勾 Place repeated copies：清掉，下次點擊重新開選擇器
+    expect(it.params.symbol).toBeUndefined();
+    expect(it.tool).toBe('symbol');
+    it.params.symbol = { libId: 'Demo:RES', libSymbol, unit: 2, units: 3, allUnits: false, repeat: true, firstUnit: 2 };
+    it.click({ x: 60, y: 50.8 });
+    it.click({ x: 70, y: 50.8 });
+    expect(units().slice(before + 3)).toEqual([2, 2]);
+    expect(it.params.symbol?.libId).toBe('Demo:RES');
+  });
+
   it('sheet tool: two corners create the sheet and a new child document that is saved with the project', async () => {
     const { io, state } = await project();
     const it = new Interaction(state, () => {});
@@ -417,7 +438,9 @@ describe('KiCad 官方函式庫（kicad: 磁碟）', () => {
   });
 
   it('parses only format-1 symbol indexes', () => {
-    expect(parseSymbolIndex('{"format":2,"libraries":[]}')).toEqual([]);
+    expect(parseSymbolIndex('{"format":3,"libraries":[]}')).toEqual([]);
+    // format 2：衍生符號多了父符號 e（D12A-46）
+    expect(parseSymbolIndex('{"format":2,"libraries":[{"name":"A","symbols":[{"n":"Y","e":"X"}]}]}')).toEqual([{ name: 'A', symbols: [{ n: 'Y', e: 'X' }] }]);
     expect(parseSymbolIndex('{"format":1,"libraries":[{"name":"A","symbols":[{"n":"X"},{"d":"no name"}]},{"symbols":[]}]}')).toEqual([{ name: 'A', symbols: [{ n: 'X' }] }]);
   });
 

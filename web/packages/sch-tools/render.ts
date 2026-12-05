@@ -88,6 +88,8 @@ export const COLORS = {
   sheetFill: '#ffffff',
   sheetPinName: '#006464',
   text: '#0f0f0f',
+  /** KiCad 預設配色的 Hidden items（rgb(94, 194, 194)）：View → Show Hidden Pins／Fields 時顯示的隱藏項目。 */
+  hidden: '#5ec2c2',
   frame: '#840000',
   none: 'none',
 } as const;
@@ -121,8 +123,14 @@ export function paperSize(doc: SchematicDoc): [number, number] {
 export interface RenderOptions {
   /** 畫圖紙邊框與標題欄（預設 true）。 */
   frame?: boolean;
-  /** 顯示隱藏的欄位（預設 false）。 */
+  /** 顯示隱藏的欄位與腳位（預設 false）；個別的 showHiddenPins／showHiddenFields 優先。 */
   showHidden?: boolean;
+  /** KiCad 的 View → Show Hidden Pins：隱藏的腳位以 hidden 顏色畫出。 */
+  showHiddenPins?: boolean;
+  /** KiCad 的 View → Show Hidden Fields：隱藏的欄位以 hidden 顏色畫出。 */
+  showHiddenFields?: boolean;
+  /** KiCad 的 View → Show Directive Labels（預設 true）。 */
+  showDirectiveLabels?: boolean;
   /** 子圖紙實例的參考編號用它取（省略時取欄位值）。 */
   instancePath?: string;
 }
@@ -196,13 +204,33 @@ function align(justify: string[], angle: number): { h: TextPrim['h']; v: TextPri
   return { h, v, angle: a % 180 };
 }
 
+const showFields = (o: RenderOptions): boolean => o.showHiddenFields ?? o.showHidden ?? false;
+const showPins = (o: RenderOptions): boolean => o.showHiddenPins ?? o.showHidden ?? false;
+
+/** 執行 draw，把它新加的繪圖元素改成 hidden 顏色（KiCad 以 LAYER_HIDDEN 畫隱藏的腳位與欄位）。 */
+function asHidden(b: Builder, draw: () => void): void {
+  const n = b.prims.length;
+  draw();
+  for (let i = n; i < b.prims.length; i++) {
+    const p = b.prims[i]!;
+    if (p.t === 'text') p.color = COLORS.hidden;
+    else {
+      p.stroke = COLORS.hidden;
+      if (p.fill !== 'none') p.fill = COLORS.hidden;
+    }
+  }
+}
+
 function textProp(b: Builder, node: SList, text: string, layer: Layer, color: string, opts: RenderOptions, forceHidden?: boolean): void {
   const eff = node.child('effects');
   const style = readTextStyle(eff);
-  if (!opts.showHidden && (style.hidden || forceHidden || node.flag('hide'))) return;
+  const hidden = style.hidden || forceHidden || node.flag('hide');
+  if (hidden && !showFields(opts)) return;
   const at = getAt(node);
   const al = align(style.justify, at.angle);
-  b.text(layer, { x: at.x, y: at.y }, text, { size: style.h, angle: al.angle, h: al.h, v: al.v, color, bold: style.bold, italic: style.italic, src: node });
+  const draw = (): void => b.text(layer, { x: at.x, y: at.y }, text, { size: style.h, angle: al.angle, h: al.h, v: al.v, color, bold: style.bold, italic: style.italic, src: node });
+  if (hidden) asHidden(b, draw);
+  else draw();
 }
 
 /**
@@ -212,9 +240,12 @@ function textProp(b: Builder, node: SList, text: string, layer: Layer, color: st
  */
 function symbolField(b: Builder, node: SList, text: string, t: Transform, color: string, opts: RenderOptions): void {
   const style = readTextStyle(node.child('effects'));
-  if (!opts.showHidden && (style.hidden || node.flag('hide'))) return;
+  const hidden = style.hidden || node.flag('hide');
+  if (hidden && !showFields(opts)) return;
   const at = getAt(node);
-  symbolText(b, 'field', { x: at.x, y: at.y }, at.angle, text, style, t, color, node);
+  const draw = (): void => symbolText(b, 'field', { x: at.x, y: at.y }, at.angle, text, style, t, color, node);
+  if (hidden) asHidden(b, draw);
+  else draw();
 }
 
 /**
@@ -274,7 +305,14 @@ function symbolGraphics(b: Builder, g: SymGraphic, t: Transform, src: SList): vo
 }
 
 function drawPin(b: Builder, shape: SymbolShape, pin: SymbolShape['pins'][number], t: Transform, src: SList, opts: RenderOptions): void {
-  if (pin.hidden && !opts.showHidden) return;
+  if (pin.hidden) {
+    if (showPins(opts)) asHidden(b, () => drawPinShape(b, shape, pin, t, src));
+    return;
+  }
+  drawPinShape(b, shape, pin, t, src);
+}
+
+function drawPinShape(b: Builder, shape: SymbolShape, pin: SymbolShape['pins'][number], t: Transform, src: SList): void {
   const tip = pinPosition(pin, t);
   const r = (pin.angle * Math.PI) / 180;
   const bodyEnd = applyT(t, { x: pin.at.x + Math.cos(r) * pin.length, y: pin.at.y + Math.sin(r) * pin.length });
@@ -407,7 +445,7 @@ function drawLabel(b: Builder, node: SList, kind: 'label' | 'global' | 'hier', o
     return;
   }
   flagOutline(node, text, style.h, kind === 'global' ? COLORS.globalLabel : COLORS.hierLabel, b);
-  for (const prop of node.children('property')) if (opts.showHidden) textProp(b, prop, prop.argText(1) ?? '', 'field', COLORS.field, opts);
+  for (const prop of node.children('property')) if (showFields(opts)) textProp(b, prop, prop.argText(1) ?? '', 'field', COLORS.field, opts);
 }
 
 /** 把一份原理圖（單一圖紙）轉成繪圖元素；與渲染後端（畫布、SVG、PDF）無關。 */
@@ -451,7 +489,7 @@ export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
   for (const l of doc.labels()) drawLabel(b, l, 'label', opts);
   for (const l of doc.globalLabels()) drawLabel(b, l, 'global', opts);
   for (const l of doc.hierLabels()) drawLabel(b, l, 'hier', opts);
-  for (const l of doc.children('netclass_flag').concat(doc.children('directive_label'))) {
+  for (const l of opts.showDirectiveLabels === false ? [] : doc.children('netclass_flag').concat(doc.children('directive_label'))) {
     const a = getAt(l);
     b.poly('label', [{ x: a.x, y: a.y }, { x: a.x, y: a.y + 2.54 }], { width: DEFAULT_WIRE_W, stroke: COLORS.pin, src: l });
     b.circle('label', { x: a.x, y: a.y + 2.54 }, 0.635, { width: DEFAULT_WIRE_W, stroke: COLORS.pin, fill: 'none', src: l });

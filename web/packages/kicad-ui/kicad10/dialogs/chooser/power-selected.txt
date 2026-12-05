@@ -1,0 +1,37 @@
+# frame 'Choose Power Symbol (22919 items loaded)' 882x725 @260,109
+filler @1,20 880x700
+  panel @1,20 880x700
+    panel @1,20 880x656
+      panel @1,20 880x651
+        panel @1,20 880x460
+          panel @1,20 440x460
+            panel @6,25 430x450
+              text 'Search' text='GND' [focused,editable] @6,25 398x34
+                icon 'edit-find-symbolic' @15,34 16x16
+                icon 'edit-clear-symbolic' @379,34 16x16
+              separator @408,28 2x28
+              panel @410,29 26x26
+              scroll pane @6,59 430x416
+                tree table @7,60 428x414
+                  table column header 'Item' @7,60 300x25
+                  table column header 'Description' @307,60 600x25
+                scroll bar value=0 @7,468 428x6
+                scroll bar value=0 [hidden] @-2147483908,-2147483757 1x1
+          panel @446,20 435x460
+            panel @451,25 425x450
+              scroll pane @451,30 425x445
+                panel @451,30 425x445
+                  panel @451,30 426x446
+                scroll bar value=0 [hidden] @-2147483908,-2147483757 1x1
+                scroll bar value=0 [hidden] @-2147483908,-2147483757 1x1
+              panel [hidden] @-2147483908,-2147483757 425x445
+                label 'No symbol selected' [hidden] @-2147483908,-2147483757 130x17
+        panel @1,485 880x186
+          scroll pane @6,485 870x181
+            panel @6,485 870x181
+            scroll bar value=0 [hidden] @-2147483908,-2147483757 1x1
+            scroll bar value=0 @870,485 6x181
+    check box 'Place repeated copies' @11,687 171x21
+    check box 'Place all units' [checked] @212,687 119x21
+    button 'OK' @779,681 85x34
+    button 'Cancel' @688,681 85x34

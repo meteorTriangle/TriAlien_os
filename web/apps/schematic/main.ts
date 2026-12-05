@@ -15,6 +15,7 @@ import {
   findReferenceProblems,
   isXProbeMessage,
   layoutText,
+  makePowerSymbol,
   planAnnotation,
   postXProbe,
   replaceHits,
@@ -92,6 +93,8 @@ import {
 } from './model';
 import { demoDocument } from './demo';
 import { checkbox, field, openModal, select } from './ui';
+import { chooseSymbol, type ChooserSource } from './chooser';
+import { libIdOf, parseHistory, pushHistory, symbolInfo, type ChooserSymbol } from './chooser-model';
 import { selectionProps } from './props';
 import { dialogKind, editProperties, type DialogContext } from './dialogs';
 
@@ -127,7 +130,21 @@ const display = { grid: true, units: 'mils' as 'in' | 'mils' | 'mm', crosshair: 
 const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 let dock: Dock;
 let ercItems: ReturnType<ProjectState['runErc']>['items'] = [];
-let ercMarks: { sheet: number; pos: Vec2 }[] = [];
+let ercMarks: { sheet: number; pos: Vec2; severity: string; text: string }[] = [];
+/** Inspect → Previous／Next Marker 目前的標記（ercMarks 的索引）。 */
+let markerIndex = -1;
+/** View → Zoom to Selection Area（Ctrl+F5）：拖曳範圍放大，Esc 結束。 */
+let zoomArea = false;
+
+/** View 選單的顯示開關（預設照 KiCad 10.0.8 的 EESCHEMA_SETTINGS appearance；存在 localStorage）。 */
+const SHOW_KEY = 'webos.schematic.show';
+const show = { hiddenPins: false, hiddenFields: false, directiveLabels: true, ercErrors: true, ercWarnings: true, ercExclusions: false };
+try {
+  Object.assign(show, JSON.parse(localStorage.getItem(SHOW_KEY) ?? '{}') as Partial<typeof show>);
+} catch {
+  /* 預設值 */
+}
+const markVisible = (m: { severity: string }): boolean => (m.severity === 'error' ? show.ercErrors : m.severity === 'warning' ? show.ercWarnings : show.ercExclusions);
 let probeHighlight: SList[] = [];
 let actions: ActionManager;
 let menubar: MenuBar | undefined;
@@ -185,7 +202,7 @@ let fieldOwner = new Map<SList, SList>();
 
 function rebuildScene(): void {
   const inst = state.current;
-  scene = buildScene(inst.doc, { instancePath: inst.instancePath });
+  scene = buildScene(inst.doc, { instancePath: inst.instancePath, showHiddenPins: show.hiddenPins, showHiddenFields: show.hiddenFields, showDirectiveLabels: show.directiveLabels });
   fieldOwner = new Map();
   for (const n of [...inst.doc.symbolNodes(), ...inst.doc.sheetNodes()]) for (const p of n.children('property')) fieldOwner.set(p, n);
 }
@@ -296,12 +313,13 @@ function draw(): void {
     const hl = src && sel.has(src) ? SEL : src && probe.has(src) ? PROBE : undefined;
     drawPrim(p, hl, hl === SEL ? drag : undefined);
   }
-  // ERC 標記
+  // ERC 標記（KiCad 預設配色：錯誤紅、警告橘；View → Show ERC Errors／Warnings 控制）
   ctx.lineWidth = 2;
-  for (const m of ercMarks) {
-    if (m.sheet !== state.currentIndex) continue;
+  for (const [i, m] of ercMarks.entries()) {
+    if (m.sheet !== state.currentIndex || !markVisible(m)) continue;
     const v = view.toScreen(m.pos);
-    ctx.strokeStyle = '#d13438';
+    ctx.lineWidth = i === markerIndex ? 3.5 : 2;
+    ctx.strokeStyle = m.severity === 'error' ? 'rgba(255,0,0,0.8)' : 'rgba(209,146,0,0.8)';
     ctx.beginPath();
     ctx.arc(v.x, v.y, 10, 0, Math.PI * 2);
     ctx.stroke();
@@ -421,6 +439,35 @@ function gotoSheet(i: number, fit = true, record = true): void {
   refresh();
 }
 
+/** View → Zoom to Selected Objects：放大到選取物件的範圍。 */
+function zoomToSelection(): void {
+  if (!scene) return;
+  let box: { minX: number; minY: number; maxX: number; maxY: number } | undefined;
+  for (const n of it.selection.items()) {
+    const b = nodeBounds(scene, n);
+    if (!b) continue;
+    box = box ? { minX: Math.min(box.minX, b.minX), minY: Math.min(box.minY, b.minY), maxX: Math.max(box.maxX, b.maxX), maxY: Math.max(box.maxY, b.maxY) } : b;
+  }
+  if (!box) return;
+  const r = canvas.getBoundingClientRect();
+  view.fit(box, r.width, r.height);
+  draw();
+}
+
+/** Inspect → Previous／Next Marker：跳到上／下一個看得到的 ERC 標記（換頁並置中），狀態列顯示違規說明。 */
+function stepMarker(dir: 1 | -1): void {
+  const n = ercMarks.length;
+  for (let k = 1; k <= n; k++) {
+    const i = (((markerIndex < 0 && dir < 0 ? 0 : markerIndex) + dir * k) % n + n) % n;
+    const m = ercMarks[i]!;
+    if (!markVisible(m)) continue;
+    markerIndex = i;
+    jumpTo(m.sheet, undefined, m.pos);
+    setMessage(m.text);
+    return;
+  }
+}
+
 /**
  * Zoom to Fit（Home；開檔與換頁時也是）＝整張圖紙，四周留白與 KiCad 相同（縮放再除以 1.1；KiCad 10 實測 A4 在 1023 px 寬的畫布上是 Z 0.87）；
  * Zoom to Objects（Ctrl+Home）＝全部物件。
@@ -523,97 +570,111 @@ async function placeWithDialog(w: Vec2): Promise<void> {
   afterInput();
 }
 
-/** KiCad 的 Place Power Symbol：啟用工具時先選電源符號；取消就回到選取工具。 */
-async function pickPower(): Promise<void> {
-  const names = ['GND', 'VCC', '+5V', '+3V3', '+12V', 'VDD', 'PWR_FLAG'];
-  const r = await placeDialog('Choose Power Symbol', [{ label: 'Power symbol:', value: names.includes(it.params.powerName) ? it.params.powerName : 'GND', choices: names }]);
-  if (r && it.tool === 'power') it.params.powerName = r[0]!;
-  else if (!r && it.tool === 'power') setTool('select');
-  canvas.focus();
-}
+// ───────────── 符號選擇（Choose Symbol／Choose Power Symbol，D12A-46） ─────────────
 
-// ───────────── 符號選擇 ─────────────
+const HISTORY_KEY = { symbol: 'webos.schematic.symbolHistory', power: 'webos.schematic.powerHistory' } as const;
+const PLACE_OPTS_KEY = 'webos.schematic.placeOptions';
+/** 沒有官方庫（示範模式、WEBOS_KICAD_LIBS=none）時 Choose Power Symbol 的內建電源符號。 */
+const BUILTIN_POWER = ['GND', 'VCC', '+5V', '+3V3', '+12V', 'VDD', 'PWR_FLAG'];
 
-async function pickSymbol(): Promise<void> {
-  setMessage('載入符號庫…');
+const readPlaceOpts = (): { repeat: boolean; allUnits: boolean } => {
+  try {
+    const v = JSON.parse(localStorage.getItem(PLACE_OPTS_KEY) ?? '{}') as { repeat?: unknown; allUnits?: unknown };
+    return { repeat: v.repeat === true, allUnits: v.allUnits !== false };
+  } catch {
+    return { repeat: false, allUnits: true };
+  }
+};
+
+/** 選擇器的資料：庫表中的庫（已載入的庫直接讀，官方庫用索引）、最近使用、目前設計中已放置的符號。 */
+async function chooserSource(power: boolean): Promise<ChooserSource> {
   const libs = await state.loadSymbolLibraries(io);
   const indexed = await state.indexedSymbols(io);
-  setMessage('');
-  type Entry = { libId: string; lib?: string; name: string; desc: string; text: string; keys: Set<string> };
-  const entries: Entry[] = [];
-  const add = (libId: string, lib: string | undefined, desc = '', keys = ''): void => {
-    entries.push({ libId, lib, name: libId, desc, text: `${libId} ${desc} ${keys}`.toLowerCase(), keys: new Set(keys.toLowerCase().split(/\s+/).filter(Boolean)) });
+  const byLib = new Map<string, ChooserSymbol[]>();
+  const all = new Map<string, ChooserSymbol>();
+  const add = (s: ChooserSymbol): void => {
+    if (power && !s.power) return;
+    if (!byLib.has(s.lib)) byLib.set(s.lib, []);
+    byLib.get(s.lib)!.push(s);
+    all.set(libIdOf(s), s);
   };
-  // 已嵌入的符號排前面；庫中也有的只列庫的那一筆
-  const inLibs = new Set([...[...libs].flatMap(([nick, lib]) => lib.names().map((n) => `${nick}:${n}`)), ...indexed.map((s) => `${s.lib}:${s.name}`)]);
-  for (const id of new Set(state.embeddedSymbols())) if (!inLibs.has(id)) add(id, undefined);
-  for (const [nick, lib] of libs) for (const n of lib.names()) add(`${nick}:${n}`, nick);
-  // 官方庫：從索引列出，選用時才載入整個庫
-  for (const s of indexed) if (!libs.has(s.lib)) add(`${s.lib}:${s.name}`, s.lib, s.description, s.keywords);
-  const q = h('input', { type: 'search', placeholder: '搜尋符號（名稱、說明、關鍵字）…' });
-  const list = h('div', { class: 'sch-list' });
-  const addLib = h('button', { type: 'button' }, '加入符號庫檔（.kicad_sym）…');
-  const hint = state.hasGlobalLibraries
-    ? h('div', { class: 'muted sch-small' }, `${state.symLibInfo.size} 個符號庫、${entries.length} 個符號`)
-    : h('div', { class: 'muted sch-small' }, 'KiCad 官方函式庫尚未下載（部署時由 kicad-libs 下載到 kicad: 磁碟）；目前只有專案庫與已放置的符號。');
-  let busy = false;
-  const choose = async (e: Entry): Promise<void> => {
-    if (busy) return;
-    busy = true;
-    try {
-      const lib = e.lib ? await state.symbolLibrary(io, e.lib) : undefined;
-      const libSymbol = lib?.resolve(e.libId.slice(e.libId.indexOf(':') + 1));
-      it.params.symbol = { libId: e.libId, libSymbol };
-      it.setTool('symbol');
-      close();
-      syncToolUi();
-    } catch (err) {
-      await alertDialog('無法載入符號庫', errorText(err));
-    } finally {
-      busy = false;
+  for (const [nick, lib] of libs)
+    for (const node of lib.symbolNodes()) {
+      const name = node.argText(0) ?? '';
+      add({ ...symbolInfo(nick, lib.resolve(name) ?? node), name, extends: node.text('extends') });
     }
-  };
-  const draw2 = (): void => {
-    clear(list);
-    const terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const whole = terms.join(' ');
-    // 與 KiCad 相同：每個詞都要出現在名稱、說明或關鍵字中。排序：名稱完全相同 → 名稱開頭相同 → 名稱包含 → 關鍵字整字相同 → 其他
-    const rank = (e: Entry): number => {
-      const n = e.libId.slice(e.libId.indexOf(':') + 1).toLowerCase();
-      if (n === whole) return 0;
-      if (n.startsWith(whole)) return 1;
-      if (terms.every((t) => n.includes(t))) return 2;
-      return terms.every((t) => e.keys.has(t)) ? 3 : 4;
-    };
-    const hits = terms.length === 0 ? entries.slice(0, 300) : entries.filter((e) => terms.every((t) => e.text.includes(t)));
-    if (terms.length > 0) hits.sort((a, b) => rank(a) - rank(b));
-    for (const e of hits.slice(0, 300)) {
-      const row = h('div', { class: 'sch-list-row', tabindex: 0, title: e.desc }, h('span', {}, e.name), e.desc ? h('span', { class: 'muted sch-small' }, ` — ${e.desc}`) : '');
-      row.addEventListener('click', () => void choose(e));
-      row.addEventListener('keydown', (ev) => (ev.key === 'Enter' ? void choose(e) : undefined));
-      list.append(row);
+  for (const s of indexed) if (!libs.has(s.lib)) add({ lib: s.lib, name: s.name, desc: s.description, keywords: s.keywords, units: s.units, power: s.power, extends: s.extends });
+  const builtin = power && byLib.size === 0;
+  if (builtin) for (const n of BUILTIN_POWER) add({ lib: 'power', name: n, desc: n === 'PWR_FLAG' ? 'Special symbol for telling ERC where power comes from' : `Power symbol creates a global label with name "${n}"`, keywords: 'global power', units: 1, power: true });
+  // 已嵌入在原理圖中的符號（庫裡沒有的也列在 Already Placed）
+  const embedded = (id: string): SList | undefined => {
+    for (const sh of state.design.sheets) {
+      const n = sh.doc.libSymbolNode(id);
+      if (n) return n;
     }
-    if (hits.length > 300) list.append(h('div', { class: 'muted sch-pad' }, `還有 ${hits.length - 300} 個符合的符號，請輸入更多字縮小範圍`));
-    if (!list.firstChild) list.append(h('div', { class: 'muted sch-pad' }, '沒有符合的符號'));
+    return undefined;
   };
-  q.addEventListener('input', draw2);
-  addLib.addEventListener('click', () => {
-    void (async () => {
-      const p = await fileDialog({ title: 'Add Symbol Library', mode: 'open', fs: dialogFs(), dir: parentOf(state.rootPath), filters: [SYM_FILTER], places: placesFor() });
-      if (!p) return;
-      try {
-        const nick = await state.addSymbolLibraryFile(io, p);
-        const lib = (await state.loadSymbolLibraries(io)).get(nick)!;
-        for (const n of lib.names()) add(`${nick}:${n}`, nick);
-        draw2();
-      } catch (e) {
-        await alertDialog('無法載入符號庫', errorText(e));
+  const known = (id: string): ChooserSymbol | undefined => {
+    const s = all.get(id);
+    if (s) return s;
+    const node = embedded(id);
+    if (!node) return undefined;
+    const i = id.indexOf(':');
+    const info = { ...symbolInfo(id.slice(0, i), node), name: id.slice(i + 1) };
+    return power && !info.power ? undefined : info;
+  };
+  const placed = new Map<string, ChooserSymbol>();
+  for (const sh of state.design.sheets)
+    for (const n of sh.doc.symbolNodes()) {
+      const id = n.text('lib_id') ?? '';
+      const k = !placed.has(id) ? known(id) : undefined;
+      if (k) placed.set(id, k);
+    }
+  const history = parseHistory(localStorage.getItem(HISTORY_KEY[power ? 'power' : 'symbol']));
+  const recent = history.map((e) => known(e.libId)).filter((x): x is ChooserSymbol => !!x);
+  return {
+    libs: [...byLib].map(([name, symbols]) => ({ name, desc: builtin ? 'Power symbols' : (state.symLibInfo.get(name)?.descr ?? ''), symbols })),
+    recent,
+    recentUnits: new Map(history.filter((e) => e.unit).map((e) => [e.libId, e.unit!])),
+    placed: [...placed.values()],
+    async load(s) {
+      const id = libIdOf(s);
+      if (builtin) return makePowerSymbol(s.name, s.name === 'PWR_FLAG' ? 'flag' : undefined);
+      if (state.symLibInfo.has(s.lib) || libs.has(s.lib)) {
+        const r = (await state.symbolLibrary(io, s.lib)).resolve(s.name);
+        if (r) return r;
       }
-    })();
-  });
-  draw2();
-  const close = openModal('選擇符號', h('div', { class: 'sch-col' }, q, hint, list, addLib), [{ label: '取消' }], { wide: true });
-  q.focus();
+      return embedded(id);
+    },
+  };
+}
+
+/** KiCad 的 Place Symbol／Place Power Symbol：先開選擇器；取消就結束工具回到選取。 */
+async function pickSymbol(power = false): Promise<void> {
+  const tool = power ? 'power' : 'symbol';
+  setMessage('載入符號庫…');
+  let source: ChooserSource;
+  try {
+    source = await chooserSource(power);
+  } catch (e) {
+    setMessage('');
+    return void (await alertDialog('無法載入符號庫', errorText(e)));
+  }
+  setMessage(state.hasGlobalLibraries ? '' : 'KiCad 官方函式庫尚未下載（部署時由 kicad-libs 下載到 kicad: 磁碟）；目前只有專案庫與已放置的符號');
+  const r = await chooseSymbol({ power, source, ...readPlaceOpts() });
+  canvas.focus();
+  if (!r) {
+    if (it.tool === tool && !it.params.symbol) setTool('select');
+    return;
+  }
+  localStorage.setItem(PLACE_OPTS_KEY, JSON.stringify({ repeat: r.repeat, allUnits: r.allUnits }));
+  const libId = libIdOf(r.sym);
+  const key = HISTORY_KEY[power ? 'power' : 'symbol'];
+  localStorage.setItem(key, JSON.stringify(pushHistory(parseHistory(localStorage.getItem(key)), { libId, unit: r.unit })));
+  const multi = r.sym.units > 1;
+  it.params.symbol = { libId, libSymbol: r.libSymbol, unit: r.unit ?? (multi ? 1 : undefined), units: r.sym.units, allUnits: multi && r.unit === undefined && r.allUnits, repeat: r.repeat, firstUnit: r.unit ?? (multi ? 1 : undefined) };
+  it.setTool(tool);
+  syncToolUi();
 }
 
 // ───────────── ERC ─────────────
@@ -621,7 +682,8 @@ async function pickSymbol(): Promise<void> {
 function runErcPanel(): void {
   const res = state.runErc();
   ercItems = res.items;
-  ercMarks = res.items.flatMap((i) => i.violation.items.slice(0, 1).map((x) => ({ sheet: x.sheet?.index ?? 0, pos: x.pos })));
+  ercMarks = res.items.flatMap((i) => i.violation.items.slice(0, 1).map((x) => ({ sheet: x.sheet?.index ?? 0, pos: x.pos, severity: i.violation.severity, text: i.violation.description })));
+  markerIndex = -1;
   renderErc();
   draw();
 }
@@ -849,8 +911,14 @@ function setTool(t: ToolId): void {
   it.setTool(t);
   syncToolUi();
   // KiCad：Place Symbol（A）每次都先開符號選擇器；右鍵選單的 Place unit 已指定單元（once）就直接放
-  if (t === 'symbol' && !it.params.symbol?.once) void pickSymbol();
-  if (t === 'power') void pickPower();
+  if (t === 'symbol' && !it.params.symbol?.once) {
+    it.params.symbol = undefined;
+    void pickSymbol();
+  }
+  if (t === 'power') {
+    it.params.symbol = undefined;
+    void pickSymbol(true);
+  }
 }
 
 function wireCanvas(): void {
@@ -878,6 +946,10 @@ function wireCanvas(): void {
       return;
     }
     if (e.button !== 0 || !scene) return;
+    if (zoomArea) {
+      rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      return;
+    }
     const w = view.toWorld(p);
     // Move／Drag 中：點一下放下
     if (it.moving) {
@@ -900,7 +972,11 @@ function wireCanvas(): void {
       if (!hit && !e.shiftKey) rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
       renderProps();
     } else if (clicks >= 2) it.finish();
-    else if (needsPlaceDialog()) {
+    else if ((it.tool === 'symbol' || it.tool === 'power') && !it.params.symbol) {
+      // 放完一個（沒有勾 Place repeated copies）後再點畫布：重新開選擇器（KiCad）
+      window.addEventListener('pointerup', () => void pickSymbol(it.tool === 'power'), { once: true });
+      return;
+    } else if (needsPlaceDialog()) {
       // 放開滑鼠後才開對話框：按下時瀏覽器會把焦點移到被點的位置，搶走對話框輸入框的焦點
       window.addEventListener('pointerup', () => void placeWithDialog(w), { once: true });
       return;
@@ -937,6 +1013,16 @@ function wireCanvas(): void {
     if (e.button === 2) {
       if (right && !right.dragged) openContextMenu(e);
       return;
+    }
+    if (rubber && zoomArea) {
+      const a = view.toWorld({ x: Math.min(rubber.x0, rubber.x1), y: Math.min(rubber.y0, rubber.y1) });
+      const b = view.toWorld({ x: Math.max(rubber.x0, rubber.x1), y: Math.max(rubber.y0, rubber.y1) });
+      rubber = null;
+      if (b.x - a.x > 0.5 && b.y - a.y > 0.5) {
+        const r = canvas.getBoundingClientRect();
+        view.fit({ minX: a.x, minY: a.y, maxX: b.x, maxY: b.y }, r.width, r.height);
+      }
+      return draw();
     }
     if (rubber && scene) {
       const a = view.toWorld({ x: Math.min(rubber.x0, rubber.x1), y: Math.min(rubber.y0, rubber.y1) });
@@ -1129,6 +1215,11 @@ function setupActions(settings: Settings): void {
 
   for (const [tool, , id] of TOOLS) a(id, () => setTool(tool), undefined, () => it.tool === tool);
   a('common.Interactive.cancel', () => {
+    if (zoomArea) {
+      zoomArea = false;
+      canvas.classList.remove('zooming');
+      setMessage('');
+    }
     it.cancel();
     setTool('select');
   });
@@ -1166,6 +1257,40 @@ function setupActions(settings: Settings): void {
   a('common.Control.zoomIn', () => zoomBy(1.3, lastMouse));
   a('common.Control.zoomOut', () => zoomBy(1 / 1.3, lastMouse));
   a('common.Control.zoomRedraw', draw);
+  a('common.Control.zoomFitSelection', zoomToSelection, hasSel);
+  a(
+    'common.Control.zoomTool',
+    () => {
+      zoomArea = !zoomArea;
+      canvas.classList.toggle('zooming', zoomArea);
+      setMessage(zoomArea ? 'Zoom to Selection Area：拖曳要放大的範圍（Esc 結束）' : '');
+    },
+    undefined,
+    () => zoomArea,
+  );
+  // View 的顯示開關（KiCad 的 EESCHEMA_SETTINGS appearance）
+  const toggleShow = (id: string, k: keyof typeof show, scene = true): void =>
+    a(
+      id,
+      () => {
+        show[k] = !show[k];
+        localStorage.setItem(SHOW_KEY, JSON.stringify(show));
+        if (scene) rebuildScene();
+        draw();
+      },
+      undefined,
+      () => show[k],
+    );
+  toggleShow('eeschema.EditorControl.showHiddenPins', 'hiddenPins');
+  toggleShow('eeschema.EditorControl.showHiddenFields', 'hiddenFields');
+  toggleShow('eeschema.EditorControl.showDirectiveLabels', 'directiveLabels');
+  toggleShow('eeschema.EditorControl.showERCErrors', 'ercErrors', false);
+  toggleShow('eeschema.EditorControl.showERCWarnings', 'ercWarnings', false);
+  toggleShow('eeschema.EditorControl.showERCExclusions', 'ercExclusions', false);
+  // Inspect → Previous／Next Marker：依 ERC 結果的順序跳到看得到的標記
+  const hasMarks = (): boolean => ercMarks.some(markVisible);
+  a('common.Checker.prevMarker', () => stepMarker(-1), hasMarks);
+  a('common.Checker.nextMarker', () => stepMarker(1), hasMarks);
   const parentIndex = () => state.current.parent?.index;
   const selectedChild = () => (it.selection.size === 1 ? childSheetOf(state, it.selection.items()[0]) : undefined);
   a('eeschema.NavigateTool.enterSheet', () => {
@@ -1427,7 +1552,6 @@ const OPEN_FILTERS: readonly FileFilter[] = [
   SCH_FILTER,
   { label: 'KiCad legacy schematic files (*.sch)', patterns: ['*.sch'] },
 ];
-const SYM_FILTER: FileFilter = { label: 'KiCad symbol library files (*.kicad_sym)', patterns: ['*.kicad_sym'] };
 
 /** 示範模式（不在 WebOS 殼層中）的檔案：記憶體中的 demo 磁碟區。 */
 const demoFiles = new Map<string, string>();

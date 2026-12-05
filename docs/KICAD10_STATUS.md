@@ -97,8 +97,8 @@
 
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
-| 符號選擇器：搜尋全部官方庫、放置 | 13B | 🔶 | D12A-26，瀏覽器實測 | 預覽、封裝預覽、最近使用、單元與 body style 選擇未做 |
-| 電源符號（全域）；【v10】本地電源符號 | 13B | 🔶 |  | 本地電源符號未做 |
+| 符號選擇器（Choose Symbol）：搜尋全部官方庫、預覽、最近使用、已放置、單元、Place repeated copies／all units | 13B | 🔶 | D12A-26、D12A-46；錄製 `kicad10/dialogs/chooser/`；`apps/schematic/chooser-model.test.ts`、`model.test.ts`；瀏覽器實測 | 封裝預覽、封裝下拉的其他封裝、body style 選擇未做 |
+| 電源符號（全域，Choose Power Symbol）；【v10】本地電源符號 | 13B | 🔶 | D12A-46 | 本地電源符號未做 |
 | 導線、匯流排、匯流排入口、junction、no-connect | 13B | 🔶 | Phase 13 編輯往返 |  |
 | 網路、全域、階層、指示標籤；文字 | 13B | 🔶 | Phase 13 編輯往返 |  |
 | 階層圖紙、圖紙接腳同步 | 13B | 🔶 | Phase 13；D12A-17 |  |
@@ -247,7 +247,7 @@
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
 | 2.1 專案管理器 | 12A | 93 | 0 | 93 |
-| 2.2 原理圖編輯器 | 13B | 175 | 53 | 122 |
+| 2.2 原理圖編輯器 | 13B | 175 | 63 | 112 |
 | 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 80 | 17 |
 | 2.4 符號編輯器 | 13B | 108 | 37 | 71 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
@@ -417,20 +417,20 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | View › Zoom Out |  | 🔶 | `common.Control.zoomOutCenter` |  |
 | View › Zoom to Fit | `Home` | 🔶 | `common.Control.zoomFitScreen` |  |
 | View › Zoom to All Objects | `Ctrl+Home` | 🔶 | `common.Control.zoomFitObjects` |  |
-| View › Zoom to Selected Objects |  | ❌ | `common.Control.zoomFitSelection` | 尚未實作 |
-| View › Zoom to Selection Area | `Ctrl+F5` | ❌ | `common.Control.zoomTool` | 尚未實作 |
+| View › Zoom to Selected Objects |  | 🔶 | `common.Control.zoomFitSelection` |  |
+| View › Zoom to Selection Area | `Ctrl+F5` | 🔶 | `common.Control.zoomTool` |  |
 | View › Refresh | `F5` | 🔶 | `common.Control.zoomRedraw` |  |
 | View › Navigate Back | `Alt+Left` | 🔶 | `eeschema.NavigateTool.back` |  |
 | View › Navigate Up | `Alt+Up` | 🔶 | `eeschema.NavigateTool.up` |  |
 | View › Navigate Forward | `Alt+Right` | 🔶 | `eeschema.NavigateTool.forward` |  |
 | View › Previous Sheet | `PgUp` | 🔶 | `eeschema.NavigateTool.previous` |  |
 | View › Next Sheet | `PgDn` | 🔶 | `eeschema.NavigateTool.next` |  |
-| View › Show Hidden Pins |  | ❌ | `eeschema.EditorControl.showHiddenPins` | 尚未實作 |
-| View › Show Hidden Fields |  | ❌ | `eeschema.EditorControl.showHiddenFields` | 尚未實作 |
-| View › Show Directive Labels |  | ❌ | `eeschema.EditorControl.showDirectiveLabels` | 尚未實作 |
-| View › Show ERC Errors |  | ❌ | `eeschema.EditorControl.showERCErrors` | 尚未實作 |
-| View › Show ERC Warnings |  | ❌ | `eeschema.EditorControl.showERCWarnings` | 尚未實作 |
-| View › Show ERC Exclusions |  | ❌ | `eeschema.EditorControl.showERCExclusions` | 尚未實作 |
+| View › Show Hidden Pins |  | 🔶 | `eeschema.EditorControl.showHiddenPins` |  |
+| View › Show Hidden Fields |  | 🔶 | `eeschema.EditorControl.showHiddenFields` |  |
+| View › Show Directive Labels |  | 🔶 | `eeschema.EditorControl.showDirectiveLabels` |  |
+| View › Show ERC Errors |  | 🔶 | `eeschema.EditorControl.showERCErrors` |  |
+| View › Show ERC Warnings |  | 🔶 | `eeschema.EditorControl.showERCWarnings` |  |
+| View › Show ERC Exclusions |  | 🔶 | `eeschema.EditorControl.showERCExclusions` |  |
 | View › Mark items excluded from simulation |  | ❌ | `eeschema.EditorControl.markSimExclusions` | 尚未實作 |
 | View › Show OP Voltages |  | ❌ | `eeschema.EditorControl.showOperatingPointVoltages` | 尚未實作 |
 | View › Show OP Currents |  | ❌ | `eeschema.EditorControl.showOperatingPointCurrents` | 尚未實作 |
@@ -462,8 +462,8 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | Place › Place Images |  | ❌ | `eeschema.InteractiveDrawing.placeImage` | 尚未實作 |
 | Inspect › Show Bus Syntax Help |  | ❌ | `eeschema.InspectionTool.showBusSyntaxHelp` | 尚未實作 |
 | Inspect › Electrical Rules Checker |  | 🔶 | `eeschema.InspectionTool.runERC` |  |
-| Inspect › Previous Marker |  | ❌ | `common.Checker.prevMarker` | 尚未實作 |
-| Inspect › Next Marker |  | ❌ | `common.Checker.nextMarker` | 尚未實作 |
+| Inspect › Previous Marker |  | 🔶 | `common.Checker.prevMarker` |  |
+| Inspect › Next Marker |  | 🔶 | `common.Checker.nextMarker` |  |
 | Inspect › Exclude Marker |  | ❌ | `common.Checker.excludeMarker` | 尚未實作 |
 | Inspect › Compare Symbol with Library |  | ❌ | `eeschema.InspectionTool.diffSymbol` | 尚未實作 |
 | Inspect › Simulator |  | ❌ | `eeschema.EditorControl.showSimulator` | 尚未實作 |

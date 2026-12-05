@@ -12,7 +12,7 @@ import (
 )
 
 // IndexFormat 是 symbols-index.json 的格式版本；改格式時加一，舊索引會在下次執行時重建。
-const IndexFormat = 1
+const IndexFormat = 2
 
 // SymbolEntry 是索引中的一個符號（欄位名稱縮短以減少檔案大小，約 2 萬個符號）。
 type SymbolEntry struct {
@@ -21,7 +21,7 @@ type SymbolEntry struct {
 	Keywords    string `json:"k,omitempty"`
 	Units       int    `json:"u,omitempty"` // 只有多單元符號才寫
 	Power       bool   `json:"p,omitempty"`
-	extends     string
+	Extends     string `json:"e,omitempty"` // 衍生符號的父符號（format 2 起）
 }
 
 // SymbolLibrary 是一個符號庫的索引。
@@ -111,7 +111,7 @@ func scanSymbolLib(data []byte) ([]SymbolEntry, error) {
 				}
 			case "extends":
 				if len(f.args) > 0 {
-					cur.extends = f.args[0]
+					cur.Extends = f.args[0]
 				}
 			case "power":
 				cur.Power = true
@@ -169,7 +169,7 @@ func scanSymbolLib(data []byte) ([]SymbolEntry, error) {
 	for i := range out {
 		s := &out[i]
 		seen := map[string]bool{s.Name: true}
-		for p := s.extends; p != "" && !seen[p]; {
+		for p := s.Extends; p != "" && !seen[p]; {
 			seen[p] = true
 			ps, ok := byName[p]
 			if !ok {
@@ -179,7 +179,7 @@ func scanSymbolLib(data []byte) ([]SymbolEntry, error) {
 				s.Units = ps.Units
 			}
 			s.Power = s.Power || ps.Power
-			p = ps.extends
+			p = ps.Extends
 		}
 		if s.Units <= 1 {
 			s.Units = 0

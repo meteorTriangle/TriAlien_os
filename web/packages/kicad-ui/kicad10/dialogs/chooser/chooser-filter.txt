@@ -1,0 +1,45 @@
+# frame 'Choose Symbol (22919 items loaded)' 882x705 @260,119
+filler @1,20 880x680
+  panel @1,20 880x680
+    panel @1,20 880x636
+      panel @1,20 880x636
+        panel @1,20 440x636
+          panel @6,25 430x626
+            text 'Search' text='resistor' [focused,editable] @6,25 398x34
+              icon 'edit-find-symbolic' @15,34 16x16
+              icon 'edit-clear-symbolic' @379,34 16x16
+            separator @408,28 2x28
+            panel @410,29 26x26
+            scroll pane @6,59 430x417
+              tree table @7,60 428x415
+                table column header 'Item' @7,60 300x25
+                table column header 'Description' @307,60 600x25
+              scroll bar value=0 @7,469 428x6
+              scroll bar value=25 @429,85 6x390
+            scroll pane @6,481 430x170
+              panel @6,481 430x170
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+              scroll bar value=0 @430,481 6x170
+        panel @446,20 435x636
+          panel @451,25 425x305
+            scroll pane @451,30 425x300
+              panel @451,30 425x300
+                panel @451,30 426x301
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+            panel [hidden] @-2147483908,-2147483767 425x300
+              label 'No symbol selected' [hidden] @-2147483908,-2147483767 130x17
+          panel @451,335 425x34
+            panel @451,335 425x34
+          panel @451,369 425x282
+            scroll pane [hidden] @-2147483908,-2147483767 1x1
+              panel [hidden] @-2147483908,-2147483767 1x1
+                panel [hidden] @-2147483908,-2147483767 1x1
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+              scroll bar value=0 [hidden] @-2147483908,-2147483767 1x1
+            panel @451,369 425x282
+              label 'No footprint specified' @593,501 141x17
+    check box 'Place repeated copies' @11,667 171x21
+    check box 'Place all units' [checked] @212,667 119x21
+    button 'OK' @779,661 85x34
+    button 'Cancel' @688,661 85x34

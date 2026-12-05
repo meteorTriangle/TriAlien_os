@@ -69,17 +69,19 @@ export interface IndexedSymbol {
   keywords: string;
   units: number;
   power: boolean;
+  /** 衍生符號的父符號（索引 format 2 起）。 */
+  extends?: string;
 }
 
 interface SymbolIndexLib {
   name: string;
-  symbols: { n: string; d?: string; k?: string; u?: number; p?: boolean }[];
+  symbols: { n: string; d?: string; k?: string; u?: number; p?: boolean; e?: string }[];
 }
 
-/** 解析 symbols-index.json（format 1）；格式不對回傳空陣列。 */
+/** 解析 symbols-index.json（format 1、2；2 多了衍生來源 `e`）；格式不對回傳空陣列。 */
 export function parseSymbolIndex(text: string): SymbolIndexLib[] {
   const j = JSON.parse(text) as { format?: unknown; libraries?: unknown };
-  if (j.format !== 1 || !Array.isArray(j.libraries)) return [];
+  if ((j.format !== 1 && j.format !== 2) || !Array.isArray(j.libraries)) return [];
   const out: SymbolIndexLib[] = [];
   for (const l of j.libraries as { name?: unknown; symbols?: unknown }[]) {
     if (typeof l?.name !== 'string' || !Array.isArray(l.symbols)) continue;
@@ -267,7 +269,7 @@ export class ProjectState {
     for (const l of await this.loadSymbolIndex(io)) {
       const nick = byPath.get(kicadSymbolLibPath(l.name));
       if (nick === undefined) continue;
-      for (const s of l.symbols) out.push({ lib: nick, name: s.n, description: s.d ?? '', keywords: s.k ?? '', units: s.u ?? 1, power: s.p === true });
+      for (const s of l.symbols) out.push({ lib: nick, name: s.n, description: s.d ?? '', keywords: s.k ?? '', units: s.u ?? 1, power: s.p === true, extends: s.e });
     }
     return out;
   }
@@ -584,8 +586,12 @@ export interface ToolParams {
   text: string;
   shape: LabelShape;
   powerName: string;
-  /** `reference`：放置同一個符號的其他單元時沿用的編號；`once`：放一個後回到選取工具（KiCad 的 Place unit）。 */
-  symbol?: { libId: string; libSymbol?: SList; unit?: number; reference?: string; once?: boolean };
+  /**
+   * 要放置的符號（Choose Symbol／Choose Power Symbol 選的）。`reference`：放置同一個符號的其他單元時沿用的編號；
+   * `once`：放一個後回到選取工具（KiCad 的 Place unit）；`units`、`allUnits`：Place all units 時依序放下每個單元；
+   * `repeat`：Place repeated copies（從 `firstUnit` 重新開始）。三者都不是時放一個後清除，下次點擊重新開選擇器。
+   */
+  symbol?: { libId: string; libSymbol?: SList; unit?: number; reference?: string; once?: boolean; units?: number; allUnits?: boolean; repeat?: boolean; firstUnit?: number };
   sheetName: string;
   sheetFile: string;
 }
@@ -624,6 +630,26 @@ export class Interaction {
     readonly state: ProjectState,
     private onChange: () => void,
   ) {}
+
+  /** 放下選好的符號，再依 Place all units／Place repeated copies 決定下一個（KiCad 的 SCH_DRAWING_TOOLS::PlaceSymbol）。 */
+  private placeChosen(p: Vec2): void {
+    const prm = this.params;
+    const s = prm.symbol!;
+    const n = this.ed().placeSymbol({ libId: s.libId, libSymbol: s.libSymbol, at: p, unit: s.unit, reference: s.reference });
+    const unit = s.unit ?? 1;
+    if (s.once) {
+      prm.symbol = undefined;
+      this.tool = 'select';
+    } else if (s.allUnits && unit < (s.units ?? 1)) {
+      s.unit = unit + 1;
+      s.reference = n.children('property').find((x) => x.argText(0) === 'Reference')?.argText(1);
+    } else if (s.repeat) {
+      s.unit = s.firstUnit;
+      s.reference = undefined;
+    } else if (s.allUnits !== undefined || s.repeat !== undefined) prm.symbol = undefined;
+    this.selection.select(n);
+    this.changed();
+  }
 
   private ed(): SchEditor {
     return this.state.editorFor();
@@ -751,8 +777,11 @@ export class Interaction {
         this.changed();
         break;
       case 'power':
-        ed.addPower(prm.powerName, p, prm.powerName === 'PWR_FLAG' ? { style: 'flag' } : {});
-        this.changed();
+        if (prm.symbol) this.placeChosen(p);
+        else {
+          ed.addPower(prm.powerName, p, prm.powerName === 'PWR_FLAG' ? { style: 'flag' } : {});
+          this.changed();
+        }
         break;
       case 'noconnect':
         ed.addNoConnect(p);
@@ -771,15 +800,7 @@ export class Interaction {
         this.changed();
         break;
       case 'symbol':
-        if (prm.symbol) {
-          const n = ed.placeSymbol({ libId: prm.symbol.libId, libSymbol: prm.symbol.libSymbol, at: p, unit: prm.symbol.unit, reference: prm.symbol.reference });
-          if (prm.symbol.once) {
-            prm.symbol = undefined;
-            this.tool = 'select';
-          }
-          this.selection.select(n);
-          this.changed();
-        }
+        if (prm.symbol) this.placeChosen(p);
         break;
       case 'sheet':
         if (!this.sheetCorner) this.sheetCorner = p;
