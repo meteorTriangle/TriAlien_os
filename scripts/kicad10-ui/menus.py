@@ -146,7 +146,10 @@ def popup_menu():
     return None
 
 
-def dump_popup(title, path):
+CTX_NOTE = '在只含該物件的小原理圖（scripts/kicad10-ui/ctxdemo.py）中對物件按右鍵時的情境選單。'
+
+
+def dump_popup(title, path, note=CTX_NOTE):
     for _ in range(20):
         m = popup_menu()
         if m is not None:
@@ -154,7 +157,7 @@ def dump_popup(title, path):
         time.sleep(0.5)
     else:
         raise SystemExit(f'{title}：沒有開著的右鍵選單')
-    out = [f'# {title}', '', '> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定）以 AT-SPI 自動產生，請勿手動編輯：在只含該物件的小原理圖（scripts/kicad10-ui/ctxdemo.py）中對物件按右鍵時的情境選單。', '> ☐／☑：勾選項目與當時狀態；（停用）：當時不可用；`鍵`：選單上顯示的快捷鍵。', '', '## 選單', '']
+    out = [f'# {title}', '', '> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定）以 AT-SPI 自動產生，請勿手動編輯：' + note, '> ☐／☑：勾選項目與當時狀態；（停用）：當時不可用；`鍵`：選單上顯示的快捷鍵。', '', '## 選單', '']
     emit(m, 0, out)
     with open(path, 'w', encoding='utf-8') as fp:
         fp.write('\n'.join(out) + '\n')
@@ -273,7 +276,7 @@ if __name__ == '__main__':
     elif cmd == 'canvas':
         canvas(sys.argv[2])
     elif cmd == 'popup':
-        dump_popup(sys.argv[2], sys.argv[3])
+        dump_popup(sys.argv[2], sys.argv[3], *sys.argv[4:5])
     elif cmd == 'open':
         open_item(sys.argv[2], sys.argv[3])
     elif cmd == 'tree':

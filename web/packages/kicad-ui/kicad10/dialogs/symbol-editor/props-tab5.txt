@@ -1,0 +1,127 @@
+# frame 'Library Symbol Properties' 1178x622 @113,171
+filler @1,20 1176x597
+  panel @1,20 1176x597
+    page tab list [focused] @11,30 1156x538
+      page tab 'General' @32,34 51x30
+        panel [hidden] @-2147483761,-2147483819 1154x499
+          panel 'Fields' [hidden] @-2147483761,-2147483819 1144x218
+            panel [hidden] @-2147483761,-2147483819 1142x199
+              scroll pane [hidden] @-2147483761,-2147483819 1132x160
+                panel [hidden] @-2147483761,-2147483819 1132x160
+                  panel [hidden] @-2147483761,-2147483819 1x1
+                  panel [hidden] @-2147483761,-2147483819 1126x22
+                  panel [hidden] @-2147483761,-2147483819 1x1
+                  panel [hidden] @-2147483761,-2147483819 1126x138
+                scroll bar value=0 [hidden] @-2147483761,-2147483819 1x1
+                scroll bar value=0 [hidden] @-2147483761,-2147483819 6x160
+              panel [hidden] @-2147483761,-2147483819 24x24
+              panel [hidden] @-2147483761,-2147483819 24x24
+              panel [hidden] @-2147483761,-2147483819 24x24
+              panel [hidden] @-2147483761,-2147483819 24x24
+            label 'Fields' [hidden] @-2147483761,-2147483819 38x17
+          label 'Symbol name:' [hidden] @-2147483761,-2147483819 95x17
+          text text='XPIN' [editable,hidden] @-2147483761,-2147483819 995x34
+          label 'Keywords:' [hidden] @-2147483761,-2147483819 68x17
+          text [editable,hidden] @-2147483761,-2147483819 995x34
+          label 'Derive from symbol:' [disabled,hidden] @-2147483761,-2147483819 135x17
+          combo box [disabled,hidden] @-2147483761,-2147483819 996x34
+            menu [hidden] @-2147483761,-2147483819 1x1
+            text [disabled,hidden] @-2147483761,-2147483819 960x34
+          panel 'General' [hidden] @-2147483761,-2147483819 374x148
+            panel [hidden] @-2147483761,-2147483819 372x129
+              check box 'Define as power symbol' [hidden] @-2147483761,-2147483819 185x21
+              check box 'Define as local power symbol' [disabled,hidden] @-2147483761,-2147483819 220x21
+            label 'General' [hidden] @-2147483761,-2147483819 51x17
+          panel 'Pin Text Options' [hidden] @-2147483761,-2147483819 375x148
+            panel [hidden] @-2147483761,-2147483819 373x129
+              check box 'Show pin number' [checked,hidden] @-2147483761,-2147483819 141x21
+              check box 'Show pin name' [checked,hidden] @-2147483761,-2147483819 128x21
+              check box 'Place pin names inside' [checked,hidden] @-2147483761,-2147483819 178x21
+              label 'Position offset:' [hidden] @-2147483761,-2147483819 98x17
+              text text='20' [editable,hidden] @-2147483761,-2147483819 226x34
+              label 'mils' [hidden] @-2147483761,-2147483819 29x17
+            label 'Pin Text Options' [hidden] @-2147483761,-2147483819 105x17
+          panel 'Attributes' [hidden] @-2147483761,-2147483819 375x148
+            panel [hidden] @-2147483761,-2147483819 373x129
+              check box 'Exclude from simulation' [hidden] @-2147483761,-2147483819 187x21
+              check box 'Exclude from bill of materials' [hidden] @-2147483761,-2147483819 221x21
+              check box 'Exclude from board' [hidden] @-2147483761,-2147483819 155x21
+              check box 'Exclude from position files' [hidden] @-2147483761,-2147483819 201x21
+            label 'Attributes' [hidden] @-2147483761,-2147483819 64x17
+      page tab 'Units & Body Styles' @115,34 129x30
+        panel [hidden] @-2147483761,-2147483819 1154x499
+          panel 'Symbol Units' [hidden] @-2147483761,-2147483819 557x479
+            panel [hidden] @-2147483761,-2147483819 555x460
+              label 'Number of units:' [hidden] @-2147483761,-2147483819 110x17
+              spin button text='1' value=1 [editable,hidden] @-2147483761,-2147483819 116x34
+              check box 'All units are interchangeable' [checked,disabled,hidden] @-2147483761,-2147483819 215x21
+              label 'Unit display names (optional):' [hidden] @-2147483761,-2147483819 198x17
+              scroll pane [hidden] @-2147483761,-2147483819 545x348
+                panel [hidden] @-2147483761,-2147483819 545x348
+                  panel [hidden] @-2147483761,-2147483819 1x1
+                  panel [hidden] @-2147483761,-2147483819 1x1
+                  panel [hidden] @-2147483761,-2147483819 1x1
+                  panel [hidden] @-2147483761,-2147483819 545x348
+                scroll bar value=0 [hidden] @-2147483761,-2147483819 1x1
+                scroll bar value=0 [hidden] @-2147483761,-2147483819 1x1
+            label 'Symbol Units' [hidden] @-2147483761,-2147483819 87x17
+          panel 'Body Styles' [hidden] @-2147483761,-2147483819 557x479
+            panel [hidden] @-2147483761,-2147483819 555x460
+              radio button 'Single body style' [checked,hidden] @-2147483761,-2147483819 140x21
+              radio button '‘Standard’ and ‘Alternate’ De Morgan body styles' [hidden] @-2147483761,-2147483819 348x21
+              radio button 'Custom body styles:' [hidden] @-2147483761,-2147483819 161x21
+              scroll pane [disabled,hidden] @-2147483761,-2147483819 535x337
+                panel [disabled,hidden] @-2147483761,-2147483819 535x337
+                  panel [disabled,hidden] @-2147483761,-2147483819 1x1
+                  panel [disabled,hidden] @-2147483761,-2147483819 1x1
+                  panel [disabled,hidden] @-2147483761,-2147483819 1x1
+                  panel [disabled,hidden] @-2147483761,-2147483819 535x337
+                scroll bar value=0 [disabled,hidden] @-2147483761,-2147483819 1x1
+                scroll bar value=0 [disabled,hidden] @-2147483761,-2147483819 1x1
+              panel [disabled,hidden] @-2147483761,-2147483819 24x24
+              panel [disabled,hidden] @-2147483761,-2147483819 24x24
+              panel [disabled,hidden] @-2147483761,-2147483819 24x24
+              panel [disabled,hidden] @-2147483761,-2147483819 24x24
+            label 'Body Styles' [hidden] @-2147483761,-2147483819 77x17
+      page tab 'Footprint Filters' @276,34 102x30
+        panel [hidden] @-2147483761,-2147483819 1154x499
+          label 'Footprint filters:' [hidden] @-2147483761,-2147483819 104x17
+          scroll pane [hidden] @-2147483761,-2147483819 1144x443
+            table [hidden] @-2147483761,-2147483819 1142x441
+              table column header [hidden] @-2147483761,-2147483819 1x1
+            scroll bar value=0 [hidden] @-2147483761,-2147483819 1x1
+            scroll bar value=0 [hidden] @-2147483761,-2147483819 1x1
+          panel [hidden] @-2147483761,-2147483819 24x24
+          panel [hidden] @-2147483761,-2147483819 24x24
+          panel [hidden] @-2147483761,-2147483819 24x24
+      page tab 'Pin Connections' @410,34 104x30
+        panel [hidden] @-2147483761,-2147483819 1154x499
+          check box 'All pins with duplicate numbers are jumpers' [hidden] @-2147483761,-2147483819 315x21
+          label 'Explicit jumper pin groups:' [hidden] @-2147483761,-2147483819 175x17
+          scroll pane [hidden] @-2147483761,-2147483819 1140x408
+            panel [hidden] @-2147483761,-2147483819 1140x408
+              panel [hidden] @-2147483761,-2147483819 1x1
+              panel [hidden] @-2147483761,-2147483819 1x1
+              panel [hidden] @-2147483761,-2147483819 1x1
+              panel [hidden] @-2147483761,-2147483819 1140x408
+            scroll bar value=0 [hidden] @-2147483761,-2147483819 1x1
+            scroll bar value=0 [hidden] @-2147483761,-2147483819 1x1
+          panel [hidden] @-2147483761,-2147483819 24x24
+          panel [hidden] @-2147483761,-2147483819 24x24
+      page tab 'Embedded Files' [selected] @546,34 103x30
+        panel @12,68 1154x499
+          scroll pane @19,73 1140x448
+            panel @19,73 1140x448
+              panel [hidden] @-2147483761,-2147483819 1x1
+              panel @19,73 1140x25
+              panel [hidden] @-2147483761,-2147483819 1x1
+              panel @19,98 1140x423
+            scroll bar value=0 [hidden] @-2147483761,-2147483819 1x1
+            scroll bar value=0 [hidden] @-2147483761,-2147483819 1x1
+          panel @17,533 24x24
+          panel @66,533 24x24
+          check box 'Embed fonts' @529,534 110x21
+          button 'Export...' @1073,528 88x34
+    button 'Edit Simulation Model...' @743,578 189x34
+    button 'OK' @1075,578 85x34
+    button 'Cancel' @984,578 85x34

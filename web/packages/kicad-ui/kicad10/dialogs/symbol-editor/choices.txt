@@ -1,0 +1,4 @@
+COMBO Pin Properties | 'Input' @597,339 -> ['Input', 'Output', 'Bidirectional', 'Tri-state', 'Passive', 'Free', 'Unspecified', 'Power input', 'Power output', 'Open collector', 'Open emitter', 'Unconnected']
+COMBO Pin Properties | 'Line' @597,382 -> ['Line', 'Inverted', 'Clock', 'Inverted clock', 'Input low', 'Clock low', 'Output low', 'Falling edge clock', 'NonLogic']
+COMBO Pin Properties | 'Right' @597,503 -> ['Right', 'Left', 'Up', 'Down']
+COMBO Graphic Properties | 'Solid' @545,328 -> ['Solid', 'Dashed', 'Dotted', 'Dash-Dot', 'Dash-Dot-Dot']

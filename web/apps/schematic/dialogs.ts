@@ -1,7 +1,7 @@
 // 原理圖的屬性對話框（KiCad 的 Properties…／E）。每個對話框的標題、欄位、順序、選項與按鈕照 KiCad 10.0.8 的錄製
 // （scripts/kicad10-ui/dialogs/：AT-SPI 讀出的控制項＋截圖，D12A-41～D12A-43）。對話框框架在 kicad-ui/dialog.ts。
 // 只寫回使用者改過的值（沒改的欄位保持檔案原樣）；按 OK 時所有修改是一個復原步驟。
-import { SList, Sym, effectsNode, getAt, isHidden, list, readPts, setAt, sym, unitLetters, yesNo, type SchematicDoc } from '@webos/eda-core';
+import { SList, Sym, getAt, list, readPts, setAt, sym, unitLetters, yesNo, type SchematicDoc } from '@webos/eda-core';
 import { attributeOn, type SchAttribute, type SchEditor } from '@webos/sch-tools';
 import {
   CheckCtrl,
@@ -21,21 +21,40 @@ import {
   hint,
   kdButton,
   kdLabel as label,
-  lineStyleIcon,
   linkButton,
   notebook,
   spacer,
   staticBox,
   toggleSeparator,
   vbox,
-  type FieldRow,
   type LengthUnits,
 } from '@webos/kicad-ui';
-import { colorNode, colorOf, LINE_STYLES, readTextStyle, round6, setStroke, writeTextStyle } from '../shared/kicad-props';
+import {
+  LINE_STYLE_NAMES,
+  UNSUPPORTED,
+  WIRE_STYLE_NAMES,
+  attrBox,
+  boldItalic,
+  boxes,
+  faceOf,
+  fieldRows,
+  fieldsChanged,
+  fontCombo,
+  hAlignToggles,
+  orientToggles,
+  same,
+  span,
+  styleFile,
+  styleIcon,
+  styleOf,
+  vAlignToggles,
+  widthOf,
+  writeFields,
+  type StyleName,
+} from '../shared/kicad-dialogs';
+import { colorNode, colorOf, readTextStyle, round6, setStroke, writeTextStyle } from '../shared/kicad-props';
 import { bodyStyleOf, symbolUnits } from './model';
 import { setOrientation } from './props';
-
-const UNSUPPORTED = '尚未支援';
 
 export interface DialogContext {
   ed: SchEditor;
@@ -57,27 +76,7 @@ export interface DialogContext {
 
 // ───────────── 共用 ─────────────
 
-const same = <T>(vals: readonly T[]): T | null => (vals.length > 0 && vals.every((v) => v === vals[0]) ? vals[0]! : null);
-
-/** KiCad 對話框的線型選項（Wire & Bus 多一個 Default，放在最後）。 */
-const LINE_STYLE_NAMES = ['Solid', 'Dashed', 'Dotted', 'Dash-Dot', 'Dash-Dot-Dot'] as const;
-const WIRE_STYLE_NAMES = [...LINE_STYLE_NAMES, 'Default'] as const;
-type StyleName = (typeof WIRE_STYLE_NAMES)[number];
-
-const widthOf = (n: SList): number => n.child('stroke')?.num('width', 0) ?? 0;
-function styleOf(n: SList, fallback: StyleName): StyleName {
-  const t = n.child('stroke')?.text('type') ?? 'default';
-  if (t === 'default') return fallback;
-  return (LINE_STYLES.find(([, f]) => f === t)?.[0] as StyleName | undefined) ?? fallback;
-}
-const styleFile = (name: string): string => LINE_STYLES.find(([n]) => n === name)?.[1] ?? 'default';
-const styleIcon = (v: string) => lineStyleIcon(v);
-
-/** 欄位跨多欄（formGrid 中的 grid-column）。 */
-function span<T extends HTMLElement>(e: T, from: number, to: number): T {
-  e.style.gridColumn = `${from} / ${to}`;
-  return e;
-}
+export { fieldRows, writeFields };
 
 /** 對話框按 OK 時套用：一個復原步驟、改完通知。 */
 async function run(d: KiDialog, c: DialogContext, title: string, apply: () => void): Promise<boolean> {
@@ -317,109 +316,7 @@ function graphicDialog(n: SList, c: DialogContext): Promise<boolean> {
   });
 }
 
-// ───────────── 欄位表（符號、圖紙、標籤） ─────────────
-
-const FIELD_DISPLAY: Record<string, string> = { Intersheetrefs: 'Sheet References' };
-const READ_ONLY_FIELDS = new Set(['Intersheetrefs']);
-
-export function fieldRows(owner: SList, mandatory: readonly string[]): FieldRow[] {
-  const props = owner.children('property').filter((p) => !(p.argText(0) ?? '').startsWith('ki_'));
-  return props.map((p) => {
-    const name = p.argText(0) ?? '';
-    const st = readTextStyle(p);
-    return {
-      name: FIELD_DISPLAY[name] ?? name,
-      value: p.argText(1) ?? '',
-      show: !isHidden(p),
-      showName: p.flag('show_name'),
-      hAlign: st.h,
-      vAlign: st.v,
-      italic: st.italic,
-      bold: st.bold,
-      mandatory: mandatory.includes(name),
-      readOnly: READ_ONLY_FIELDS.has(name),
-      key: p,
-    };
-  });
-}
-
-/** `(hide yes)`：KiCad 9 起寫在 property 下；舊檔在 effects 內（含單獨的 hide 旗標），改的時候搬到新位置。 */
-function setHidden(p: SList, hide: boolean): void {
-  const e = p.child('effects');
-  if (e) {
-    e.removeChild('hide');
-    for (let i = e.items.length - 1; i >= 1; i--) {
-      const x = e.items[i];
-      if (x instanceof Sym && x.text === 'hide') e.items.splice(i, 1);
-    }
-  }
-  if (hide) p.set('hide', [yesNo(true)], ['at']);
-  else p.removeChild('hide');
-}
-
-/** 欄位表的修改寫回 `(property …)`：值、顯示、名稱顯示、對齊、斜體、粗體；新增、刪除、順序。 */
-export function writeFields(owner: SList, before: readonly FieldRow[], after: readonly FieldRow[], setValue?: (p: SList, name: string, value: string) => void): void {
-  const keep = new Set(after.map((r) => r.key));
-  for (const r of before) if (!keep.has(r.key)) owner.remove(r.key as SList);
-  const at = getAt(owner);
-  const nodes: SList[] = [];
-  for (const r of after) {
-    let p = r.key as SList | undefined;
-    if (!p) {
-      p = list('property', r.name, r.value, list('at', round6(at.x), round6(at.y), 0), effectsNode());
-      const last = owner.children('property').at(-1);
-      const items = owner.items;
-      items.splice(last ? items.indexOf(last) + 1 : items.length, 0, p);
-      if (!r.show) setHidden(p, true);
-    }
-    const old = before.find((b) => b.key === p);
-    const fileName = p.argText(0) ?? r.name;
-    if (!r.readOnly) {
-      if (!r.mandatory && old && r.name !== old.name) p.items[1] = r.name;
-      if (old && r.value !== old.value) {
-        if (setValue) setValue(p, fileName, r.value);
-        else p.items[2] = r.value;
-      }
-    }
-    if (old && r.show !== old.show) setHidden(p, !r.show);
-    if (!old || r.showName !== old.showName) {
-      if (r.showName) p.set('show_name', [yesNo(true)], ['at', 'hide']);
-      else p.removeChild('show_name');
-    }
-    writeTextStyle(p, { h: r.hAlign, v: r.vAlign, italic: r.italic, bold: r.bold });
-    nodes.push(p);
-  }
-  // 順序照表格
-  const idx = owner.items.map((x, i) => (x instanceof SList && x.head === 'property' && nodes.includes(x) ? i : -1)).filter((i) => i >= 0);
-  idx.forEach((i, k) => (owner.items[i] = nodes[k]!));
-}
-
-const fieldsChanged = (a: readonly FieldRow[], b: readonly FieldRow[]) => JSON.stringify(a.map(({ key: _k, ...r }) => r)) !== JSON.stringify(b.map(({ key: _k, ...r }) => r)) || a.some((r, i) => r.key !== b[i]?.key);
-
 // ───────────── 文字格式列（字型、粗斜體、對齊、方向、大小、顏色） ─────────────
-
-const FONTS = ['Default Font', 'KiCad Font'];
-
-function fontCombo(d: KiDialog, face: string): ComboCtrl {
-  const cur = face || 'Default Font';
-  const ctl = new ComboCtrl(d, cur, () => (FONTS.includes(cur) ? FONTS : [...FONTS, cur]));
-  ctl.input.el.style.width = '240px';
-  return ctl;
-}
-
-const faceOf = (v: string | null): string | undefined => (v === null ? undefined : v === 'Default Font' ? '' : v);
-
-function boldItalic(d: KiDialog, bold: boolean, italic: boolean): ToggleCtrl<'bold' | 'italic'> {
-  return new ToggleCtrl(
-    d,
-    [
-      { value: 'bold', icon: TEXT_ICONS.bold(), title: 'Bold' },
-      { value: 'italic', icon: TEXT_ICONS.italic(), title: 'Italic' },
-    ],
-    [...(bold ? ['bold' as const] : []), ...(italic ? ['italic' as const] : [])],
-    false,
-  );
-}
 
 type Spin = 'right' | 'left' | 'up' | 'down';
 
@@ -566,36 +463,10 @@ function textDialog(n: SList, c: DialogContext): Promise<boolean> {
   const st = readTextStyle(n);
   const font = fontCombo(d, st.face);
   const bi = boldItalic(d, st.bold, st.italic);
-  const h = new ToggleCtrl(
-    d,
-    [
-      { value: 'Left', icon: TEXT_ICONS.alignLeft(), title: 'Align left' },
-      { value: 'Center', icon: TEXT_ICONS.alignCenter(), title: 'Align horizontal center' },
-      { value: 'Right', icon: TEXT_ICONS.alignRight(), title: 'Align right' },
-    ],
-    [st.h],
-    true,
-  );
-  const v = new ToggleCtrl(
-    d,
-    [
-      { value: 'Top', icon: TEXT_ICONS.valignTop(), title: 'Align top' },
-      { value: 'Center', icon: TEXT_ICONS.valignCenter(), title: 'Align vertical center' },
-      { value: 'Bottom', icon: TEXT_ICONS.valignBottom(), title: 'Align bottom' },
-    ],
-    [st.v],
-    true,
-  );
+  const h = hAlignToggles(d, st.h);
+  const v = vAlignToggles(d, st.v);
   const angle = ((Math.round(getAt(n).angle) % 360) + 360) % 360;
-  const orient = new ToggleCtrl(
-    d,
-    [
-      { value: 'h', icon: TEXT_ICONS.horizontal(), title: 'Horizontal text' },
-      { value: 'v', icon: TEXT_ICONS.vertical(), title: 'Vertical text' },
-    ],
-    [angle === 90 || angle === 270 ? 'v' : 'h'],
-    true,
-  );
+  const orient = orientToggles(d, angle === 90 || angle === 270);
   const size = new UnitCtrl(d, st.size);
   const color = new ColorCtrl(d, st.color);
   const link = new CheckCtrl(d, 'Link:', st.href !== '');
@@ -721,18 +592,6 @@ function sheetDialog(n: SList, c: DialogContext): Promise<boolean> {
 }
 
 // ───────────── Symbol Properties ─────────────
-
-/** 並排的框（上緣對齊、同高，KiCad 的 wxBoxSizer 預設）。 */
-function boxes(...children: (HTMLElement | null)[]): HTMLElement {
-  const b = hbox(...children);
-  b.classList.add('kd-boxes');
-  return b;
-}
-
-function attrBox(box: HTMLElement, cls: string): HTMLElement {
-  box.classList.add(cls);
-  return box;
-}
 
 const SYMBOL_FIELDS = ['Reference', 'Value', 'Footprint', 'Datasheet', 'Description'];
 const ANGLES: readonly { value: string; label: string; deg: number }[] = [

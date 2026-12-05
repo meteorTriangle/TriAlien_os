@@ -1013,6 +1013,12 @@ export class SymbolEditor {
     this.mutate(label, n, () => fn(node));
   }
 
+  /** 對符號本身的節點（欄位等）做任意的可復原修改（Library Symbol Properties 的欄位表用）。衍生符號也可以（自有欄位）。 */
+  editSymbol(name: string, label: string, fn: (node: SList) => void): void {
+    const n = this.node(name);
+    this.mutate(label, n, () => fn(n));
+  }
+
   updateGraphic(ref: ItemRef, patch: GraphicPatch): void {
     const n = this.own(ref.symbol);
     const node = this.resolveRef(ref);

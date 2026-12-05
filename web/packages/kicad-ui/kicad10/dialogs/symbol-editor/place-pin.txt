@@ -1,0 +1,85 @@
+# frame 'Pin Properties' 670x518 @366,207
+filler @1,20 668x493
+  panel @1,20 668x493
+    panel [hidden] @-2147484014,-2147483855 1x1
+      icon [hidden] @-2147484014,-2147483855 1x1
+      label [hidden] @-2147484014,-2147483855 1x1
+      button [hidden] @-2147484014,-2147483855 1x1
+    label 'Pin name:' @21,43 66x17
+    text [focused,editable] @143,35 177x34
+    label 'Pin number:' @21,82 79x17
+    text [editable] @143,74 177x34
+    label 'X position:' @21,207 70x17
+    text text='-50' [editable] @143,199 121x34
+    label 'Y position:' @21,246 69x17
+    text text='100' [editable] @143,238 121x34
+    label 'Pin length:' @21,328 70x17
+    text text='100' [editable] @143,320 121x34
+    label 'Name text size:' @21,367 104x17
+    text text='50' [editable] @143,359 121x34
+    label 'Number text size:' @21,406 117x17
+    text text='50' [editable] @143,398 121x34
+    label 'Electrical type:' @21,123 98x17
+    combo box 'Input' @143,113 177x38
+      menu [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Input' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Output' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Bidirectional' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Tri-state' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Passive' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Free' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Unspecified' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Power input' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Power output' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Open collector' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Open emitter' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Unconnected' [hidden] @-2147484014,-2147483855 1x1
+    label 'Graphic style:' @21,166 91x17
+    combo box 'Line' @143,156 177x38
+      menu [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Line' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Inverted' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Clock' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Inverted clock' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Input low' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Clock low' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Output low' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Falling edge clock' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'NonLogic' [hidden] @-2147484014,-2147483855 1x1
+    label 'Orientation:' @21,287 78x17
+    combo box 'Right' @143,277 177x38
+      menu [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Right' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Left' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Up' [hidden] @-2147484014,-2147483855 1x1
+        menu item 'Down' [hidden] @-2147484014,-2147483855 1x1
+    label 'mils' @269,207 29x17
+    label 'mils' @269,246 29x17
+    label 'mils' @269,328 29x17
+    label 'mils' @269,367 29x17
+    label 'mils' @269,406 29x17
+    check box 'Common to all units in symbol' [disabled] @355,35 228x21
+    check box 'Common to all body styles' [disabled] @355,59 203x21
+    check box 'Visible' [checked] @355,93 72x21
+    label 'Preview:' @355,127 56x17
+    panel @355,144 294x288
+      panel @356,145 292x286
+        scroll pane @356,145 292x286
+          panel @356,145 292x286
+            panel @356,145 293x287
+          scroll bar value=0 [hidden] @-2147484014,-2147483855 1x1
+          scroll bar value=0 [hidden] @-2147484014,-2147483855 1x1
+    toggle button 'Alternate pin function definitions' @16,447 648x17
+      panel [hidden] @-2147484014,-2147483855 1x1
+        scroll pane [hidden] @-2147484014,-2147483855 1x1
+          panel [hidden] @-2147484014,-2147483855 1x1
+            panel [hidden] @-2147484014,-2147483855 1x1
+            panel [hidden] @-2147484014,-2147483855 1x1
+            panel [hidden] @-2147484014,-2147483855 1x1
+            panel [hidden] @-2147484014,-2147483855 1x1
+          scroll bar value=0 [hidden] @-2147484014,-2147483855 1x1
+          scroll bar value=0 [hidden] @-2147484014,-2147483855 1x1
+        panel [hidden] @-2147484014,-2147483855 1x1
+        panel [hidden] @-2147484014,-2147483855 1x1
+    button 'OK' @567,474 85x34
+    button 'Cancel' @476,474 85x34

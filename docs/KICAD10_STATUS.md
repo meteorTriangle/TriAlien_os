@@ -15,7 +15,7 @@
 
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
-| KiCad 10.0.8 介面記錄：13 個視窗的選單樹、原理圖 14 種物件的右鍵選單、原理圖與符號編輯器的工具列、864 個動作 | 12A | 🔶 | `kicad10/`（工具自動產生，D12A-1、6、11、20） | 面板、對話框，以及其他編輯器的工具列與右鍵選單，在各 Phase 開工時記錄 |
+| KiCad 10.0.8 介面記錄：13 個視窗的選單樹、原理圖 14 種物件的右鍵選單、原理圖與符號編輯器的工具列、864 個動作 | 12A | 🔶 | `kicad10/`（工具自動產生，D12A-1、6、11、20、41、44） | 原理圖與符號編輯器的對話框、符號編輯器的函式庫樹右鍵選單已記錄；其他編輯器的面板、對話框、工具列與右鍵選單在各 Phase 開工時記錄 |
 | 動作系統：選單、工具列、快捷鍵共用同一個 KiCad 動作，含啟用與勾選狀態 | 12A | ✅ | `kicad-ui.test.ts`（ActionManager、選單對照） |  |
 | 選單列與 KiCad 記錄相同；未實作的項目照樣列出但停用並提示 | 12A | ✅ | `kicad-ui.test.ts`：路徑與動作名稱都真實存在、選單顯示的鍵＝預設鍵；§2 | 原理圖、符號編輯器 |
 | 工具列（按鈕、群組、控制項、提示） | 12A | ✅ | `kicad-ui.test.ts`（工具列動作與圖示） | 原理圖、符號編輯器 |
@@ -24,7 +24,7 @@
 | 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面 | 12A | 🔶 | D12A-19，瀏覽器實測 | 不能浮動；選取過濾器、搜尋、網路導覽、設計區塊面板未做 |
 | 訊息面板與狀態列欄位（縮放、X／Y、dx／dy／dist、格點、單位、工具提示） | 12A | 🔶 | D12A-24（Z 數值與 KiCad 相同） | 有縮放、X／Y、單位；訊息面板、相對座標、格點欄位未做 |
 | 視窗標題（KiCad 10.0.8 的格式：`*ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor`、`complex_hierarchy:7805 — Symbol Editor`、`complex_hierarchy — KiCad 10.0`，含 `[Read Only]`、`[Unsaved]`） | 12A | ✅ | `title.test.ts` 對照 KiCad 讀出的 `kicad10/titles.tsv`（D12A-33） | 符號編輯器的 `*` 依整個庫是否修改（KiCad 依目前符號） |
-| 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | 🔶 | D12A-41；`kicad-ui/dialog.test.ts`（29 種算式與 KiCad 比對、復原順序）；瀏覽器實測 | 框架完成；原理圖的屬性對話框已改用（D12A-42）。符號編輯器（Pin Properties、Library Symbol Properties 等）與其他 App 的對話框還沒改 |
+| 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | 🔶 | D12A-41；`kicad-ui/dialog.test.ts`（29 種算式與 KiCad 比對、復原順序）；瀏覽器實測 | 框架完成；原理圖（D12A-42）與符號編輯器（D12A-44）的屬性對話框已改用。其他 App 的對話框還沒改 |
 | VFS 檔案對話框（取代原生檔案對話框，PARITY §6） | 12A | 🔶 |  | 符號編輯器有開啟對話框；版面未比照 KiCad，原理圖的 Open／Save As 未做 |
 | 介面深淺色跟隨 WebOS | 12A | 🔶 | 樣式只用殼層的色彩變數 | WebOS 殼層與 App 目前只有淺色（`settings/theme.ts` 已有，只有 gl-demo 使用）；畫布配色見「色彩主題」 |
 | 色彩主題：KiCad 預設／Classic、KiCad JSON 匯入匯出 | 12A | ❌ |  | 畫布配色寫死 |
@@ -138,7 +138,8 @@
 |---|---|---|---|---|
 | 圖形、腳位、多單元／De Morgan、衍生符號、欄位、腳位表與貼上腳位表、庫管理 | 13B | 🔶 | Phase 13：144 腳 4 單元 MCU、223 個官方庫載入存檔位元組相同 | 13B 驗收未做 |
 | 符號檢查器 | 13B | 🔶 | D12A-18 |  |
-| 屬性面板（沒有選取時顯示符號本身；腳位、圖形、文字） | 13B | 🔶 | D12A-36；`apps/symbol-editor/props.test.ts`；瀏覽器實測 | 列照 KiCad 10.0.8 截圖；Corner Radius、Private 唯讀；選取欄位時的列未錄。舊的側欄改為 File → Symbol Properties 對話框（D12A-39），版面還不是 KiCad 的 Library Symbol Properties |
+| 屬性面板（沒有選取時顯示符號本身；腳位、圖形、文字） | 13B | 🔶 | D12A-36；`apps/symbol-editor/props.test.ts`；瀏覽器實測 | 列照 KiCad 10.0.8 截圖；Corner Radius、Private 唯讀；選取欄位時的列未錄 |
+| 屬性對話框（Pin、Graphic、Text、Text Box、Library Symbol Properties）、函式庫樹右鍵選單 | 13B | 🔶 | D12A-44；錄製 `kicad10/dialogs/symbol-editor/`；`apps/symbol-editor/dialogs.test.ts`；瀏覽器實測 | Embedded Files、Custom body styles、跳線腳位組、Edit Simulation Model、Private、Border 停用；欄位的 Edit Reference Field 對話框未做（畫布上不能選取欄位）；右鍵選單的 Pin／Unpin Library、Save As、Save Copy As、Import／Export、Bulk Edit Symbol Fields 停用 |
 | 【v10】多個替代 body style | 13B | ❌ |  |  |
 | 【v10】腳位表 CSV 匯入／匯出 | 13B | ❌ |  |  |
 | 【v10】跳線腳位組 | 13B | ❌ |  |  |

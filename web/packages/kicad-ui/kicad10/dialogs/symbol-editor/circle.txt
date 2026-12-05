@@ -1,0 +1,58 @@
+# frame 'Graphic Properties' 643x294 @357,218
+filler @1,20 641x269
+  panel @1,20 641x269
+    panel [hidden] @-2147484005,-2147483866 1x1
+      icon [hidden] @-2147484005,-2147483866 1x1
+      label [hidden] @-2147484005,-2147483866 1x1
+      button [hidden] @-2147484005,-2147483866 1x1
+    check box 'Exclude from simulation' [hidden] @-2147484005,-2147483866 1x1
+    check box 'Exclude from bill of materials' [hidden] @-2147484005,-2147483866 1x1
+    check box 'Exclude from board' [hidden] @-2147484005,-2147483866 1x1
+    check box 'Do not populate' [hidden] @-2147484005,-2147483866 1x1
+    check box 'Border' [checked] @11,30 71x21
+    label 'Width:' @11,64 43x17
+    text text='10' [focused,editable] @57,56 121x34
+    label 'mils' @181,64 29x17
+    label 'Color:' @225,64 39x17
+    panel @269,61 50x23
+      panel @270,62 48x21
+        icon @270,62 48x21
+    label 'Style:' @11,101 38x17
+    combo box 'Solid' @57,93 262x34
+      menu [hidden] @-2147484005,-2147483866 1x1
+        menu item 'Solid' [hidden] @-2147484005,-2147483866 1x1
+        menu item 'Dashed' [hidden] @-2147484005,-2147483866 1x1
+        menu item 'Dotted' [hidden] @-2147484005,-2147483866 1x1
+        menu item 'Dash-Dot' [hidden] @-2147484005,-2147483866 1x1
+        menu item 'Dash-Dot-Dot' [hidden] @-2147484005,-2147483866 1x1
+    label "Set border width to 0 to use schematic's default\nline width." @11,138 293x30
+    panel @357,30 275x128
+      panel [hidden] @-2147484005,-2147483866 1x1
+        label 'Fill:' [hidden] @-2147484005,-2147483866 1x1
+        combo box 'None' [hidden] @-2147484005,-2147483866 1x1
+          menu [hidden] @-2147484005,-2147483866 1x1
+            menu item 'None' [hidden] @-2147484005,-2147483866 1x1
+            menu item 'Solid' [hidden] @-2147484005,-2147483866 1x1
+            menu item 'Hatch' [hidden] @-2147484005,-2147483866 1x1
+            menu item 'Reverse Hatch' [hidden] @-2147484005,-2147483866 1x1
+            menu item 'Cross-hatch' [hidden] @-2147484005,-2147483866 1x1
+        label 'Fill color:' [disabled,hidden] @-2147484005,-2147483866 1x1
+        panel [hidden] @-2147484005,-2147483866 1x1
+          panel [disabled,hidden] @-2147484005,-2147483866 1x1
+            icon [disabled,hidden] @-2147484005,-2147483866 1x1
+        label 'Clear colors to use Schematic Editor colors.' [hidden] @-2147484005,-2147483866 1x1
+      panel @357,30 275x128
+        panel 'Fill Style' @357,30 275x128
+          panel @358,48 273x109
+            radio button 'Do not fill' [checked] @358,48 91x21
+            radio button 'Fill with body outline color' @358,72 200x21
+            radio button 'Fill with body background color' @358,96 231x21
+            radio button 'Fill with:' @358,120 83x21
+            panel @446,120 48x21
+              icon @446,120 48x21
+          label 'Fill Style' @357,30 56x17
+    check box 'Private to Symbol Editor' @11,188 186x21
+    check box 'Common to all units in symbol' [disabled] @357,188 228x21
+    check box 'Common to all body styles' [disabled] @357,214 203x21
+    button 'OK' @540,250 85x34
+    button 'Cancel' @449,250 85x34

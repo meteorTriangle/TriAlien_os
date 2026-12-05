@@ -1405,3 +1405,151 @@
   min-width: 0;
   padding: 0;
 }
+
+/* ── 符號編輯器的對話框（D12A-44）：寬度取自 KiCad 10.0.8 的錄製 ── */
+
+.kd-spin {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.kd-spin-text {
+  width: 64px;
+}
+
+.kd-dialog .kd-spin-btn {
+  min-width: 0;
+  width: 30px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #c0c0c0;
+  border-left: 0;
+  border-radius: 0;
+  background: #f6f6f6;
+  font: inherit;
+}
+
+.kd-dialog .kd-spin-btn:disabled {
+  color: #aaa;
+}
+
+.kd-collapse {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kd-dialog .kd-collapse-head {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.kd-collapse-arrow {
+  display: inline-block;
+  width: 10px;
+  transition: transform 0.1s;
+}
+
+.kd-collapse.open .kd-collapse-arrow {
+  transform: rotate(90deg);
+}
+
+.kd-tgrid {
+  min-height: 60px;
+}
+
+.kd-dialog .kd-ffixed {
+  background: #f2f2f2;
+  color: #555;
+  text-align: center;
+}
+
+.kd-radios.disabled,
+.kd-checkbox:has(> input:disabled) {
+  color: #999;
+}
+
+.kd-indent {
+  margin-left: 22px;
+}
+
+/* Pin Properties：670 px；左邊欄位、右邊勾選框與 292×286 的預覽 */
+.kd-pin-dlg {
+  width: 670px;
+}
+
+.kd-pin-grid {
+  flex: none;
+  align-content: start;
+}
+
+.kd-pin-right {
+  flex: 1;
+  min-width: 0;
+}
+
+.kd-preview {
+  width: 292px;
+  height: 286px;
+  border: 1px solid #c0c0c0;
+  background: #fff;
+}
+
+.kd-alt-grid .kd-fgrid {
+  max-height: 140px;
+}
+
+/* Graphic Properties：643 px */
+.kd-sym-graphic {
+  width: 643px;
+}
+
+.kd-sym-graphic .kd-radios .kd-swatch {
+  margin-left: 6px;
+}
+
+/* Library Symbol Properties：1178×622 */
+.kd-libsym-dlg {
+  width: min(1178px, 96vw);
+}
+
+.kd-libsym-dlg .kd-page {
+  min-height: 470px;
+}
+
+.kd-libsym-general .kd-fgrid {
+  min-height: 160px;
+}
+
+.kd-libsym-units {
+  flex: 1;
+}
+
+.kd-libsym-units > .kd-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.kd-unit-names .kd-fgrid,
+.kd-body-names .kd-fgrid {
+  min-height: 160px;
+}
+
+.kd-libsym-page {
+  min-height: 0;
+}
+
+.kd-fp-filters .kd-fgrid,
+.kd-jumper-groups .kd-fgrid {
+  min-height: 320px;
+  max-height: 380px;
+}

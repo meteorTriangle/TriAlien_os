@@ -9,7 +9,7 @@ export type { ActionImpl, ActionManagerOptions } from './actions';
 export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, eeschemaIncludes } from './eeschema';
 export { Dock, DOCK_MAX_WIDTH, DOCK_MIN_WIDTH, clampWidth, parseDockLayout } from './dock';
 export type { DockPanelSpec, DockSide } from './dock';
-export { SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, symeditIncludes } from './symedit';
+export { SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, symeditIncludes } from './symedit';
 export { ICONS, fallbackIcon, iconElement } from './icons';
 export { actionLabel, registerLabels, registerMenuLabels } from './labels';
 export { Toolbar } from './toolbar';
@@ -75,6 +75,9 @@ export {
   formGrid,
   hbox,
   toolRow,
+  SpinCtrl,
+  TableGrid,
+  collapsible,
   hint,
   KiDialog,
   label as kdLabel,
@@ -94,7 +97,8 @@ export {
   UnitCtrl,
   vbox,
 } from './dialog';
-export type { ChoiceOption, DialogButton, FieldRow, HAlign, KiDialogOptions, VAlign } from './dialog';
+export type { ChoiceOption, DialogButton, FieldRow, GridButton, GridColumn, HAlign, KiDialogOptions, VAlign } from './dialog';
+export { PIN_ICONS } from './pin-icons';
 export { DialogUndo } from './dialog-undo';
 export type { UndoStep } from './dialog-undo';
 export { evalExpr, fmtEvaluated, fmtLength, MM_PER, UNIT_LABEL } from './unit-expr';

@@ -636,6 +636,7 @@ export class RadioCtrl<T extends string> {
     const set = (v: T | null) => {
       for (const i of this.inputs) i.checked = i.value === v;
       this.last = v;
+      for (const fn of this.listeners) fn(v);
     };
     for (const o of options) {
       const r = el('input', 'kd-radio');
@@ -657,6 +658,24 @@ export class RadioCtrl<T extends string> {
 
   get value(): T | null {
     return (this.inputs.find((i) => i.checked)?.value as T | undefined) ?? null;
+  }
+
+  /** 第 i 個選項的標籤（在後面加上其他控制項，例如 Fill with: 的色塊）。 */
+  option(i: number): HTMLElement {
+    return this.inputs[i]!.parentElement!;
+  }
+
+  /** 使用者或復原改變選項時。 */
+  onChange(fn: (v: T | null) => void): void {
+    for (const i of this.inputs) i.addEventListener('change', () => i.checked && fn(this.value));
+    this.listeners.push(fn);
+  }
+
+  private listeners: ((v: T | null) => void)[] = [];
+
+  set disabled(v: boolean) {
+    for (const i of this.inputs) i.disabled = v;
+    this.el.classList.toggle('disabled', v);
   }
 }
 
@@ -818,6 +837,279 @@ export class ToggleCtrl<T extends string> {
 /** 工具列樣式的分隔線（按鈕群組之間）。 */
 export function toggleSeparator(): HTMLElement {
   return el('span', 'kd-tsep');
+}
+
+/** 整數欄位加上 − ＋ 按鈕（GTK 的 wxSpinCtrl，例如 Number of units）。 */
+export class SpinCtrl {
+  readonly el: HTMLElement;
+  readonly input: HTMLInputElement;
+  private last: number;
+  private listeners: ((v: number) => void)[] = [];
+
+  constructor(
+    d: KiDialog,
+    value: number,
+    private readonly min: number,
+    private readonly max: number,
+  ) {
+    const i = el('input', 'kd-text kd-spin-text');
+    i.type = 'text';
+    i.inputMode = 'numeric';
+    i.value = String(value);
+    this.last = value;
+    this.input = i;
+    const setV = (v: number) => {
+      i.value = String(v);
+      this.last = v;
+      for (const fn of this.listeners) fn(v);
+    };
+    const commit = (v: number) => {
+      const nv = Math.max(this.min, Math.min(this.max, Math.round(v)));
+      if (!Number.isFinite(nv)) return setV(this.last);
+      d.undo.change(this.last, nv, setV);
+      setV(nv);
+    };
+    i.addEventListener('change', () => commit(Number(i.value)));
+    const mk = (text: string, title: string, delta: number) => {
+      const b = el('button', 'kd-spin-btn', text);
+      b.type = 'button';
+      b.title = title;
+      b.tabIndex = -1;
+      b.addEventListener('click', () => commit(this.last + delta));
+      return b;
+    };
+    this.minus = mk('−', 'Decrement', -1);
+    this.plus = mk('+', 'Increment', 1);
+    this.el = el('span', 'kd-spin');
+    this.el.append(i, this.minus, this.plus);
+    this.onChange((v) => {
+      this.minus.disabled = v <= this.min;
+      this.plus.disabled = v >= this.max;
+    });
+    this.minus.disabled = value <= min;
+    this.plus.disabled = value >= max;
+  }
+
+  private minus: HTMLButtonElement;
+  private plus: HTMLButtonElement;
+
+  get value(): number {
+    return this.last;
+  }
+
+  onChange(fn: (v: number) => void): void {
+    this.listeners.push(fn);
+  }
+
+  set disabled(v: boolean) {
+    this.input.disabled = v;
+    this.minus.disabled = v || this.last <= this.min;
+    this.plus.disabled = v || this.last >= this.max;
+  }
+}
+
+/** 可收合的區塊（wxCollapsiblePane，例如 Pin Properties 的 Alternate pin function definitions）。 */
+export function collapsible(title: string, content: HTMLElement, open = false): HTMLElement {
+  const box = el('div', 'kd-collapse');
+  const head = el('button', 'kd-collapse-head');
+  head.type = 'button';
+  const arrow = el('span', 'kd-collapse-arrow', '›');
+  head.append(arrow, document.createTextNode(title));
+  const set = (o: boolean) => {
+    content.hidden = !o;
+    box.classList.toggle('open', o);
+    head.setAttribute('aria-expanded', String(o));
+  };
+  head.addEventListener('click', () => set(content.hidden !== false));
+  set(open);
+  box.append(head, content);
+  return box;
+}
+
+export interface GridColumn {
+  title: string;
+  /** CSS grid 欄寬，例如 '1fr'、'160px'。 */
+  width: string;
+  /** text：可編輯；choice：下拉；fixed：唯讀（例如單元代號）。 */
+  kind?: 'text' | 'choice' | 'fixed';
+  choices?: readonly string[];
+}
+
+export type GridButton = 'add' | 'edit' | 'up' | 'down' | 'delete';
+
+const GRID_ICONS: Record<GridButton, [string, string]> = {
+  add: ['Add', 'M12 5v14M5 12h14'],
+  edit: ['Edit', 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4'],
+  up: ['Move up', 'M12 19V5M6 11l6-6 6 6'],
+  down: ['Move down', 'M12 5v14M6 13l6 6 6-6'],
+  delete: ['Delete', 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 10v6M14 10v6'],
+};
+
+/** 一般的表格（wxGrid）：每格是文字或下拉，下方 + ✎ ↑ ↓ 🗑；新增、刪除、移動與每格的修改都可以在對話框內復原。 */
+export class TableGrid {
+  readonly el: HTMLElement;
+  private data: string[][];
+  private sel = -1;
+  private table: HTMLElement;
+  private btns = new Map<GridButton, HTMLButtonElement>();
+  private off = false;
+
+  constructor(
+    private d: KiDialog,
+    private cols: readonly GridColumn[],
+    rows: readonly (readonly string[])[],
+    private opts: { buttons?: readonly GridButton[]; newRow?: (rows: readonly (readonly string[])[]) => string[]; header?: boolean; cls?: string } = {},
+  ) {
+    this.data = rows.map((r) => [...r]);
+    this.el = el('div', 'kd-fields');
+    if (opts.cls) this.el.classList.add(opts.cls);
+    this.table = el('div', 'kd-fgrid kd-tgrid');
+    this.table.setAttribute('role', 'grid');
+    this.el.append(this.table);
+    const buttons = opts.buttons ?? [];
+    if (buttons.length) {
+      const bar = el('div', 'kd-fbar');
+      for (const k of buttons) {
+        const [title, icon] = GRID_ICONS[k];
+        const b = el('button', 'kd-ibtn');
+        b.type = 'button';
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        b.append(svgPath(icon));
+        b.addEventListener('click', () => this.command(k));
+        if (k === 'delete') bar.append(el('span', 'kd-fbar-gap'));
+        bar.append(b);
+        this.btns.set(k, b);
+      }
+      this.el.append(bar);
+    }
+    this.render();
+  }
+
+  get rows(): string[][] {
+    return this.data.map((r) => [...r]);
+  }
+
+  /** 換掉全部的列（例如單元數改變時的單元名稱表），算一個復原步驟。 */
+  setRows(rows: readonly (readonly string[])[]): void {
+    this.edit(() => {
+      this.data = rows.map((r) => [...r]);
+      this.sel = Math.min(this.sel, this.data.length - 1);
+    });
+  }
+
+  set disabled(v: boolean) {
+    this.off = v;
+    this.el.classList.toggle('disabled', v);
+    this.render();
+  }
+
+  private edit(fn: () => void, rerender = true): void {
+    const before = this.rows;
+    const selBefore = this.sel;
+    fn();
+    const after = this.rows;
+    const selAfter = this.sel;
+    const restore = (rows: string[][], sel: number) => {
+      this.data = rows.map((r) => [...r]);
+      this.sel = sel;
+      this.render();
+    };
+    this.d.undo.record({ undo: () => restore(before, selBefore), redo: () => restore(after, selAfter) });
+    if (rerender) this.render();
+  }
+
+  private command(k: GridButton): void {
+    const i = this.sel;
+    if (k === 'add') {
+      this.edit(() => {
+        this.data.push(this.opts.newRow?.(this.data) ?? this.cols.map(() => ''));
+        this.sel = this.data.length - 1;
+      });
+      this.focusRow(this.sel);
+    } else if (k === 'edit') this.focusRow(i);
+    else if (k === 'delete' && this.data[i]) {
+      this.edit(() => {
+        this.data.splice(i, 1);
+        this.sel = Math.min(i, this.data.length - 1);
+      });
+    } else if ((k === 'up' || k === 'down') && this.data[i]) {
+      const j = i + (k === 'up' ? -1 : 1);
+      if (!this.data[j]) return;
+      this.edit(() => {
+        [this.data[i], this.data[j]] = [this.data[j]!, this.data[i]!];
+        this.sel = j;
+      });
+    }
+  }
+
+  private focusRow(i: number): void {
+    this.table.querySelectorAll('.kd-frow:not(.kd-fhead)')[i]?.querySelector<HTMLElement>('input:not([readonly]), select')?.focus();
+  }
+
+  private select(i: number): void {
+    this.sel = i;
+    this.table.querySelectorAll('.kd-frow:not(.kd-fhead)').forEach((r, j) => r.classList.toggle('selected', j === i));
+    this.syncButtons();
+  }
+
+  private syncButtons(): void {
+    const has = !this.off && this.sel >= 0 && this.sel < this.data.length;
+    for (const [k, b] of this.btns) {
+      b.disabled = this.off || (k === 'add' ? false : !has) || (k === 'up' && this.sel <= 0) || (k === 'down' && this.sel >= this.data.length - 1);
+    }
+  }
+
+  private render(): void {
+    const tmpl = this.cols.map((c) => c.width).join(' ');
+    this.table.replaceChildren();
+    if (this.opts.header !== false) {
+      const head = el('div', 'kd-frow kd-fhead');
+      head.style.gridTemplateColumns = tmpl;
+      for (const c of this.cols) head.append(el('span', 'kd-fcell', c.title));
+      this.table.append(head);
+    }
+    this.data.forEach((r, i) => {
+      const row = el('div', 'kd-frow');
+      row.style.gridTemplateColumns = tmpl;
+      row.setAttribute('role', 'row');
+      row.addEventListener('focusin', () => this.select(i));
+      row.addEventListener('pointerdown', () => this.select(i));
+      this.cols.forEach((c, k) => {
+        const v = r[k] ?? '';
+        if (c.kind === 'choice') {
+          const s = el('select', 'kd-fcell kd-fselect');
+          for (const a of c.choices ?? []) {
+            const o = el('option', '', a);
+            o.value = a;
+            s.append(o);
+          }
+          s.value = v;
+          s.disabled = this.off;
+          s.addEventListener('change', () => this.edit(() => (r[k] = s.value), false));
+          row.append(s);
+          return;
+        }
+        const t = el('input', 'kd-fcell');
+        t.type = 'text';
+        t.spellcheck = false;
+        t.value = v;
+        t.readOnly = c.kind === 'fixed' || this.off;
+        if (c.kind === 'fixed') {
+          t.tabIndex = -1;
+          t.classList.add('kd-ffixed');
+        }
+        t.addEventListener('change', () => {
+          const nv = t.value;
+          this.edit(() => (r[k] = nv), false);
+        });
+        row.append(t);
+      });
+      if (i === this.sel) row.classList.add('selected');
+      this.table.append(row);
+    });
+    this.syncButtons();
+  }
 }
 
 // ── 欄位表（Fields） ─────────────────────────────────────────────────

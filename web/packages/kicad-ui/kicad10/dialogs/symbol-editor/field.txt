@@ -1,0 +1,53 @@
+# frame 'Edit Reference Field' 679x322 @362,321
+filler @1,20 677x297
+  panel @1,20 677x297
+    label 'Reference:' @16,38 71x17
+    text text='U' [focused,editable] @97,30 566x34
+    panel [hidden] @-2147484010,-2147483969 1x1
+      scroll pane [hidden] @-2147484010,-2147483969 1x1
+        panel [hidden] @-2147484010,-2147483969 1x1
+        scroll bar value=0 [hidden] @-2147484010,-2147483969 1x1
+        scroll bar value=0 [hidden] @-2147484010,-2147483969 1x1
+    panel [hidden] @-2147484010,-2147483969 1x1
+    label 'Unit:' [hidden] @-2147484010,-2147483969 1x1
+    combo box [hidden] @-2147484010,-2147483969 1x1
+      menu [hidden] @-2147484010,-2147483969 1x1
+    label 'Sheet filename can only be modified in Sheet Properties dialog.' [hidden] @-2147484010,-2147483969 1x1
+    check box 'Visible' [checked] @16,74 72x21
+    check box 'Show field name' @185,74 136x21
+    check box 'Allow automatic placement' [checked] @419,74 207x21
+    label 'Font:' @16,118 33x17
+    panel @91,110 262x34
+      text text='Default Font' [editable] @91,110 239x34
+    panel [disabled] @358,113 10x27
+    panel @368,114 26x26
+    panel @394,114 26x26
+    panel [disabled] @420,113 10x27
+    panel @430,114 26x26
+    panel @456,114 26x26
+    panel @482,114 26x26
+    panel [disabled] @508,113 10x27
+    panel @518,114 26x26
+    panel @544,114 26x26
+    panel @570,114 26x26
+    panel [disabled] @596,113 10x27
+    panel @606,114 26x26
+    panel @632,114 26x26
+    panel [disabled] @658,113 10x27
+    label 'Text size:' @16,155 62x17
+    text text='50' [editable] @91,147 121x34
+    label 'mils' @215,155 29x17
+    label 'Color:' @259,155 39x17
+    panel @303,152 50x23
+      panel @304,153 48x21
+        icon @304,153 48x21
+    label 'Position X:' @16,205 70x17
+    text text='0' [editable] @91,197 121x34
+    label 'mils' @215,205 29x17
+    label 'Position Y:' @16,242 67x17
+    text text='-200' [editable] @91,234 121x34
+    label 'mils' @215,242 29x17
+    check box 'Common to all units' [hidden] @-2147484010,-2147483969 1x1
+    check box 'Common to all body styles' [hidden] @-2147484010,-2147483969 1x1
+    button 'OK' @576,278 85x34
+    button 'Cancel' @485,278 85x34

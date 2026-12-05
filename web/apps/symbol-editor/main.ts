@@ -11,11 +11,12 @@ import type { Settings } from '@webos/settings';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
-import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type FieldInfo, type GraphicSpec, type ItemInfo, type ItemRef, type Vec2 } from '@webos/sym-editor';
+import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type GraphicSpec, type ItemInfo, type ItemRef, type PinInfo, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { ActionManager, Dock, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
+import { ActionManager, ContextMenu, Dock, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
 import { symSelectionProps } from './props';
-import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
+import { editItemDialog, symbolPropertiesDialog, type SymDialogContext } from './dialogs';
+import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinOps, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
 
 const webos = new WebOS();
 const app = document.getElementById('app')!;
@@ -70,8 +71,6 @@ const gridSel = h('select', { 'aria-label': '格點', title: '格點' }, ...['0.
 const statusL = h('span', { class: 'grow' });
 const statusR = h('span', { class: 'muted' });
 const statusUnits = h('span', { class: 'muted' });
-/** File → Symbol Properties 對話框的內容（符號操作、單元、旗標、欄位表）。 */
-const side = h('div', { class: 'side-right' });
 const bottom = h('div', { class: 'bottom' });
 const libPanel = h('div', { class: 'side-left' });
 
@@ -84,7 +83,7 @@ const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenField
 const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 
 function build(): void {
-  libPanel.append(h('div', { class: 'panel-head' }, h('span', { class: 'grow' }), btn('＋庫', '建立新符號庫（記憶體中，儲存時指定路徑）', () => void newLibrary()), btn('開啟…', '開啟 .kicad_sym 或 sym-lib-table', () => void openDialog())), treeFilter, tree);
+  libPanel.append(h('div', { class: 'panel-head' }, h('span', { class: 'grow' }), btn('＋庫', '建立新符號庫（記憶體中，儲存時指定路徑）', () => void newLibrary()), btn('開啟…', '開啟 .kicad_sym 或 sym-lib-table', () => void openDialog()), btn('加入庫表…', '把目前的庫登錄到 sym-lib-table（WebOS）', () => void registerInTable())), treeFilter, tree);
   dock = new Dock('webos.symbol-editor.dock', [
     { id: 'libtree', title: 'Libraries', el: libPanel, side: 'left' },
     { id: 'properties', title: 'Properties', el: propGrid.el, side: 'left' },
@@ -315,6 +314,7 @@ function renderTree(): void {
   for (const l of open.values()) {
     const e = l.ed;
     const head = h('div', { class: `lib${l === curLib ? ' current' : ''}`, draggable: 'false' }, h('span', { class: 'grow' }, `📘 ${l.name}${e.dirty ? ' *' : ''}`), btn('＋', '在這個庫新增符號', () => void newSymbol(l), 'icon'), btn('✕', '關閉這個庫', () => void closeLib(l), 'icon'));
+    head.addEventListener('contextmenu', (ev) => openTreeMenu(ev, l, null));
     head.addEventListener('dragover', (ev) => ev.preventDefault());
     head.addEventListener('drop', (ev) => {
       ev.preventDefault();
@@ -327,6 +327,7 @@ function renderTree(): void {
       if (libFilter && !n.toLowerCase().includes(libFilter)) continue;
       const parent = e.parentOf(n);
       const row = h('div', { class: `sym${l === curLib && n === curSym ? ' current' : ''}${parent ? ' derived' : ''}`, role: 'treeitem', draggable: 'true', title: parent ? `衍生自 ${parent}` : n, onclick: () => selectSymbol(l, n) }, parent ? `↳ ${n}` : n);
+      row.addEventListener('contextmenu', (ev) => openTreeMenu(ev, l, n));
       row.addEventListener('dragstart', (ev) => {
         ev.dataTransfer?.setData('application/x-webos-symbol', `${l.name}\t${n}`);
         if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copyMove';
@@ -392,32 +393,32 @@ function fit(): void {
 
 const COLORS = { bg: '#ffffff', grid: '#d9dee8', axis: '#9aa6bd', body: '#840000', fill: '#ffffc2', pin: '#840000', pinName: '#006464', pinNum: '#a90000', text: '#222222', sel: '#2563eb', conn: '#d97706', preview: '#2563eb' };
 
-function drawOps(c: CanvasRenderingContext2D, ops: DrawOp[], opts: { color?: string; selectedOnly?: boolean; dim?: boolean } = {}): void {
+function drawOps(c: CanvasRenderingContext2D, ops: DrawOp[], opts: { color?: string; selectedOnly?: boolean; dim?: boolean } = {}, v: View = view): void {
   const isSel = (r?: ItemRef): boolean => !!r && selection.some((s) => sameRef(s, r));
   for (const op of ops) {
     const sel = isSel(op.ref);
     if (opts.selectedOnly && !sel) continue;
     const color = opts.color ?? (sel ? COLORS.sel : op.op === 'text' ? (op.role === 'pin-name' ? COLORS.pinName : op.role === 'pin-number' ? COLORS.pinNum : COLORS.text) : op.op === 'path' && op.role === 'pin' ? COLORS.pin : COLORS.body);
     if (op.op === 'text') {
-      const p = toScreen(view, op.at);
+      const p = toScreen(v, op.at);
       c.save();
       c.translate(p.x, p.y);
       if (op.rot === 90) c.rotate(-Math.PI / 2);
       c.fillStyle = color;
       c.textAlign = op.align;
       c.textBaseline = 'middle';
-      c.font = `${Math.max(6, op.size * view.scale * 0.8)}px sans-serif`;
+      c.font = `${Math.max(6, op.size * v.scale * 0.8)}px sans-serif`;
       c.fillText(op.text, 0, 0);
       c.restore();
       continue;
     }
     c.beginPath();
     if (op.op === 'circle') {
-      const p = toScreen(view, op.c);
-      c.arc(p.x, p.y, Math.max(0.5, op.r * view.scale), 0, Math.PI * 2);
+      const p = toScreen(v, op.c);
+      c.arc(p.x, p.y, Math.max(0.5, op.r * v.scale), 0, Math.PI * 2);
     } else {
       op.pts.forEach((pt, i) => {
-        const s = toScreen(view, pt);
+        const s = toScreen(v, pt);
         if (i === 0) c.moveTo(s.x, s.y);
         else c.lineTo(s.x, s.y);
       });
@@ -427,11 +428,11 @@ function drawOps(c: CanvasRenderingContext2D, ops: DrawOp[], opts: { color?: str
       c.fillStyle = op.fill === 'background' ? COLORS.fill : color;
       c.fill();
     }
-    c.lineWidth = Math.max(1, op.width * view.scale) + (sel ? 1.5 : 0);
+    c.lineWidth = Math.max(1, op.width * v.scale) + (sel ? 1.5 : 0);
     c.strokeStyle = color;
     c.lineJoin = 'round';
     c.lineCap = 'round';
-    c.setLineDash(op.dash.map((d) => d * view.scale * 0.5));
+    c.setLineDash(op.dash.map((d) => d * v.scale * 0.5));
     c.stroke();
     c.setLineDash([]);
   }
@@ -565,6 +566,8 @@ function setupCanvas(): void {
   }, { passive: false });
   canvas.addEventListener('pointerdown', (ev) => {
     canvas.focus();
+    // 放置腳位、文字時會在這裡開對話框：擋掉 mousedown 的預設動作，焦點才不會被拉回畫布
+    ev.preventDefault();
     canvas.setPointerCapture(ev.pointerId);
     if (ev.button === 1 || ev.button === 2 || ev.altKey) {
       if (ev.button === 2 && drafter.active) return void finishDrawing();
@@ -647,8 +650,13 @@ function setupCanvas(): void {
       refreshSelection();
     }
   });
-  canvas.addEventListener('dblclick', () => {
-    if (drafter.tool === 'polyline' || drafter.tool === 'polygon') finishDrawing();
+  canvas.addEventListener('dblclick', (ev) => {
+    if (drafter.tool === 'polyline' || drafter.tool === 'polygon') return finishDrawing();
+    if (drafter.tool !== 'select' || !sym()) return;
+    const hit = hitTest(shown(), worldOf(ev), 6 / view.scale);
+    selection = hit ? [hit.ref] : [];
+    refreshSelection();
+    editSelection();
   });
 }
 
@@ -663,12 +671,12 @@ function finishDrawing(): void {
 async function commitGraphic(g: GraphicSpec): Promise<void> {
   const e = ed();
   if (!e || !sym()) return;
-  if (g.kind === 'text') {
-    const t = await promptDialog('文字', '文字內容', '', { validate: (v) => (v === '' ? '不可為空' : null) });
-    if (!t) return draw();
-    g = { ...g, text: t };
-  }
   const where = { unit: unit, bodyStyle };
+  if (g.kind === 'text') {
+    const spec = g;
+    // KiCad：Text Properties 以空白的文字開啟；OK 且有文字才放置
+    return placeAndEdit('Place Text', () => e.addGraphic(curSym, spec, where), (i) => (i.node.argText(0) ?? '').trim() !== '');
+  }
   const r = run(() => e.addGraphic(curSym, g, where));
   if (r) selection = [r];
   refresh();
@@ -679,9 +687,29 @@ function placePin(p: Vec2): void {
   if (!e) return;
   const body = sceneBBox(shown().filter((i) => i.kind === 'graphic' && i.graphic.kind === 'rectangle'));
   const angle = pinAngleOverride ?? SIDE_ANGLE[sideFor(p, body)];
-  const r = run(() => e.addPin(curSym, { number: nextPinNumber(items()), name: '', type: 'passive', at: p, angle, length: 2.54 }, { unit, bodyStyle }));
-  if (r) selection = [r];
+  // KiCad 10 的新腳位：名稱、編號空白，Input、Line、100 mils，Pin Properties 開啟（place-pin.txt）
+  void placeAndEdit('Place Pin', () => e.addPin(curSym, { number: '', name: '', type: 'input', at: p, angle, length: 2.54 }, { unit, bodyStyle }));
+}
+
+/** KiCad：放下物件後開它的屬性對話框；OK 才算放置（一個復原步驟），Cancel 收回。 */
+async function placeAndEdit(title: string, add: () => ItemRef, keep: (i: ItemInfo) => boolean = () => true): Promise<void> {
+  const e = ed();
+  if (!e || !sym()) return;
+  e.history.begin(title);
+  let ok = false;
+  try {
+    const r = add();
+    selection = [];
+    refresh();
+    const i = items().find((x) => sameRef(x.ref, r));
+    if (i) ok = (await editItemDialog(i, dialogCtx())) && keep(i);
+  } catch (err) {
+    showError(err);
+  }
+  if (ok) e.history.commit();
+  else e.history.rollback();
   refresh();
+  canvas.focus();
 }
 
 function setTool(t: Tool): void {
@@ -689,7 +717,6 @@ function setTool(t: Tool): void {
   pinAngleOverride = null;
   canvas.classList.toggle('crosshair', t !== 'select');
   actions.notify();
-  renderSide();
   refreshStatus();
   draw();
 }
@@ -768,7 +795,7 @@ function setupActions(settings: Settings): void {
   a('eeschema.SymbolLibraryControl.saveLibraryAs', () => void saveLibAs(curLib!), hasLib);
   a('common.Control.revert', () => void revertLib(curLib!), () => !!curLib?.path && curLib.ed.dirty);
   a('eeschema.SymbolLibraryControl.exportSymbolView', exportPng, hasSym);
-  a('eeschema.InteractiveEdit.symbolProperties', openSymbolProperties, hasSym);
+  a('eeschema.InteractiveEdit.symbolProperties', () => void editSymbolProperties(), hasSym);
   a('common.Control.quit', () => void quit(), () => webos.embedded);
   a('common.Control.close', () => void quit(), () => webos.embedded);
 
@@ -795,7 +822,7 @@ function setupActions(settings: Settings): void {
     refreshSelection();
   }, hasSel);
   a('eeschema.InteractiveEdit.pinTable', () => openToolDialog('pins'), hasSym);
-  a('eeschema.InteractiveEdit.properties', () => dock.show('properties', true), hasSym);
+  a('eeschema.InteractiveEdit.properties', editSelection, hasSym);
   const rotate = (deg: number) => () => {
     if (drafter.tool === 'pin') {
       pinAngleOverride = (((pinAngleOverride ?? 0) + deg) % 360 + 360) % 360;
@@ -929,69 +956,11 @@ const input = (value: string, onchange: (v: string) => void, attrs: Record<strin
   return i;
 };
 
-const check = (checked: boolean, onchange: (v: boolean) => void, label: string): HTMLLabelElement => {
-  const c = h('input', { type: 'checkbox', checked });
-  c.addEventListener('change', () => onchange(c.checked));
-  return h('label', { class: 'inline' }, c, label);
-};
-
 const select = (options: readonly string[], value: string, onchange: (v: string) => void): HTMLSelectElement => {
   const s = h('select', {}, ...options.map((o) => h('option', { value: o, selected: o === value }, o)));
   s.addEventListener('change', () => onchange(s.value));
   return s;
 };
-
-function renderSide(): void {
-  clear(side);
-  const e = ed();
-  if (!e || !sym()) return void side.append(h('div', { class: 'empty' }, '選取左側的符號，或「＋」新增'));
-  const name = curSym;
-  const props = e.props(name);
-  const derived = e.parentOf(name);
-  const sec = (title: string, ...kids: (Node | null)[]) => h('section', { class: 'sec' }, h('h3', {}, title), ...kids);
-
-  // 符號操作
-  side.append(
-    sec(
-      `符號：${name}`,
-      h('div', { class: 'row wrap' }, btn('複製', '複製符號', () => void symbolAction('copy')), btn('更名', '更名符號', () => void symbolAction('rename')), btn('衍生', '建立衍生符號（extends）', () => void symbolAction('derive')), btn('刪除', '刪除符號', () => void symbolAction('delete'), 'danger')),
-      derived ? h('div', { class: 'row' }, h('span', { class: 'muted' }, `衍生自 ${derived}（圖形與腳位唯讀）`), btn('展開', '展開成獨立符號', () => run(() => e.flattenSymbol(name)))) : null,
-      h('div', { class: 'row wrap' }, btn('移到庫…', '移動或複製到另一個已開啟的庫', () => void symbolAction('move')), btn('加入庫表…', '把目前的庫登錄到 sym-lib-table', () => void registerInTable())),
-    ),
-  );
-
-  // 單元／body style
-  const units = e.units(name);
-  side.append(
-    sec(
-      '單元與 Body style',
-      h('div', { class: 'row wrap' }, btn('新增單元', '新增一個單元（複製目前單元的圖形）', () => run(() => void (unit = e.addUnit(name, { copyFrom: unit }))), ''), btn('刪除單元', '刪除目前單元', () => run(() => { e.removeUnit(name, unit); unit = Math.max(1, unit - 1); }))),
-      h('div', { class: 'row' }, h('span', {}, `單元 ${unit} 名稱`), input(e.unitName(name, unit) ?? '', (v) => run(() => e.setUnitName(name, unit, v)))),
-      check(props.bodyStyles !== 'single', (v) => run(() => e.setBodyStyles(name, v ? 'demorgan' : 'single')), 'De Morgan（第二個 body style）'),
-      h('div', { class: 'muted' }, `${units.length} 個單元`),
-    ),
-  );
-
-  // 旗標
-  side.append(
-    sec(
-      '屬性',
-      h('div', { class: 'row' }, h('span', {}, '電源符號'), select(['none', 'local', 'global'], props.power, (v) => run(() => e.setPower(name, v as 'none')))),
-      check(props.inBom, (v) => run(() => e.setFlags(name, { inBom: v })), '列入 BOM（in_bom）'),
-      check(props.onBoard, (v) => run(() => e.setFlags(name, { onBoard: v })), '放到板上（on_board）'),
-      check(props.excludeFromSim, (v) => run(() => e.setFlags(name, { excludeFromSim: v })), '排除模擬'),
-      check(props.duplicatePinNumbersAreJumpers, (v) => run(() => e.setFlags(name, { duplicatePinNumbersAreJumpers: v })), '重複腳號視為跳線'),
-      check(props.pinNamesHidden, (v) => run(() => e.setPinNames(name, { hidden: v })), '隱藏腳位名稱'),
-      check(props.pinNumbersHidden, (v) => run(() => e.setPinNumbersHidden(name, v)), '隱藏腳位編號'),
-      h('div', { class: 'row' }, h('span', {}, '名稱偏移'), input(String(props.pinNamesOffset), (v) => run(() => e.setPinNames(name, { offset: Number(v) })), { size: '6' })),
-    ),
-  );
-
-  // 欄位
-  const fields = h('div', { class: 'fields' });
-  for (const f of e.fields(name)) fields.append(fieldRow(e, name, f));
-  side.append(sec('欄位', fields, h('div', { class: 'row' }, btn('新增欄位…', '新增自訂欄位', () => void addField()))));
-}
 
 /** Properties 面板：沒有選取時是符號本身，選取時是選取的項目。修改經過 run（錯誤顯示在上方、重畫）。 */
 function renderProps(): void {
@@ -1003,80 +972,177 @@ function renderProps(): void {
   propGrid.show(title, guarded);
 }
 
-let symPropsDialog: HTMLDialogElement | null = null;
+// ---- KiCad 對話框（dialogs.ts）----
 
-/**
- * File → Symbol Properties（KiCad 的 Library Symbol Properties 對話框）：符號操作（複製、更名、衍生、刪除、移到庫）、
- * 單元與 De Morgan、旗標、欄位表（新增、刪除、顯示）。內容隨修改更新。
- */
-function openSymbolProperties(): void {
-  if (!symPropsDialog) {
-    const dlg = h('dialog', { class: 'dlg sym-props-dialog', 'aria-label': 'Library Symbol Properties' });
-    const close = (): void => {
-      dlg.close();
-      canvas.focus();
-    };
-    dlg.append(h('div', { class: 'sym-props-body' }, h('h2', {}, 'Library Symbol Properties'), side, h('div', { class: 'dlg-buttons' }, btn('Close', '', close, 'primary'))));
-    dlg.addEventListener('cancel', (ev) => {
-      ev.preventDefault();
-      close();
-    });
-    document.body.append(dlg);
-    symPropsDialog = dlg;
+function dialogCtx(): SymDialogContext {
+  return {
+    e: ed()!,
+    name: curSym,
+    unit,
+    bodyStyle,
+    units: () => display.units,
+    changed: () => refresh(),
+    pinPreview: drawPinPreview,
+    renamed: (to) => {
+      curSym = to;
+    },
+  };
+}
+
+/** E（Edit → Properties）：沒有選取時是 Library Symbol Properties，選一個時是它的對話框；選多個時顯示 Properties 面板。 */
+function editSelection(): void {
+  if (selection.length === 0) return void editSymbolProperties();
+  if (selection.length > 1) return dock.show('properties', true);
+  const i = items().find((x) => sameRef(x.ref, selection[0]!));
+  if (i) void guardDialog(() => editItemDialog(i, dialogCtx()));
+}
+
+function editSymbolProperties(): Promise<void> {
+  return guardDialog(() => symbolPropertiesDialog(dialogCtx()));
+}
+
+/** 對話框套用時的錯誤（例如衍生符號不能改圖形）顯示在上方。 */
+async function guardDialog(open: () => Promise<boolean>): Promise<void> {
+  if (!ed() || !sym()) return;
+  try {
+    banner.hidden = true;
+    await open();
+  } catch (err) {
+    showError(err);
   }
-  renderSide();
-  symPropsDialog.showModal();
-  // 跟 KiCad 的對話框一樣，焦點放在第一個輸入欄（不是捲動區）
-  symPropsDialog.querySelector<HTMLElement>('.side-right input[type=text], .side-right select')?.focus();
+  refresh();
+  canvas.focus();
 }
 
-function fieldRow(e: SymbolEditor, name: string, f: FieldInfo): HTMLElement {
-  const mandatory = ['Reference', 'Value', 'Footprint', 'Datasheet', 'Description'].includes(f.name);
-  const val = input(f.value, (v) => run(() => e.setField(name, f.name, v)));
-  return h('div', { class: 'field' }, h('span', { class: 'fname', title: f.name }, f.name), val, check(!f.hidden, (v) => run(() => e.patchField(name, f.name, { hidden: !v })), '顯示'), mandatory ? h('span') : btn('✕', '刪除欄位', () => run(() => e.removeField(name, f.name)), 'icon'));
+/** Pin Properties 的預覽：腳位（含名稱、編號）縮放到預覽區中央。 */
+function drawPinPreview(cv: HTMLCanvasElement, pin: PinInfo): void {
+  const w = 292;
+  const hgt = 286;
+  const r = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * r)) {
+    cv.width = Math.round(w * r);
+    cv.height = Math.round(hgt * r);
+  }
+  const c = cv.getContext('2d');
+  if (!c) return;
+  c.setTransform(r, 0, 0, r, 0, 0);
+  c.fillStyle = COLORS.bg;
+  c.fillRect(0, 0, w, hgt);
+  const p = ed()?.props(curSym);
+  const ops = pinOps(pin, p?.pinNamesOffset ?? 0.508, false, false);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const op of ops) {
+    if (op.op === 'text') {
+      xs.push(op.at.x - op.text.length * op.size * 0.3, op.at.x + op.text.length * op.size * 0.3);
+      ys.push(op.at.y - op.size, op.at.y + op.size);
+    } else if (op.op === 'circle') {
+      xs.push(op.c.x - op.r, op.c.x + op.r);
+      ys.push(op.c.y - op.r, op.c.y + op.r);
+    } else for (const q of op.pts) (xs.push(q.x), ys.push(q.y));
+  }
+  const v = fitView({ minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) }, w, hgt, 24);
+  drawOps(c, ops, {}, v);
+  const s = toScreen(v, pin.at);
+  c.fillStyle = COLORS.conn;
+  c.fillRect(s.x - 2.5, s.y - 2.5, 5, 5);
 }
 
-async function addField(): Promise<void> {
-  const e = ed();
-  if (!e) return;
-  const n = await promptDialog('新增欄位', '欄位名稱', '', { validate: (v) => (v.trim() === '' ? '名稱不可為空' : e.field(curSym, v.trim()) ? '欄位已存在' : null) });
-  if (n) run(() => e.setField(curSym, n.trim(), ''));
+// ---- 函式庫樹的右鍵選單（KiCad 10：tree-symbol.md、tree-library.md）----
+
+let treeMenu: ContextMenu | null = null;
+/** Cut／Copy 的符號（Paste Symbol 貼到右鍵的庫）。 */
+let symClipboard: { lib: string; name: string; cut: boolean } | null = null;
+
+function openTreeMenu(ev: MouseEvent, l: OpenLib, name: string | null): void {
+  ev.preventDefault();
+  if (!treeMenu) {
+    treeMenu = new ContextMenu(actions, SYMEDIT_TREE_ACTIONS);
+    treeMenu.onClose(() => canvas.focus());
+  }
+  const e = l.ed;
+  const onSym = name !== null && e.has(name);
+  const go = (fn: () => void | Promise<void>) => ({ run: () => void fn() });
+  const dyn: Record<string, { run(): void; enabled?: boolean }> = {
+    'New Symbol': go(() => newSymbol(l)),
+    Save: go(() => saveLib(l)),
+    'Save Library As': go(() => saveLibAs(l)),
+    Revert: { ...go(() => revertLib(l)), enabled: !!l.path && e.dirty },
+    'Paste Symbol': { ...go(() => pasteSymbol(l)), enabled: !!symClipboard && open.has(symClipboard.lib) },
+  };
+  if (onSym) {
+    const n = name!;
+    Object.assign(dyn, {
+      'Derive from Existing Symbol': go(() => symbolAction('derive', l, n)),
+      Cut: go(() => void (symClipboard = { lib: l.name, name: n, cut: true })),
+      Copy: go(() => void (symClipboard = { lib: l.name, name: n, cut: false })),
+      'Duplicate Symbol': go(() => symbolAction('copy', l, n)),
+      'Delete Symbol': go(() => symbolAction('delete', l, n)),
+      'Rename Symbol': go(() => symbolAction('rename', l, n)),
+      'Symbol Properties': go(() => {
+        if (l !== curLib || n !== curSym) selectSymbol(l, n);
+        return editSymbolProperties();
+      }),
+    });
+  }
+  let menu = onSym ? SYMEDIT_TREE_MENUS.symbol : SYMEDIT_TREE_MENUS.library;
+  if (onSym && e.parentOf(name!)) {
+    // 衍生符號多一個 Flatten Symbol（KiCad 只對衍生符號顯示；錄製用的符號不是衍生的，位置放在 Derive 之後）
+    const k = menu.findIndex((x) => x.type === 'item' && x.label.startsWith('Derive from Existing Symbol'));
+    menu = [...menu.slice(0, k + 1), { type: 'item', label: 'Flatten Symbol', key: '', checkable: false }, ...menu.slice(k + 1)];
+    const n = name!;
+    dyn['Flatten Symbol'] = go(() => void run(() => e.flattenSymbol(n)));
+  }
+  treeMenu.open(menu, ev.clientX, ev.clientY, dyn);
 }
 
-async function symbolAction(kind: 'copy' | 'rename' | 'derive' | 'delete' | 'move'): Promise<void> {
-  const l = curLib;
-  const e = ed();
-  if (!l || !e || !sym()) return;
-  const from = curSym;
+function pasteSymbol(dst: OpenLib): void {
+  const c = symClipboard;
+  if (!c) return;
+  const src = open.get(c.lib);
+  if (!src || !src.ed.has(c.name)) return void showError(`剪貼簿中的符號「${c.name}」已不存在`);
+  if (c.lib === dst.name) {
+    if (c.cut) return;
+    // 同一個庫：與 KiCad 相同，貼上的複本換一個不重複的名稱
+    let k = 1;
+    while (dst.ed.has(`${c.name}_${k}`)) k++;
+    const to = `${c.name}_${k}`;
+    run(() => {
+      dst.ed.copySymbol(c.name, to);
+      selectSymbol(dst, to);
+    });
+    return;
+  }
+  dropSymbol(c.lib, c.name, dst.name, c.cut);
+  if (c.cut) symClipboard = null;
+}
+
+async function symbolAction(kind: 'copy' | 'rename' | 'derive' | 'delete', l: OpenLib, from: string): Promise<void> {
+  const e = l.ed;
+  if (!e.has(from)) return;
   const validate = (v: string): string | null => validSymbolName(v) ?? (e.has(v) ? '已有同名的符號' : null);
   if (kind === 'delete') {
     const kids = e.derivedFrom(from);
     const msg = kids.length ? `「${from}」有衍生符號（${kids.join('、')}）。要連同展開成獨立符號後刪除嗎？` : `確定刪除「${from}」？（可復原）`;
-    if (!(await confirmDialog('刪除符號', msg, '刪除', true))) return;
+    if (!(await confirmDialog('Delete Symbol', msg, '刪除', true))) return;
     run(() => {
       e.deleteSymbol(from, { derived: 'flatten' });
-      curSym = e.names()[0] ?? '';
-      selection = [];
+      if (l === curLib && from === curSym) {
+        curSym = e.names()[0] ?? '';
+        selection = [];
+      }
     });
     return;
   }
-  if (kind === 'move') {
-    const others = [...open.keys()].filter((n) => n !== l.name);
-    if (others.length === 0) return void showError('請先開啟另一個符號庫（可從庫樹拖放符號到另一個庫；Shift＝移動）');
-    const dst = await choose('複製／移動到', `把「${from}」送到：`, [{ label: '取消', value: '' }, ...others.flatMap((n) => [{ label: `複製到 ${n}`, value: `c:${n}` }, { label: `移動到 ${n}`, value: `m:${n}`, kind: 'danger' as const }])]);
-    if (dst) dropSymbol(l.name, from, dst.slice(2), dst.startsWith('m:'));
-    return;
-  }
-  const label = { copy: '複製符號', rename: '更名符號', derive: '建立衍生符號' }[kind];
+  const label = { copy: 'Duplicate Symbol', rename: 'Rename Symbol', derive: 'Derive from Existing Symbol' }[kind];
   const v = await promptDialog(label, '新名稱', kind === 'rename' ? from : `${from}_2`, { validate: (x) => (kind === 'rename' && x === from ? null : validate(x)) });
-  if (!v) return;
+  if (!v || (kind === 'rename' && v === from)) return;
   run(() => {
-    if (kind === 'copy') curSym = e.copySymbol(from, v);
-    else if (kind === 'derive') curSym = e.deriveSymbol(from, v);
-    else {
-      e.renameSymbol(from, v);
-      curSym = v;
-    }
+    const to = kind === 'copy' ? e.copySymbol(from, v) : kind === 'derive' ? e.deriveSymbol(from, v) : (e.renameSymbol(from, v), v);
+    if (kind === 'rename' && !(l === curLib && from === curSym)) return;
+    curLib = l;
+    curSym = to;
+    selection = [];
   });
 }
 
@@ -1357,7 +1423,6 @@ function refresh(): void {
   void webos.setTitle(title).catch(() => undefined);
   renderTree();
   renderProps();
-  if (symPropsDialog?.open) renderSide();
   renderBottom();
   refreshStatus();
   draw();

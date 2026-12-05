@@ -2,6 +2,8 @@
 // 只列出能確定對應的項目；測試確認每個路徑都在選單中、每個動作都在動作清單中、選單上顯示的鍵等於動作的預設鍵。
 import symbolMenuMd from './kicad10/symbol-editor.md?raw';
 import symbolToolbars from './kicad10/toolbars/symbol_editor-toolbars.json?raw';
+import treeLibraryMd from './kicad10/dialogs/symbol-editor/tree-library.md?raw';
+import treeSymbolMd from './kicad10/dialogs/symbol-editor/tree-symbol.md?raw';
 import { registerLabels, registerMenuLabels } from './labels';
 import { parseMenuMarkdown } from './menu-data';
 import { parseToolbars, toolbarActions } from './toolbar-data';
@@ -93,6 +95,18 @@ registerLabels({
 });
 
 /** 符號編輯器的動作範圍（由內到外）：與 KiCad 相同屬於 `eeschema`。 */
+/** 函式庫樹的右鍵選單（dialogs/rec-sym.sh 錄製）：符號列、函式庫列。 */
+export const SYMEDIT_TREE_MENUS = { symbol: parseMenuMarkdown(treeSymbolMd), library: parseMenuMarkdown(treeLibraryMd) };
+
+/** 右鍵選單中與主選單相同的動作（作用在目前的庫／符號）；針對右鍵那一列的項目由 App 以動態項目提供。 */
+export const SYMEDIT_TREE_ACTIONS: Readonly<Record<string, string>> = {
+  'Save As': 'eeschema.SymbolLibraryControl.saveSymbolAs',
+  'Save Copy As': 'eeschema.SymbolLibraryControl.saveSymbolCopyAs',
+  'Import Symbol': 'eeschema.SymbolLibraryControl.importSymbol',
+  Export: 'eeschema.SymbolLibraryControl.exportSymbol',
+  'Hide Library Tree': 'common.Control.showLibraryTree',
+};
+
 export const SYMEDIT_SCOPES = ['eeschema', 'common'];
 
 /** 符號編輯器中可用的 `eeschema` 動作（KiCad 的符號編輯器只登錄這些工具；原理圖的 W、L、A… 等鍵在這裡沒有作用）。 */
