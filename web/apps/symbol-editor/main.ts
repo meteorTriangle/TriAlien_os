@@ -3,7 +3,7 @@
 // 介面與 KiCad 10 的符號編輯器一致：選單、三條工具列與快捷鍵來自 @webos/kicad-ui（D12A-18）。
 import './style.css';
 import { fsApi } from '../../src/api';
-import { fileDialog, type FileDialogEntry, type FileDialogFs, type FileFilter } from '@webos/kicad-ui';
+import { fileDialog, isTextInput, readClipboardText, writeClipboardText, type FileDialogEntry, type FileDialogFs, type FileFilter } from '@webos/kicad-ui';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { baseName, joinPath, parentOf } from '../../src/lib/paths';
@@ -1132,6 +1132,56 @@ function setupActions(settings: Settings): void {
     if (refs) selection = refs;
     refresh();
   }, hasSel);
+  // 剪貼簿：KiCad 10 的格式（可與桌面版 KiCad 的符號編輯器互相複製貼上）；瀏覽器不讓讀寫系統剪貼簿時退回上次複製的內容
+  let clipboardText = '';
+  const copySelection = (cut: boolean, native?: ClipboardEvent): void => {
+    const e = ed();
+    if (!e || !selection.length) return;
+    const refs = selection;
+    clipboardText = e.copyText(refs);
+    native?.clipboardData?.setData('text/plain', clipboardText);
+    native?.preventDefault();
+    const what = cut ? '剪下' : '複製';
+    message = `已${what} ${refs.length} 個項目`;
+    if (!native) {
+      void writeClipboardText(clipboardText).then((ok) => {
+        if (ok) return;
+        message = `已${what} ${refs.length} 個項目（瀏覽器不讓寫入系統剪貼簿，只能貼回這裡）`;
+        refreshStatus();
+      });
+    }
+    if (cut) {
+      selection = [];
+      run(() => e.removeItems(refs));
+    } else refreshStatus();
+  };
+  const pasteSelection = async (given?: string): Promise<void> => {
+    const e = ed();
+    if (!e || !sym()) return;
+    const text = given || (await readClipboardText()) || clipboardText;
+    if (!text.trim()) {
+      message = '剪貼簿是空的';
+      return refreshStatus();
+    }
+    // 外框中心放在游標上，位移取整到目前的格點；貼上的項目保持選取，可立刻拖曳、旋轉或翻轉
+    const refs = run(() => e.pasteText(curSym, text, { unit, bodyStyle }, cursor, snapStep()));
+    if (!refs) return;
+    selection = refs;
+    message = `已貼上 ${refs.length} 個項目`;
+    refresh();
+  };
+  // 鍵盤的 Ctrl+C／X／V 走瀏覽器的 copy／cut／paste 事件：不需要授權、區網 http 也能用，才會和瀏覽器外的剪貼簿互通
+  const blockedByUi = (t: EventTarget | null): boolean => isTextInput(t) || !!document.querySelector('dialog:modal');
+  document.addEventListener('copy', (ev) => void (!blockedByUi(ev.target) && hasSel() && copySelection(false, ev)));
+  document.addEventListener('cut', (ev) => void (!blockedByUi(ev.target) && hasSel() && copySelection(true, ev)));
+  document.addEventListener('paste', (ev) => {
+    if (blockedByUi(ev.target) || !hasSym()) return;
+    ev.preventDefault();
+    void pasteSelection(ev.clipboardData?.getData('text/plain') ?? '');
+  });
+  a('common.Interactive.copy', () => copySelection(false), hasSel);
+  a('common.Interactive.cut', () => copySelection(true), hasSel);
+  a('common.Interactive.paste', () => void pasteSelection(), hasSym);
   a('common.Interactive.selectAll', () => {
     selection = selectable(shown()).map((i) => i.ref);
     refreshSelection();

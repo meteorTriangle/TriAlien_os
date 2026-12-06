@@ -1,3 +1,4 @@
+export { parseSymClipboard, symClipboardText, itemsCentre } from './clipboard';
 export { SymbolEditor, buildGraphicNode, buildPinNode, decodeGraphic, decodePin, renameInPlace, validSymbolName, writePinPatch } from './editor';
 export type { ImportOptions, ImportReport, ItemInfo, NewSymbolOptions, PinInfo, SymbolProps } from './editor';
 export { cmpPlacement, parseSubName, subName, subsOf } from './subsym';

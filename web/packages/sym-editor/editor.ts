@@ -30,6 +30,7 @@ import { layoutPins, type LayoutOptions, type LayoutResult } from './layout';
 import { parsePinList, type ParsedPinList, type PinListOptions, type PinRow } from './pinlist';
 import { lintSymbol } from './lint';
 import { rotationT, transformSymItem } from './xform';
+import { itemsCentre, parseSymClipboard, symClipboardText, type ClipGroup } from './clipboard';
 import { cmpPlacement, parseSubName, subName, subsOf, type Sub } from './subsym';
 import {
   MANDATORY_FIELDS,
@@ -1125,6 +1126,45 @@ export class SymbolEditor {
     const { owner, nodes } = this.nodesOf(refs);
     const t = axis === 'horizontal' ? mirrorHorizontalAbout(c) : mirrorVerticalAbout(c);
     this.mutate('mirror', owner, () => nodes.forEach((nd) => transformSymItem(nd, t)));
+  }
+
+  /** 剪貼簿文字（KiCad 格式，見 clipboard.ts）：選取項目依單元／樣式分組。 */
+  copyText(refs: ItemRef[]): string {
+    const { owner, nodes } = this.nodesOf(refs);
+    const groups = new Map<string, ClipGroup>();
+    refs.forEach((r, i) => {
+      const key = `${r.unit}_${r.bodyStyle}`;
+      let g = groups.get(key);
+      if (!g) groups.set(key, (g = { unit: r.unit, bodyStyle: r.bodyStyle, nodes: [] }));
+      g.nodes.push(nodes[i]!);
+    });
+    return symClipboardText(owner.argText(0) ?? '', [...groups.values()]);
+  }
+
+  /**
+   * 貼上剪貼簿文字：項目放進 `where` 的單元／樣式，外框中心對準 `at`（沒給時保持原座標；給 `step` 時位移取整到格點）。一個復原步驟；
+   * 回傳新項目的參照。內容不是 KiCad 符號或沒有圖形與腳位時丟出錯誤。
+   */
+  pasteText(name: string, text: string, where: Placement, at?: Vec2, step?: number): ItemRef[] {
+    const items = parseSymClipboard(text);
+    const owner = this.own(name);
+    const c = at ? itemsCentre(items) : null;
+    // step：位移取整到格點的倍數，原本在格點上的項目貼上後仍在格點上
+    const fit = (d: number): number => (step && step > 0 ? Math.round(d / step) * step : d);
+    const dx = at && c ? fit(at.x - c.x) : 0;
+    const dy = at && c ? fit(at.y - c.y) : 0;
+    return this.mutate('paste', owner, () => {
+      const sub = this.ensureSub(owner, where);
+      return items.map((c1) => {
+        if (dx !== 0 || dy !== 0) transformSymItem(c1, translateT(dx, dy));
+        if (c1.head === 'pin') sub.items.push(c1);
+        else {
+          const firstPin = sub.items.findIndex((x, i) => i >= 2 && x instanceof SList && x.head === 'pin');
+          sub.items.splice(firstPin >= 0 ? firstPin : sub.items.length, 0, c1);
+        }
+        return this.refOf(owner, sub, c1, where);
+      });
+    });
   }
 
   /** 複製項目到另一個單元／body style（可加位移）。腳位也會複製（編號相同，記得改）。回傳新參照。 */
