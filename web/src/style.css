@@ -529,3 +529,24 @@ button.primary:disabled {
   font-size: 13px;
   word-break: break-word;
 }
+
+/* ---- 深色主題（<html data-theme="dark">，開始選單的「主題」切換）---- */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --win: #2b2b2b;
+  --title: #3a3a3a;
+  --title-focus: #2f5fb8;
+}
+
+:root[data-theme='dark'] .win {
+  color: #e6e6e6;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme='dark'] .win-title {
+  color: #e6e6e6;
+}
+
+:root[data-theme='dark'] .win-body iframe {
+  background: #1e1e1e;
+}

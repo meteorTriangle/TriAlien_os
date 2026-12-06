@@ -10,7 +10,7 @@ import type { HandlersResult, Topic, WindowState } from './sdk/protocol';
 import { Notifier, closeMenu, showMenu } from './ui';
 import { WindowManager, parseLayout, type WinState } from './wm/model';
 import { WindowView, type StartupUI } from './wm/view';
-import { Settings, is, settingsStorageKey, type SettingKey } from '@webos/settings';
+import { Settings, Theme, is, settingsStorageKey, type SettingKey, type ThemeMode } from '@webos/settings';
 
 const TASKBAR_H = 44;
 const SAVE_DELAY = 300;
@@ -36,6 +36,8 @@ export class Desktop {
   private apps = new Map<string, AppDef>();
   private assoc: Associations;
   private settings: Settings;
+  /** 淺色／深色主題（ui.theme）：寫在 <html data-theme>，各 App 共用同一份設定。 */
+  private theme: Theme;
   /** 副檔名 → 使用者選的預設開啟方式（handlerKey）。 */
   private defaultApps: SettingKey<Record<string, string>>;
   private wm: WindowManager;
@@ -67,6 +69,7 @@ export class Desktop {
     this.assoc = buildAssociations(appsFor(me.is_admin), []);
     this.settings = new Settings({ storage: localStorage, storageKey: settingsStorageKey(me.user_id) });
     this.defaultApps = this.settings.define('files.defaultApps', { default: {}, validate: is.stringRecord });
+    this.theme = new Theme(this.settings, { root: document.documentElement, matchMedia: (q) => matchMedia(q) });
   }
 
   private viewport() {
@@ -236,7 +239,13 @@ export class Desktop {
       if (a.hidden) continue;
       menu.append(h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: () => (this.closeStart(), this.launch(a.id)) }, `${a.icon}  ${a.title}`));
     }
-    menu.append(h('div', { class: 'menu-sep' }), h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: () => this.logout() }, '⏻  登出'));
+    const MODES: readonly ThemeMode[] = ['auto', 'light', 'dark'];
+    const MODE_TEXT: Record<ThemeMode, string> = { auto: '自動', light: '淺色', dark: '深色' };
+    menu.append(
+      h('div', { class: 'menu-sep' }),
+      h('button', { class: 'menu-item', type: 'button', role: 'menuitem', 'data-action': 'theme', onclick: () => (this.theme.setMode(MODES[(MODES.indexOf(this.theme.mode) + 1) % MODES.length]!), this.closeStart()) }, `◐  主題：${MODE_TEXT[this.theme.mode]}`),
+      h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: () => this.logout() }, '⏻  登出'),
+    );
     const close = (ev: PointerEvent) => {
       if (!menu.contains(ev.target as Node) && !(ev.target as Element).closest('.start-btn')) this.closeStart();
     };

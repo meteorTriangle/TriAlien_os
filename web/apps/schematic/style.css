@@ -280,7 +280,7 @@ dialog.dlg .sch-check input[type='checkbox'] {
   height: 32px;
   border: 1px solid #b6b6b3;
   border-radius: 5px;
-  background: #fff;
+  background: var(--k-ffffff, #fff);
   padding: 0 6px;
   gap: 6px;
 }
@@ -325,7 +325,7 @@ dialog.dlg .sch-check input[type='checkbox'] {
   flex-direction: column;
   min-width: 190px;
   padding: 4px 0;
-  background: #fff;
+  background: var(--k-ffffff, #fff);
   border: 1px solid #b6b6b3;
   border-radius: 4px;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
@@ -334,7 +334,7 @@ dialog.dlg .sch-check input[type='checkbox'] {
   width: 100%;
   margin: 3px 0;
   border: none;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--k-dddddd, #ddd);
 }
 .sch-ch-menuitem {
   display: flex;
@@ -360,8 +360,8 @@ dialog.dlg .sch-check input[type='checkbox'] {
   flex: none;
   display: flex;
   flex-direction: column;
-  border: 1px solid #cdc7c2;
-  background: #fff;
+  border: 1px solid var(--k-cdc7c2, #cdc7c2);
+  background: var(--k-ffffff, #fff);
   font-size: 13px;
 }
 .sch-chooser-power .sch-ch-tree {
@@ -432,7 +432,7 @@ dialog.dlg .sch-check input[type='checkbox'] {
   margin-top: 5px;
   overflow: auto;
   padding: 8px 10px;
-  background: #fff;
+  background: var(--k-ffffff, #fff);
   font-size: 13px;
   line-height: 1.3;
   user-select: text;
@@ -449,7 +449,7 @@ dialog.dlg .sch-check input[type='checkbox'] {
 .sch-ch-details hr {
   margin: 10px 0;
   border: none;
-  border-top: 1px solid #aaa;
+  border-top: 1px solid var(--k-aaaaaa, #aaa);
 }
 .sch-ch-fields th {
   text-align: left;
@@ -517,7 +517,7 @@ dialog.dlg .sch-check input[type='checkbox'] {
 
 /* Schematic Setup 對話框 */
 .sch-setup-dialog .kd-body > * { align-items: stretch; gap: 8px; }
-.sch-setup-tree { display: flex; flex-direction: column; min-width: 190px; border: 1px solid var(--kui-border, #bbb); padding: 4px; }
+.sch-setup-tree { display: flex; flex-direction: column; min-width: 190px; border: 1px solid var(--kui-border, var(--k-bbbbbb, #bbb)); padding: 4px; }
 .sch-setup-group { font-weight: 600; padding: 3px 4px; }
 .sch-setup-item { text-align: left; background: none; border: 0; padding: 3px 4px 3px 18px; cursor: pointer; color: inherit; font: inherit; }
 .sch-setup-item[title] { opacity: 0.5; }

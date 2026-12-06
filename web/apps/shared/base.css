@@ -3,7 +3,7 @@
   --fg: #1d2330;
   --muted: #6b7385;
   --line: #dde2ea;
-  --bg: #fff;
+  --bg: var(--k-ffffff, #fff);
   --bg-alt: #f4f6fa;
   --hover: #e9eef8;
   --sel: #d4e2ff;
@@ -15,6 +15,65 @@
   font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   font-size: 14px;
   color: var(--fg);
+}
+
+/* 深色主題：<html data-theme="dark"> 由 @webos/settings 的 Theme 設定（殼層開始選單的「主題」）。
+   --k-* 是 kicad-ui 與各 KiCad App 樣式中寫死的淺色灰階（背景、邊框）的深色對應，--kt-* 是文字色；
+   淺色時這些變數不存在，樣式用 var() 的預設值，外觀不變。 */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --fg: #e6e6e6;
+  --muted: #9a9a9a;
+  --line: #3f3f3f;
+  --bg: #1e1e1e;
+  --bg-alt: #2b2b2b;
+  --hover: #3a3a3a;
+  --sel: #1f3f6e;
+  --sel-line: #4c8dff;
+  --accent: #4a7de0;
+  --danger: #e5484d;
+  --ok: #3fb97a;
+  --k-555555: #8a8a8a;
+  --k-7f8fa6: #5a6a80;
+  --k-8fb4e8: #3a6cb5;
+  --k-aaaaaa: #505050;
+  --k-b8b8b8: #505050;
+  --k-bbbbbb: #505050;
+  --k-bdbdbd: #505050;
+  --k-c0c0c0: #505050;
+  --k-c6c6c6: #505050;
+  --k-c9cfda: #505050;
+  --k-cdc7c2: #505050;
+  --k-cdcdcd: #505050;
+  --k-cfe0f8: #243b5c;
+  --k-d8d8d8: #3a3a3a;
+  --k-d9d6d2: #2a2a2a;
+  --k-dcdad7: #2a2a2a;
+  --k-dddddd: #3a3a3a;
+  --k-e5e5e5: #3a3a3a;
+  --k-e8e8e7: #2b2b2b;
+  --k-ececec: #2f2f2f;
+  --k-f2f2f2: #353535;
+  --k-f4f4f4: #353535;
+  --k-f6f5f4: #353535;
+  --k-f6f6f6: #353535;
+  --k-fbfbfb: #3d3d3d;
+  --k-ffffff: #1e1e1e;
+  --kt-1a5fb4: #78aeed;
+  --kt-555555: #bbbbbb;
+  --kt-5a7fb5: #8fb0e0;
+  --kt-777777: #a0a0a0;
+  --kt-888888: #9a9a9a;
+  --kt-999999: #808080;
+  --kt-aaaaaa: #707070;
+  --kt-b00020: #ff7b8a;
+  --kt-c01c28: #ff7b63;
+}
+
+:root[data-theme='dark'] input[type='text'],
+:root[data-theme='dark'] input[type='search'],
+:root[data-theme='dark'] input:not([type]) {
+  background: var(--bg);
 }
 
 * {
@@ -49,7 +108,7 @@ textarea {
 
 button {
   padding: 4px 10px;
-  border: 1px solid #c9cfda;
+  border: 1px solid var(--k-c9cfda, #c9cfda);
   border-radius: 6px;
   background: var(--bg-alt);
   cursor: pointer;
@@ -95,9 +154,9 @@ input[type='text'],
 input[type='search'],
 input:not([type]) {
   padding: 4px 8px;
-  border: 1px solid #c9cfda;
+  border: 1px solid var(--k-c9cfda, #c9cfda);
   border-radius: 6px;
-  background: #fff;
+  background: var(--k-ffffff, #fff);
   min-width: 0;
 }
 
@@ -188,7 +247,7 @@ button:focus-visible {
   position: fixed;
   min-width: 180px;
   padding: 4px;
-  background: #fff;
+  background: var(--k-ffffff, #fff);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 8px 28px rgba(20, 30, 50, 0.22);
