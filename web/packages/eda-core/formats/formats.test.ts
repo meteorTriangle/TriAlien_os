@@ -159,3 +159,14 @@ describe('LibTable.setEntries', () => {
     expect(() => t.setEntries([a!, a!])).toThrow();
   });
 });
+
+describe('design block lib table', () => {
+  it('以 design_block_lib_table 建立並可往返', () => {
+    const t = LibTable.create('dblock', [{ name: 'blocks', uri: '${KIPRJMOD}/blocks.kicad_blocks' }]);
+    const text = t.serialize();
+    expect(text).toContain('(design_block_lib_table');
+    const back = LibTable.parse(text);
+    expect(back.kind).toBe('dblock');
+    expect(back.entries().map((e) => e.name)).toEqual(['blocks']);
+  });
+});

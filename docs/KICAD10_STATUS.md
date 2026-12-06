@@ -246,7 +246,7 @@
 
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
-| 2.1 專案管理器 | 12A | 93 | 21 | 72 |
+| 2.1 專案管理器 | 12A | 93 | 31 | 62 |
 | 2.2 原理圖編輯器 | 13B | 175 | 76 | 99 |
 | 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 81 | 16 |
 | 2.4 符號編輯器 | 13B | 108 | 37 | 71 |
@@ -302,11 +302,11 @@ Phase 12A；記錄：`kicad10/project-manager.md`。已遷移到 KiCad 框架（
 | Tools › Calculator Tools |  | ❌ | `common.Control.showCalculatorTools` | 尚未實作 |
 | Tools › Drawing Sheet Editor | `Ctrl+Y` | ❌ |  | 尚未對應動作 |
 | Tools › Plugin and Content Manager | `Ctrl+M` | ❌ |  | 尚未對應動作 |
-| Tools › Edit Local File... |  | ❌ |  | 尚未對應動作 |
-| Preferences › Configure Paths… |  | ❌ |  | 尚未對應動作 |
-| Preferences › Manage Symbol Libraries… |  | ❌ |  | 尚未對應動作 |
-| Preferences › Manage Footprint Libraries... |  | ❌ |  | 尚未對應動作 |
-| Preferences › Manage Design Block Libraries... |  | ❌ |  | 尚未對應動作 |
+| Tools › Edit Local File... |  | 🔶 |  | 依目前狀態產生 |
+| Preferences › Configure Paths… |  | 🔶 | `common.SuiteControl.configurePaths` |  |
+| Preferences › Manage Symbol Libraries… |  | 🔶 | `common.SuiteControl.showSymbolLibTable` |  |
+| Preferences › Manage Footprint Libraries... |  | 🔶 | `common.SuiteControl.showFootprintLibTable` |  |
+| Preferences › Manage Design Block Libraries... |  | 🔶 | `common.SuiteControl.showDesignBLockLibTable` |  |
 | Preferences › Preferences... | `Ctrl+,` | 🔶 | `common.SuiteControl.openPreferences` |  |
 | Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › العربية |  | ❌ |  | 尚未對應動作 |
@@ -353,12 +353,12 @@ Phase 12A；記錄：`kicad10/project-manager.md`。已遷移到 KiCad 框架（
 | Preferences › Set Language › Українська |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › 简体中文 |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › 繁體中文 |  | ❌ |  | 尚未對應動作 |
-| Help › Help |  | ❌ | `common.SuiteControl.help` | 尚未實作 |
-| Help › Getting Started with KiCad |  | ❌ |  | 尚未對應動作 |
+| Help › Help |  | 🔶 | `common.SuiteControl.help` |  |
+| Help › Getting Started with KiCad |  | 🔶 | `common.SuiteControl.gettingStarted` |  |
 | Help › List Hotkeys... | `Ctrl+F1` | 🔶 | `common.SuiteControl.listHotKeys` |  |
-| Help › Get Involved |  | ❌ |  | 尚未對應動作 |
-| Help › Donate |  | ❌ |  | 尚未對應動作 |
-| Help › Report Bug |  | ❌ |  | 尚未對應動作 |
+| Help › Get Involved |  | 🔶 | `common.SuiteControl.getInvolved` |  |
+| Help › Donate |  | 🔶 | `common.SuiteControl.donate` |  |
+| Help › Report Bug |  | 🔶 | `common.SuiteControl.reportBug` |  |
 | Help › About KiCad |  | 🔶 | `common.SuiteControl.about` |  |
 
 ### 2.2 原理圖編輯器

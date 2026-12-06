@@ -3,7 +3,7 @@ import { serializeInline } from '../sexpr/serialize';
 import { ParseError, SList, atomBool, list, type Node } from '../sexpr/types';
 import { FORMAT } from '../model/base';
 
-export type LibTableKind = 'sym' | 'fp';
+export type LibTableKind = 'sym' | 'fp' | 'dblock';
 
 export interface LibEntry {
   name: string;
@@ -24,7 +24,7 @@ export interface LibTableStyle {
   noEol: boolean;
 }
 
-const TAGS = { sym: 'sym_lib_table', fp: 'fp_lib_table' } as const;
+const TAGS = { sym: 'sym_lib_table', fp: 'fp_lib_table', dblock: 'design_block_lib_table' } as const;
 
 /** `sym-lib-table`／`fp-lib-table`。樹為唯一資料來源，未知欄位原樣保留。 */
 export class LibTable {

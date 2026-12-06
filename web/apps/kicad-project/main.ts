@@ -35,10 +35,11 @@ import {
 import { WebOS } from '../../src/sdk/client';
 import { openUserSettings } from '../shared/user-settings';
 import { KIND_LABELS, defaultOutputDir, discoverHierarchy, jobText, parseExportResult, violationsText, type ExportKind } from '../kicad/model';
-import { KIND_ICON, openerFor, parseRecent, projectTools, projectTree, pushRecent, resolveProject, stemOf, type KiProject, type TreeItem } from './model';
+import { KIND_ICON, classify, openerFor, parseRecent, projectTools, projectTree, pushRecent, resolveProject, stemOf, type KiProject, type TreeItem } from './model';
 import { defaultPrl, parsePrl, serializePrl, type KicadPrl } from './prl';
 import { PROJECT_TEMPLATES, generateProjectFiles } from './templates';
 import { createZip, extractZip } from '@webos/kicad-ui';
+import { BUILTIN_PATH_VARS, LIB_KINDS, configurePaths, manageLibTables, readUserPathVars } from './libmgr';
 
 const RECENT_KEY = 'kicad-project.recent';
 const PRO_FILTER: FileFilter = { label: 'KiCad Project Files (*.kicad_pro)', patterns: ['*.kicad_pro'] };
@@ -157,6 +158,8 @@ function dynamicMenu(path: string): DynamicItem | undefined {
         },
         enabled: true,
       };
+    case 'Tools/Edit Local File':
+      return { run: () => void editLocalFile(), enabled: true };
     default:
       return undefined;
   }
@@ -205,6 +208,52 @@ function registerActions(): void {
   });
 
   a('common.SuiteControl.about', () => void showAbout());
+
+  const lib = (which: 'sym' | 'fp' | 'dblock') => () => void manageLibraries(which);
+  a('common.SuiteControl.showSymbolLibTable', lib('sym'));
+  a('common.SuiteControl.showFootprintLibTable', lib('fp'));
+  a('common.SuiteControl.showDesignBLockLibTable', lib('dblock'));
+  a('common.SuiteControl.configurePaths', () => void runDialog(async () => {
+    if (await configurePaths(webos.fs)) setStatus('已更新路徑變數');
+  }));
+  const web = (id: string, url: string) => a(id, () => void window.open(url, '_blank', 'noopener'));
+  web('common.SuiteControl.help', 'https://docs.kicad.org/10.0/en/kicad/kicad.html');
+  web('common.SuiteControl.gettingStarted', 'https://docs.kicad.org/10.0/en/getting_started_in_kicad/getting_started_in_kicad.html');
+  web('common.SuiteControl.getInvolved', 'https://www.kicad.org/contribute/');
+  web('common.SuiteControl.donate', 'https://www.kicad.org/donate/');
+  web('common.SuiteControl.reportBug', 'https://gitlab.com/kicad/code/kicad/-/issues/new');
+}
+
+async function runDialog(fn: () => Promise<void>): Promise<void> {
+  dialogOpen = true;
+  try {
+    await fn();
+  } catch (e) {
+    setStatus(errorText(e), true);
+  } finally {
+    dialogOpen = false;
+  }
+}
+
+async function manageLibraries(which: 'sym' | 'fp' | 'dblock'): Promise<void> {
+  await runDialog(async () => {
+    const vars = { ...BUILTIN_PATH_VARS, ...(await readUserPathVars(webos.fs)) };
+    if (await manageLibTables(webos.fs, which, project?.dir ?? null, vars)) setStatus(`${LIB_KINDS[which].title} 已更新`);
+  });
+}
+
+async function editLocalFile(): Promise<void> {
+  await runDialog(async () => {
+    const path = await fileDialog({
+      title: 'Edit Local File',
+      mode: 'open',
+      fs: dialogFs(),
+      dir: project?.dir ?? 'user:/',
+      filters: [{ label: 'All Files (*)', patterns: ['*'] }],
+      places: [{ label: 'Home', path: 'user:/' }, { label: 'KiCad', path: 'kicad:/' }],
+    });
+    if (path) await openItem({ path, kind: classify(baseName(path), false), isDir: false });
+  });
 }
 
 async function showAbout(): Promise<void> {

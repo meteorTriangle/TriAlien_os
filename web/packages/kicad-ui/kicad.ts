@@ -36,9 +36,17 @@ export const KICAD_MENU_ACTIONS: Readonly<Record<string, string>> = {
   'Tools/Footprint Editor': 'common.Control.showFootprintEditor',
   'Tools/Calculator Tools': 'common.Control.showCalculatorTools',
 
+  'Preferences/Configure Paths': 'common.SuiteControl.configurePaths',
+  'Preferences/Manage Symbol Libraries': 'common.SuiteControl.showSymbolLibTable',
+  'Preferences/Manage Footprint Libraries': 'common.SuiteControl.showFootprintLibTable',
+  'Preferences/Manage Design Block Libraries': 'common.SuiteControl.showDesignBLockLibTable',
   'Preferences/Preferences': 'common.SuiteControl.openPreferences',
 
   'Help/Help': 'common.SuiteControl.help',
+  'Help/Getting Started with KiCad': 'common.SuiteControl.gettingStarted',
+  'Help/Get Involved': 'common.SuiteControl.getInvolved',
+  'Help/Donate': 'common.SuiteControl.donate',
+  'Help/Report Bug': 'common.SuiteControl.reportBug',
   'Help/List Hotkeys': 'common.SuiteControl.listHotKeys',
   'Help/About KiCad': 'common.SuiteControl.about',
 };
