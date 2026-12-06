@@ -1,0 +1,4 @@
+COMBO Preferences | 'Drag selected objects; otherwise draw selection rectangle' @689,240 -> ['Draw selection rectangle', 'Drag selected objects; otherwise draw selection rectangle', 'Drag any object (selected or not)']
+COMBO Preferences | 'Pan' @689,284 -> ['Pan', 'Zoom', 'None']
+COMBO Preferences | 'Pan' @689,328 -> ['Pan', 'Zoom', 'None']
+COMBO Preferences | 'None' @689,372 -> ['None', 'Alt', 'Ctrl', 'Shift']

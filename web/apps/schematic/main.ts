@@ -63,6 +63,16 @@ import {
   composeContextMenu,
   implementHotkeyDialogs,
   MessagePanel,
+  autoPanDelta,
+  canDragItem,
+  dragZoomFactor,
+  motionPans,
+  mousePrefsStore,
+  traceCrosshair,
+  trackCtrlKey,
+  wheelAction,
+  type MousePrefs,
+  type MousePrefsStore,
   SearchPane,
   isCrossingBox,
   kicadLengthFormat,
@@ -528,23 +538,7 @@ function draw(): void {
     ctx.strokeStyle = it.tool === 'select' ? 'rgba(15, 15, 15, 0.5)' : 'rgb(15, 15, 15)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    if (display.crosshair === 'full') {
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, hgt);
-    } else if (display.crosshair === '45') {
-      const d = Math.max(w, hgt);
-      ctx.moveTo(x - d, y - d);
-      ctx.lineTo(x + d, y + d);
-      ctx.moveTo(x - d, y + d);
-      ctx.lineTo(x + d, y - d);
-    } else {
-      ctx.moveTo(x - 40, y);
-      ctx.lineTo(x + 40, y);
-      ctx.moveTo(x, y - 40);
-      ctx.lineTo(x, y + 40);
-    }
+    traceCrosshair(ctx, display.crosshair, x, y, w, hgt);
     ctx.stroke();
   }
   statusZoom.textContent = `Z ${(view.scale / KICAD_ZOOM_PX_PER_MM).toFixed(2)}`;
@@ -1214,6 +1208,22 @@ function bindInteraction(): void {
 
 // ───────────── 輸入事件 ─────────────
 
+let mousePrefs: MousePrefsStore;
+/** 中鍵／右鍵拖曳的動作（按下時決定）。 */
+let dragButton: { action: MousePrefs['middleDrag']; anchor: Vec2 } = { action: 'pan', anchor: { x: 0, y: 0 } };
+let lastPointer: Vec2 | null = null;
+let lastWheel = 0;
+/** 鍵盤上的 Ctrl 是否按著（分辨觸控板雙指縮放送來的 ctrlKey 滾輪事件）。 */
+const ctrlKey = trackCtrlKey(window);
+
+function applyWheel(e: WheelEvent): void {
+  const action = wheelAction(mousePrefs.get(), e, ctrlKey(), e.timeStamp - lastWheel);
+  lastWheel = e.timeStamp;
+  if ('zoom' in action) view.zoomAt(evPos(e), action.zoom);
+  else view.pan(action.pan.x, action.pan.y);
+  draw();
+}
+
 let rubber: { x0: number; y0: number; x1: number; y1: number } | null = null;
 let panning: { x: number; y: number } | null = null;
 /** 右鍵按下的位置；放開時沒有拖曳（平移）就開右鍵選單。 */
@@ -1310,8 +1320,7 @@ function wireCanvas(): void {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    view.zoomAt(evPos(e), e.deltaY < 0 ? 1.15 : 1 / 1.15);
-    draw();
+    applyWheel(e);
   }, { passive: false });
   // Chromium 的 pointerdown 的 detail 一律是 0（只有 mousedown／click 才有點擊次數），自己計算連點
   let lastDown = { t: -Infinity, x: 0, y: 0, n: 0 };
@@ -1326,7 +1335,9 @@ function wireCanvas(): void {
     const p = evPos(e);
     const clicks = e.button === 0 ? clickCount(e) : 0;
     if (e.button === 1 || e.button === 2) {
+      const action = e.button === 1 ? mousePrefs.get().middleDrag : mousePrefs.get().rightDrag;
       panning = p;
+      dragButton = { action, anchor: p };
       rightDown = e.button === 2 ? { x: e.clientX, y: e.clientY, dragged: false } : null;
       return;
     }
@@ -1377,8 +1388,10 @@ function wireCanvas(): void {
         draw();
         return;
       }
-      it.down(w, hit, { shift: e.shiftKey });
-      if (!hit && !e.shiftKey) {
+      // 'selected'（KiCad 預設）：拖沒選取的物件是框選，不是拖走
+      const drags = !!hit && canDragItem(mousePrefs.get(), it.selection.has(hit));
+      it.down(w, hit, { shift: e.shiftKey, noDrag: !drags });
+      if (!drags && !(hit && e.shiftKey)) {
         if (selectMode === 'lasso') lassoPts = [p];
         else rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
       }
@@ -1408,10 +1421,13 @@ function wireCanvas(): void {
     if (panning) {
       if (rightDown && Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y) > CONTEXT_DRAG_PX) rightDown.dragged = true;
       if (rightDown && !rightDown.dragged) return;
-      view.pan(p.x - panning.x, p.y - panning.y);
+      if (dragButton.action === 'pan') view.pan(p.x - panning.x, p.y - panning.y);
+      else if (dragButton.action === 'zoom') view.zoomAt(dragButton.anchor, dragZoomFactor(p.y - panning.y));
       panning = p;
       return draw();
     }
+    if (motionPans(mousePrefs.get(), e) && lastPointer) view.pan(p.x - lastPointer.x, p.y - lastPointer.y);
+    lastPointer = p;
     if (measure.active) {
       measure.move(coords.snapPoint(w));
       const m = measure.metrics(display.units);
@@ -1429,6 +1445,11 @@ function wireCanvas(): void {
       return draw();
     }
     it.move(w);
+    if (it.moving) {
+      const r = canvas.getBoundingClientRect();
+      const d = autoPanDelta(mousePrefs.get(), p, { w: r.width, h: r.height });
+      view.pan(d.x, d.y);
+    }
     draw();
   });
   canvas.addEventListener('pointerup', (e) => {
@@ -2272,6 +2293,7 @@ async function main(): Promise<void> {
   bindInteraction();
   const settings = await openUserSettings(webos);
   guard = new SaveGuard({ webos, settings, isDirty: () => state.dirty, idle: () => it.idle && !rubber && !panning, autoSave: () => save(true), externalChange, message: setMessage });
+  mousePrefs = mousePrefsStore(settings);
   setupActions(settings);
   buildUi();
   wireCanvas();

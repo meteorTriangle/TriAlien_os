@@ -820,7 +820,7 @@ export class Interaction {
   }
 
   /** 左鍵按下。`hit` 是點擊位置命中的節點（選取工具用）。 */
-  down(world: Vec2, hit: SList | undefined, mods: { shift?: boolean } = {}): void {
+  down(world: Vec2, hit: SList | undefined, mods: { shift?: boolean; noDrag?: boolean } = {}): void {
     const p = snapPoint(world, this.grid);
     this.cursor = p;
     if (this.tool !== 'select') return;
@@ -828,7 +828,7 @@ export class Interaction {
     if (hit) {
       if (mods.shift) this.selection.toggle(hit);
       else if (!this.selection.has(hit)) this.selection.select(hit);
-      this.drag = { from: world, moved: false, mode: 'drag' };
+      if (!mods.noDrag) this.drag = { from: world, moved: false, mode: 'drag' };
     } else if (!mods.shift) this.selection.clear();
   }
 

@@ -144,3 +144,4 @@ export { AutoSaver, DEFAULT_SAVE_SETTINGS, FileWatcher, backupProject, backupTim
 export { createZip, extractZip, sanitizeZipPath, type ZipEntry } from './zip';
 export { SearchPane, paneMatcher, sortPaneRows, type PaneRow, type PaneTab, type SearchPaneOptions } from './search-pane';
 export { MessagePanel, type MessageField } from './message-panel';
+export { MOUSE_DEFAULTS, TRACKPAD_SCROLL, autoPanDelta, canDragItem, dragZoomFactor, motionPans, mousePrefsStore, normalizeMousePrefs, traceCrosshair, trackCtrlKey, wheelAction, type CrosshairMode, type MousePrefs, type MousePrefsStore } from './mouse-prefs';

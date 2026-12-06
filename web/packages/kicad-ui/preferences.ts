@@ -9,6 +9,8 @@ import { parseCombo, type Settings, type Shortcuts } from '@webos/settings';
 import type { ActionManager } from './actions';
 import { DEFAULT_SAVE_SETTINGS, normalizeSaveSettings, saveSettingsStore, type SaveSettings } from './autosave';
 import { ContextMenu } from './context-menu';
+import { mousePrefsStore, type MousePrefsStore } from './mouse-prefs';
+import { mousePrefsPage } from './preferences-mouse';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
 import { UNSUPPORTED_TITLE, childPath, el, type DynamicItem } from './popup';
@@ -406,6 +408,8 @@ export interface PreferencesOptions extends Omit<HotkeysPanelOptions, 'readOnly'
   editor: 'Schematic Editor' | 'Symbol Editor';
   /** 自動儲存與備份的設定（Common 頁）。 */
   save?: ReturnType<typeof saveSettingsStore>;
+  /** 滑鼠與觸控板的設定。 */
+  mouse?: MousePrefsStore;
   /** 一開始顯示的頁面（預設是上次的頁面，第一次是 Hotkeys）。 */
   page?: string;
   /** 對話框關閉後（App 把焦點還給畫布）。 */
@@ -470,12 +474,15 @@ function saveSettingsPage(initial: SaveSettings): { el: HTMLElement; value(): Sa
 export function openPreferences(opts: PreferencesOptions): { close(): void } {
   const editor = new HotkeyEditor(opts.store);
   const common = opts.save ? saveSettingsPage(opts.save.get()) : undefined;
-  const supported = (path: string): boolean => SUPPORTED_PAGES.has(path) || (path === 'Common' && !!common);
+  const mouse = opts.mouse ? mousePrefsPage(opts.mouse.get()) : undefined;
+  const pages: Record<string, { el: HTMLElement; reset(): void } | undefined> = { Common: common, 'Mouse and Touchpad': mouse };
+  const supported = (path: string): boolean => SUPPORTED_PAGES.has(path) || !!pages[path];
   let m: Modal | null = null;
   const finish = (ok: boolean) => {
     if (ok) {
       editor.apply();
       if (common) opts.save!.set(common.value());
+      if (mouse) opts.mouse!.set(mouse.value());
     }
     panel.close();
     m?.close();
@@ -495,7 +502,7 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
     if (page === 'Hotkeys') {
       editor.resetAll();
       panel.render();
-    } else if (page === 'Common') common?.reset();
+    } else pages[page]?.reset();
   });
   const openDir = unsupportedButton('Open Preferences Directory');
   const bar = el('div', 'kui-dialog-buttons');
@@ -543,7 +550,7 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
     reset.disabled = !supported(path);
     reset.title = reset.disabled ? UNSUPPORTED_TITLE : '';
     if (path === 'Hotkeys') content.replaceChildren(panel.el);
-    else if (path === 'Common' && common) content.replaceChildren(common.el);
+    else if (pages[path]) content.replaceChildren(pages[path]!.el);
     else {
       const note = el('div', 'kui-prefs-unsupported');
       note.append(el('div', 'kui-prefs-unsupported-title', pageLabel(path)), el('div', '', '此頁的設定尚未支援。'));
@@ -651,6 +658,6 @@ export function implementHotkeyDialogs(actions: ActionManager, o: HotkeyDialogsO
   };
   const busy = () => !!document.querySelector('dialog.kui-dialog[open]');
   const [prefs, list] = HOTKEY_DIALOG_ACTIONS;
-  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, save: saveSettingsStore(o.settings) })));
+  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, save: saveSettingsStore(o.settings), mouse: mousePrefsStore(o.settings) })));
   actions.implement(list, () => void (busy() || openHotkeyList(common())));
 }

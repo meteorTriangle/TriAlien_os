@@ -15,7 +15,7 @@ import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
 import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type GraphicSpec, type ItemInfo, type ItemRef, type PinInfo, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { MessagePanel, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
+import { MessagePanel, autoPanDelta, canDragItem, dragZoomFactor, motionPans, mousePrefsStore, traceCrosshair, trackCtrlKey, wheelAction, type CrosshairMode, type MousePrefsStore, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
 import { itemTitle, symSelectionProps } from './props';
 import { editItemDialog, symbolPropertiesDialog, type SymDialogContext } from './dialogs';
 import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, filterKeyOf, hitCandidates, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinOps, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
@@ -87,7 +87,7 @@ let dock: Dock;
 let selFilter: SelectionFilter;
 const selectable = (list: ItemInfo[]): ItemInfo[] => list.filter((i) => selFilter.allows(filterKeyOf(i)));
 // 預設單位與 KiCad 10 的符號編輯器相同（mils）
-const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenFields: false, electricalTypes: true };
+const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenFields: false, electricalTypes: true, crosshair: 'small' as CrosshairMode };
 /** KiCad 的 Properties 面板（props.ts）。 */
 const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 
@@ -623,10 +623,7 @@ function draw(): void {
     c.strokeStyle = drafter.tool === 'select' ? 'rgba(15, 15, 15, 0.5)' : 'rgb(15, 15, 15)';
     c.lineWidth = 1;
     c.beginPath();
-    c.moveTo(x - 40, y);
-    c.lineTo(x + 40, y);
-    c.moveTo(x, y - 40);
-    c.lineTo(x, y + 40);
+    traceCrosshair(c, display.crosshair, x, y, view.w, view.h);
     c.stroke();
   }
 }
@@ -674,6 +671,11 @@ function drawFieldsPreview(c: CanvasRenderingContext2D, e: SymbolEditor): void {
 
 // ---- 畫布互動 ----
 
+let mousePrefs: MousePrefsStore;
+let dragButton: { action: 'pan' | 'zoom' | 'none'; anchor: Vec2 } = { action: 'pan', anchor: { x: 0, y: 0 } };
+let lastPointer: { x: number; y: number } | null = null;
+let lastWheel = 0;
+const ctrlKey = trackCtrlKey(window);
 let marquee: { a: Vec2; b: Vec2 } | null = null;
 let drag: { start: Vec2; last: Vec2; moved: boolean } | null = null;
 let panning: { x: number; y: number } | null = null;
@@ -688,7 +690,9 @@ function setupCanvas(): void {
   canvas.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     const r = canvas.getBoundingClientRect();
-    view = zoomAt(view, { x: ev.clientX - r.left, y: ev.clientY - r.top }, ev.deltaY < 0 ? 1.15 : 1 / 1.15);
+    const action = wheelAction(mousePrefs.get(), ev, ctrlKey(), ev.timeStamp - lastWheel);
+    lastWheel = ev.timeStamp;
+    view = 'zoom' in action ? zoomAt(view, { x: ev.clientX - r.left, y: ev.clientY - r.top }, action.zoom) : pan(view, action.pan.x, action.pan.y);
     draw();
   }, { passive: false });
   canvas.addEventListener('pointerdown', (ev) => {
@@ -699,6 +703,8 @@ function setupCanvas(): void {
     if (ev.button === 1 || ev.button === 2 || (ev.altKey && drafter.tool !== 'select')) {
       if (ev.button === 2 && drafter.active) return void finishDrawing();
       panning = { x: ev.clientX, y: ev.clientY };
+      const rc = canvas.getBoundingClientRect();
+      dragButton = { action: ev.button === 1 ? mousePrefs.get().middleDrag : ev.button === 2 ? mousePrefs.get().rightDrag : 'pan', anchor: { x: ev.clientX - rc.left, y: ev.clientY - rc.top } };
       return;
     }
     if (ev.button !== 0 || !sym()) return;
@@ -720,9 +726,11 @@ function setupCanvas(): void {
         return;
       }
       if (hit) {
-        if (!selection.some((s) => sameRef(s, hit.ref))) selection = ev.shiftKey ? [...selection, hit.ref] : [hit.ref];
+        const was = selection.some((s) => sameRef(s, hit.ref));
+        if (!was) selection = ev.shiftKey ? [...selection, hit.ref] : [hit.ref];
         else if (ev.shiftKey) selection = selection.filter((s) => !sameRef(s, hit.ref));
-        drag = { start: p, last: p, moved: false };
+        if (canDragItem(mousePrefs.get(), was)) drag = { start: p, last: p, moved: false };
+        else if (!ev.shiftKey) marquee = { a: worldOf(ev), b: worldOf(ev) };
         refreshSelection();
       } else {
         if (!ev.shiftKey) selection = [];
@@ -748,9 +756,17 @@ function setupCanvas(): void {
   });
   canvas.addEventListener('pointermove', (ev) => {
     if (panning) {
-      view = pan(view, ev.clientX - panning.x, ev.clientY - panning.y);
+      if (dragButton.action === 'pan') view = pan(view, ev.clientX - panning.x, ev.clientY - panning.y);
+      else if (dragButton.action === 'zoom') view = zoomAt(view, dragButton.anchor, dragZoomFactor(ev.clientY - panning.y));
       panning = { x: ev.clientX, y: ev.clientY };
       return draw();
+    }
+    if (motionPans(mousePrefs.get(), ev) && lastPointer) view = pan(view, ev.clientX - lastPointer.x, ev.clientY - lastPointer.y);
+    lastPointer = { x: ev.clientX, y: ev.clientY };
+    if (drag) {
+      const r = canvas.getBoundingClientRect();
+      const d = autoPanDelta(mousePrefs.get(), { x: ev.clientX - r.left, y: ev.clientY - r.top }, { w: r.width, h: r.height });
+      if (d.x || d.y) view = pan(view, d.x, d.y);
     }
     cursor = snap(worldOf(ev), grid);
     const rc = canvas.getBoundingClientRect();
@@ -785,8 +801,9 @@ function setupCanvas(): void {
       refresh();
     }
     if (marquee) {
-      const list = itemsInRect(selectable(shown()), marquee.a, worldOf(ev));
-      selection = list.map((i) => i.ref);
+      const end = worldOf(ev);
+      // 沒有拖出範圍（只是點一下）時保留按下時的選取
+      if (Math.hypot(end.x - marquee.a.x, end.y - marquee.a.y) * view.scale > 3) selection = itemsInRect(selectable(shown()), marquee.a, end).map((i) => i.ref);
       marquee = null;
       refreshSelection();
     }
@@ -1002,6 +1019,12 @@ function setupActions(settings: Settings): void {
   actions.implement('eeschema.SymbolLibraryControl.showElectricalTypes', toggle(() => display.electricalTypes, (v) => (display.electricalTypes = v)));
   actions.implement('common.Control.toggleGrid', toggle(() => display.grid, (v) => (display.grid = v)));
   const units = { 'common.Control.metricUnits': 'mm', 'common.Control.mils': 'mils', 'common.Control.imperialUnits': 'in' } as const;
+  const cross = { 'common.Control.cursorSmallCrosshairs': 'small', 'common.Control.cursorFullCrosshairs': 'full', 'common.Control.cursor45Crosshairs': '45' } as const;
+  for (const [id, m] of Object.entries(cross)) a(id, () => {
+    display.crosshair = m;
+    actions.notify();
+    draw();
+  }, undefined, () => display.crosshair === m);
   a('common.Control.resetLocalCoords', () => {
     relOrigin = { ...cursor };
     refreshStatus();
@@ -1636,6 +1659,7 @@ async function boot(): Promise<void> {
     externalChange,
     message: (t, error) => (error ? showError(t) : void ((message = t), refresh())),
   });
+  mousePrefs = mousePrefsStore(settings);
   setupActions(settings);
   build();
   setTool('select');

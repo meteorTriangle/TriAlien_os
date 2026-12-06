@@ -1950,3 +1950,7 @@
 .kui-msgpanel-field { min-width: 40px; max-width: 480px; overflow: hidden; }
 .kui-msgpanel-field > div { overflow: hidden; text-overflow: ellipsis; height: 17px; }
 .kui-status-field { white-space: pre; min-width: 7ch; }
+.kui-prefs-mouse { overflow: auto; }
+.kui-prefs-mouse select { min-width: 22em; }
+.kui-prefs-label-col { min-width: 17em; }
+.kui-prefs-scroll { display: grid; grid-template-columns: 9em repeat(4, 3em) auto; align-items: center; justify-items: start; gap: 4px; }

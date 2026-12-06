@@ -54,9 +54,9 @@
 | `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | ❌ |  |  |
 | 尋找（`Ctrl+F`）、尋找取代（`Ctrl+Alt+F`） | 12A | ✅ | D12A-50；錄製 `kicad10/dialogs/find/`；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。「Search net names」停用；其他編輯器在各自 Phase |
 | 搜尋面板（`Ctrl+G`）、標記導覽（`Ctrl+Shift+F3`） | 12A | ✅ | D12A-50；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。Symbols 分頁 Y 之後的欄位（排除屬性等）與面板齒輪選單未做 |
-| 滑鼠：滾輪縮放、中鍵／右鍵拖曳平移 | 12A | 🔶 | D12A-22 | 原理圖、符號編輯器 |
-| 游標：KiCad 預設的小十字（黑色 1 px、±40 px；選取工具半透明） | 12A | 🔶 | 顏色與大小取自 KiCad 10.0.8 截圖；瀏覽器實測（D12A-40） | 原理圖、符號編輯器；全視窗十字、45° 十字（偏好設定的游標選項）未做 |
-| 「偏好設定 → 滑鼠與觸控板」全部選項、觸控板手勢 | 12A | ❌ |  |  |
+| 滑鼠：滾輪縮放、中鍵／右鍵拖曳平移 | 12A | ✅ | D12A-22、52；`kicad-ui/mouse-prefs.test.ts`；瀏覽器實測 | 原理圖、符號編輯器 |
+| 游標：KiCad 預設的小十字（黑色 1 px、±40 px；選取工具半透明） | 12A | ✅ | 顏色與大小取自 KiCad 10.0.8 截圖（D12A-40）；全視窗與 45° 十字（左工具列） | 原理圖、符號編輯器 |
+| 「偏好設定 → 滑鼠與觸控板」全部選項、觸控板手勢 | 12A | 🔶 | D12A-52；錄製 `kicad10/dialogs/preferences/`；`kicad-ui/mouse-prefs.test.ts`；瀏覽器實測 | 「Center and warp cursor on zoom」停用（瀏覽器不能移動游標）；觸控板雙指縮放與雙指平移以滾輪事件處理，尚未用實體觸控板驗證 |
 | 選取：點選、加選、框選 | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 左→右包含、右→左相交已對齊 KiCad |
 | 【v10】套索選取、釐清選取選單、選取過濾器、雙擊開屬性 | 12A | ✅ | `kicad-ui/selection-filter.test.ts`、`apps/schematic/select.test.ts`；瀏覽器實測 | 原理圖與符號編輯器。原理圖接腳尚不能單獨選取（過濾器的 Pins 停用） |
 | 格點：格點清單（右鍵 Grid 子選單）、顯示格點 | 12A | ✅ | D12A-24、`canvas-ops.ts` |  |
@@ -69,13 +69,13 @@
 | 列印 | 12A | 🚫 |  | 替代：產生 PDF 後由 PDF 檢視器列印（PARITY §6，待核准）；尚未接上 |
 | 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 | `sch-tools/drawing-sheet.ts` + `drawing-sheet.test.ts`；瀏覽器對照 KiCad | 可讀 `.kicad_wks` 並畫出預設圖框；沒有頁面設定對話框、不能指定專案自訂圖框 |
 | 文字變數（`${…}`，專案與系統變數） | 12A | 🔶 | `kicad-ui/page-setup.ts` + `page-setup.test.ts`、`sch-tools/drawing-sheet.test.ts` | 原理圖畫面與匯出會展開（含圖框欄位）；沒有編輯文字變數的介面 |
-| 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35、49） | Hotkeys 與 Common（自動儲存、備份）可用，其他頁標示尚未支援 |
+| 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35、49、52） | Common（自動儲存、備份）、Mouse and Touchpad、Hotkeys 可用，其他頁標示尚未支援 |
 | 函式庫表：讀取全域與專案的 `sym-lib-table` | 12A | 🔶 | `apps/schematic/model.test.ts`（`kicad:` 磁碟） | 管理對話框、`fp-lib-table`、`design-block-lib-table` 未做 |
 | KiCad 官方函式庫（部署時下載、唯讀 `kicad:` 磁碟、符號索引） | 12A | ✅ | `internal/kicadlib` 測試；與 KiCad 安裝逐位元組相同（D12A-25、26） |  |
 | 【v9】嵌入檔案 | 12A | 🔶 | eda-core 往返保留 | 沒有管理介面 |
 | Cross-probing（`BroadcastChannel`）、`F8` 更新 PCB、反向註解 | 12A、13B、15 | 🔶 |  | 有訊息格式與原理圖的 Select on PCB；沒有 PCB 端 |
 | 外部改動時提示重新載入 | 12A | ✅ | D12A-49；`kicad-ui/autosave.test.ts`；瀏覽器實測 | 原理圖與符號編輯器；其他 KiCad 編輯器在各自 Phase 接上同一模組 |
-| 自動儲存與 `<專案>-backups/` 備份 | 12A | ✅ | D12A-49；`kicad-ui/autosave.test.ts`；瀏覽器實測自動儲存後產生備份 zip | 原理圖與符號編輯器；設定在 Preferences → Common |
+| 自動儲存與 `<專案>-backups/` 備份 | 12A | ✅ | D12A-49；`kicad-ui/autosave.test.ts`；瀏覽器實測自動儲存後產生備份 zip | 原理圖與符號編輯器；設定在 Preferences → Common。KiCad 10 的「Incremental」備份格式未做，只有 zip |
 
 ### 1.4 專案管理器（12A，PARITY §4.1）
 
