@@ -51,7 +51,7 @@
 | 互動工具框架：`Esc` 取消、`End`／`Return` 完成、`Ins` 重複上一個物件 | 12A | 🔶 |  | `Esc`、`End`、雙擊完成已有；`Ins` 未做 |
 | 復原／重做 | 12A | 🔶 | Phase 13 模型測試；`dialog.test.ts` | 原理圖、符號編輯器；對話框內復原已做（D12A-41）；工具進行中的復原未做 |
 | 剪下／複製／貼上（KiCad 剪貼簿格式）、`Copy as Text` | 12A | 🔶 | D12A-23 | 原理圖；符號編輯器未做 |
-| `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | ❌ |  |  |
+| `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | 🔶 | `apps/schematic/paste-dialog.ts`、`sch-tools` 的 Paste Special 測試；瀏覽器驗證對話框 | Paste Special 的三種位號處理（Assign unique／Keep existing／Clear）已做；Clear net assignments 的語意沒有驗證，停用；與 KiCad 桌面版剪貼簿互通**沒有實測**（容器內沒有可讀 X 剪貼簿的工具，也沒有桌面 KiCad 可對貼） |
 | 尋找（`Ctrl+F`）、尋找取代（`Ctrl+Alt+F`） | 12A | ✅ | D12A-50；錄製 `kicad10/dialogs/find/`；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。「Search net names」停用；其他編輯器在各自 Phase |
 | 搜尋面板（`Ctrl+G`）、標記導覽（`Ctrl+Shift+F3`） | 12A | ✅ | D12A-50；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。Symbols 分頁 Y 之後的欄位（排除屬性等）與面板齒輪選單未做 |
 | 滑鼠：滾輪縮放、中鍵／右鍵拖曳平移 | 12A | ✅ | D12A-22、52；`kicad-ui/mouse-prefs.test.ts`；瀏覽器實測 | 原理圖、符號編輯器 |
@@ -68,11 +68,11 @@
 | 測量工具（`Ctrl+Shift+M`） | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 畫布量測線與距離／角度提示完成 |
 | 列印 | 12A | 🚫 |  | 替代：產生 PDF 後由 PDF 檢視器列印（PARITY §6，待核准）；尚未接上 |
 | 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 | `sch-tools/page.ts`、`apps/schematic/page-dialog.ts` + `page.test.ts`；瀏覽器驗證（改紙張與標題後儲存） | Page Settings 對話框（Size、Orientation、Custom paper size、Export to other sheets、Preview、Drawing Sheet 檔案、Title Block 全部欄位）；圖框檔路徑寫入 `.kicad_pro` 並載入；缺：Drawing Sheet 欄的瀏覽按鈕（只能手打路徑）、預覽只畫外框與標題欄位置、專案檔變更不進復原歷史 |
-| 文字變數（`${…}`，專案與系統變數） | 12A | 🔶 | `kicad-ui/page-setup.ts` + `page-setup.test.ts`、`sch-tools/drawing-sheet.test.ts`、`apps/schematic/setup-dialog.ts` | 畫面與匯出會展開；File › Schematic Setup… 目前只有 Text Variables 頁（欄位名稱尚未錄製對照），寫入 `.kicad_pro`；缺：Setup 的其他頁 |
+| 文字變數（`${…}`，專案與系統變數） | 12A | 🔶 | `kicad-ui/page-setup.ts` + `page-setup.test.ts`、`sch-tools/drawing-sheet.test.ts`、`apps/schematic/setup-dialog.ts` | 畫面與匯出會展開；File › Schematic Setup… 的 Text Variables 頁（欄位 Variable Name／Text Substitution 照錄製）寫入 `.kicad_pro`；缺：Setup 的其他頁（Phase 13B） |
 | 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35、49、52） | Common（自動儲存、備份）、Mouse and Touchpad、Hotkeys 可用，其他頁標示尚未支援 |
 | 函式庫表：讀取全域與專案的 `sym-lib-table` | 12A | 🔶 | `apps/schematic/model.test.ts`、`eda-core` 的 `LibTable.setEntries` 測試、`kicad-ui/libtable-dialog.ts` + `libtable-dialog.test.ts`；瀏覽器驗證（加專案庫後寫入 `sym-lib-table`） | Manage Symbol Libraries 對話框（Global／Project 兩分頁、Enable／Show、Add Existing、↑↓🗑、Reset、路徑變數表）；全域表存 `user:/.config/kicad/10.0/sym-lib-table`；缺：`fp-lib-table`／`design-block-lib-table` 的對話框、Migrate Libraries |
 | KiCad 官方函式庫（部署時下載、唯讀 `kicad:` 磁碟、符號索引） | 12A | ✅ | `internal/kicadlib` 測試；與 KiCad 安裝逐位元組相同（D12A-25、26） |  |
-| 【v9】嵌入檔案 | 12A | 🔶 | eda-core 往返保留 | 沒有管理介面 |
+| 【v9】嵌入檔案 | 12A | 🔶 | eda-core 往返保留；`sch-tools/embedded-files.ts` + 測試；Schematic Setup › Embedded Files 頁 | 可列出、刪除、切換 Embed fonts；**不能新增或匯出**：KiCad 載入時驗證 checksum（實測改壞或拿掉整個檔案讀不進來），其演算法試過 MD5 與 MurmurHash3 多種變體都對不上，所以不寫可能讓 KiCad 打不開的檔案 |
 | Cross-probing（`BroadcastChannel`）、`F8` 更新 PCB、反向註解 | 12A、13B、15 | 🔶 |  | 有訊息格式與原理圖的 Select on PCB；沒有 PCB 端 |
 | 外部改動時提示重新載入 | 12A | ✅ | D12A-49；`kicad-ui/autosave.test.ts`；瀏覽器實測 | 原理圖與符號編輯器；其他 KiCad 編輯器在各自 Phase 接上同一模組 |
 | 自動儲存與 `<專案>-backups/` 備份 | 12A | ✅ | D12A-49；`kicad-ui/autosave.test.ts`；瀏覽器實測自動儲存後產生備份 zip | 原理圖與符號編輯器；設定在 Preferences → Common。KiCad 10 的「Incremental」備份格式未做，只有 zip |
@@ -247,8 +247,8 @@
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
 | 2.1 專案管理器 | 12A | 93 | 21 | 72 |
-| 2.2 原理圖編輯器 | 13B | 175 | 75 | 100 |
-| 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 80 | 17 |
+| 2.2 原理圖編輯器 | 13B | 175 | 76 | 99 |
+| 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 81 | 16 |
 | 2.4 符號編輯器 | 13B | 108 | 37 | 71 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
 | 2.6 模擬器 | 13C | 84 | 0 | 84 |
@@ -391,7 +391,7 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | Edit › Copy | `Ctrl+C` | 🔶 | `common.Interactive.copy` |  |
 | Edit › Copy as Text | `Ctrl+Shift+C` | 🔶 | `common.Interactive.copyAsText` |  |
 | Edit › Paste | `Ctrl+V` | 🔶 | `common.Interactive.paste` |  |
-| Edit › Paste Special... | `Ctrl+Shift+V` | ❌ | `common.Interactive.pasteSpecial` | 尚未實作 |
+| Edit › Paste Special... | `Ctrl+Shift+V` | 🔶 | `common.Interactive.pasteSpecial` |  |
 | Edit › Delete | `Del` | 🔶 | `common.Interactive.delete` |  |
 | Edit › Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` |  |
 | Edit › Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` |  |
@@ -553,7 +553,7 @@ Phase 13B；記錄：`kicad10/schematic-context-*.md`。已遷移到 KiCad 框�
 | Draw Buses | `B` | 🔶 | `eeschema.InteractiveDrawingLineWireBus.drawBuses` | 1 種物件 |
 | Leave Sheet |  | 🔶 | `eeschema.NavigateTool.leaveSheet` | 14 種物件 |
 | Paste | `Ctrl+V` | 🔶 | `common.Interactive.paste` | 14 種物件 |
-| Paste Special... | `Ctrl+Shift+V` | ❌ | `common.Interactive.pasteSpecial` | 尚未實作；14 種物件 |
+| Paste Special... | `Ctrl+Shift+V` | 🔶 | `common.Interactive.pasteSpecial` | 14 種物件 |
 | Duplicate | `Ctrl+D` | 🔶 | `common.Interactive.duplicate` | 14 種物件 |
 | Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` | 14 種物件 |
 | Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` | 14 種物件 |

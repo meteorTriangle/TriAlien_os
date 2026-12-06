@@ -24,6 +24,12 @@ import {
   planAnnotation,
   postXProbe,
   readPage,
+  listEmbedded,
+  embedRef,
+  embedFontsOn,
+  removeEmbedded,
+  setEmbedFonts,
+  type PasteMode,
   sceneToSvg,
   syncSheetPins,
   writePage,
@@ -96,7 +102,8 @@ import type { Settings } from '@webos/settings';
 import type { FileDialogFs, FileFilter } from '@webos/kicad-ui';
 import { Finder, openFindDialog } from './find';
 import { openPageSettings } from './page-dialog';
-import { openTextVariables } from './setup-dialog';
+import { openSchematicSetup } from './setup-dialog';
+import { openPasteSpecial } from './paste-dialog';
 import { openLibTables } from '@webos/kicad-ui';
 import { messageFields } from './msg-panel';
 import { SaveGuard } from '../shared/save-guard';
@@ -1194,19 +1201,33 @@ async function manageSymbolLibraries(): Promise<void> {
   }
 }
 
-/** Schematic Setup…：目前只有 Text Variables 頁。 */
+/** Schematic Setup…：Text Variables（專案檔）與 Embedded Files（原理圖）兩頁。 */
 async function schematicSetup(): Promise<void> {
-  const res = await openTextVariables(state.project?.textVariables() ?? new Map());
+  const root = state.current.doc.root;
+  const res = await openSchematicSetup({
+    textVars: state.project?.textVariables() ?? new Map(),
+    embedded: listEmbedded(root).map((f) => [f.name, embedRef(f.name)] as const),
+    embedFonts: embedFontsOn(root),
+  });
   canvas.focus();
   if (!res) return;
-  state.project ??= ProjectDoc.create(state.projectPath.split('/').pop() ?? 'project.kicad_pro');
-  const old = state.project.textVariables();
-  if (old.size === res.size && [...res].every(([k, v]) => old.get(k) === v)) return;
-  state.project.set(['text_variables'], Object.fromEntries(res));
-  state.projectDirty = true;
+  const old = state.project?.textVariables() ?? new Map<string, string>();
+  if (old.size !== res.textVars.size || [...res.textVars].some(([k, v]) => old.get(k) !== v)) {
+    state.project ??= ProjectDoc.create(state.projectPath.split('/').pop() ?? 'project.kicad_pro');
+    state.project.set(['text_variables'], Object.fromEntries(res.textVars));
+    state.projectDirty = true;
+  }
+  if (res.removedFiles.length || res.embedFonts !== embedFontsOn(root)) {
+    const ed = state.editorFor();
+    ed.ed.edit('schematic setup', root, () => {
+      for (const n of res.removedFiles) removeEmbedded(root, n);
+      setEmbedFonts(root, res.embedFonts);
+    });
+    it.notify();
+  }
   rebuildScene();
   refresh();
-  setMessage('文字變數已更新（儲存時寫入專案檔）');
+  setMessage('已更新 Schematic Setup（文字變數在儲存時寫入專案檔）');
 }
 
 /** Page Settings…：紙張、標題欄、圖框檔；Export to other sheets 套用到專案的其他圖紙。圖框檔寫在 `.kicad_pro`。 */
@@ -2006,6 +2027,10 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
     it.deleteSelection();
   }), hasSel);
   a('common.Interactive.paste', () => void paste());
+  a('common.Interactive.pasteSpecial', () => void openPasteSpecial().then((r) => {
+    canvas.focus();
+    if (r) return paste(r.mode);
+  }));
   a('common.Interactive.copyAsText', () => {
     const texts = sel().flatMap((n) => {
       if (n.head === 'symbol') return [`${symbolField(n, 'Reference')} ${symbolField(n, 'Value')}`.trim()];
@@ -2108,7 +2133,7 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   a('eeschema.EditorControl.selectOnPCB', () => postXProbe(window.parent, probe.selected(sel()), location.origin), () => webos.embedded && hasSel());
 }
 
-async function paste(): Promise<void> {
+async function paste(mode: PasteMode = 'unique'): Promise<void> {
   let text = '';
   try {
     text = (await navigator.clipboard?.readText()) ?? '';
@@ -2121,7 +2146,7 @@ async function paste(): Promise<void> {
     if (!t.trim()) continue;
     try {
       // 圖紙只接受本專案已載入的子圖檔案
-      nodes = ed.pasteText(t, (n) => n.head !== 'sheet' || state.byFile.has(n.children('property').find((p) => p.argText(0) === 'Sheetfile')?.argText(1) ?? ''));
+      nodes = ed.pasteText(t, (n) => n.head !== 'sheet' || state.byFile.has(n.children('property').find((p) => p.argText(0) === 'Sheetfile')?.argText(1) ?? ''), mode);
       break;
     } catch (e) {
       if (t === clipboard || !clipboard.trim()) return setMessage(errorText(e), true);

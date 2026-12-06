@@ -21,6 +21,7 @@ export * from './font';
 export * from './search';
 export * from './search-rows';
 export * from './page';
+export * from './embedded-files';
 export * from './xprobe';
 export * from './variants';
 export * from './groups';

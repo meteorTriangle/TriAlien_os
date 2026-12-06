@@ -514,3 +514,12 @@ dialog.dlg .sch-check input[type='checkbox'] {
 .sch-page-dialog .kd-body > * { gap: 8px; align-items: flex-start; }
 .sch-page-preview { width: 213px; height: 200px; display: block; }
 .sch-page-wks { width: 100%; min-width: 380px; }
+
+/* Schematic Setup 對話框 */
+.sch-setup-dialog .kd-body > * { align-items: stretch; gap: 8px; }
+.sch-setup-tree { display: flex; flex-direction: column; min-width: 190px; border: 1px solid var(--kui-border, #bbb); padding: 4px; }
+.sch-setup-group { font-weight: 600; padding: 3px 4px; }
+.sch-setup-item { text-align: left; background: none; border: 0; padding: 3px 4px 3px 18px; cursor: pointer; color: inherit; font: inherit; }
+.sch-setup-item[title] { opacity: 0.5; }
+.sch-setup-item.selected { background: #3584e4; color: #fff; opacity: 1; }
+.sch-setup-page { flex: 1; min-width: 520px; min-height: 340px; }

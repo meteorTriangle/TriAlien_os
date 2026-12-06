@@ -736,7 +736,7 @@ export class SchEditor {
    * 與既有編號衝突的符號重新編號。`accept` 可排除不接受的物件（例如引用不存在檔案的圖紙）。回傳貼上的物件；
    * 不是剪貼簿格式時丟出錯誤。
    */
-  pasteText(text: string, accept: (n: SList) => boolean = () => true): SList[] {
+  pasteText(text: string, accept: (n: SList) => boolean = () => true, mode: PasteMode = 'unique'): SList[] {
     let root: SList;
     try {
       root = parse(`(clipboard\n${text}\n)`);
@@ -755,6 +755,11 @@ export class SchEditor {
           this.ed.edit('paste instance', c, () => {
             c.set('instances', [list('project', this.projectName, list('path', this.instancePath, list('reference', ref), list('unit', c.num('unit', 1))))], ['property', 'pin']);
           });
+          if (mode === 'keep') return c;
+          if (mode === 'clear') {
+            if (ref && !ref.endsWith('?')) this.setField(c, 'Reference', `${ref.replace(/\d+$/, '').replace(/\?$/, '')}?`);
+            return c;
+          }
           return this.renumbered(c);
         }
         return c;
@@ -786,6 +791,9 @@ export class SchEditor {
     return node;
   }
 }
+
+/** Paste Special 的位號處理：unique＝重複的換成新的編號（一般貼上）、keep＝原樣保留（可能重複）、clear＝全部清成 `R?`。 */
+export type PasteMode = 'unique' | 'keep' | 'clear';
 
 /** KiCad 的 Edit → Attributes。 */
 export type SchAttribute = 'excludeFromSim' | 'excludeFromBom' | 'excludeFromBoard' | 'excludeFromPosFiles' | 'dnp';

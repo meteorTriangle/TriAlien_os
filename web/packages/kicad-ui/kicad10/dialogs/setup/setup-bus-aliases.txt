@@ -1,0 +1,208 @@
+# frame 'Schematic Setup' 920x615 @239,219
+filler @1,20 918x590
+  panel @1,20 918x590
+    panel [hidden] @-2147483887,-2147483867 1x1
+      icon [hidden] @-2147483887,-2147483867 1x1
+      label [hidden] @-2147483887,-2147483867 1x1
+      button [hidden] @-2147483887,-2147483867 1x1
+    panel @1,20 918x546
+      panel @1,20 918x544
+        scroll pane @1,20 220x544
+          panel [focused] @1,20 220x544
+          scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+          scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+        panel [hidden] @-2147483887,-2147483867 657x1
+        panel [hidden] @-2147483887,-2147483867 693x544
+          panel [hidden] @-2147483887,-2147483867 693x544
+            panel 'Text' [hidden] @-2147483887,-2147483867 341x175
+              panel [hidden] @-2147483887,-2147483867 339x156
+                label 'Default text size:' [hidden] @-2147483887,-2147483867 113x17
+                text text='50' [editable,hidden] @-2147483887,-2147483867 123x34
+                label 'mils' [hidden] @-2147483887,-2147483867 29x17
+                label 'Overbar offset ratio:' [hidden] @-2147483887,-2147483867 132x17
+                text text='123' [editable,hidden] @-2147483887,-2147483867 123x34
+                label '%' [hidden] @-2147483887,-2147483867 14x17
+                label 'Label offset ratio:' [hidden] @-2147483887,-2147483867 115x17
+                text text='15' [editable,hidden] @-2147483887,-2147483867 123x34
+                label '%' [hidden] @-2147483887,-2147483867 14x17
+                label 'Global label margin ratio:' [hidden] @-2147483887,-2147483867 167x17
+                text text='37.5' [editable,hidden] @-2147483887,-2147483867 123x34
+                label '%' [hidden] @-2147483887,-2147483867 14x17
+              label 'Text' [hidden] @-2147483887,-2147483867 27x17
+            panel 'Symbols' [hidden] @-2147483887,-2147483867 341x97
+              panel [hidden] @-2147483887,-2147483867 339x78
+                label 'Default line width:' [hidden] @-2147483887,-2147483867 121x17
+                text text='6' [editable,hidden] @-2147483887,-2147483867 169x34
+                label 'mils' [hidden] @-2147483887,-2147483867 29x17
+                label 'Pin symbol size:' [hidden] @-2147483887,-2147483867 107x17
+                text text='25' [editable,hidden] @-2147483887,-2147483867 169x34
+                label 'mils' [hidden] @-2147483887,-2147483867 29x17
+              label 'Symbols' [hidden] @-2147483887,-2147483867 56x17
+            panel 'Connections' [hidden] @-2147483887,-2147483867 341x237
+              panel [hidden] @-2147483887,-2147483867 339x218
+                label 'Junction dot size:' [hidden] @-2147483887,-2147483867 112x17
+                combo box 'Default' [hidden] @-2147483887,-2147483867 212x34
+                  menu [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'None' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Smallest' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Small' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Default' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Large' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Largest' [hidden] @-2147483887,-2147483867 1x1
+                label 'Hop-over size:' [hidden] @-2147483887,-2147483867 95x17
+                combo box 'None' [hidden] @-2147483887,-2147483867 212x34
+                  menu [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'None' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Smallest' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Small' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Medium' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Large' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Largest' [hidden] @-2147483887,-2147483867 1x1
+                label 'Connection grid:' [hidden] @-2147483887,-2147483867 107x17
+                text text='50' [editable,hidden] @-2147483887,-2147483867 178x34
+                label 'mils' [hidden] @-2147483887,-2147483867 29x17
+              label 'Connections' [hidden] @-2147483887,-2147483867 80x17
+            panel 'Inter-sheet References' [hidden] @-2147483887,-2147483867 332x211
+              panel [hidden] @-2147483887,-2147483867 330x192
+                check box 'Show inter-sheet references' [hidden] @-2147483887,-2147483867 211x21
+                check box 'Show own page reference' [disabled,hidden] @-2147483887,-2147483867 196x21
+                radio button 'Standard (1,2,3)' [checked,disabled,hidden] @-2147483887,-2147483867 132x21
+                radio button 'Abbreviated (1..3)' [disabled,hidden] @-2147483887,-2147483867 145x21
+                label 'Prefix:' [disabled,hidden] @-2147483887,-2147483867 42x17
+                text [editable,disabled,hidden] @-2147483887,-2147483867 160x34
+                label 'Suffix:' [disabled,hidden] @-2147483887,-2147483867 42x17
+                text [editable,disabled,hidden] @-2147483887,-2147483867 160x34
+              label 'Inter-sheet References' [hidden] @-2147483887,-2147483867 148x17
+            panel 'Dashed Lines' [hidden] @-2147483887,-2147483867 332x120
+              panel [hidden] @-2147483887,-2147483867 330x101
+                label 'Dash length:' [hidden] @-2147483887,-2147483867 83x17
+                text text='12' [editable,hidden] @-2147483887,-2147483867 58x34
+                label 'Gap length:' [hidden] @-2147483887,-2147483867 76x17
+                text text='3' [editable,hidden] @-2147483887,-2147483867 58x34
+                label 'Dash and dot lengths are ratios of the line width.' [hidden] @-2147483887,-2147483867 267x13
+              label 'Dashed Lines' [hidden] @-2147483887,-2147483867 87x17
+            panel 'Operating-point Overlay' [hidden] @-2147483887,-2147483867 332x178
+              panel [hidden] @-2147483887,-2147483867 330x159
+                label 'Significant digits (voltages):' [hidden] @-2147483887,-2147483867 183x17
+                spin button text='3' value=3 [editable,hidden] @-2147483887,-2147483867 132x34
+                label 'Range (voltages):' [hidden] @-2147483887,-2147483867 116x17
+                combo box 'Auto' [hidden] @-2147483887,-2147483867 132x34
+                  menu [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Auto' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'fV' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'pV' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'nV' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'uV' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'mV' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'V' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'KV' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'MV' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'GV' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'TV' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'PV' [hidden] @-2147483887,-2147483867 1x1
+                label 'Significant digits (currents):' [hidden] @-2147483887,-2147483867 180x17
+                spin button text='3' value=3 [editable,hidden] @-2147483887,-2147483867 132x34
+                label 'Range (currents):' [hidden] @-2147483887,-2147483867 113x17
+                combo box 'Auto' [hidden] @-2147483887,-2147483867 132x34
+                  menu [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'Auto' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'fA' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'pA' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'nA' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'µA' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'mA' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'A' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'KA' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'MA' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'GA' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'TA' [hidden] @-2147483887,-2147483867 1x1
+                    menu item 'PA' [hidden] @-2147483887,-2147483867 1x1
+              label 'Operating-point Overlay' [hidden] @-2147483887,-2147483867 157x17
+        panel [hidden] @-2147483887,-2147483867 1x1
+        panel [hidden] @-2147483887,-2147483867 1x1
+        panel [hidden] @-2147483887,-2147483867 1x1
+        panel [hidden] @-2147483887,-2147483867 1x1
+        panel [hidden] @-2147483887,-2147483867 1x1
+        panel [hidden] @-2147483887,-2147483867 1x1
+        panel [hidden] @-2147483887,-2147483867 1x1
+        panel [hidden] @-2147483887,-2147483867 693x544
+          panel [hidden] @-2147483887,-2147483867 693x544
+            panel [hidden] @-2147483887,-2147483867 693x542
+              panel [hidden] @-2147483887,-2147483867 693x377
+                label 'Netclasses' [hidden] @-2147483887,-2147483867 685x17
+                scroll pane [hidden] @-2147483887,-2147483867 683x314
+                  panel [hidden] @-2147483887,-2147483867 683x314
+                    panel [hidden] @-2147483887,-2147483867 1x1
+                    panel [hidden] @-2147483887,-2147483867 683x25
+                    panel [hidden] @-2147483887,-2147483867 1x1
+                    panel [hidden] @-2147483887,-2147483867 683x289
+                  scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+                  scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+                panel [hidden] @-2147483887,-2147483867 24x24
+                panel [hidden] @-2147483887,-2147483867 24x24
+                panel [hidden] @-2147483887,-2147483867 24x24
+                panel [hidden] @-2147483887,-2147483867 24x24
+                label 'Set color to transparent to use KiCad default color.' [hidden] @-2147483887,-2147483867 306x15
+                button 'Import colors from schematic' [hidden] @-2147483887,-2147483867 1x1
+              panel [hidden] @-2147483887,-2147483867 693x160
+                label 'Netclass Assignments' [hidden] @-2147483887,-2147483867 685x17
+                scroll pane [hidden] @-2147483887,-2147483867 410x100
+                  panel [hidden] @-2147483887,-2147483867 410x100
+                    panel [hidden] @-2147483887,-2147483867 1x1
+                    panel [hidden] @-2147483887,-2147483867 410x25
+                    panel [hidden] @-2147483887,-2147483867 1x1
+                    panel [hidden] @-2147483887,-2147483867 410x75
+                  scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+                  scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+                scroll pane [hidden] @-2147483887,-2147483867 268x100
+                  panel [hidden] @-2147483887,-2147483867 268x100
+                  scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+                  scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+                panel [hidden] @-2147483887,-2147483867 24x24
+                panel [hidden] @-2147483887,-2147483867 24x24
+        panel @226,20 693x544
+          panel @226,20 693x544
+            label 'Bus Definitions' @234,28 99x17
+            scroll pane @226,48 341x484
+              panel @226,48 341x484
+                panel [hidden] @-2147483887,-2147483867 1x1
+                panel @226,48 341x25
+                panel [hidden] @-2147483887,-2147483867 1x1
+                panel @226,73 341x459
+              scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+              scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+            panel @226,535 24x24
+            panel @275,535 24x24
+            label '(source)' @516,540 46x13
+            panel @577,20 342x544
+              panel [hidden] @-2147483887,-2147483867 1x1
+                label "Members of '%s'" [hidden] @-2147483887,-2147483867 1x1
+                scroll pane [hidden] @-2147483887,-2147483867 1x1
+                  panel [hidden] @-2147483887,-2147483867 1x1
+                    panel [hidden] @-2147483887,-2147483867 1x1
+                    panel [hidden] @-2147483887,-2147483867 1x1
+                    panel [hidden] @-2147483887,-2147483867 1x1
+                    panel [hidden] @-2147483887,-2147483867 1x1
+                  scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+                  scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+                panel [hidden] @-2147483887,-2147483867 1x1
+                panel [hidden] @-2147483887,-2147483867 1x1
+              panel [disabled] @577,20 342x544
+        panel [hidden] @-2147483887,-2147483867 693x544
+          panel [hidden] @-2147483887,-2147483867 693x544
+            scroll pane [hidden] @-2147483887,-2147483867 693x512
+              panel [hidden] @-2147483887,-2147483867 693x512
+                panel [hidden] @-2147483887,-2147483867 1x1
+                panel [hidden] @-2147483887,-2147483867 693x25
+                panel [hidden] @-2147483887,-2147483867 1x1
+                panel [hidden] @-2147483887,-2147483867 693x487
+              scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+              scroll bar value=0 [hidden] @-2147483887,-2147483867 1x1
+            panel [hidden] @-2147483887,-2147483867 24x24
+            panel [hidden] @-2147483887,-2147483867 24x24
+        panel [hidden] @-2147483887,-2147483867 1x1
+        panel [hidden] @-2147483887,-2147483867 1x1
+    button 'Reset to Defaults' [disabled] @11,571 147x34
+    button 'Import Settings from Another Project...' @168,571 285x34
+    button 'OK' @817,571 85x34
+    button 'Cancel' @726,571 85x34

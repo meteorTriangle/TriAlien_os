@@ -756,6 +756,15 @@ describe('SchEditor: 右鍵選單的編輯', () => {
     expect(b.doc.libSymbolNode('Device:R')).toBeUndefined();
   });
 
+  it('Paste Special keeps or clears reference designators', () => {
+    const a = setup();
+    const n = a.ed.placeSymbol({ libId: 'Device:R', libSymbol: RES()!, at: { x: 50.8, y: 50.8 }, reference: 'R1' });
+    const text = a.ed.copyText([n]);
+    expect(ref(a.ed.pasteText(text, () => true, 'keep')[0]!)).toBe('R1');
+    expect(ref(a.ed.pasteText(text, () => true, 'clear')[0]!)).toBe('R?');
+    expect(ref(a.ed.pasteText(text, () => true, 'unique')[0]!)).toBe('R2');
+  });
+
   it('sets body style and sheet page numbers', () => {
     const { doc, ed } = setup();
     const n = ed.placeSymbol({ libId: 'Device:R', libSymbol: RES()!, at: { x: 50.8, y: 50.8 }, reference: 'R1' });
