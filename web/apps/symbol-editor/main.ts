@@ -186,16 +186,22 @@ function run<T>(fn: () => T): T | undefined {
   }
 }
 
+/**
+ * 復原／重做。畫圖形畫到一半時，KiCad 10.0.8 的行為（rec-symundo*.sh 實測）：沒有東西可復原時什麼也不做、畫到一半的圖形照舊；
+ * 有的話先放棄畫到一半的圖形（工具仍在）再復原上一個提交（D12A-65）。
+ */
 function undo(): void {
   const e = ed();
-  if (!e) return;
+  if (!e || !e.canUndo) return;
+  drafter.cancel();
   selection = [];
   run(() => e.undo());
 }
 
 function redo(): void {
   const e = ed();
-  if (!e) return;
+  if (!e || !e.canRedo) return;
+  drafter.cancel();
   selection = [];
   run(() => e.redo());
 }

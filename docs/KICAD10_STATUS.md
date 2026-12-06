@@ -49,7 +49,7 @@
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
 | 互動工具框架：`Esc` 取消、`End`／`Return` 完成、`Ins` 重複上一個物件 | 12A | ✅ | D12A-56；`model.test.ts`、`edit-prefs.test.ts` | `Ins`＝Repeat Last Item：複製最後放置的物件，位移與標籤遞增照 Editing Options 的 Repeated Items（預設水平 0、垂直 100 mils、遞增 1） |
-| 復原／重做 | 12A | 🔶 | Phase 13 模型測試；`dialog.test.ts` | 原理圖、符號編輯器；對話框內復原已做（D12A-41）；工具進行中的復原：先退掉畫線／圖形／圖紙已點下的最後一點，再復原文件（`model.test.ts`）；符號編輯器的工具進行中復原未做 |
+| 復原／重做 | 12A | 🔶 | Phase 13 模型測試；`dialog.test.ts` | 原理圖、符號編輯器；對話框內復原已做（D12A-41）；工具進行中的復原：先退掉畫線／圖形／圖紙已點下的最後一點，再復原文件（`model.test.ts`）；符號編輯器畫圖形畫到一半的復原照 KiCad 實測（D12A-65：沒有可復原的就不動，有的話放棄畫到一半的圖形再復原） |
 | 剪下／複製／貼上（KiCad 剪貼簿格式）、`Copy as Text` | 12A | ✅ | D12A-23、D12A-56、D12A-57、D12A-63；`sym-editor/clipboard.test.ts`；`kicad-ui/clipboard.ts`、`sch-tools/clipboard.test.ts`（KiCad 10.0.8 錄製的剪貼簿文字）；容器內真的 KiCad 雙向實測（`scripts/kicad10-ui/xclip.py`、`rec-clip*.sh`） | 原理圖：KiCad→WebOS、WebOS→KiCad 都通（符號、導線、接點、標籤、不連接都貼得進真的 KiCad）；鍵盤走瀏覽器的 copy／cut／paste 事件、選單用 `navigator.clipboard` 並有退路；圖紙在目標專案沒有該子圖檔案時 KiCad 自己也貼不進去（實測 KiCad 對 KiCad 同樣）；符號編輯器（D12A-63）：KiCad→WebOS 實測腳位、矩形、圓、弧、多邊形、文字；WebOS→KiCad 實測腳位、矩形、圓、弧、多邊形（文字、文字方塊、Bezier 沒有實測）；貼上時直接放在游標位置（KiCad 是黏在游標上再點一下）；符號編輯器的 `Copy as Text` 未做 |
 | `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | 🔶 | `apps/schematic/paste-dialog.ts`、`sch-tools` 的 Paste Special 測試；瀏覽器驗證對話框 | Paste Special 的三種位號處理（Assign unique／Keep existing／Clear）已做；Clear net assignments 的語意沒有驗證，停用；與 KiCad 桌面版剪貼簿互通已用容器內的真 KiCad 雙向實測（見「剪下／複製／貼上」列） |
 | 尋找（`Ctrl+F`）、尋找取代（`Ctrl+Alt+F`） | 12A | ✅ | D12A-50；錄製 `kicad10/dialogs/find/`；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。「Search net names」停用；其他編輯器在各自 Phase |
