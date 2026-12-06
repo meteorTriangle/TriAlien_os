@@ -143,6 +143,7 @@ import { Finder, openFindDialog } from './find';
 import { openPageSettings } from './page-dialog';
 import { openSchematicSetup } from './setup-dialog';
 import { openPasteSpecial } from './paste-dialog';
+import { planSaveAs, serializeWithSheetFiles, type SubsheetCopy } from './save-as';
 import { openLibTables } from '@webos/kicad-ui';
 import { messageFields } from './msg-panel';
 import { SaveGuard } from '../shared/save-guard';
@@ -2518,32 +2519,27 @@ async function openSchematic(): Promise<void> {
 }
 
 /**
- * File → Save As（KiCad：Schematic Files）。根圖與專案資料夾內的子圖寫到新位置（相對路徑不變）；勾選
- * Create a new project 時一併寫出 `<名稱>.kicad_pro`。完成後在新視窗開啟新的檔案（與 KiCad 相同，之後編輯的是新檔案）。
+ * File → Save As（KiCad：Schematic Files）。子圖依 Copy all／Copy internal only／Do not copy 處理（見 save-as.ts，錄製自 KiCad 10.0.8）；
+ * 勾選 Create a new project 時一併寫出 `<名稱>.kicad_pro`。完成後開啟新的檔案（與 KiCad 相同，之後編輯的是新檔案）。
  */
 async function saveSchematicAs(): Promise<void> {
   const host = new KiDialog({ title: '' });
   const newProject = new CheckCtrl(host, 'Create a new project for this schematic', true);
   const sheets = new ChoiceCtrl(host, [{ value: 'all', label: 'Copy all subsheets' }, { value: 'internal', label: 'Copy internal subsheets only' }, { value: 'none', label: 'Do not copy subsheets' }], 'internal');
-  for (const o of [...sheets.select.options]) if (o.value !== 'internal') {
-    o.disabled = true;
-    o.textContent += '（尚未支援）';
-  }
-  sheets.select.title = '其他選項尚未支援';
   const extra = h('div', { class: 'kd-file-extra-row' }, newProject.el, sheets.el);
   const path = await fileDialog({ title: 'Schematic Files', mode: 'save', fs: dialogFs(), dir: parentOf(state.rootPath), name: baseName(state.rootPath), filters: [SCH_FILTER], places: placesFor(), extra });
   canvas.focus();
   if (!path) return;
-  const files = [...state.byFile].map(([file, doc]) => ({ file, doc }));
-  const outside = files.filter((f) => f.file.startsWith('../') || f.file.startsWith('/') || f.file.includes(':'));
-  if (outside.length > 0) return void (await alertDialog('無法另存', `子圖 ${outside.map((f) => f.file).join('、')} 在專案資料夾外，尚未支援。`));
   const dir = parentOf(path);
-  const writes = [{ path, doc: state.root }, ...files.map((f) => ({ path: joinVfs(dir, f.file), doc: f.doc }))];
+  const files = [...state.byFile].map(([file, doc]) => ({ file, doc, path: state.paths.get(doc) ?? '' }));
+  const plan = planSaveAs(state.dir, dir, files, sheets.select.value as SubsheetCopy);
+  const writes = [{ path, doc: state.root }, ...plan.copies.map((c) => ({ path: c.to, doc: state.byFile.get(c.from)!, copy: true }))];
   try {
     for (const w of writes) {
-      // 子圖的位置沒變（同一資料夾、只改根圖名稱）而且沒有修改時不必重寫
-      if (w.path === state.paths.get(w.doc) && !state.dirtyDocs().includes(w.doc)) continue;
-      await io.writeText(w.path, w.doc.serialize());
+      // 子圖的位置沒變（同一資料夾、只改根圖名稱）、沒有修改、也不必改 Sheetfile 時不必重寫
+      const text = serializeWithSheetFiles(w.doc, plan.renames);
+      if (w.path === state.paths.get(w.doc) && !state.dirtyDocs().includes(w.doc) && text === w.doc.serialize()) continue;
+      await io.writeText(w.path, text);
     }
     if (newProject.input.checked) {
       const stem = baseName(path).replace(/\.kicad_sch$/, '');

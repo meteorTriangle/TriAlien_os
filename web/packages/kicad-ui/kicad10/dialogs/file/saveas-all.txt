@@ -1,0 +1,18 @@
+== all
+./.history/.git/HEAD
+./.history/.git/config
+./.history/.git/description
+./.history/.git/hooks/README.sample
+./.history/.git/info/exclude
+./.history/.gitignore
+./.history/README.txt
+./ampli_ht.kicad_sch
+./ch.kicad_prl
+./ch.kicad_pro
+./ch.kicad_sch
+./local_sub.kicad_sch
+./~ch.kicad_sch.lck
+-- Sheetfile:
+		(property "Sheetfile" "ampli_ht.kicad_sch"
+		(property "Sheetfile" "local_sub.kicad_sch"
+-- new project: /tmp/save-all/ch.kicad_pro

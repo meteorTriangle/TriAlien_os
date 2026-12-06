@@ -4,7 +4,9 @@
 //   檔案表格 Name／Size／Type／Modified（資料夾在前）；下方左邊是 App 的附加選項，右邊是檔案類型；Cancel、Open／Save。
 //   開檔時 Ctrl+L（或在清單上直接打字）把路徑列換成位置欄，Esc 先關位置欄。存檔選到已存在的檔案時跳出 GTK 的覆寫確認。
 // 位置清單：GTK 的 Home 對應 WebOS 的 user 磁碟區，App 提供的書籤（專案資料夾）其次，其他磁碟區列在後面
-// （GTK 的 Recent、Desktop、Trash、Other Locations 在 WebOS 沒有對應）。檔案操作經由注入的 `FileDialogFs`。
+// （GTK 的 Desktop、Other Locations 在 WebOS 沒有對應）。檔案操作經由注入的 `FileDialogFs`。
+// Recent（最近在檔案對話框選過的檔案，存在 localStorage）、Trash（各磁碟區 `.trash` 的頂層項目，只能看不能開）與搜尋（Ctrl+F，
+// 目前資料夾往下找名稱）的欄位照 GTK 的錄製（scripts/kicad10-ui/dialogs/rec-filegtk.sh，D12A-67）：Recent 是 Name／Location／Size／Type／Accessed，搜尋是 Name／Location／Size／Type／Modified。
 import { KiDialog } from './dialog';
 
 export interface FileDialogEntry {
@@ -148,8 +150,82 @@ export function sortEntries(list: readonly FileDialogEntry[], key: 'name' | 'siz
   });
 }
 
+// ───────────── Recent（最近使用） ─────────────
+
+export interface RecentItem {
+  path: string;
+  /** 最後一次選到的時間（ms）。 */
+  at: number;
+}
+
+export const RECENT_KEY = 'webos.kicad.recent';
+export const RECENT_MAX = 50;
+
+/** 把 `path` 放到最前面（已有就更新時間），最多 `max` 筆。 */
+export function pushRecent(list: readonly RecentItem[], path: string, at: number, max = RECENT_MAX): RecentItem[] {
+  return [{ path, at }, ...list.filter((r) => r.path !== path)].slice(0, max);
+}
+
+export function loadRecent(storage: Pick<Storage, 'getItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): RecentItem[] {
+  try {
+    const v: unknown = JSON.parse(storage?.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((r): r is RecentItem => typeof r === 'object' && r !== null && typeof (r as RecentItem).path === 'string' && typeof (r as RecentItem).at === 'number').slice(0, RECENT_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecent(path: string, at = Date.now(), storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): void {
+  try {
+    storage?.setItem(RECENT_KEY, JSON.stringify(pushRecent(loadRecent(storage), path, at)));
+  } catch {
+    /* 儲存空間滿了或被禁用：略過 */
+  }
+}
+
+/** 回收桶項目名稱 `<原名>.<YYYYMMDDTHHMMSS>-<8 位 hex>` → 原名與刪除時間（與檔案 App 相同的格式）；不是這個格式時 null。 */
+export function parseTrashName(name: string): { name: string; deletedAt: Date } | null {
+  const m = /^(.+)\.(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})-[0-9a-f]{8}$/.exec(name);
+  if (!m) return null;
+  const [, orig, y, mo, d, h, mi, sec] = m;
+  return { name: orig!, deletedAt: new Date(Date.UTC(+y!, +mo! - 1, +d!, +h!, +mi!, +sec!)) };
+}
+
+/** 搜尋：名稱含 `query`（不分大小寫）；不顯示隱藏檔。 */
+export const matchesSearch = (name: string, query: string): boolean => !name.startsWith('.') && name.toLowerCase().includes(query.trim().toLowerCase());
+
+/** 表格的一列：檔案資料加上 Location 欄（Recent、搜尋時用）。 */
+export interface FileRow extends FileDialogEntry {
+  location?: string;
+}
+
+type View = 'folder' | 'recent' | 'trash' | 'search';
+type ColKey = 'name' | 'location' | 'size' | 'type' | 'modified';
+
+/** 各檢視的欄位（GTK 錄製：Recent 的時間欄叫 Accessed，搜尋與一般資料夾叫 Modified）。 */
+export function columnsFor(view: View): { key: ColKey; title: string }[] {
+  const name = { key: 'name' as const, title: 'Name' };
+  const loc = { key: 'location' as const, title: 'Location' };
+  const size = { key: 'size' as const, title: 'Size' };
+  const type = { key: 'type' as const, title: 'Type' };
+  const when = (title: string) => ({ key: 'modified' as const, title });
+  switch (view) {
+    case 'recent':
+      return [name, loc, size, type, when('Accessed')];
+    case 'search':
+      return [name, loc, size, type, when('Modified')];
+    case 'trash':
+      return [name, size, type, when('Deleted')];
+    default:
+      return [name, size, type, when('Modified')];
+  }
+}
+
 // ───────────── 對話框 ─────────────
 
+/** 位置清單裡 Recent、Trash 的虛擬路徑（不是真的 VFS 路徑）。 */
+const RECENT_PLACE = 'recent:';
+const TRASH_PLACE = 'trash:';
 const SVG = 'http://www.w3.org/2000/svg';
 function icon(d: string): SVGElement {
   const s = document.createElementNS(SVG, 'svg');
@@ -172,6 +248,10 @@ const ICONS = {
   disk: () => icon('M2 4.5h12v7H2zM4.5 9.5h1'),
   file: () => icon('M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3'),
   newFolder: () => icon('M1.5 4.5v8.5h13V5.5H7.5L6 3.5H1.5zM8 7.5v4M6 9.5h4'),
+  recent: () => icon('M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 4.5V8l2.5 1.5'),
+  trash: () => icon('M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.5 6.5v5M9.5 6.5v5'),
+  search: () => icon('M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.3 10.3L14 14'),
+  clear: () => icon('M4.5 4.5l7 7M11.5 4.5l-7 7'),
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
@@ -205,8 +285,12 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
   let dir = o.dir;
   /** 路徑列顯示到這裡（往上層時保留下層的按鈕，GTK 的行為）。 */
   let tail = o.dir;
-  let entries: FileDialogEntry[] = [];
-  let shown: FileDialogEntry[] = [];
+  let entries: FileRow[] = [];
+  let shown: FileRow[] = [];
+  let view: View = 'folder';
+  /** 搜尋：關鍵字與進行中的序號（打字太快時丟掉過時的結果）。 */
+  let searchSeq = 0;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let selected = -1;
   let sortKey: 'name' | 'size' | 'modified' = 'name';
   let sortDir: 1 | -1 = 1;
@@ -238,8 +322,22 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
   const folderCreate = el('button', 'kd-btn', 'Create');
   folderCreate.type = 'button';
   folderPop.append(el('div', 'kd-label', 'Folder Name'), folderName, folderCreate);
+  // 搜尋（Ctrl+F）：放大鏡＋輸入欄＋清除，取代路徑列（GTK 的搜尋列）
+  const searchBox = el('div', 'kd-file-searchbox');
+  searchBox.hidden = true;
+  const searchInput = el('input', 'kd-text kd-file-search');
+  searchInput.type = 'text';
+  searchInput.spellcheck = false;
+  searchInput.setAttribute('aria-label', 'Search');
+  const searchClear = el('button', 'kd-ibtn kd-file-searchclear');
+  searchClear.type = 'button';
+  searchClear.title = 'Clear';
+  searchClear.append(ICONS.clear());
+  const searchIcon = el('span', 'kd-file-searchicon');
+  searchIcon.append(ICONS.search());
+  searchBox.append(searchIcon, searchInput, searchClear);
   const header = el('div', 'kd-file-header');
-  header.append(pathBar, location, newFolderBtn, folderPop);
+  header.append(pathBar, location, searchBox, newFolderBtn, folderPop);
   // 位置清單
   const places = el('div', 'kd-file-places');
   places.setAttribute('role', 'listbox');
@@ -250,32 +348,35 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
   table.setAttribute('aria-label', 'Files');
   table.tabIndex = 0;
   const head = el('div', 'kd-file-row kd-file-head');
-  const cols: { key: 'name' | 'size' | 'type' | 'modified'; title: string }[] = [
-    { key: 'name', title: 'Name' },
-    { key: 'size', title: 'Size' },
-    { key: 'type', title: 'Type' },
-    { key: 'modified', title: 'Modified' },
-  ];
-  const headCells = cols.map((c) => {
-    const b = el('button', 'kd-file-hcell', c.title);
-    b.type = 'button';
-    b.tabIndex = -1;
-    if (c.key !== 'type') {
-      b.addEventListener('click', () => {
-        const k = c.key as typeof sortKey;
-        if (sortKey === k) sortDir = sortDir === 1 ? -1 : 1;
-        else {
-          sortKey = k;
-          sortDir = 1;
-        }
-        render();
-      });
-    }
-    head.append(b);
-    return b;
-  });
+  let headCells: HTMLButtonElement[] = [];
+  let cols = columnsFor('folder');
+  /** 依目前的檢視重建表頭（Recent 與搜尋多一欄 Location）。 */
+  function buildHead(): void {
+    cols = columnsFor(view);
+    table.dataset.cols = String(cols.length);
+    head.replaceChildren();
+    headCells = cols.map((c) => {
+      const b = el('button', 'kd-file-hcell', c.title);
+      b.type = 'button';
+      b.tabIndex = -1;
+      if (c.key !== 'type' && c.key !== 'location') {
+        b.addEventListener('click', () => {
+          const k = c.key as typeof sortKey;
+          if (sortKey === k) sortDir = sortDir === 1 ? -1 : 1;
+          else {
+            sortKey = k;
+            sortDir = 1;
+          }
+          render();
+        });
+      }
+      head.append(b);
+      return b;
+    });
+  }
   const rows = el('div', 'kd-file-rows');
   table.append(head, rows);
+  buildHead();
   const status = el('div', 'kd-file-status');
   // 下方：附加選項、檔案類型
   const filterSel = el('select', 'kd-choice kd-file-filter');
@@ -318,7 +419,7 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
   const syncOk = () => {
     const b = okBtn();
     if (!b) return;
-    b.disabled = save ? nameInput.value.trim() === '' : !location.hidden ? location.value.trim() === '' : selected < 0;
+    b.disabled = save ? nameInput.value.trim() === '' : !location.hidden ? location.value.trim() === '' : selected < 0 || view === 'trash';
   };
 
   function setStatus(text: string): void {
@@ -338,8 +439,12 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
       r.addEventListener('click', () => void go(path));
       places.append(r);
     };
+    // GTK 的順序：Recent、Home、（Desktop）、Trash、App 的書籤
+    // 存檔時沒有 Recent／Trash：存的位置是目前資料夾（選到最近的檔案也不知道要存在哪）
+    if (!save) add('Recent', RECENT_PLACE, ICONS.recent(), '最近在檔案對話框選過的檔案');
     const home = volumes.find((v) => v.name === 'user');
     if (home) add('Home', 'user:/', ICONS.home());
+    if (!save) add('Trash', TRASH_PLACE, ICONS.trash(), '各磁碟區的回收桶');
     for (const p of o.places ?? []) add(p.label, p.path, ICONS.folder());
     const others = volumes.filter((v) => v !== home);
     if (others.length) places.append(el('div', 'kd-file-place-sep'));
@@ -347,7 +452,10 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
     markPlace();
   }
   function markPlace(): void {
-    for (const r of places.querySelectorAll<HTMLElement>('.kd-file-place')) r.classList.toggle('selected', r.dataset.path === dir || r.dataset.path === `${dir}/`);
+    for (const r of places.querySelectorAll<HTMLElement>('.kd-file-place')) {
+      const p = r.dataset.path;
+      r.classList.toggle('selected', view === 'recent' ? p === RECENT_PLACE : view === 'trash' ? p === TRASH_PLACE : p === dir || p === `${dir}/`);
+    }
   }
 
   // ── 路徑列 ──
@@ -404,11 +512,9 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
     });
     const f = o.filters[filterIdx];
     const prev = shown[selected]?.path;
-    shown = sortEntries(
-      entries.filter((e) => !e.name.startsWith('.') && (e.is_dir || matchesFilter(e.name, f))),
-      sortKey,
-      sortDir,
-    );
+    // 搜尋與回收桶不套用檔案類型（GTK 的搜尋結果會列出所有符合名稱的檔案）
+    const visible = entries.filter((e) => (view === 'search' || view === 'trash' ? true : view === 'recent' ? matchesFilter(e.name, f) : !e.name.startsWith('.') && (e.is_dir || matchesFilter(e.name, f))));
+    shown = sortEntries(visible, sortKey, sortDir) as FileRow[];
     selected = prev ? shown.findIndex((e) => e.path === prev) : -1;
     rows.replaceChildren();
     shown.forEach((e, i) => {
@@ -417,11 +523,18 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
       r.dataset.index = String(i);
       const n = el('span', 'kd-file-cell kd-file-cname');
       n.append(e.is_dir ? ICONS.folder() : ICONS.file(), el('span', '', e.name));
-      r.append(n, el('span', 'kd-file-cell kd-file-csize', e.is_dir ? '' : formatSize(e.size)), el('span', 'kd-file-cell', typeOf(e)), el('span', 'kd-file-cell', formatModified(e.mod_time)));
+      r.append(n);
+      for (const c of cols.slice(1)) {
+        r.append(c.key === 'location' ? el('span', 'kd-file-cell', e.location ?? '') : c.key === 'size' ? el('span', 'kd-file-cell kd-file-csize', e.is_dir ? '' : formatSize(e.size)) : c.key === 'type' ? el('span', 'kd-file-cell', typeOf(e)) : el('span', 'kd-file-cell', formatModified(e.mod_time)));
+      }
       r.addEventListener('click', () => select(i));
       r.addEventListener('dblclick', () => void activate(i));
       rows.append(r);
     });
+    if (shown.length === 0 && view !== 'folder') {
+      const empty = el('div', 'kd-file-empty', view === 'recent' ? '沒有最近使用的檔案' : view === 'trash' ? '回收桶是空的' : searchInput.value.trim() ? '找不到符合的檔案' : '輸入要搜尋的名稱');
+      rows.append(empty);
+    }
     paintSelection();
   }
   function paintSelection(): void {
@@ -438,18 +551,43 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
   async function activate(i: number): Promise<void> {
     const e = shown[i];
     if (!e) return;
-    if (e.is_dir) return go(e.path);
+    if (e.is_dir) {
+      leaveSearch();
+      return go(e.path);
+    }
+    if (view === 'trash') return;
     if (save) nameInput.value = e.name;
     else selected = i;
     await accept();
   }
 
+  /** 切換檢視：重建表頭、顯示／隱藏路徑列與搜尋列、預設排序（Recent 照最近使用、其餘照名稱）。 */
+  function setView(v: View): void {
+    const changed = v !== view;
+    view = v;
+    const folderLike = v === 'folder';
+    pathBar.hidden = !folderLike || !location.hidden;
+    searchBox.hidden = v !== 'search';
+    newFolderBtn.hidden = !save || !folderLike;
+    filterSel.disabled = v === 'search';
+    if (v !== 'folder') folderPop.hidden = true;
+    if (changed) {
+      sortKey = v === 'recent' || v === 'trash' ? 'modified' : 'name';
+      sortDir = v === 'recent' || v === 'trash' ? -1 : 1;
+    }
+    buildHead();
+    markPlace();
+  }
+
   async function go(path: string): Promise<void> {
+    if (path === RECENT_PLACE) return showRecent();
+    if (path === TRASH_PLACE) return showTrash();
     const seq = ++loadSeq;
     const p = resolveVfs(dir, path);
     try {
       const list = await o.fs.list(p);
       if (seq !== loadSeq) return;
+      if (view !== 'folder') setView('folder');
       entries = list;
       // 路徑列：新位置在原本顯示的路徑之內時保留下層的按鈕
       const t = splitVfs(tail);
@@ -468,6 +606,118 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
       setStatus(`無法開啟「${p}」：${err instanceof Error ? err.message : String(err)}`);
     }
   }
+
+  // ── Recent、Trash、搜尋 ──
+  async function showRecent(): Promise<void> {
+    const seq = ++loadSeq;
+    leaveSearch();
+    const list = loadRecent();
+    const byDir = new Map<string, FileDialogEntry[] | null>();
+    const out: FileRow[] = [];
+    for (const r of list) {
+      const t = splitVfs(r.path);
+      const parent = joinVfs(t.volume, t.parts.slice(0, -1));
+      if (!byDir.has(parent)) byDir.set(parent, await o.fs.list(parent).catch(() => null));
+      const hit = byDir.get(parent)?.find((e) => e.name === t.parts.at(-1) && !e.is_dir);
+      if (hit) out.push({ ...hit, mod_time: new Date(r.at).toISOString(), location: parent });
+    }
+    if (seq !== loadSeq) return;
+    entries = out;
+    selected = -1;
+    setStatus('');
+    setView('recent');
+    render();
+  }
+  async function showTrash(): Promise<void> {
+    const seq = ++loadSeq;
+    leaveSearch();
+    const out: FileRow[] = [];
+    for (const v of volumes) {
+      const list = await o.fs.list(`${v.name}:/.trash`).catch(() => [] as FileDialogEntry[]);
+      for (const e of list) {
+        const t = parseTrashName(e.name);
+        out.push({ ...e, name: t?.name ?? e.name, mod_time: t?.deletedAt.toISOString() ?? e.mod_time });
+      }
+    }
+    if (seq !== loadSeq) return;
+    entries = out;
+    selected = -1;
+    setStatus('回收桶裡的項目不能直接開啟，請先在「檔案」App 還原');
+    setView('trash');
+    render();
+  }
+  /** 搜尋目前資料夾往下的名稱（最多 5 層、400 筆）；Location 欄是相對於搜尋起點的資料夾。 */
+  async function runSearch(): Promise<void> {
+    if (view !== 'search') return;
+    const q = searchInput.value.trim();
+    const seq = ++searchSeq;
+    if (!q) {
+      entries = [];
+      return render();
+    }
+    const out: FileRow[] = [];
+    const queue: { path: string; rel: string; depth: number }[] = [{ path: dir, rel: '', depth: 0 }];
+    let listed = 0;
+    while (queue.length && out.length < 400 && listed < 200) {
+      const cur = queue.shift()!;
+      listed++;
+      const list = await o.fs.list(cur.path).catch(() => [] as FileDialogEntry[]);
+      if (seq !== searchSeq || view !== 'search') return;
+      for (const e of list) {
+        if (e.name.startsWith('.')) continue;
+        if (matchesSearch(e.name, q)) out.push({ ...e, location: cur.rel });
+        if (e.is_dir && cur.depth < 5) queue.push({ path: e.path, rel: cur.rel ? `${cur.rel}/${e.name}` : e.name, depth: cur.depth + 1 });
+      }
+    }
+    if (seq !== searchSeq || view !== 'search') return;
+    entries = out;
+    selected = -1;
+    render();
+    if (!save && shown.length > 0) select(0);
+  }
+  function enterSearch(): void {
+    if (save || view === 'recent' || view === 'trash') return;
+    if (view === 'search') return searchInput.focus();
+    hideLocation();
+    setView('search');
+    searchInput.value = '';
+    entries = [];
+    selected = -1;
+    setStatus('');
+    render();
+    searchInput.focus();
+  }
+  /** 離開搜尋回到 `dir` 的內容。 */
+  function leaveSearch(): void {
+    if (view !== 'search') return;
+    clearTimeout(searchTimer);
+    searchSeq++;
+    searchInput.value = '';
+  }
+  function exitSearch(): void {
+    leaveSearch();
+    void go(dir);
+    table.focus();
+  }
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => void runSearch(), 250);
+  });
+  searchInput.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      if (shown.length) select(Math.max(0, Math.min(shown.length - 1, selected + (ev.key === 'ArrowDown' ? 1 : -1))));
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (selected >= 0) void activate(selected);
+    }
+  });
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    void runSearch();
+    searchInput.focus();
+  });
 
   // ── 位置欄（開檔：Ctrl+L 或直接打字） ──
   function showLocation(text = ''): void {
@@ -489,6 +739,10 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
   d.addPopup(() => {
     if (!folderPop.hidden) {
       folderPop.hidden = true;
+      return true;
+    }
+    if (view === 'search') {
+      exitSearch();
       return true;
     }
     return hideLocation();
@@ -532,6 +786,12 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
     }
   });
   d.el.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'f') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      enterSearch();
+      return;
+    }
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'l') {
       ev.preventDefault();
       if (save) {
@@ -575,8 +835,11 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
   async function accept(): Promise<void> {
     if (!save && location.hidden) {
       const e = shown[selected];
-      if (!e) return;
-      if (e.is_dir) return go(e.path);
+      if (!e || view === 'trash') return;
+      if (e.is_dir) {
+        leaveSearch();
+        return go(e.path);
+      }
       return finish(e.path);
     }
     const raw = (save ? nameInput.value : location.value).trim();
@@ -613,6 +876,7 @@ export function fileDialog(o: FileDialogOptions): Promise<string | null> {
   }
   function finish(path: string): void {
     result = path;
+    recordRecent(path);
     d.ok();
   }
 

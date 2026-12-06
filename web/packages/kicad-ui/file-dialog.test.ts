@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatModified, formatSize, globMatch, resolveVfs, sortEntries, splitVfs, stemLength, typeOf, withExtension } from './file-dialog';
+import { RECENT_KEY, RECENT_MAX, columnsFor, formatModified, formatSize, globMatch, loadRecent, matchesSearch, parseTrashName, pushRecent, recordRecent, resolveVfs, sortEntries, splitVfs, stemLength, typeOf, withExtension } from './file-dialog';
 
 const SYM = { label: 'KiCad symbol library files (*.kicad_sym)', patterns: ['*.kicad_sym'] };
 const SCH = { label: 'All KiCad schematic files (*.kicad_sch; *.sch)', patterns: ['*.kicad_sch', '*.sch'] };
@@ -50,5 +50,50 @@ describe('VFS file dialog helpers (GTK file chooser as recorded from KiCad 10.0.
     expect(typeOf(e('sp.kicad_sch'))).toBe('Text');
     expect(typeOf(e('sym-lib-table'))).toBe('Text');
     expect(typeOf(e('libs', true))).toBe('');
+  });
+});
+
+describe('file dialog: Recent, Trash and search (scripts/kicad10-ui/dialogs/rec-filegtk.sh)', () => {
+  it('uses the GTK columns of each view: Recent has Location and Accessed, search has Location and Modified', () => {
+    expect(columnsFor('folder').map((c) => c.title)).toEqual(['Name', 'Size', 'Type', 'Modified']);
+    expect(columnsFor('recent').map((c) => c.title)).toEqual(['Name', 'Location', 'Size', 'Type', 'Accessed']);
+    expect(columnsFor('search').map((c) => c.title)).toEqual(['Name', 'Location', 'Size', 'Type', 'Modified']);
+    expect(columnsFor('trash').map((c) => c.title)).toEqual(['Name', 'Size', 'Type', 'Deleted']);
+  });
+
+  it('keeps the most recent file first, without duplicates, up to the limit', () => {
+    let l = pushRecent([], 'user:/a.kicad_sch', 1);
+    l = pushRecent(l, 'user:/b.kicad_sch', 2);
+    l = pushRecent(l, 'user:/a.kicad_sch', 3);
+    expect(l).toEqual([{ path: 'user:/a.kicad_sch', at: 3 }, { path: 'user:/b.kicad_sch', at: 2 }]);
+    for (let i = 0; i < RECENT_MAX + 10; i++) l = pushRecent(l, `user:/f${i}`, 10 + i);
+    expect(l).toHaveLength(RECENT_MAX);
+    expect(l[0]!.path).toBe(`user:/f${RECENT_MAX + 9}`);
+  });
+
+  it('stores the list in localStorage and ignores damaged data', () => {
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    recordRecent('user:/x/a.kicad_sym', 5, store);
+    recordRecent('user:/x/b.kicad_sym', 6, store);
+    expect(loadRecent(store).map((r) => r.path)).toEqual(['user:/x/b.kicad_sym', 'user:/x/a.kicad_sym']);
+    mem.set(RECENT_KEY, '{oops');
+    expect(loadRecent(store)).toEqual([]);
+    mem.set(RECENT_KEY, JSON.stringify([{ path: 1 }, { path: 'user:/ok', at: 1 }, 'x']));
+    expect(loadRecent(store)).toEqual([{ path: 'user:/ok', at: 1 }]);
+  });
+
+  it('decodes trash names (<name>.<YYYYMMDDTHHMMSS>-<hex>) and leaves other names alone', () => {
+    const t = parseTrashName('old notes.txt.20261204T090000-0a1b2c3d');
+    expect(t?.name).toBe('old notes.txt');
+    expect(t?.deletedAt.toISOString()).toBe('2026-12-04T09:00:00.000Z');
+    expect(parseTrashName('plain.txt')).toBeNull();
+  });
+
+  it('searches names case-insensitively and skips hidden files', () => {
+    expect(matchesSearch('sp.kicad_sch', 'SP')).toBe(true);
+    expect(matchesSearch('~sp.kicad_pro.lck', 'sp')).toBe(true); // 錄製：搜尋結果包含 ~sp.kicad_pro.lck
+    expect(matchesSearch('.sp-hidden', 'sp')).toBe(false);
+    expect(matchesSearch('demo.kicad_sym', 'sp')).toBe(false);
   });
 });

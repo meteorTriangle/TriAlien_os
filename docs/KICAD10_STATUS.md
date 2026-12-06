@@ -25,7 +25,7 @@
 | 訊息面板與狀態列欄位（縮放、X／Y、dx／dy／dist、格點、單位、工具提示） | 12A | ✅ | `kicad10/panels/messages.md`；`apps/schematic/msg-panel.test.ts`、`kicad-ui/canvas-ops.test.ts`；瀏覽器實測 | 原理圖、符號編輯器。圓、弧、接點的訊息欄位沒有記錄到；符號編輯器選取單一圖元時仍顯示符號資料；專案有自訂網路類別時不顯示 Resolved Netclass；狀態列最左另有操作訊息（KiCad 沒有） |
 | 視窗標題（KiCad 10.0.8 的格式：`*ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor`、`complex_hierarchy:7805 — Symbol Editor`、`complex_hierarchy — KiCad 10.0`，含 `[Read Only]`、`[Unsaved]`） | 12A | ✅ | `title.test.ts` 對照 KiCad 讀出的 `kicad10/titles.tsv`（D12A-33） | 符號編輯器的 `*` 依整個庫是否修改（KiCad 依目前符號） |
 | 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | 🔶 | D12A-41；`kicad-ui/dialog.test.ts`（29 種算式與 KiCad 比對、復原順序）；瀏覽器實測 | 框架完成；原理圖（D12A-42）與符號編輯器（D12A-44）的屬性對話框已改用。其他 App 的對話框還沒改 |
-| VFS 檔案對話框（取代原生檔案對話框，PARITY §6） | 12A | 🔶 | D12A-45；錄製 `kicad10/dialogs/file/`；`kicad-ui/file-dialog.test.ts`；瀏覽器實測 | 版面照 KiCad（GTK）；符號編輯器 New／Add／Save Library As、原理圖 Open／Save As 已改用。GTK 的 Recent、Trash、Other Locations、搜尋未做；Save As 只支援 Copy internal subsheets only |
+| VFS 檔案對話框（取代原生檔案對話框，PARITY §6） | 12A | 🔶 | D12A-45；錄製 `kicad10/dialogs/file/`；`kicad-ui/file-dialog.test.ts`；瀏覽器實測 | 版面照 KiCad（GTK）；符號編輯器 New／Add／Save Library As、原理圖 Open／Save As 已改用。D12A-67：Recent、Trash（唯讀，沒有 GTK 參考）、Ctrl+F 搜尋已做；Save As 的 Copy all／Copy internal only／Do not copy subsheets 三種都依 KiCad 10.0.8 的錄製實作。Other Locations 未做；Save As 不寫 `.kicad_prl` |
 | 介面深淺色跟隨 WebOS | 12A | 🔶 | 樣式只用殼層的色彩變數 | WebOS 殼層與 App 目前只有淺色（`settings/theme.ts` 已有，只有 gl-demo 使用）；畫布配色見「色彩主題」 |
 | 色彩主題：KiCad 預設／Classic、KiCad JSON 匯入匯出 | 12A | 🔶 | `kicad-ui/color-theme.ts` + `color-theme.test.ts` | 預設／Classic 與 JSON 往返完成；畫布接線待補 |
 | 字型：KiCad 筆畫字型、TrueType／OpenType（含 CJK、嵌入字型） | 12A | 🔶 | 字寬以 kicad-cli 輸出擬合（`sch-tools/font.ts`） | 以瀏覽器字型近似筆畫字型 |

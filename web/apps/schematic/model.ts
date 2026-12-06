@@ -24,6 +24,7 @@ import {
   type SheetInst,
 } from '@webos/sch-tools';
 import type { SchContextKind } from '@webos/kicad-ui';
+import { resolveRel } from './save-as';
 
 export interface FileIO {
   readText(path: string): Promise<string>;
@@ -234,7 +235,7 @@ export class ProjectState {
   /** 登錄新建的子圖（`addSheet({ createChild: true })` 的結果）；存檔時一併寫出。 */
   registerChild(file: string, doc: SchematicDoc): void {
     this.byFile.set(file, doc);
-    this.paths.set(doc, joinPath(this.dir, file));
+    this.paths.set(doc, resolveRel(this.dir, file) ?? joinPath(this.dir, file));
     this.newDocs.add(doc);
     this.rebuild();
   }
@@ -393,10 +394,13 @@ export async function loadProject(io: FileIO, rootPath: string): Promise<Project
     const d = queue.shift()!;
     for (const sh of d.sheets()) {
       if (state.byFile.has(sh.file)) continue;
+      // Sheetfile 相對於根圖資料夾，可以含 `..`（專案外的子圖）；解析不了（原生絕對路徑、超出磁碟區）就當作找不到
+      const path = resolveRel(dir, sh.file);
+      if (!path) continue;
       try {
-        const child = SchematicDoc.parse(await io.readText(joinPath(dir, sh.file)));
+        const child = SchematicDoc.parse(await io.readText(path));
         state.byFile.set(sh.file, child);
-        state.paths.set(child, joinPath(dir, sh.file));
+        state.paths.set(child, path);
         queue.push(child);
       } catch {
         // 找不到的子圖：階層裡不會出現

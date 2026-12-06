@@ -1748,6 +1748,49 @@
   cursor: default;
 }
 
+.kd-file-table[data-cols='5'] .kd-file-row {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 80px 49px 78px;
+}
+
+.kd-file-empty {
+  padding: 28px 12px;
+  color: var(--kt-777777, #777);
+  text-align: center;
+}
+
+.kd-file-searchbox {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.kd-file-searchicon {
+  position: absolute;
+  left: calc(50% - 168px);
+  display: flex;
+  color: var(--kt-777777, #777);
+  pointer-events: none;
+}
+
+.kd-file-searchbox .kd-file-search {
+  width: 360px;
+  max-width: 100%;
+  padding-left: 30px;
+  padding-right: 28px;
+}
+
+.kd-file-searchclear {
+  position: absolute;
+  right: calc(50% - 176px);
+  display: flex;
+  border: 0;
+  background: transparent;
+  color: var(--kt-777777, #777);
+}
+
 .kd-file-row.selected {
   background: #3584e4;
   color: #fff;
