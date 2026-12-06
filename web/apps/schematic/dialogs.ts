@@ -27,6 +27,9 @@ import {
   staticBox,
   toggleSeparator,
   vbox,
+  missingTemplates,
+  type FieldRow,
+  type FieldTemplate,
   type LengthUnits,
 } from '@webos/kicad-ui';
 import {
@@ -79,6 +82,8 @@ export interface DialogContext {
   editLibSymbol?(symbol: SList): void;
   /** Table Cell Properties 的 Edit Table... 按鈕：關掉儲存格對話框，開 Table Properties。 */
   editTable?(table: SList): void;
+  /** 偏好設定的 Field Name Templates：Symbol Properties 開啟時，缺少的範本欄位會加進欄位表。 */
+  fieldTemplates?(): readonly FieldTemplate[];
 }
 
 // ───────────── 共用 ─────────────
@@ -770,7 +775,9 @@ function symbolDialog(n: SList, c: DialogContext): Promise<boolean> {
   if (!power) footer.push(spacer(), kdButton('Simulation Model...', () => undefined, UNSUPPORTED));
   const d = new KiDialog({ title: 'Symbol Properties', units: c.units, footer, className: 'kd-symbol-dlg' });
   const before = fieldRows(n, SYMBOL_FIELDS);
-  const grid = new FieldsGrid(d, before);
+  // KiCad：缺少的範本欄位以空值加進表格（Show＝範本的 Visible、Show Name 關、置中對齊）；按 OK 才寫進符號
+  const templated = missingTemplates(before.map((r) => r.name), c.fieldTemplates?.() ?? []).map((t): FieldRow => ({ name: t.name, value: '', show: t.visible, showName: false, hAlign: 'Center', vAlign: 'Center', italic: false, bold: false }));
+  const grid = new FieldsGrid(d, [...before, ...templated], { newAlign: { h: 'Center', v: 'Center' } });
   const { units, alternate } = symbolUnits(doc, n);
   const letters = Array.from({ length: Math.max(1, units) }, (_, i) => unitLetters(i + 1));
   const unit0 = unitLetters(n.num('unit', 1));

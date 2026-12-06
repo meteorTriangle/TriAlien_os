@@ -1159,7 +1159,7 @@ export class FieldsGrid {
   constructor(
     private d: KiDialog,
     rows: FieldRow[],
-    private opts: { newName?: (existing: readonly string[]) => string; valueMono?: boolean } = {},
+    private opts: { newName?: (existing: readonly string[]) => string; valueMono?: boolean; newAlign?: { h: HAlign; v: VAlign } } = {},
   ) {
     this.rowsData = rows.map((r) => ({ ...r }));
     this.el = el('div', 'kd-fields');
@@ -1211,7 +1211,7 @@ export class FieldsGrid {
     this.edit(() => {
       const names = this.rowsData.map((r) => r.name);
       const name = this.opts.newName?.(names) ?? nextFieldName(names);
-      this.rowsData.push({ name, value: '', show: false, showName: false, hAlign: 'Left', vAlign: 'Center', italic: false, bold: false });
+      this.rowsData.push({ name, value: '', show: false, showName: false, hAlign: this.opts.newAlign?.h ?? 'Left', vAlign: this.opts.newAlign?.v ?? 'Center', italic: false, bold: false });
       this.sel = this.rowsData.length - 1;
     });
     this.table.querySelectorAll<HTMLInputElement>('.kd-fvalue')[this.sel]?.focus();
@@ -1314,9 +1314,9 @@ export class FieldsGrid {
   }
 }
 
-/** 新欄位的名稱（KiCad：Field1、Field2…，跳過已有的）。 */
+/** 新欄位的名稱（KiCad 實測：Field＋目前的欄位數，例如已有 5 個欄位時是 Field5；已被用掉就往後找）。 */
 export function nextFieldName(existing: readonly string[]): string {
-  for (let i = 1; ; i++) if (!existing.includes(`Field${i}`)) return `Field${i}`;
+  for (let i = existing.length; ; i++) if (!existing.includes(`Field${i}`)) return `Field${i}`;
 }
 
 // ── 圖示 ─────────────────────────────────────────────────────────────

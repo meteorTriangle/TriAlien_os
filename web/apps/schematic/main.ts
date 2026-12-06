@@ -112,6 +112,9 @@ import {
   type GridDrawOptions,
   type GridStyle,
   gridsPageSpec,
+  fieldTemplatesPageSpec,
+  fieldTemplatesStore,
+  type FieldTemplatesStore,
   toolbarsPageSpec,
   toolbarPrefsStore,
   effectiveToolbar,
@@ -1621,6 +1624,7 @@ function bindInteraction(): void {
 let mousePrefs: MousePrefsStore;
 let editPrefs: EditPrefsStore;
 let gridPrefs: GridPrefsStore;
+let fieldTemplates: FieldTemplatesStore;
 let toolbarStore: ToolbarPrefsStore;
 let tbTop: Toolbar;
 let tbLeft: Toolbar;
@@ -2174,6 +2178,7 @@ function setupActions(settings: Settings): void {
       'Schematic Editor/Editing Options': formPageSpec(editPrefs.raw, SCH_EDITING_SPEC),
       'Schematic Editor/Colors': colorsPageSpec(colorStore),
       'Schematic Editor/Toolbars': toolbarsPageSpec(toolbarStore, SCH_TOOLBAR_DEFAULTS),
+      'Schematic Editor/Field Name Templates': fieldTemplatesPageSpec(fieldTemplates),
     }, onClose: () => { applyGridPrefs(); applyDisplayPrefs(); applyColorTheme(); applyToolbars(); canvas.focus(); } });
   const a = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean): void => void actions.implement(id, { run, enabled, checked });
   const hasSel = () => it.selection.size > 0;
@@ -2641,6 +2646,7 @@ function dialogCtx(): DialogContext {
     // KiCad 的訊息框：Error 只有 OK；Question（確認）是 Yes／No
     alert: async (title, message) => void (await choose(title, message, [{ label: 'OK', value: 'ok', kind: 'primary' }])),
     confirm: async (title, message) => (await choose(title, message, [{ label: 'No', value: '' }, { label: 'Yes', value: 'yes', kind: 'primary' }])) === 'yes',
+    fieldTemplates: () => fieldTemplates.get(),
     editTable: (t) => void editProperties([t], dialogCtx())?.then(() => canvas.focus()),
     labelNames: () => [...new Set([...inst.doc.labels(), ...inst.doc.globalLabels(), ...inst.doc.root.children('hierarchical_label')].map((n) => n.argText(0) ?? '').filter(Boolean))].sort(),
     sheetPath: (sheet) => [stemOf(state.rootPath), ...inst.namePath.split('/').filter(Boolean), sheet.children('property').find((p) => p.argText(0) === 'Sheetname')?.argText(1) ?? ''].join('/'),
@@ -2883,6 +2889,7 @@ async function main(): Promise<void> {
   mousePrefs = mousePrefsStore(settings);
   editPrefs = editPrefsStore(settings);
   gridPrefs = gridPrefsStore(settings);
+  fieldTemplates = fieldTemplatesStore(settings);
   displayStore = formStore(settings, 'kicad.sch.display', SCH_DISPLAY_SPEC);
   toolbarStore = toolbarPrefsStore(settings, 'kicad.sch.toolbars', SCH_TOOLBAR_DEFAULTS);
   colorStore = colorThemeStore(settings);

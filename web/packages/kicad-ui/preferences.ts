@@ -16,6 +16,7 @@ import { toolbarsPage, type ToolbarDefaults, type ToolbarPrefsStore } from './to
 import { formPage, type FormSpec, type FormStore } from './form-page';
 import { cssColor, parseColor, rgbHex, type ColorThemeStore, type Rgba } from './color-theme';
 import { schematicColorsPage, symbolColorsPage } from './colors-page';
+import { fieldTemplatesPage, type FieldTemplatesStore } from './field-templates';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
 import { UNSUPPORTED_TITLE, childPath, el, type DynamicItem } from './popup';
@@ -118,6 +119,16 @@ export function toolbarsPageSpec(store: ToolbarPrefsStore, defaults: ToolbarDefa
   return {
     create() {
       const p = toolbarsPage({ defaults, initial: store.get() });
+      return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
+    },
+  };
+}
+
+/** Field Name Templates 頁（只有原理圖編輯器有）。 */
+export function fieldTemplatesPageSpec(store: FieldTemplatesStore): PrefsPageSpec {
+  return {
+    create() {
+      const p = fieldTemplatesPage(store.get());
       return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
     },
   };

@@ -2129,6 +2129,24 @@
 .kui-tbp-tools .kui-btn { flex: none; padding: 2px 10px; }
 .kui-tbp-tools .kui-tbp-btn:first-child { margin-right: auto; }
 
+/* Preferences › Schematic Editor › Field Name Templates（field-templates.ts） */
+.kui-ftpl { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.kui-ftpl-title { font-weight: normal; }
+.kui-ftpl-grid { flex: 1; min-height: 160px; display: flex; flex-direction: column; border: 1px solid var(--kui-border, var(--k-aaaaaa, #aaa)); background: var(--kui-bg, var(--k-ffffff, #fff)); overflow: hidden; }
+.kui-ftpl-head, .kui-ftpl-row { display: grid; grid-template-columns: 1fr 90px 90px; align-items: center; }
+.kui-ftpl-head { background: var(--kui-head, #e8e8e8); border-bottom: 1px solid var(--kui-border, var(--k-aaaaaa, #aaa)); font-weight: bold; }
+.kui-ftpl-head > span { padding: 3px 6px; border-right: 1px solid var(--kui-border, var(--k-aaaaaa, #aaa)); }
+.kui-ftpl-head > span:last-child { border-right: 0; }
+.kui-ftpl-body { flex: 1; overflow: auto; }
+.kui-ftpl-row { min-height: 26px; cursor: default; border-bottom: 1px solid var(--kui-grid, #ddd); }
+.kui-ftpl-row.selected { background: #3584e4; color: #fff; }
+.kui-ftpl-row .kui-ftpl-name { padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kui-ftpl-row .kui-ftpl-check, .kui-ftpl-head .kui-ftpl-check { text-align: center; }
+.kui-ftpl-row .kui-ftpl-check { display: flex; justify-content: center; }
+.kui-ftpl-input { width: 100%; box-sizing: border-box; }
+.kui-ftpl-bar { display: flex; align-items: center; gap: 5px; }
+.kui-ftpl-gap { width: 14px; }
+
 /* 宣告式偏好設定頁（form-page.ts） */
 .kui-form { display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap; }
 .kui-form-col { display: flex; flex-direction: column; gap: 16px; min-width: 300px; }
