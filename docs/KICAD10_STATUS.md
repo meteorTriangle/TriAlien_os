@@ -50,14 +50,14 @@
 |---|---|---|---|---|
 | 互動工具框架：`Esc` 取消、`End`／`Return` 完成、`Ins` 重複上一個物件 | 12A | ✅ | D12A-56；`model.test.ts`、`edit-prefs.test.ts` | `Ins`＝Repeat Last Item：複製最後放置的物件，位移與標籤遞增照 Editing Options 的 Repeated Items（預設水平 0、垂直 100 mils、遞增 1） |
 | 復原／重做 | 12A | 🔶 | Phase 13 模型測試；`dialog.test.ts` | 原理圖、符號編輯器；對話框內復原已做（D12A-41）；工具進行中的復原：先退掉畫線／圖形／圖紙已點下的最後一點，再復原文件（`model.test.ts`）；符號編輯器的工具進行中復原未做 |
-| 剪下／複製／貼上（KiCad 剪貼簿格式）、`Copy as Text` | 12A | 🔶 | D12A-23、D12A-56；`kicad-ui/clipboard.ts`；瀏覽器驗證與系統剪貼簿雙向互通（Chromium 授權剪貼簿） | 原理圖：鍵盤 Ctrl+C／X／V 走瀏覽器的 copy／cut／paste 事件（不需授權、區網 http 也可），選單的 Copy／Paste 用 `navigator.clipboard` 並在不可用時退回舊方法；符號編輯器未做 |
-| `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | 🔶 | `apps/schematic/paste-dialog.ts`、`sch-tools` 的 Paste Special 測試；瀏覽器驗證對話框 | Paste Special 的三種位號處理（Assign unique／Keep existing／Clear）已做；Clear net assignments 的語意沒有驗證，停用；與 KiCad 桌面版剪貼簿互通**沒有實測**（容器內沒有可讀 X 剪貼簿的工具，也沒有桌面 KiCad 可對貼） |
+| 剪下／複製／貼上（KiCad 剪貼簿格式）、`Copy as Text` | 12A | ✅ | D12A-23、D12A-56、D12A-57；`kicad-ui/clipboard.ts`、`sch-tools/clipboard.test.ts`（KiCad 10.0.8 錄製的剪貼簿文字）；容器內真的 KiCad 雙向實測（`scripts/kicad10-ui/xclip.py`、`rec-clip*.sh`） | 原理圖：KiCad→WebOS、WebOS→KiCad 都通（符號、導線、接點、標籤、不連接都貼得進真的 KiCad）；鍵盤走瀏覽器的 copy／cut／paste 事件、選單用 `navigator.clipboard` 並有退路；圖紙在目標專案沒有該子圖檔案時 KiCad 自己也貼不進去（實測 KiCad 對 KiCad 同樣）；符號編輯器的複製貼上未做 |
+| `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | 🔶 | `apps/schematic/paste-dialog.ts`、`sch-tools` 的 Paste Special 測試；瀏覽器驗證對話框 | Paste Special 的三種位號處理（Assign unique／Keep existing／Clear）已做；Clear net assignments 的語意沒有驗證，停用；與 KiCad 桌面版剪貼簿互通已用容器內的真 KiCad 雙向實測（見「剪下／複製／貼上」列） |
 | 尋找（`Ctrl+F`）、尋找取代（`Ctrl+Alt+F`） | 12A | ✅ | D12A-50；錄製 `kicad10/dialogs/find/`；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。「Search net names」停用；其他編輯器在各自 Phase |
 | 搜尋面板（`Ctrl+G`）、標記導覽（`Ctrl+Shift+F3`） | 12A | ✅ | D12A-50；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。Symbols 分頁 Y 之後的欄位（排除屬性等）與面板齒輪選單未做 |
 | 滑鼠：滾輪縮放、中鍵／右鍵拖曳平移 | 12A | ✅ | D12A-22、52；`kicad-ui/mouse-prefs.test.ts`；瀏覽器實測 | 原理圖、符號編輯器 |
 | 游標：KiCad 預設的小十字（黑色 1 px、±40 px；選取工具半透明） | 12A | ✅ | 顏色與大小取自 KiCad 10.0.8 截圖（D12A-40）；全視窗與 45° 十字（左工具列） | 原理圖、符號編輯器 |
 | 「偏好設定 → 滑鼠與觸控板」全部選項、觸控板手勢 | 12A | 🔶 | D12A-52；錄製 `kicad10/dialogs/preferences/`；`kicad-ui/mouse-prefs.test.ts`；瀏覽器實測 | 「Center and warp cursor on zoom」停用（瀏覽器不能移動游標）；觸控板雙指縮放與雙指平移以滾輪事件處理，尚未用實體觸控板驗證 |
-| 選取：點選、加選、框選 | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 左→右包含、右→左相交已對齊 KiCad |
+| 選取：點選、加選、框選 | 12A | ✅ | `model.test.ts`（`boxSelect` window／crossing）、`symbol-editor/model.test.ts`；瀏覽器驗證兩種拉法選到的數量不同 | 左→右只選完整包含的（藍框）、右→左碰到就選（綠虛線框）；原理圖用線段與矩形相交判斷，符號編輯器用外框重疊（斜線的外框重疊但沒碰到時也會選到）；碰到欄位時選所屬符號 |
 | 【v10】套索選取、釐清選取選單、選取過濾器、雙擊開屬性 | 12A | ✅ | `kicad-ui/selection-filter.test.ts`、`apps/schematic/select.test.ts`；瀏覽器實測 | 原理圖與符號編輯器。原理圖接腳尚不能單獨選取（過濾器的 Pins 停用） |
 | 格點：格點清單（右鍵 Grid 子選單）、顯示格點 | 12A | ✅ | D12A-24、`canvas-ops.ts` |  |
 | 快速格點（`Alt+1`／`Alt+2`）、格點覆寫（`Ctrl+Shift+G`）、格點原點、吸附切換 | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 快速格點、格點覆寫、格點原點已在原理圖接線 |

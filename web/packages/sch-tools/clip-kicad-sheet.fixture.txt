@@ -1,0 +1,36 @@
+(sheet
+	(at 80.01 80.01)
+	(size 40.64 30.48)
+	(exclude_from_sim no)
+	(in_bom yes)
+	(on_board yes)
+	(dnp no)
+	(stroke (width 0.1524) (type solid))
+	(fill (color 0 0 0 0))
+	(uuid "e230cddd-8c34-4df7-b109-3ec07d259d33")
+	(property "Sheetname" "child"
+		(at 80.01 79.3 0)
+		(show_name no)
+		(do_not_autoplace no)
+		(effects
+			(font (size 1.27 1.27))
+			(justify left bottom)
+		)
+	)
+	(property "Sheetfile" "child.kicad_sch"
+		(at 80.01 111.07 0)
+		(show_name no)
+		(do_not_autoplace no)
+		(effects
+			(font (size 1.27 1.27))
+			(justify left top)
+		)
+	)
+	(instances
+		(project "sheet"
+			(path "/319d138f-1421-4e19-94ab-fb3eaec7e6c4"
+				(page "2")
+			)
+		)
+	)
+)

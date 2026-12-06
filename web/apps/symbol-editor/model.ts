@@ -328,14 +328,20 @@ export function hitTest(items: ItemInfo[], p: Vec2, tol: number): ItemInfo | und
   return best;
 }
 
-export function itemsInRect(items: ItemInfo[], a: Vec2, b: Vec2): ItemInfo[] {
+/**
+ * 框選（`a` 是按下的點、`b` 是現在的點）。由左往右拉：外框完全在矩形內；由右往左拉（crossing）：外框與矩形有重疊。
+ * crossing 用外框判斷，斜線的外框重疊但線沒碰到時也會選到。
+ */
+export function itemsInRect(items: ItemInfo[], a: Vec2, b: Vec2, crossing = b.x < a.x): ItemInfo[] {
   const minX = Math.min(a.x, b.x);
   const maxX = Math.max(a.x, b.x);
   const minY = Math.min(a.y, b.y);
   const maxY = Math.max(a.y, b.y);
   return items.filter((i) => {
     const bb = itemBBox(i);
-    return !bboxIsEmpty(bb) && bb.minX >= minX && bb.maxX <= maxX && bb.minY >= minY && bb.maxY <= maxY;
+    if (bboxIsEmpty(bb)) return false;
+    if (crossing) return bb.maxX >= minX && bb.minX <= maxX && bb.maxY >= minY && bb.minY <= maxY;
+    return bb.minX >= minX && bb.maxX <= maxX && bb.minY >= minY && bb.maxY <= maxY;
   });
 }
 

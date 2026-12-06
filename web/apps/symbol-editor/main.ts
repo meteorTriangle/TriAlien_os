@@ -610,8 +610,11 @@ function draw(): void {
   if (marquee) {
     const a = toScreen(view, marquee.a);
     const b = toScreen(view, marquee.b);
-    c.strokeStyle = COLORS.sel;
-    c.setLineDash([4, 3]);
+    const crossing = marquee.b.x < marquee.a.x;
+    c.strokeStyle = crossing ? '#2e9b3f' : '#4c8dff';
+    c.fillStyle = crossing ? 'rgba(46,155,63,0.12)' : 'rgba(76,141,255,0.12)';
+    if (crossing) c.setLineDash([4, 3]);
+    c.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y));
     c.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y));
     c.setLineDash([]);
   }

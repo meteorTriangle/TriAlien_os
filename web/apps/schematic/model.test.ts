@@ -329,6 +329,14 @@ describe('檢視、命中測試、ERC', () => {
     const all = boxSelect(scene, { minX: 0, minY: 0, maxX: 400, maxY: 300 });
     expect(all).toContain(doc.wires()[0]!);
     expect(boxSelect(scene, { minX: 49, minY: 42, maxX: 52, maxY: 48 })).toEqual([]); // 沒有完整包含的物件
+    // crossing（由右往左拉）：碰到一部分就選，window 只選完整包含的
+    const w0 = doc.wires()[0]!;
+    const pts = w0.child('pts')!.children('xy').map((p) => ({ x: p.argNum(0), y: p.argNum(1) }));
+    const mid = { x: (pts[0]!.x + pts[1]!.x) / 2, y: (pts[0]!.y + pts[1]!.y) / 2 };
+    const small = { minX: mid.x - 0.2, minY: mid.y - 0.2, maxX: mid.x + 0.2, maxY: mid.y + 0.2 };
+    expect(boxSelect(scene, small, false)).not.toContain(w0);
+    expect(boxSelect(scene, small, true)).toContain(w0);
+    expect(boxSelect(scene, { minX: 1000, minY: 1000, maxX: 1001, maxY: 1001 }, true)).toEqual([]);
     const nb = nodeBounds(scene, doc.symbolNodes()[1]!)!;
     expect(nb.maxX).toBeGreaterThan(nb.minX);
     const textPrim = scene.prims.find((p) => p.t === 'text')!;

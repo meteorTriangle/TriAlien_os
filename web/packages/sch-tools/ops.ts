@@ -717,7 +717,9 @@ export class SchEditor {
    * 剪貼簿文字（與 KiCad 相同的格式：先 `(lib_symbols …)`，再逐一列出物件），可貼回 KiCad。
    * 只放頂層物件；用到的庫符號一併放入。
    */
-  copyText(nodes: SList[]): string {
+  copyText(all: SList[]): string {
+    const top = new Set<unknown>(this.doc.root.items);
+    const nodes = all.filter((n) => top.has(n));
     const libs = new Map<string, SList>();
     for (const n of nodes) {
       if (n.head !== 'symbol') continue;

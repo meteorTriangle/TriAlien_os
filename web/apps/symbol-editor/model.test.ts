@@ -97,6 +97,11 @@ describe('scene and hit testing', () => {
     const hit = itemsInRect(list, { x: -9, y: -9 }, { x: 9, y: 9 });
     expect(hit).toHaveLength(list.length);
     expect(itemsInRect(list, { x: -9, y: 1 }, { x: -5, y: 4 }).map((i) => i.kind === 'pin' && i.pin.number)).toEqual(['1']);
+    // 由右往左拉（crossing）：碰到一部分就選；由左往右只選完整包含的
+    const small = [{ x: -4, y: 2 }, { x: -4.1, y: 2.1 }];
+    expect(itemsInRect(list, small[0]!, { x: -3.9, y: 2.2 }).length).toBeLessThan(itemsInRect(list, { x: -3.9, y: 2.2 }, small[0]!).length + 1);
+    expect(itemsInRect(list, { x: -3.9, y: 2.2 }, small[0]!).length).toBeGreaterThan(0);
+    expect(itemsInRect(list, small[0]!, { x: -3.9, y: 2.2 })).toEqual([]);
     expect(sameRef(list[0]!.ref, list[0]!.ref)).toBe(true);
   });
 });

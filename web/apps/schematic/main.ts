@@ -1672,14 +1672,16 @@ function wireCanvas(): void {
       const b = view.toWorld({ x: Math.max(rubber.x0, rubber.x1), y: Math.max(rubber.y0, rubber.y1) });
       const crossing = isCrossingBox({ x: rubber.x0, y: rubber.y0 }, { x: rubber.x1, y: rubber.y1 });
       if (Math.abs(rubber.x1 - rubber.x0) > 3 || Math.abs(rubber.y1 - rubber.y0) > 3) {
-        let hits = boxSelect(scene, { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y });
+        const top = new Set<unknown>(state.current.doc.root.items);
+        let hits = boxSelect(scene, { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y }, crossing);
         if (!crossing) {
           hits = hits.filter((n) => {
             const nb = nodeBounds(scene!, n);
             return nb ? nb.minX >= a.x && nb.maxX <= b.x && nb.minY >= a.y && nb.maxY <= b.y : true;
           });
         }
-        it.selection.replace(hits.filter(selectable));
+        // 只選頂層物件；crossing 時碰到欄位就選所屬的符號／圖紙
+        it.selection.replace([...new Set(crossing ? hits.map((n) => fieldOwner.get(n) ?? n) : hits)].filter((n) => top.has(n) && selectable(n)));
       }
       rubber = null;
       renderProps();
@@ -2072,7 +2074,11 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   const symbolField = (n: SList, name: string) => n.children('property').find((p) => p.argText(0) === name)?.argText(1) ?? '';
   const ed = () => state.editorFor();
 
-  a('common.Interactive.selectAll', edit(() => it.selection.replace([...new Set(scene?.prims.flatMap((p) => (p.src && p.layer !== 'frame' && selectable(p.src) ? [p.src] : [])) ?? [])])), () => !!scene && scene.prims.some((p) => p.src && p.layer !== 'frame'));
+  a('common.Interactive.selectAll', edit(() => {
+    // 只選頂層物件：欄位（property）算在所屬的符號／圖紙上，不能單獨被選
+    const top = new Set<unknown>(state.current.doc.root.items);
+    it.selection.replace([...new Set(scene?.prims.flatMap((p) => (p.src && p.layer !== 'frame' && selectable(p.src) ? [fieldOwner.get(p.src) ?? p.src] : [])).filter((n) => top.has(n)) ?? [])]);
+  }), () => !!scene && scene.prims.some((p) => p.src && p.layer !== 'frame'));
 
   // Move（M）／Drag（G）：選取物件跟著游標，點一下放下，Esc 取消
   a('eeschema.InteractiveMove.move', edit(() => it.startMove(cursorWorld(), 'move')), hasSel);
@@ -2095,10 +2101,15 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
     it.notify();
   }), hasSel);
 
+  /** 複製的物件：欄位換成所屬的符號／圖紙、去重，只留文件的頂層物件（KiCad 貼上時遇到 property 等非頂層物件會整個中止）。 */
+  const copyable = (nodes: SList[]): SList[] => {
+    const top = new Set<unknown>(state.current.doc.root.items);
+    return [...new Set(nodes.map((n) => fieldOwner.get(n) ?? n))].filter((n) => top.has(n));
+  };
   // 剪貼簿：KiCad 的格式（可貼到桌面版 KiCad）；瀏覽器不允許讀系統剪貼簿時用上次複製的內容
   const copy = (): void => {
     const items = sel();
-    clipboard = ed().copyText(items);
+    clipboard = ed().copyText(copyable(items));
     void writeClipboardText(clipboard).then((ok) => setMessage(ok ? `已複製 ${items.length} 個物件` : `已複製 ${items.length} 個物件（瀏覽器不讓寫入系統剪貼簿，只能貼回這裡）`, !ok));
   };
   // 鍵盤的 Ctrl+C／X／V 走瀏覽器的 copy／cut／paste 事件：不需要授權、區網 http 也能用，才會和瀏覽器外的剪貼簿互通
@@ -2112,7 +2123,7 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   });
   const nativeCopy = (e: ClipboardEvent, cut: boolean): void => {
     if (isTextInput(e.target) || document.querySelector('dialog:modal') || !hasSel()) return;
-    clipboard = ed().copyText(sel());
+    clipboard = ed().copyText(copyable(sel()));
     e.clipboardData?.setData('text/plain', clipboard);
     e.preventDefault();
     setMessage(`已${cut ? '剪下' : '複製'} ${sel().length} 個物件`);

@@ -572,11 +572,56 @@ export function ambiguousHits(c: readonly { node: SList; score: number }[]): SLi
   return best ? c.filter((x) => x.score - best.score < 1e-6).map((x) => x.node) : [];
 }
 
-/** 框選：外框完全在 `box` 內的元素所屬的節點。 */
-export function boxSelect(scene: Scene, box: { minX: number; minY: number; maxX: number; maxY: number }): SList[] {
+type Box = { minX: number; minY: number; maxX: number; maxY: number };
+
+/** 線段 `a`→`b` 與矩形有交集（含端點在內）。 */
+function segmentTouchesBox(a: Vec2, b: Vec2, box: Box): boolean {
+  const inside = (p: Vec2) => p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY;
+  if (inside(a) || inside(b)) return true;
+  if (Math.max(a.x, b.x) < box.minX || Math.min(a.x, b.x) > box.maxX || Math.max(a.y, b.y) < box.minY || Math.min(a.y, b.y) > box.maxY) return false;
+  // Liang–Barsky
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  for (const [p, q] of [[-dx, a.x - box.minX], [dx, box.maxX - a.x], [-dy, a.y - box.minY], [dy, box.maxY - a.y]] as const) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) t0 = Math.max(t0, r);
+      else t1 = Math.min(t1, r);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
+}
+
+function primTouchesBox(p: Scene['prims'][number], box: Box): boolean {
+  if (p.t === 'poly') {
+    if (p.pts.length === 1) return segmentTouchesBox(p.pts[0]!, p.pts[0]!, box);
+    const n = p.closed ? p.pts.length : p.pts.length - 1;
+    for (let i = 0; i < n; i++) if (segmentTouchesBox(p.pts[i]!, p.pts[(i + 1) % p.pts.length]!, box)) return true;
+    return false;
+  }
+  if (p.t === 'circle') return p.c.x + p.r >= box.minX && p.c.x - p.r <= box.maxX && p.c.y + p.r >= box.minY && p.c.y - p.r <= box.maxY;
+  // 文字：以起點為左下角，寬度約 0.6 個字高×字數
+  const w = p.size * 0.6 * p.text.length;
+  return p.at.x <= box.maxX && p.at.x + w >= box.minX && p.at.y - p.size <= box.maxY && p.at.y >= box.minY;
+}
+
+/**
+ * 框選。`crossing` 為 false（由左往右拉）：外框完全在 `box` 內的元素所屬的節點；
+ * 為 true（由右往左拉，KiCad 的 crossing）：任何一部分碰到 `box` 的節點。
+ */
+export function boxSelect(scene: Scene, box: Box, crossing = false): SList[] {
   const inside = new Map<SList, boolean>();
   for (const p of scene.prims) {
     if (!p.src || p.layer === 'frame') continue;
+    if (crossing) {
+      if (primTouchesBox(p, box)) inside.set(p.src, true);
+      continue;
+    }
     let pts: Vec2[];
     if (p.t === 'poly') pts = p.pts;
     else if (p.t === 'circle') pts = [{ x: p.c.x - p.r, y: p.c.y - p.r }, { x: p.c.x + p.r, y: p.c.y + p.r }];
