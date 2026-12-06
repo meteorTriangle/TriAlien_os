@@ -1,6 +1,6 @@
 // 原理圖編輯器：畫面（Canvas）、工具列、階層導覽、屬性面板、ERC 面板與各種對話框。邏輯在 model.ts（有 Node 測試）。
 import './style.css';
-import type { SList, Vec2 } from '@webos/eda-core';
+import { ProjectDoc, type SList, type Vec2 } from '@webos/eda-core';
 import {
   SEARCH_TABS,
   searchRows,
@@ -23,8 +23,10 @@ import {
   makePowerSymbol,
   planAnnotation,
   postXProbe,
+  readPage,
   sceneToSvg,
   syncSheetPins,
+  writePage,
   type LabelOrText,
   type Prim,
   type RenderOptions,
@@ -93,6 +95,8 @@ import { WebOS } from '../../src/sdk/client';
 import type { Settings } from '@webos/settings';
 import type { FileDialogFs, FileFilter } from '@webos/kicad-ui';
 import { Finder, openFindDialog } from './find';
+import { openPageSettings } from './page-dialog';
+import { openTextVariables } from './setup-dialog';
 import { messageFields } from './msg-panel';
 import { SaveGuard } from '../shared/save-guard';
 import { openUserSettings } from '../shared/user-settings';
@@ -254,6 +258,7 @@ function sheetOptions(inst: typeof state.current): RenderOptions {
     page: Number(inst.page) || sheets.indexOf(inst) + 1,
     pageCount: sheets.length,
     textVars,
+    drawingSheet: state.drawingSheet,
   };
 }
 
@@ -1153,6 +1158,51 @@ async function save(auto = false): Promise<void> {
   }
 }
 
+/** Schematic Setup…：目前只有 Text Variables 頁。 */
+async function schematicSetup(): Promise<void> {
+  const res = await openTextVariables(state.project?.textVariables() ?? new Map());
+  canvas.focus();
+  if (!res) return;
+  state.project ??= ProjectDoc.create(state.projectPath.split('/').pop() ?? 'project.kicad_pro');
+  const old = state.project.textVariables();
+  if (old.size === res.size && [...res].every(([k, v]) => old.get(k) === v)) return;
+  state.project.set(['text_variables'], Object.fromEntries(res));
+  state.projectDirty = true;
+  rebuildScene();
+  refresh();
+  setMessage('文字變數已更新（儲存時寫入專案檔）');
+}
+
+/** Page Settings…：紙張、標題欄、圖框檔；Export to other sheets 套用到專案的其他圖紙。圖框檔寫在 `.kicad_pro`。 */
+async function pageSettings(): Promise<void> {
+  const inst = state.current;
+  const sheets = state.design.sheets;
+  const res = await openPageSettings({ info: readPage(inst.doc), drawingSheetFile: String(state.project?.get('schematic', 'page_layout_descr_file') ?? ''), page: Number(inst.page) || sheets.indexOf(inst) + 1, pageCount: sheets.length });
+  canvas.focus();
+  if (!res) return;
+  const sheetRef = res.drawingSheetFile;
+  const before = String(state.project?.get('schematic', 'page_layout_descr_file') ?? '');
+  if (sheetRef !== before) {
+    state.project ??= ProjectDoc.create(state.projectPath.split('/').pop() ?? 'project.kicad_pro');
+    if (sheetRef) state.project.set(['schematic', 'page_layout_descr_file'], sheetRef);
+    else state.project.delete('schematic', 'page_layout_descr_file');
+    state.projectDirty = true;
+    await state.loadDrawingSheet(io);
+    if (sheetRef && state.drawingSheet === undefined) setMessage(`找不到圖框檔 ${sheetRef}，改用內建圖框`, true);
+  }
+  const ed = state.editorFor(inst);
+  ed.tx('page settings', () => {
+    ed.ed.edit('page settings', inst.doc.root, () => writePage(inst.doc, res.info));
+    for (const other of sheets) {
+      if (other === inst || !res.exports.size) continue;
+      state.editorFor(other).ed.edit('page settings', other.doc.root, () => writePage(other.doc, res.info, res.exports));
+    }
+  });
+  it.notify();
+  rebuildScene();
+  refresh();
+}
+
 /** 從磁碟重新載入整個原理圖（保留目前圖紙與檢視；復原歷史清空，與 KiCad 的重新載入相同）。 */
 async function reload(): Promise<void> {
   try {
@@ -1723,6 +1773,8 @@ function setupActions(settings: Settings): void {
   a('common.Control.cursorDblClick', edit(() => it.finish()));
 
   a('common.Control.save', () => void save());
+  a('common.Control.pageSettings', () => void pageSettings());
+  a('eeschema.EditorControl.schematicSetup', () => void schematicSetup());
   a('common.Control.open', () => void openSchematic());
   a('common.Control.saveAs', () => void saveSchematicAs());
   a('common.Control.quit', () => void quit(), () => webos.embedded);

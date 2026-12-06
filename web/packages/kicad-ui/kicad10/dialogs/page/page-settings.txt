@@ -1,0 +1,94 @@
+# frame 'Page Settings' 919x752 @252,75
+filler @1,20 917x727
+  panel @1,20 917x727
+    label 'Paper' @104,25 37x17
+    separator @11,43 223x2
+    label 'Size:' @16,60 32x17
+    combo box 'A4 210 x 297mm' @16,77 213x34
+      menu [hidden] @-2147483900,-2147483723 1x1
+        menu item 'A5 148 x 210mm' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'A4 210 x 297mm' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'A3 297 x 420mm' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'A2 420 x 594mm' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'A1 594 x 841mm' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'A0 841 x 1189mm' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'A 8.5 x 11in' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'B 11 x 17in' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'C 17 x 22in' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'D 22 x 34in' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'E 34 x 44in' [hidden] @-2147483900,-2147483723 1x1
+        menu item [hidden] @-2147483900,-2147483723 1x1
+        menu item 'User (Custom)' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'US Letter 8.5 x 11in' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'US Legal 8.5 x 14in' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'US Ledger 11 x 17in' [hidden] @-2147483900,-2147483723 1x1
+    label 'Orientation:' @16,119 78x17
+    combo box 'Landscape' @16,136 213x34
+      menu [hidden] @-2147483900,-2147483723 1x1
+        menu item 'Landscape' [hidden] @-2147483900,-2147483723 1x1
+        menu item 'Portrait' [hidden] @-2147483900,-2147483723 1x1
+    label 'Custom paper size:' [disabled] @16,180 126x17
+    label 'Height:' [disabled] @16,207 48x17
+    text text='11000' [editable,disabled] @74,199 121x34
+    label 'mils' [disabled] @200,207 29x17
+    label 'Width:' [disabled] @16,244 43x17
+    text text='17000' [editable,disabled] @74,236 121x34
+    label 'mils' [disabled] @200,244 29x17
+    check box 'Export to other sheets' @15,284 172x21
+    label 'Preview' @96,334 53x17
+    separator @11,352 223x2
+    icon @16,371 213x322
+    label 'Drawing Sheet' @535,25 96x17
+    separator @259,43 649x2
+    label 'File:' @269,73 28x17
+    text [focused,editable] @302,65 572x34
+    panel @874,70 24x24
+    label 'Title Block' @548,124 70x17
+    separator @259,142 649x2
+    label 'Number of sheets: 1' @269,159 133x17
+    label 'Sheet number: 1' @417,159 108x17
+    label 'Issue Date:' @269,199 74x17
+    text [editable] @356,191 193x34
+    button '<<<' @554,195 35x26
+    panel @594,191 122x34
+      panel @594,191 122x34
+        text text='12/06/26' [editable] @594,191 99x34
+    check box 'Export to other sheets' @726,197 172x21
+    label 'Revision:' @269,238 61x17
+    text [editable] @356,230 360x34
+    check box 'Export to other sheets' @726,236 172x21
+    label 'Title:' @268,278 34x17
+    text [editable] @356,269 360x34
+    check box 'Export to other sheets' @726,275 172x21
+    label 'Company:' @269,316 66x17
+    text [editable] @356,308 360x34
+    check box 'Export to other sheets' @726,314 172x21
+    label 'Comment1:' @269,355 77x17
+    text [editable] @356,347 360x34
+    check box 'Export to other sheets' @726,353 172x21
+    label 'Comment2:' @269,394 77x17
+    text [editable] @356,386 360x34
+    check box 'Export to other sheets' @726,392 172x21
+    label 'Comment3:' @269,433 77x17
+    text [editable] @356,425 360x34
+    check box 'Export to other sheets' @726,431 172x21
+    label 'Comment4:' @269,472 77x17
+    text [editable] @356,464 360x34
+    check box 'Export to other sheets' @726,470 172x21
+    label 'Comment5:' @269,511 77x17
+    text [editable] @356,503 360x34
+    check box 'Export to other sheets' @726,509 172x21
+    label 'Comment6:' @269,550 77x17
+    text [editable] @356,542 360x34
+    check box 'Export to other sheets' @726,548 172x21
+    label 'Comment7:' @269,589 77x17
+    text [editable] @356,581 360x34
+    check box 'Export to other sheets' @726,587 172x21
+    label 'Comment8:' @269,628 77x17
+    text [editable] @356,620 360x34
+    check box 'Export to other sheets' @726,626 172x21
+    label 'Comment9:' @269,667 77x17
+    text [editable] @356,659 360x34
+    check box 'Export to other sheets' @726,665 172x21
+    button 'OK' @816,708 85x34
+    button 'Cancel' @725,708 85x34

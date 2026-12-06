@@ -137,7 +137,7 @@ export class ProjectState {
   constructor(
     readonly rootPath: string,
     readonly root: SchematicDoc,
-    readonly project: ProjectDoc | undefined,
+    public project: ProjectDoc | undefined,
     readonly dir: string,
   ) {
     this.paths.set(root, rootPath);
@@ -179,6 +179,35 @@ export class ProjectState {
 
   editorOfDoc = (doc: SchematicDoc): SchEditor => this.editorFor(this.design.sheets.find((s) => s.doc === doc) ?? this.current);
 
+  /** 自訂圖框（`.kicad_wks`）的內容；沒有指定或讀不到時用內建的。 */
+  drawingSheet?: string;
+  /** 專案檔（`.kicad_pro`）有未儲存的變更（頁面設定的圖框檔、文字變數）。 */
+  projectDirty = false;
+
+  get projectPath(): string {
+    return this.rootPath.replace(/\.kicad_sch$/, '.kicad_pro');
+  }
+
+  /** 專案指定的圖框檔路徑（VFS）；`${KIPRJMOD}` 與相對路徑以專案資料夾為準。空字串＝內建。 */
+  drawingSheetFile(): string {
+    const v = this.project?.get('schematic', 'page_layout_descr_file');
+    const raw = typeof v === 'string' ? v.trim() : '';
+    if (!raw) return '';
+    const rel = raw.replace(/^\$\{KIPRJMOD\}[\\/]?/, '');
+    return /^[A-Za-z0-9_-]+:\//.test(rel) ? rel : joinPath(this.dir, rel);
+  }
+
+  async loadDrawingSheet(io: FileIO): Promise<void> {
+    const file = this.drawingSheetFile();
+    this.drawingSheet = undefined;
+    if (!file) return;
+    try {
+      this.drawingSheet = await io.readText(file);
+    } catch {
+      /* 找不到：用內建圖框 */
+    }
+  }
+
   /** 開啟中的原理圖檔案路徑。 */
   filePaths(): string[] {
     return [...this.paths.values()];
@@ -193,7 +222,7 @@ export class ProjectState {
   }
 
   get dirty(): boolean {
-    return this.dirtyDocs().length > 0;
+    return this.dirtyDocs().length > 0 || this.projectDirty;
   }
 
   /** 登錄新建的子圖（`addSheet({ createChild: true })` 的結果）；存檔時一併寫出。 */
@@ -214,6 +243,11 @@ export class ProjectState {
       written.push(p);
       this.editors.get(doc)?.history.markSaved();
       this.newDocs.delete(doc);
+    }
+    if (this.projectDirty && this.project) {
+      await io.writeText(this.projectPath, this.project.serialize());
+      written.push(this.projectPath);
+      this.projectDirty = false;
     }
     return written;
   }
@@ -356,6 +390,7 @@ export async function loadProject(io: FileIO, rootPath: string): Promise<Project
     }
   }
   state.rebuild();
+  await state.loadDrawingSheet(io);
   return state;
 }
 

@@ -509,3 +509,8 @@ dialog.dlg .sch-check input[type='checkbox'] {
   white-space: pre-line;
   text-align: center;
 }
+
+/* Page Settings 對話框 */
+.sch-page-dialog .kd-body > * { gap: 8px; align-items: flex-start; }
+.sch-page-preview { width: 213px; height: 200px; display: block; }
+.sch-page-wks { width: 100%; min-width: 380px; }

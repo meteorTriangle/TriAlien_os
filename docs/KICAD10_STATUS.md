@@ -67,8 +67,8 @@
 | 點編輯器（拖曳頂點、中點、圓心半徑）、弧編輯模式（`Ctrl+Space`） | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `canvas-ops.test.ts` | 頂點／中點／弧模式純函式完成；畫布拖曳互動未接 |
 | 測量工具（`Ctrl+Shift+M`） | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 畫布量測線與距離／角度提示完成 |
 | 列印 | 12A | 🚫 |  | 替代：產生 PDF 後由 PDF 檢視器列印（PARITY §6，待核准）；尚未接上 |
-| 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 | `sch-tools/drawing-sheet.ts` + `drawing-sheet.test.ts`；瀏覽器對照 KiCad | 可讀 `.kicad_wks` 並畫出預設圖框；沒有頁面設定對話框、不能指定專案自訂圖框 |
-| 文字變數（`${…}`，專案與系統變數） | 12A | 🔶 | `kicad-ui/page-setup.ts` + `page-setup.test.ts`、`sch-tools/drawing-sheet.test.ts` | 原理圖畫面與匯出會展開（含圖框欄位）；沒有編輯文字變數的介面 |
+| 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 | `sch-tools/page.ts`、`apps/schematic/page-dialog.ts` + `page.test.ts`；瀏覽器驗證（改紙張與標題後儲存） | Page Settings 對話框（Size、Orientation、Custom paper size、Export to other sheets、Preview、Drawing Sheet 檔案、Title Block 全部欄位）；圖框檔路徑寫入 `.kicad_pro` 並載入；缺：Drawing Sheet 欄的瀏覽按鈕（只能手打路徑）、預覽只畫外框與標題欄位置、專案檔變更不進復原歷史 |
+| 文字變數（`${…}`，專案與系統變數） | 12A | 🔶 | `kicad-ui/page-setup.ts` + `page-setup.test.ts`、`sch-tools/drawing-sheet.test.ts`、`apps/schematic/setup-dialog.ts` | 畫面與匯出會展開；File › Schematic Setup… 目前只有 Text Variables 頁（欄位名稱尚未錄製對照），寫入 `.kicad_pro`；缺：Setup 的其他頁 |
 | 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35、49、52） | Common（自動儲存、備份）、Mouse and Touchpad、Hotkeys 可用，其他頁標示尚未支援 |
 | 函式庫表：讀取全域與專案的 `sym-lib-table` | 12A | 🔶 | `apps/schematic/model.test.ts`（`kicad:` 磁碟） | 管理對話框、`fp-lib-table`、`design-block-lib-table` 未做 |
 | KiCad 官方函式庫（部署時下載、唯讀 `kicad:` 磁碟、符號索引） | 12A | ✅ | `internal/kicadlib` 測試；與 KiCad 安裝逐位元組相同（D12A-25、26） |  |
@@ -247,7 +247,7 @@
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
 | 2.1 專案管理器 | 12A | 93 | 21 | 72 |
-| 2.2 原理圖編輯器 | 13B | 175 | 72 | 103 |
+| 2.2 原理圖編輯器 | 13B | 175 | 74 | 101 |
 | 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 80 | 17 |
 | 2.4 符號編輯器 | 13B | 108 | 37 | 71 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
@@ -380,8 +380,8 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | File › Export › Drawing to Clipboard |  | ❌ | `eeschema.EditorControl.drawSheetOnClipboard` | 尚未實作 |
 | File › Export › Netlist... |  | 🔶 | `eeschema.EditorControl.exportNetlist` |  |
 | File › Export › Symbols... |  | ❌ | `eeschema.EditorControl.exportSymbolsToLibrary` | 尚未實作 |
-| File › Schematic Setup... |  | ❌ | `eeschema.EditorControl.schematicSetup` | 尚未實作 |
-| File › Page Settings... |  | ❌ | `common.Control.pageSettings` | 尚未實作 |
+| File › Schematic Setup... |  | 🔶 | `eeschema.EditorControl.schematicSetup` |  |
+| File › Page Settings... |  | 🔶 | `common.Control.pageSettings` |  |
 | File › Print... | `Ctrl+P` | ❌ | `common.Control.print` | 尚未實作 |
 | File › Plot... |  | 🔶 | `common.Control.plot` |  |
 | File › Quit | `Ctrl+Q` | 🔶 | `common.Control.quit` |  |
