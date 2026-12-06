@@ -128,6 +128,7 @@ export const SCH_CONTEXT_ACTIONS: Readonly<Record<string, string>> = {
   Break: 'eeschema.InteractiveEdit.breakWire',
   Slice: 'eeschema.InteractiveEdit.slice',
   'Assign Netclass': 'eeschema.InteractiveEdit.assignNetclass',
+  'Find in Net Navigator': 'eeschema.InteractiveEdit.findNetInInspector',
   'Change To/Change to Label': 'eeschema.InteractiveEdit.toLabel',
   'Change To/Change to Directive Label': 'eeschema.InteractiveEdit.toCLabel',
   'Change To/Change to Hierarchical Label': 'eeschema.InteractiveEdit.toHLabel',

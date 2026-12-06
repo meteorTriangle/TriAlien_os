@@ -21,7 +21,7 @@
 | 工具列（按鈕、群組、控制項、提示） | 12A | ✅ | `kicad-ui.test.ts`（工具列動作與圖示） | 原理圖、符號編輯器 |
 | 【v10】可自訂工具列 | 12A | 🔶 | `kicad-ui/toolbar-custom.ts` + `toolbar-custom.test.ts` | 模型與持久化完成；設定頁 UI 待接 |
 | 右鍵選單依選取內容組成 | 12A | ✅ | 14 種物件與記錄相同（D12A-20～24） | 原理圖；其他編輯器隨各 Phase |
-| 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面；拖出標題列成為浮動面板（可移動、調整大小、重載後還原）、雙擊或拖到左右邊緣放回停靠 | 12A | 🔶 | D12A-19、D12A-71，瀏覽器實測 | 浮動樣式與停靠提示是近似（沒有錄製 wxAUI 浮動畫面）；網路導覽、設計區塊面板未做 |
+| 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面；拖出標題列成為浮動面板（可移動、調整大小、重載後還原）、雙擊或拖到左右邊緣放回停靠 | 12A | 🔶 | D12A-19、D12A-71，瀏覽器實測 | 浮動樣式與停靠提示是近似（沒有錄製 wxAUI 浮動畫面）；設計區塊面板未做 |
 | 訊息面板與狀態列欄位（縮放、X／Y、dx／dy／dist、格點、單位、工具提示） | 12A | ✅ | `kicad10/panels/messages.md`；`apps/schematic/msg-panel.test.ts`、`kicad-ui/canvas-ops.test.ts`；瀏覽器實測 | 原理圖、符號編輯器。圓、弧、接點的訊息欄位沒有記錄到；符號編輯器選取單一圖元時仍顯示符號資料；專案有自訂網路類別時不顯示 Resolved Netclass；狀態列最左另有操作訊息（KiCad 沒有） |
 | 視窗標題（KiCad 10.0.8 的格式：`*ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor`、`complex_hierarchy:7805 — Symbol Editor`、`complex_hierarchy — KiCad 10.0`，含 `[Read Only]`、`[Unsaved]`） | 12A | ✅ | `title.test.ts` 對照 KiCad 讀出的 `kicad10/titles.tsv`（D12A-33） | 符號編輯器的 `*` 依整個庫是否修改（KiCad 依目前符號） |
 | 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | 🔶 | D12A-41；`kicad-ui/dialog.test.ts`（29 種算式與 KiCad 比對、復原順序）；瀏覽器實測 | 框架完成；原理圖（D12A-42）與符號編輯器（D12A-44）的屬性對話框已改用。其他 App 的對話框還沒改 |
@@ -130,7 +130,8 @@
 | 【v10】變體 | 13B | 🔶 | `sch-tools/variants.ts` (`VariantManager`) | 變體覆寫與元件解析完成；UI 選擇器待接 |
 | 【v10】跳線 | 13B | 🔶 | `sch-tools/groups.ts` (`jumperPeers`) | 跳線腳位組解析完成 |
 | DNP、不放入 BOM／電路板／位置檔、不參與模擬 | 13B | 🔶 | D12A-21 |  |
-| 網路高亮（`` ` ``）、網路導覽、下一個網路項目（`Tab`）、選取連線、選取節點 | 13B | ❌ |  |  |
+| Net Navigator 面板：網路／圖紙／物件三層樹、點選跳到物件（必要時換圖紙）、過濾（Wildcard／Regex）、右鍵 Expand／Collapse All、右鍵畫布 Find in Net Navigator | 12A | 🔶 | D12A-72，瀏覽器實測 | 網路順序不同（KiCad 的順序無規律，WebOS 依字母）；點選會選取物件（KiCad 只移動游標）；Find in Net Inspector 停用 |
+| 網路高亮（`` ` ``）、下一個網路項目（`Tab`）、選取連線、選取節點 | 13B | ❌ |  |  |
 | 網表輸出 | 13B | 🔶 |  | 全部格式與 kicad-cli 的比對未做 |
 | BOM | 13B | 🔶 | Phase 13：8 專案 × 4 選項與 kicad-cli 位元組相同 | 符號欄位表的 BOM 預設未做 |
 | 繪圖輸出 PDF／SVG | 13B | 🔶 | Phase 13 | 文字與 kicad-cli 不完全相同；DXF、PostScript 未做 |
@@ -253,8 +254,8 @@
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
 | 2.1 專案管理器 | 12A | 93 | 31 | 62 |
-| 2.2 原理圖編輯器 | 13B | 175 | 76 | 99 |
-| 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 116 | 95 | 21 |
+| 2.2 原理圖編輯器 | 13B | 175 | 77 | 98 |
+| 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 116 | 96 | 20 |
 | 2.4 符號編輯器 | 13B | 108 | 40 | 68 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
 | 2.6 模擬器 | 13C | 84 | 0 | 84 |
@@ -415,7 +416,7 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | View › Panels › Properties |  | 🔶 | `common.Control.showProperties` |  |
 | View › Panels › Search | `Ctrl+G` | 🔶 | `common.Interactive.search` |  |
 | View › Panels › Hierarchy Navigator | `Ctrl+H` | 🔶 | `eeschema.EditorTool.showHierarchy` |  |
-| View › Panels › Net Navigator |  | ❌ | `eeschema.EditorControl.showNetNavigator` | 尚未實作 |
+| View › Panels › Net Navigator |  | 🔶 | `eeschema.EditorControl.showNetNavigator` |  |
 | View › Panels › Design Blocks |  | ❌ | `eeschema.SchDesignBlockControl.showDesignBlockPanel` | 尚未實作 |
 | View › Panels › Remote Symbols |  | ❌ |  | 尚未對應動作 |
 | View › Symbol Library Browser |  | ❌ | `common.Control.showSymbolBrowser` | 尚未實作 |
@@ -638,7 +639,7 @@ Phase 13B；記錄：`kicad10/schematic-context-*.md`。已遷移到 KiCad 框�
 | Break |  | 🔶 | `eeschema.InteractiveEdit.breakWire` | 2 種物件 |
 | Slice |  | ❌ | `eeschema.InteractiveEdit.slice` | 尚未實作；2 種物件 |
 | Assign Netclass... |  | ❌ | `eeschema.InteractiveEdit.assignNetclass` | 尚未實作；7 種物件 |
-| Find in Net Navigator |  | ❌ |  | 尚未對應動作；7 種物件 |
+| Find in Net Navigator |  | 🔶 | `eeschema.InteractiveEdit.findNetInInspector` | 7 種物件 |
 | Unfold from Bus › Bus has no members |  | ❌ |  | 尚未對應動作；1 種物件 |
 | Change To › Change to Directive Label |  | 🔶 | `eeschema.InteractiveEdit.toCLabel` | 4 種物件 |
 | Change To › Change to Hierarchical Label |  | 🔶 | `eeschema.InteractiveEdit.toHLabel` | 4 種物件 |

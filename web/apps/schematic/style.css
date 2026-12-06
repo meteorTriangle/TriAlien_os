@@ -525,3 +525,115 @@ dialog.dlg .sch-check input[type='checkbox'] {
 .sch-setup-item[title] { opacity: 0.5; }
 .sch-setup-item.selected { background: #3584e4; color: #fff; opacity: 1; }
 .sch-setup-page { flex: 1; min-width: 520px; min-height: 340px; }
+
+/* Net Navigator（View → Panels → Net Navigator；版面照 KiCad 10.0.8 的實測） */
+.sch-nn {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.sch-nn-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+}
+
+.sch-nn-field {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+.sch-nn-glass {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.sch-nn .sch-nn-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 24px 6px 28px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: inherit;
+}
+
+.sch-nn-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  padding: 0;
+}
+
+.sch-nn-gear {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0 2px;
+}
+
+.sch-nn-tree {
+  flex: 1;
+  min-height: 90px;
+  overflow: auto;
+  background: var(--bg);
+  font-size: 13px;
+  outline: none;
+}
+
+.sch-nn-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 21px;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+.sch-nn-row.lv0 { padding-left: 6px; }
+.sch-nn-row.lv1 { padding-left: 22px; }
+.sch-nn-row.lv2 { padding-left: 38px; }
+.sch-nn-row.lv3 { padding-left: 66px; }
+
+.sch-nn-chev {
+  width: 12px;
+  flex: none;
+  text-align: center;
+  font-size: 10px;
+}
+
+.sch-nn-chev.open::before { content: '⌄'; font-size: 14px; }
+.sch-nn-chev.closed::before { content: '›'; font-size: 14px; }
+
+.sch-nn-label {
+  padding: 0 2px;
+}
+
+.sch-nn-row.selected .sch-nn-label {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Net Navigator 在左側面板中分到較多高度（KiCad 預設版面也是如此） */
+.kui-dock-panel[data-panel='netnav'] {
+  flex-grow: 2;
+}

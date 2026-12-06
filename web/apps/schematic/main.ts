@@ -16,6 +16,10 @@ import {
   bomToCsv,
   buildBom,
   buildScene,
+  buildNetNavigator,
+  designConnectivity,
+  navNetName,
+  type NavItem,
   exportNetlist,
   exportPdf,
   findReferenceProblems,
@@ -199,6 +203,7 @@ import { chooseSymbol, type ChooserSource } from './chooser';
 import { libIdOf, parseHistory, pushHistory, symbolInfo, type ChooserSymbol } from './chooser-model';
 import { selectionProps } from './props';
 import { boxTableSelection, cellSelection, registerTableActions, selectedTable, shiftClickCell } from './table-ui';
+import { NetNavigator } from './net-nav';
 import { dialogKind, editProperties, type DialogContext } from './dialogs';
 
 /** 連點判定的間隔（毫秒）。 */
@@ -240,6 +245,9 @@ let selectMode: 'rect' | 'lasso' = 'rect';
 let lassoPts: Pt[] = [];
 const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 let dock: Dock;
+let netNav: NetNavigator;
+/** Net Navigator 面板的選單（右鍵與齒輪）；與畫布的右鍵選單分開。 */
+let netNavMenu: ContextMenu;
 let ercItems: ReturnType<ProjectState['runErc']>['items'] = [];
 let ercMarks: { sheet: number; pos: Vec2; severity: string; text: string }[] = [];
 /** Inspect → Previous／Next Marker 目前的標記（ercMarks 的索引）。 */
@@ -858,6 +866,7 @@ function refresh(): void {
   renderProps();
   updateTitle();
   queueSearchRefresh();
+  queueNetNavRefresh();
   renderMessagePanel();
   renderCoords();
   draw();
@@ -1347,6 +1356,48 @@ function queueSearchRefresh(): void {
     searchQueued = false;
     searchPane.refresh();
   });
+}
+
+let netNavQueued = false;
+
+/** Net Navigator 顯示中才在編輯後更新（同一輪的多次變更合併成一次）。 */
+function queueNetNavRefresh(): void {
+  if (!netNav || !dock?.isVisible('netnav') || netNavQueued) return;
+  netNavQueued = true;
+  queueMicrotask(() => {
+    netNavQueued = false;
+    netNav.refresh();
+  });
+}
+
+/**
+ * Net Navigator 點選物件（KiCad 實測）：需要時換到該圖紙（整頁置中），物件不在畫面內才平移到中央，縮放不變。
+ * KiCad 只把游標移到物件上、不選取；WebOS 的游標就是滑鼠，所以改為選取物件，讓它看得出來。
+ */
+function focusNavItem(item: NavItem): void {
+  if (item.sheetIndex !== state.currentIndex) gotoSheet(item.sheetIndex, true);
+  it.selection.select(item.node);
+  const b = scene ? nodeBounds(scene, item.node) : undefined;
+  if (b) {
+    const r = canvas.getBoundingClientRect();
+    const w = r.width / view.scale;
+    const hgt = r.height / view.scale;
+    if (b.minX < view.x || b.maxX > view.x + w || b.minY < view.y || b.maxY > view.y + hgt) {
+      view.x = (b.minX + b.maxX) / 2 - w / 2;
+      view.y = (b.minY + b.maxY) / 2 - hgt / 2;
+    }
+  }
+  refresh();
+}
+
+/** 選取的導線、匯流排、標籤等所在的網路名稱（Find in Net Navigator 用）；符號與其他物件沒有單一網路，回傳 undefined。 */
+function selectedNetName(): string | undefined {
+  const sel = [...it.selection.items()];
+  if (sel.length !== 1) return undefined;
+  const node = sel[0]!;
+  const g = state.getGraph();
+  const sub = g.subs.find((s) => s.sheet.index === state.currentIndex && s.items.some((i) => i.node === node && i.kind !== 'pin'));
+  return sub ? navNetName(g, sub.net, () => designConnectivity(state.design)) : undefined;
 }
 
 function lengthText(mm: number): string {
@@ -2282,6 +2333,18 @@ function setupActions(settings: Settings): void {
     setMessage(`Arc editing mode: ${ARC_MODE_LABELS[next]}`);
   });
   a('eeschema.EditorTool.showHierarchy', () => dock.toggle('hierarchy'), undefined, () => dock.isVisible('hierarchy'));
+  a('eeschema.EditorControl.showNetNavigator', () => dock.toggle('netnav'), undefined, () => dock.isVisible('netnav'));
+  a(
+    'eeschema.InteractiveEdit.findNetInInspector',
+    () => {
+      const name = selectedNetName();
+      if (name === undefined) return;
+      dock.show('netnav', true);
+      netNav.refresh();
+      netNav.findNet(name);
+    },
+    () => selectedNetName() !== undefined,
+  );
   a('common.Control.showProperties', () => dock.toggle('properties'), undefined, () => dock.isVisible('properties'));
   a('common.Interactive.selectSetRect', () => { selectMode = 'rect'; }, undefined, () => selectMode === 'rect');
   a('common.Interactive.selectSetLasso', () => { selectMode = 'lasso'; }, undefined, () => selectMode === 'lasso');
@@ -2597,6 +2660,7 @@ async function openPropertiesDialog(): Promise<void> {
 function setUnits(u: typeof display.units): void {
   display.units = u;
   statusUnits.textContent = u;
+  queueNetNavRefresh();
   actions.notify();
 }
 
@@ -2717,12 +2781,16 @@ function buildUi(): void {
   // KiCad 的版面：可停靠面板（屬性、階層）→ 左工具列 → 畫布 → 右工具列 →（停在右側的面板）。
   // 面板要先建立：選單與工具列建立時就會查詢 View → Panels 的勾選狀態
   selFilter = new SelectionFilter({ layout: SCH_FILTER_LAYOUT, storageKey: 'webos.schematic.selfilter', unsupported: ['pins', 'ruleAreas'] });
+  netNavMenu = new ContextMenu(actions, {});
+  netNav = new NetNavigator({ nets: () => buildNetNavigator(state.design, state.getGraph(), lengthText), jump: focusNavItem, menu: netNavMenu, storageKey: 'webos.schematic.netnav.mode' });
   dock = new Dock('webos.schematic.dock', [
     { id: 'properties', title: 'Properties', el: propGrid.el, side: 'left' },
+    { id: 'netnav', title: 'Net Navigator', el: netNav.el, side: 'left', visible: false },
     { id: 'hierarchy', title: 'Schematic Hierarchy', el: hierBox, side: 'left' },
     { id: 'selfilter', title: 'Selection Filter', el: selFilter.el, side: 'left', fixed: true },
   ]);
   dock.onChange(() => {
+    if (dock.isVisible('netnav')) netNav.refresh();
     actions.notify();
     requestAnimationFrame(resize);
   });
