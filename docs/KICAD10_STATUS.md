@@ -70,7 +70,7 @@
 | 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 | `sch-tools/page.ts`、`apps/schematic/page-dialog.ts` + `page.test.ts`；瀏覽器驗證（改紙張與標題後儲存） | Page Settings 對話框（Size、Orientation、Custom paper size、Export to other sheets、Preview、Drawing Sheet 檔案、Title Block 全部欄位）；圖框檔路徑寫入 `.kicad_pro` 並載入；缺：Drawing Sheet 欄的瀏覽按鈕（只能手打路徑）、預覽只畫外框與標題欄位置、專案檔變更不進復原歷史 |
 | 文字變數（`${…}`，專案與系統變數） | 12A | 🔶 | `kicad-ui/page-setup.ts` + `page-setup.test.ts`、`sch-tools/drawing-sheet.test.ts`、`apps/schematic/setup-dialog.ts` | 畫面與匯出會展開；File › Schematic Setup… 目前只有 Text Variables 頁（欄位名稱尚未錄製對照），寫入 `.kicad_pro`；缺：Setup 的其他頁 |
 | 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35、49、52） | Common（自動儲存、備份）、Mouse and Touchpad、Hotkeys 可用，其他頁標示尚未支援 |
-| 函式庫表：讀取全域與專案的 `sym-lib-table` | 12A | 🔶 | `apps/schematic/model.test.ts`（`kicad:` 磁碟） | 管理對話框、`fp-lib-table`、`design-block-lib-table` 未做 |
+| 函式庫表：讀取全域與專案的 `sym-lib-table` | 12A | 🔶 | `apps/schematic/model.test.ts`、`eda-core` 的 `LibTable.setEntries` 測試、`kicad-ui/libtable-dialog.ts` + `libtable-dialog.test.ts`；瀏覽器驗證（加專案庫後寫入 `sym-lib-table`） | Manage Symbol Libraries 對話框（Global／Project 兩分頁、Enable／Show、Add Existing、↑↓🗑、Reset、路徑變數表）；全域表存 `user:/.config/kicad/10.0/sym-lib-table`；缺：`fp-lib-table`／`design-block-lib-table` 的對話框、Migrate Libraries |
 | KiCad 官方函式庫（部署時下載、唯讀 `kicad:` 磁碟、符號索引） | 12A | ✅ | `internal/kicadlib` 測試；與 KiCad 安裝逐位元組相同（D12A-25、26） |  |
 | 【v9】嵌入檔案 | 12A | 🔶 | eda-core 往返保留 | 沒有管理介面 |
 | Cross-probing（`BroadcastChannel`）、`F8` 更新 PCB、反向註解 | 12A、13B、15 | 🔶 |  | 有訊息格式與原理圖的 Select on PCB；沒有 PCB 端 |
@@ -247,7 +247,7 @@
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
 | 2.1 專案管理器 | 12A | 93 | 21 | 72 |
-| 2.2 原理圖編輯器 | 13B | 175 | 74 | 101 |
+| 2.2 原理圖編輯器 | 13B | 175 | 75 | 100 |
 | 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 80 | 17 |
 | 2.4 符號編輯器 | 13B | 108 | 37 | 71 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
@@ -487,7 +487,7 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | Tools › Variants › Edit Variant Description... |  | ❌ | `eeschema.EditorControl.editVariantDescription` | 尚未實作 |
 | Tools › Refresh Plugins |  | ❌ | `common.API.pluginsReload` | 尚未實作 |
 | Preferences › Configure Paths… |  | ❌ | `common.SuiteControl.configurePaths` | 尚未實作 |
-| Preferences › Manage Symbol Libraries… |  | ❌ | `common.SuiteControl.showSymbolLibTable` | 尚未實作 |
+| Preferences › Manage Symbol Libraries… |  | 🔶 | `common.SuiteControl.showSymbolLibTable` |  |
 | Preferences › Manage Design Block Libraries... |  | ❌ |  | 尚未對應動作 |
 | Preferences › Preferences... | `Ctrl+,` | 🔶 | `common.SuiteControl.openPreferences` |  |
 | Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |

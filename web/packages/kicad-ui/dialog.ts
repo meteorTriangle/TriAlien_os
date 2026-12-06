@@ -931,7 +931,7 @@ export interface GridColumn {
   /** CSS grid 欄寬，例如 '1fr'、'160px'。 */
   width: string;
   /** text：可編輯；choice：下拉；fixed：唯讀（例如單元代號）。 */
-  kind?: 'text' | 'choice' | 'fixed';
+  kind?: 'text' | 'choice' | 'fixed' | 'check';
   choices?: readonly string[];
 }
 
@@ -1077,6 +1077,15 @@ export class TableGrid {
       row.addEventListener('pointerdown', () => this.select(i));
       this.cols.forEach((c, k) => {
         const v = r[k] ?? '';
+        if (c.kind === 'check') {
+          const cb = el('input', 'kd-fcell kd-fcheck');
+          cb.type = 'checkbox';
+          cb.checked = v === 'true';
+          cb.disabled = this.off;
+          cb.addEventListener('change', () => this.edit(() => (r[k] = cb.checked ? 'true' : ''), false));
+          row.append(cb);
+          return;
+        }
         if (c.kind === 'choice') {
           const s = el('select', 'kd-fcell kd-fselect');
           for (const a of c.choices ?? []) {

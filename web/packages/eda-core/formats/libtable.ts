@@ -109,6 +109,29 @@ export class LibTable {
     return true;
   }
 
+  /**
+   * 以 `entries` 取代全部項目（含順序）。同名的項目沿用原節點（未知欄位保留）並更新欄位；沒有的新增；不在清單的移除。
+   * 暱稱重複或空白時丟錯，表不變。
+   */
+  setEntries(entries: readonly LibEntry[]): void {
+    const seen = new Set<string>();
+    for (const e of entries) {
+      if (e.name === '') throw new Error('library name is required');
+      if (seen.has(e.name)) throw new Error(`library "${e.name}" already exists`);
+      seen.add(e.name);
+    }
+    const old = new Map(this.nodes().map((n) => [n.text('name') ?? '', n]));
+    const keep = this.root.items.filter((x) => !(x instanceof SList && x.head === 'lib'));
+    this.root.items.splice(0, this.root.items.length, ...keep);
+    for (const e of entries) {
+      const n = old.get(e.name);
+      if (n) {
+        this.root.push(n);
+        this.update(e.name, e);
+      } else this.add(e);
+    }
+  }
+
   remove(name: string): boolean {
     const n = this.nodes().find((x) => x.text('name') === name);
     return n ? this.root.remove(n) : false;

@@ -1,0 +1,47 @@
+# frame 'Symbol Libraries' 1012x674 @195,135
+filler @1,20 1010x649
+  panel @1,20 1010x649
+    panel @6,25 1000x600
+      panel @11,30 990x453
+        panel [hidden] @-2147483843,-2147483783 1x1
+        panel @12,60 988x422
+          scroll pane @17,65 978x412
+            panel @17,65 978x412
+              panel [hidden] @-2147483843,-2147483783 1x1
+              panel @17,65 978x22
+              panel [hidden] @-2147483843,-2147483783 1x1
+              panel [focused] @17,87 978x390
+            scroll bar value=0 @17,471 978x6
+            scroll bar value=0 [hidden] @-2147483843,-2147483783 1x1
+        panel @12,31 988x29
+        panel [hidden] @-2147483843,-2147483783 1x1
+          scroll pane [hidden] @-2147483843,-2147483783 1x1
+            panel [hidden] @-2147483843,-2147483783 1x1
+              panel [hidden] @-2147483843,-2147483783 1x1
+              panel [hidden] @-2147483843,-2147483783 1x1
+              panel [hidden] @-2147483843,-2147483783 1x1
+              panel [hidden] @-2147483843,-2147483783 1x1
+            scroll bar value=0 [hidden] @-2147483843,-2147483783 1x1
+            scroll bar value=0 [hidden] @-2147483843,-2147483783 1x1
+      panel @14,488 24x24
+      panel @43,488 48x24
+      panel @96,488 24x24
+      panel @125,488 24x24
+      panel @174,488 24x24
+      button 'Reset Libraries' @713,488 131x34
+      button 'Migrate Libraries' @854,488 144x34
+      label 'Available path substitutions:' @14,543 984x17
+      scroll pane @11,562 990x58
+        panel @11,562 990x58
+          panel [hidden] @-2147483843,-2147483783 1x1
+          panel [hidden] @-2147483843,-2147483783 1x1
+          panel [hidden] @-2147483843,-2147483783 1x1
+          panel @11,562 990x58
+        scroll bar value=0 [hidden] @-2147483843,-2147483783 1x1
+        scroll bar value=0 [hidden] @-2147483843,-2147483783 1x1
+    panel [hidden] @-2147483843,-2147483783 1x1
+      icon [hidden] @-2147483843,-2147483783 1x1
+      label [hidden] @-2147483843,-2147483783 1x1
+      button [hidden] @-2147483843,-2147483783 1x1
+    button 'OK' @909,630 85x34
+    button 'Cancel' @818,630 85x34

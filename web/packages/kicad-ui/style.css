@@ -1954,3 +1954,10 @@
 .kui-prefs-mouse select { min-width: 22em; }
 .kui-prefs-label-col { min-width: 17em; }
 .kui-prefs-scroll { display: grid; grid-template-columns: 9em repeat(4, 3em) auto; align-items: center; justify-items: start; gap: 4px; }
+
+/* 庫表管理對話框 */
+.kd-libtable .kd-tgrid { min-height: 300px; max-height: 360px; overflow: auto; }
+.kd-libtable .kd-fcheck { justify-self: center; }
+.kd-lt-error { color: #b00020; padding: 4px 0; }
+.kd-lt-subs { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12px; }
+.kd-libtable .kd-spacer { flex: 1; }

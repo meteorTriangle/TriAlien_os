@@ -49,6 +49,8 @@ export const KICAD_PATH_VARS: Readonly<Record<string, string>> = {
 };
 /** 全域庫表（KiCad 第一次執行時從 template 複製的那份；目前所有使用者共用、唯讀）。 */
 export const GLOBAL_SYM_LIB_TABLE = 'kicad:/template/sym-lib-table';
+/** 使用者自己的全域庫表（對應 KiCad 的 ~/.config/kicad/10.0/sym-lib-table）；存在時取代官方範本。 */
+export const USER_SYM_LIB_TABLE = 'user:/.config/kicad/10.0/sym-lib-table';
 export const GLOBAL_FP_LIB_TABLE = 'kicad:/template/fp-lib-table';
 /** kicad-libs 產生的符號索引（不必下載整個庫就能列出與搜尋）。 */
 export const SYMBOL_INDEX_PATH = 'kicad:/.webos/symbols-index.json';
@@ -266,7 +268,7 @@ export class ProjectState {
     const index = await this.loadSymbolIndex(io);
     const indexed = new Set(index.map((l) => kicadSymbolLibPath(l.name)));
     const project = await readLibTable(io, joinPath(this.dir, 'sym-lib-table'));
-    const global = await readLibTable(io, GLOBAL_SYM_LIB_TABLE);
+    const global = await readLibTable(io, (await io.readText(USER_SYM_LIB_TABLE).then(() => true, () => false)) ? USER_SYM_LIB_TABLE : GLOBAL_SYM_LIB_TABLE);
     for (const [entries, source] of [[project, 'project'], [global, 'global']] as const) {
       for (const e of entries) {
         if (e.disabled || this.symLibInfo.has(e.name)) continue;
@@ -283,6 +285,14 @@ export class ProjectState {
     }
     for (const t of [joinPath(this.dir, 'fp-lib-table'), GLOBAL_FP_LIB_TABLE]) for (const e of await readLibTable(io, t)) if (!e.disabled) this.fpLibNames.add(e.name);
     return libs;
+  }
+
+  /** 庫表改過之後：丟掉已載入的庫，下次使用時依新的庫表重新載入。 */
+  resetLibraries(): void {
+    this.libs = undefined;
+    this.symLibInfo.clear();
+    this.symLibNames.clear();
+    this.fpLibNames.clear();
   }
 
   /** 庫表中的符號庫（暱稱 → 來源與路徑）；先呼叫 loadSymbolLibraries。 */

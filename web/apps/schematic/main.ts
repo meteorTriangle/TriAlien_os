@@ -1,6 +1,6 @@
 // 原理圖編輯器：畫面（Canvas）、工具列、階層導覽、屬性面板、ERC 面板與各種對話框。邏輯在 model.ts（有 Node 測試）。
 import './style.css';
-import { ProjectDoc, type SList, type Vec2 } from '@webos/eda-core';
+import { LibTable, ProjectDoc, type LibEntry, type SList, type Vec2 } from '@webos/eda-core';
 import {
   SEARCH_TABS,
   searchRows,
@@ -97,6 +97,7 @@ import type { FileDialogFs, FileFilter } from '@webos/kicad-ui';
 import { Finder, openFindDialog } from './find';
 import { openPageSettings } from './page-dialog';
 import { openTextVariables } from './setup-dialog';
+import { openLibTables } from '@webos/kicad-ui';
 import { messageFields } from './msg-panel';
 import { SaveGuard } from '../shared/save-guard';
 import { openUserSettings } from '../shared/user-settings';
@@ -121,6 +122,10 @@ import {
   childSheetOf,
   contextKindOf,
   hitTest,
+  KICAD_PATH_VARS,
+  GLOBAL_SYM_LIB_TABLE,
+  USER_SYM_LIB_TABLE,
+  joinPath,
   loadProject,
   nodeBounds,
   placedUnits,
@@ -1158,6 +1163,37 @@ async function save(auto = false): Promise<void> {
   }
 }
 
+/** Preferences › Manage Symbol Libraries…：全域表（使用者的 `user:/.config/kicad/10.0/sym-lib-table`，沒有時以官方範本為底）與專案表。 */
+async function manageSymbolLibraries(): Promise<void> {
+  const load = async (path: string): Promise<LibTable | null> => io.readText(path).then((t) => LibTable.parse(t), () => null);
+  const projectPath = joinPath(state.dir, 'sym-lib-table');
+  const globalTable = (await load(USER_SYM_LIB_TABLE)) ?? (await load(GLOBAL_SYM_LIB_TABLE)) ?? LibTable.create('sym');
+  const projectTable = (await load(projectPath)) ?? LibTable.create('sym');
+  const template = async (): Promise<readonly LibEntry[] | null> => (await load(GLOBAL_SYM_LIB_TABLE))?.entries() ?? null;
+  const res = await openLibTables({
+    title: 'Symbol Libraries',
+    tabs: [
+      { title: 'Global Libraries', entries: globalTable.entries(), reset: template },
+      { title: 'Project Specific Libraries', entries: projectTable.entries() },
+    ],
+    substitutions: [...Object.entries(KICAD_PATH_VARS).filter(([k]) => k.includes('SYMBOL')), ['KIPRJMOD', state.dir.replace(/\/+$/, '')]],
+    pickLibrary: () => fileDialog({ title: 'Select Library', mode: 'open', fs: dialogFs(), dir: state.dir, filters: [{ label: 'KiCad symbol library files (*.kicad_sym)', patterns: ['*.kicad_sym'] }], places: placesFor() }),
+  });
+  canvas.focus();
+  if (!res) return;
+  try {
+    globalTable.setEntries(res[0]!);
+    projectTable.setEntries(res[1]!);
+    if (res[0]!.length || (await load(USER_SYM_LIB_TABLE))) await io.writeText(USER_SYM_LIB_TABLE, globalTable.serialize());
+    if (res[1]!.length || (await load(projectPath))) await io.writeText(projectPath, projectTable.serialize());
+    state.resetLibraries();
+    await state.loadSymbolLibraries(io).catch(() => undefined);
+    setMessage('符號庫表已更新');
+  } catch (e) {
+    setMessage(`無法儲存庫表：${errorText(e)}`, true);
+  }
+}
+
 /** Schematic Setup…：目前只有 Text Variables 頁。 */
 async function schematicSetup(): Promise<void> {
   const res = await openTextVariables(state.project?.textVariables() ?? new Map());
@@ -1774,6 +1810,7 @@ function setupActions(settings: Settings): void {
 
   a('common.Control.save', () => void save());
   a('common.Control.pageSettings', () => void pageSettings());
+  a('common.SuiteControl.showSymbolLibTable', () => void manageSymbolLibraries());
   a('eeschema.EditorControl.schematicSetup', () => void schematicSetup());
   a('common.Control.open', () => void openSchematic());
   a('common.Control.saveAs', () => void saveSchematicAs());

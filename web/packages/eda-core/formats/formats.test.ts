@@ -142,3 +142,20 @@ describe('netlist', () => {
     expect(() => Netlist.parse('(kicad_sch)')).toThrow(ParseError);
   });
 });
+
+import { LibTable as LibTableForSet } from './libtable';
+describe('LibTable.setEntries', () => {
+  it('重排、新增、刪除並保留未知欄位', () => {
+    const t = LibTableForSet.parse('(sym_lib_table\n  (version 7)\n  (lib (name "a")(type "KiCad")(uri "x")(options "")(descr "")(extra 1))\n  (lib (name "b")(type "KiCad")(uri "y")(options "")(descr ""))\n)\n');
+    const [a, b] = t.entries();
+    t.setEntries([b!, { ...a!, descr: 'new', disabled: true }, { name: 'c', type: 'KiCad', uri: 'z', options: '', descr: '', disabled: false, hidden: false }]);
+    expect(t.entries().map((e) => e.name)).toEqual(['b', 'a', 'c']);
+    const s = t.serialize();
+    expect(s).toContain('(extra 1)');
+    expect(s).toContain('(descr "new")');
+    expect(t.find('a')?.disabled).toBe(true);
+    t.setEntries([a!]);
+    expect(t.entries()).toHaveLength(1);
+    expect(() => t.setEntries([a!, a!])).toThrow();
+  });
+});
