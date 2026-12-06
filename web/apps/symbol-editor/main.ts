@@ -15,7 +15,7 @@ import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
 import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type GraphicSpec, type ItemInfo, type ItemRef, type PinInfo, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { MessagePanel, autoPanDelta, canDragItem, dragZoomFactor, motionPans, mousePrefsStore, traceCrosshair, trackCtrlKey, wheelAction, type CrosshairMode, type MousePrefsStore, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, effectiveToolbar, toolbarPrefsStore, toolbarsPageSpec, drawGrid, formStore, formPageSpec, gridPrefsStore, gridsPageSpec, overrideFor, incrementLabel, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC, type FormStore, type FormValues, type GridPrefsStore, type GridStyle, type OverrideKey, type ToolbarDefaults, type ToolbarName, type ToolbarPrefsStore, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
+import { MessagePanel, autoPanDelta, canDragItem, dragZoomFactor, motionPans, mousePrefsStore, traceCrosshair, trackCtrlKey, wheelAction, type CrosshairMode, type MousePrefsStore, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, effectiveToolbar, toolbarPrefsStore, toolbarsPageSpec, drawGrid, formStore, formPageSpec, gridPrefsStore, gridsPageSpec, overrideFor, incrementLabel, colorThemeStore, symbolColorsPageSpec, schPalette, symbolTheme, type ColorThemeStore, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC, type FormStore, type FormValues, type GridPrefsStore, type GridStyle, type OverrideKey, type ToolbarDefaults, type ToolbarName, type ToolbarPrefsStore, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
 import { itemTitle, symSelectionProps } from './props';
 import { editItemDialog, symbolPropertiesDialog, type SymDialogContext } from './dialogs';
 import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, filterKeyOf, hitCandidates, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinOps, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
@@ -76,6 +76,7 @@ let gridList: number[] = [2.54, 1.27, 0.635, 0.254];
 const fastGrid = { a: 1, b: 2, active: 1 as 1 | 2 };
 let gridOverrideOn = false;
 let gridPrefs: GridPrefsStore;
+let colorStore: ColorThemeStore;
 let symDisplay: FormStore;
 let symEditing: FormStore;
 let dispPrefs: FormValues = {};
@@ -515,14 +516,21 @@ function fit(): void {
   draw();
 }
 
-const COLORS = { bg: '#f5f4ef', grid: '#b8b6ad', axis: '#1a1a1a', field: '#006464', hidden: '#5ec2c2', pinType: '#4040ff', body: '#840000', fill: '#ffffc2', pin: '#840000', pinName: '#006464', pinNum: '#a90000', text: '#222222', sel: '#2563eb', conn: '#d97706', preview: '#2563eb' };
+/** 畫布色盤：預設照 KiCad Default；依 Preferences › Colors 的主題（applySymTheme）改寫。 */
+const COLORS = { bg: '#f5f4ef', grid: '#b8b6ad', axis: '#1a1a1a', field: '#840084', reference: '#006464', value: '#006464', hidden: '#5ec2c2', pinType: '#4040ff', body: '#840000', fill: '#ffffc2', pin: '#840000', pinName: '#006464', pinNum: '#a90000', text: '#222222', sel: '#2563eb', conn: '#d97706', preview: '#2563eb' };
+
+function applySymTheme(): void {
+  const p = schPalette(symbolTheme(colorStore.get()));
+  Object.assign(COLORS, { bg: p.background, grid: p.grid, axis: p.gridAxes, field: p.field, reference: p.reference, value: p.value, hidden: p.hidden, body: p.body, fill: p.bodyFill, pin: p.pin, pinName: p.pinName, pinNum: p.pinNumber, text: p.body, sel: p.selection });
+  draw();
+}
 
 function drawOps(c: CanvasRenderingContext2D, ops: DrawOp[], opts: { color?: string; selectedOnly?: boolean; dim?: boolean } = {}, v: View = view): void {
   const isSel = (r?: ItemRef): boolean => !!r && selection.some((s) => sameRef(s, r));
   for (const op of ops) {
     const sel = isSel(op.ref);
     if (opts.selectedOnly && !sel) continue;
-    const color = opts.color ?? (sel ? COLORS.sel : op.op === 'text' ? (op.role === 'pin-name' ? COLORS.pinName : op.role === 'pin-number' ? COLORS.pinNum : COLORS.text) : op.op === 'path' && op.role === 'pin' ? COLORS.pin : COLORS.body);
+    const color = opts.color ?? (op.op === 'text' ? (op.role === 'pin-name' ? COLORS.pinName : op.role === 'pin-number' ? COLORS.pinNum : COLORS.text) : op.op === 'path' && op.role === 'pin' ? COLORS.pin : COLORS.body);
     if (op.op === 'text') {
       const p = toScreen(v, op.at);
       c.save();
@@ -532,6 +540,12 @@ function drawOps(c: CanvasRenderingContext2D, ops: DrawOp[], opts: { color?: str
       c.textAlign = op.align;
       c.textBaseline = 'middle';
       c.font = `${Math.max(6, op.size * v.scale * 0.8)}px sans-serif`;
+      if (sel && !opts.color) {
+        c.strokeStyle = COLORS.sel;
+        c.lineJoin = 'round';
+        c.lineWidth = 6;
+        c.strokeText(op.text, 0, 0);
+      }
       c.fillText(op.text, 0, 0);
       c.restore();
       continue;
@@ -548,11 +562,20 @@ function drawOps(c: CanvasRenderingContext2D, ops: DrawOp[], opts: { color?: str
       });
       if (op.closed) c.closePath();
     }
+    if (sel && !opts.color) {
+      // 選取：Selection highlight 色的外暈，物件維持自己的顏色
+      c.lineWidth = Math.max(1, op.width * v.scale) + 6;
+      c.strokeStyle = COLORS.sel;
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      c.setLineDash([]);
+      c.stroke();
+    }
     if (op.fill !== 'none' && !opts.selectedOnly) {
       c.fillStyle = op.fill === 'background' ? COLORS.fill : color;
       c.fill();
     }
-    c.lineWidth = Math.max(1, op.width * v.scale) + (sel ? 1.5 : 0);
+    c.lineWidth = Math.max(1, op.width * v.scale);
     c.strokeStyle = color;
     c.lineJoin = 'round';
     c.lineCap = 'round';
@@ -725,7 +748,7 @@ function drawFieldsPreview(c: CanvasRenderingContext2D, e: SymbolEditor): void {
   for (const f of e.fields(curSym)) {
     if ((f.hidden && !display.hiddenFields) || f.value === '') continue;
     const s = toScreen(view, f.at);
-    c.fillStyle = f.hidden ? COLORS.hidden : COLORS.field;
+    c.fillStyle = f.hidden ? COLORS.hidden : f.name === 'Reference' ? COLORS.reference : f.name === 'Value' ? COLORS.value : COLORS.field;
     c.font = `${Math.max(6, f.size * view.scale * 0.8)}px sans-serif`;
     c.textBaseline = 'middle';
     c.textAlign = f.justify.includes('right') ? 'right' : f.justify.includes('left') ? 'left' : 'center';
@@ -1008,11 +1031,13 @@ function setupActions(settings: Settings): void {
       'Symbol Editor/Display Options': formPageSpec(symDisplay, SYM_DISPLAY_SPEC),
       'Symbol Editor/Grids': gridsPageSpec(gridPrefs),
       'Symbol Editor/Editing Options': formPageSpec(symEditing, SYM_EDITING_SPEC),
+      'Symbol Editor/Colors': symbolColorsPageSpec(colorStore),
       'Symbol Editor/Toolbars': toolbarsPageSpec(toolbarStore, SYM_TOOLBAR_DEFAULTS),
     },
     onClose: () => {
       applyGridPrefs();
       applySymPrefs();
+      applySymTheme();
       applyToolbars();
       canvas.focus();
     },
@@ -1801,10 +1826,12 @@ async function boot(): Promise<void> {
   gridPrefs = gridPrefsStore(settings, 'kicad.sym.grids');
   symDisplay = formStore(settings, 'kicad.sym.display', SYM_DISPLAY_SPEC);
   symEditing = formStore(settings, 'kicad.sym.editing', SYM_EDITING_SPEC);
+  colorStore = colorThemeStore(settings);
   setupActions(settings);
   build();
   applyGridPrefs();
   applySymPrefs();
+  applySymTheme();
   setTool('select');
   setUnits(display.units);
   resize();

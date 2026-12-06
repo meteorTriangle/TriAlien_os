@@ -70,8 +70,8 @@ export interface TextPrim extends PrimBase {
 }
 export type Prim = PolyPrim | CirclePrim | TextPrim;
 
-/** KiCad 預設（亮色）配色。 */
-export const COLORS = {
+/** 目前的配色（初始為 KiCad Default；編輯器依 Preferences › Colors 的主題以 `applyPalette` 改寫）。 */
+const DEFAULT_COLORS = {
   wire: '#009600',
   bus: '#000084',
   junction: '#009600',
@@ -81,7 +81,10 @@ export const COLORS = {
   pin: '#840000',
   pinName: '#006464',
   pinNumber: '#a90000',
-  field: '#006464',
+  /** 符號的 Reference／Value 欄位與其他欄位分別著色（KiCad 的 Symbol references／values／fields）。 */
+  reference: '#006464',
+  value: '#006464',
+  field: '#840084',
   label: '#0f0f0f',
   globalLabel: '#840000',
   hierLabel: '#725600',
@@ -101,6 +104,28 @@ export const COLORS = {
   pageLimits: '#b5b5b5',
   none: 'none',
 } as const;
+
+export type Palette = { -readonly [K in keyof typeof DEFAULT_COLORS]: string };
+
+export const COLORS: Palette = { ...DEFAULT_COLORS };
+
+/** 套用色盤（只改 `COLORS` 已有的鍵）；回傳是否有改變。 */
+export function applyPalette(p: Partial<Palette>): void {
+  for (const k of Object.keys(DEFAULT_COLORS) as (keyof Palette)[]) {
+    const v = p[k];
+    if (typeof v === 'string' && k !== 'none') COLORS[k] = v;
+  }
+}
+
+export function resetPalette(): void {
+  Object.assign(COLORS, DEFAULT_COLORS);
+}
+
+/** 「Override individual item colors」：開啟時畫面忽略檔案中各物件自己的顏色。 */
+let overrideItemColors = false;
+export const setOverrideItemColors = (on: boolean): void => {
+  overrideItemColors = on;
+};
 
 const PAPER: Record<string, [number, number]> = {
   A5: [210, 148],
@@ -162,7 +187,7 @@ export interface Scene {
 }
 
 const rgba = (c: [number, number, number, number] | undefined, fallback: string): string => {
-  if (!c || c[3] === 0) return fallback;
+  if (!c || c[3] === 0 || overrideItemColors) return fallback;
   const h = (n: number): string => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
   return `#${h(c[0])}${h(c[1])}${h(c[2])}`;
 };
@@ -399,7 +424,7 @@ function drawSymbol(b: Builder, doc: SchematicDoc, node: SList, opts: RenderOpti
       const unit = s.instances.find((i) => i.path === opts.instancePath)?.unit ?? s.unit;
       if (def && extractSymbol(def).unitCount > 1) value += String.fromCharCode(64 + unit);
     } else if (name === 'Reference' && def && extractSymbol(def).unitCount > 1) value += String.fromCharCode(64 + s.unit);
-    symbolField(b, prop, value, t, COLORS.field, opts);
+    symbolField(b, prop, value, t, name === 'Reference' ? COLORS.reference : name === 'Value' ? COLORS.value : COLORS.field, opts);
   }
 }
 

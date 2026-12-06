@@ -7,6 +7,8 @@ import {
   type SearchRow,
   type SearchTab,
   COLORS,
+  applyPalette,
+  setOverrideItemColors,
   XProbeSchematic,
   applyAnnotation,
   attributeApplies,
@@ -122,6 +124,14 @@ import {
   withoutEntries,
   type DynamicItem,
   type MenuEntry,
+  KICAD_DEFAULT_THEME,
+  colorThemeStore,
+  colorsPageSpec,
+  overridesItemColors,
+  schPalette,
+  schematicTheme,
+  type ColorThemeStore,
+  type SchPalette,
 } from '@webos/kicad-ui';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
@@ -227,7 +237,20 @@ let zoomArea = false;
 const show = { hiddenPins: false, hiddenFields: false, directiveLabels: true, ercErrors: true, ercWarnings: true, ercExclusions: false };
 let displayStore: FormStore;
 let dispPrefs: FormValues = {};
-const gridDrawOptions = (): GridDrawOptions => ({ style: (dispPrefs.gridStyle as GridStyle) ?? 'dots', thickness: Number(dispPrefs.gridThickness ?? 1), minSpacing: Number(dispPrefs.minGridSpacing ?? 10), color: '#b8b6ad' });
+/** Preferences › Colors 的主題（兩個編輯器共用 kicad.colors）與畫布色盤。 */
+let colorStore: ColorThemeStore;
+let pal: SchPalette = schPalette(KICAD_DEFAULT_THEME);
+const gridDrawOptions = (): GridDrawOptions => ({ style: (dispPrefs.gridStyle as GridStyle) ?? 'dots', thickness: Number(dispPrefs.gridThickness ?? 1), minSpacing: Number(dispPrefs.minGridSpacing ?? 10), color: pal.grid });
+
+/** 把目前的色彩主題套到畫布與繪圖程式（開啟時與偏好設定按 OK 後）。 */
+function applyColorTheme(): void {
+  const t = schematicTheme(colorStore.get());
+  pal = schPalette(t);
+  applyPalette(pal);
+  setOverrideItemColors(overridesItemColors(t));
+  if (scene) rebuildScene();
+  draw();
+}
 
 /** 把 Display Options 的值套到畫面狀態（開啟時與偏好設定按 OK 後）。 */
 function applyDisplayPrefs(): void {
@@ -287,8 +310,9 @@ function setMessage(text: string, error = false): void {
 
 // ───────────── 繪圖 ─────────────
 
-const SEL = '#ff7a00';
-const PROBE = '#d000d0';
+/** 選取：以 Selection highlight 色畫外暈、物件維持自己的顏色；探測高亮（cross-probe）改用 Highlighted items 色。 */
+const SEL = 'selected';
+const PROBE = 'probe';
 
 function resize(): void {
   const r = canvas.getBoundingClientRect();
@@ -344,7 +368,8 @@ function rebuildScene(): void {
 }
 
 function strokeOf(p: Prim, hl: string | undefined): string {
-  return hl ?? (p.t === 'text' ? p.color : p.stroke);
+  if (hl === PROBE) return pal.brightened;
+  return p.t === 'text' ? p.color : p.stroke;
 }
 
 function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
@@ -364,22 +389,41 @@ function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
       else ctx.lineTo(x, y);
     });
     if (p.closed) ctx.closePath();
+    const base = Math.max(1, p.width * s);
+    const selW = Number(dispPrefs.selThickness ?? 3);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (hl === SEL) {
+      ctx.strokeStyle = pal.selection;
+      ctx.lineWidth = base + selW * 2;
+      ctx.stroke();
+    }
     if (p.fill !== 'none' && (!hl || dispPrefs.fillSel === true)) {
       ctx.fillStyle = p.fill;
       ctx.fill();
     }
-    // 點陣圖的命中框（stroke none）只在選取時畫外框
-    if (p.stroke === 'none' && !hl) return;
+    // 點陣圖的命中框（stroke none）只在選取時畫外框（外暈）
+    if (p.stroke === 'none') {
+      if (hl === PROBE) {
+        ctx.strokeStyle = pal.brightened;
+        ctx.lineWidth = Math.max(selW, base * 1.8);
+        ctx.stroke();
+      }
+      return;
+    }
     ctx.strokeStyle = strokeOf(p, hl);
-    ctx.lineWidth = hl ? Math.max(Number(dispPrefs.selThickness ?? 3), p.width * s * 1.8) : Math.max(1, p.width * s);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    ctx.lineWidth = hl === PROBE ? Math.max(selW, base * 1.8) : base;
     ctx.stroke();
   } else if (p.t === 'circle') {
     const [x, y] = P(p.c);
     ctx.beginPath();
     ctx.arc(x, y, Math.max(0.5, p.r * s), 0, Math.PI * 2);
-    if (p.fill !== 'none' && !hl) {
+    if (hl === SEL) {
+      ctx.strokeStyle = pal.selection;
+      ctx.lineWidth = Math.max(1, p.width * s) + Number(dispPrefs.selThickness ?? 3) * 2;
+      ctx.stroke();
+    }
+    if (p.fill !== 'none' && (!hl || dispPrefs.fillSel === true)) {
       ctx.fillStyle = p.fill;
       ctx.fill();
     }
@@ -400,14 +444,21 @@ function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
     ctx.font = `${p.italic ? 'italic ' : ''}${p.bold ? 'bold ' : ''}${L.em}px Helvetica, Arial, sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = hl ?? p.color;
+    ctx.fillStyle = strokeOf(p, hl);
     ctx.save();
     ctx.translate(L.x, L.baseline);
     ctx.scale(L.scaleX, 1);
+    if (hl === SEL) {
+      // 選取的文字：外暈是沿字形描邊的 Selection highlight 色
+      ctx.strokeStyle = pal.selection;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = (Number(dispPrefs.selThickness ?? 3) * 2) / (s * L.scaleX);
+      ctx.strokeText(p.text, 0, 0);
+    }
     ctx.fillText(p.text, 0, 0);
     ctx.restore();
     if (L.overbars.length > 0) {
-      ctx.strokeStyle = hl ?? p.color;
+      ctx.strokeStyle = strokeOf(p, hl);
       ctx.lineWidth = p.size * 0.1;
       ctx.beginPath();
       for (const [a, b, y] of L.overbars) {
@@ -472,8 +523,8 @@ function pointEditNode(): SList | undefined {
 function drawPointHandles(): void {
   const node = pointEditNode();
   if (!node) return;
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = COLORS.notes;
+  ctx.fillStyle = pal.background;
+  ctx.strokeStyle = pal.notes;
   ctx.lineWidth = 1.5;
   for (const h of pointHandles(node)) {
     const s = view.toScreen(h.at);
@@ -598,7 +649,7 @@ function draw(): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const w = canvas.width / dpr;
   const hgt = canvas.height / dpr;
-  ctx.fillStyle = '#f5f4ef';
+  ctx.fillStyle = pal.background;
   ctx.fillRect(0, 0, w, hgt);
   if (!scene) return;
   const sel = new Set(it.selection.items());
@@ -623,7 +674,7 @@ function draw(): void {
     if (m.sheet !== state.currentIndex || !markVisible(m)) continue;
     const v = view.toScreen(m.pos);
     ctx.lineWidth = i === markerIndex ? 3.5 : 2;
-    ctx.strokeStyle = m.severity === 'error' ? 'rgba(255,0,0,0.8)' : 'rgba(209,146,0,0.8)';
+    ctx.strokeStyle = m.severity === 'error' ? pal.ercError : m.severity === 'warning' ? pal.ercWarning : pal.ercExclusion;
     ctx.beginPath();
     ctx.arc(v.x, v.y, 10, 0, Math.PI * 2);
     ctx.stroke();
@@ -631,7 +682,7 @@ function draw(): void {
   // 工具預覽
   drawShapePreview();
   drawPointHandles();
-  ctx.strokeStyle = it.tool === 'bus' ? '#000084' : it.tool === 'gline' ? COLORS.notes : '#009600';
+  ctx.strokeStyle = it.tool === 'bus' ? pal.bus : it.tool === 'gline' ? pal.notes : pal.wire;
   ctx.lineWidth = Math.max(1, 0.1524 * view.scale);
   if (it.path.length > 0) {
     ctx.beginPath();
@@ -648,11 +699,13 @@ function draw(): void {
     const c = view.toScreen(it.cursor);
     const x = Math.round(c.x) + 0.5;
     const y = Math.round(c.y) + 0.5;
-    ctx.strokeStyle = it.tool === 'select' ? 'rgba(15, 15, 15, 0.5)' : 'rgb(15, 15, 15)';
+    ctx.strokeStyle = pal.cursor;
+    ctx.globalAlpha = it.tool === 'select' ? 0.5 : 1;
     ctx.lineWidth = 1;
     ctx.beginPath();
     traceCrosshair(ctx, display.crosshair, x, y, w, hgt);
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   statusZoom.textContent = `Z ${(view.scale / KICAD_ZOOM_PX_PER_MM).toFixed(2)}`;
   if (rubber) {
@@ -1952,8 +2005,9 @@ function setupActions(settings: Settings): void {
       'Schematic Editor/Display Options': formPageSpec(displayStore, SCH_DISPLAY_SPEC),
       'Schematic Editor/Grids': gridsPageSpec(gridPrefs),
       'Schematic Editor/Editing Options': formPageSpec(editPrefs.raw, SCH_EDITING_SPEC),
+      'Schematic Editor/Colors': colorsPageSpec(colorStore),
       'Schematic Editor/Toolbars': toolbarsPageSpec(toolbarStore, SCH_TOOLBAR_DEFAULTS),
-    }, onClose: () => { applyGridPrefs(); applyDisplayPrefs(); applyToolbars(); canvas.focus(); } });
+    }, onClose: () => { applyGridPrefs(); applyDisplayPrefs(); applyColorTheme(); applyToolbars(); canvas.focus(); } });
   const a = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean): void => void actions.implement(id, { run, enabled, checked });
   const hasSel = () => it.selection.size > 0;
   const edit = (fn: () => void) => () => {
@@ -2610,6 +2664,7 @@ async function main(): Promise<void> {
   gridPrefs = gridPrefsStore(settings);
   displayStore = formStore(settings, 'kicad.sch.display', SCH_DISPLAY_SPEC);
   toolbarStore = toolbarPrefsStore(settings, 'kicad.sch.toolbars', SCH_TOOLBAR_DEFAULTS);
+  colorStore = colorThemeStore(settings);
   setupActions(settings);
   applyGridPrefs();
   it.lineMode = () => editPrefs.get().lineMode;
@@ -2617,6 +2672,7 @@ async function main(): Promise<void> {
   it.autoAnnotate = () => editPrefs.get().autoAnnotate;
   it.sheetColors = () => ({ border: editPrefs.get().sheetBorder, background: editPrefs.get().sheetBackground });
   applyDisplayPrefs();
+  applyColorTheme();
   buildUi();
   wireCanvas();
   setupProbe();

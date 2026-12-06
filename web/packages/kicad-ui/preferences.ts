@@ -14,6 +14,8 @@ import { mousePrefsPage } from './preferences-mouse';
 import { gridsPage, type GridPrefsStore } from './grid-prefs';
 import { toolbarsPage, type ToolbarDefaults, type ToolbarPrefsStore } from './toolbar-prefs';
 import { formPage, type FormSpec, type FormStore } from './form-page';
+import { cssColor, parseColor, rgbHex, type ColorThemeStore, type Rgba } from './color-theme';
+import { schematicColorsPage, symbolColorsPage } from './colors-page';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
 import { UNSUPPORTED_TITLE, childPath, el, type DynamicItem } from './popup';
@@ -44,6 +46,74 @@ export function formPageSpec(store: FormStore, spec: FormSpec): PrefsPageSpec {
 }
 
 /** Toolbars 頁。 */
+/** 色彩選擇小視窗（色盤＋透明度）；null＝取消。 */
+export function pickColor(title: string, initial: Rgba): Promise<Rgba | null> {
+  return new Promise((resolve) => {
+    let m: Modal | null = null;
+    const finish = (r: Rgba | null) => {
+      m?.close();
+      resolve(r);
+    };
+    m = modal(title, 'kui-pickcolor', () => finish(null));
+    const color = el('input', '') as HTMLInputElement;
+    color.type = 'color';
+    color.name = 'color';
+    color.value = rgbHex(initial);
+    const alpha = el('input', '') as HTMLInputElement;
+    alpha.type = 'range';
+    alpha.name = 'alpha';
+    alpha.min = '0';
+    alpha.max = '100';
+    alpha.value = String(Math.round(initial.a * 100));
+    const pct = el('span', 'kui-pickcolor-pct', `${alpha.value}%`);
+    const chip = el('span', 'kui-swatch-chip kui-pickcolor-chip');
+    const read = (): Rgba => {
+      const c = parseColor(color.value)!;
+      return { ...c, a: Number(alpha.value) / 100 };
+    };
+    const sync = (): void => {
+      pct.textContent = `${alpha.value}%`;
+      chip.style.setProperty('--c', cssColor(read()));
+    };
+    color.addEventListener('input', sync);
+    alpha.addEventListener('input', sync);
+    sync();
+    const row = el('div', 'kui-pickcolor-row');
+    row.append(el('span', '', 'Color:'), color, chip);
+    const row2 = el('div', 'kui-pickcolor-row');
+    row2.append(el('span', '', 'Opacity:'), alpha, pct);
+    const bar = el('div', 'kui-dialog-buttons');
+    bar.append(el('span', 'kui-spacer'), button('Cancel', () => finish(null)), button('OK', () => finish(read())));
+    m.body.append(row, row2, bar);
+    m.dlg.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        finish(read());
+      }
+    });
+    color.focus();
+  });
+}
+
+export function colorsPageSpec(store: ColorThemeStore): PrefsPageSpec {
+  return {
+    create() {
+      const p = schematicColorsPage(store.get(), { ask: (t, i) => askText(t, i, 'Theme name:', ''), pick: pickColor });
+      return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
+    },
+  };
+}
+
+export function symbolColorsPageSpec(store: ColorThemeStore): PrefsPageSpec {
+  return {
+    create() {
+      const p = symbolColorsPage(store.get());
+      return { el: p.el, reset: p.reset, commit: () => store.set({ ...store.get(), symTheme: p.value().symTheme }) };
+    },
+  };
+}
+
 export function toolbarsPageSpec(store: ToolbarPrefsStore, defaults: ToolbarDefaults): PrefsPageSpec {
   return {
     create() {
@@ -140,7 +210,7 @@ function modal(title: string, cls: string, onCancel: () => void): Modal {
 }
 
 /** 單行文字輸入的小對話框（新增／編輯格點用）；null＝取消。 */
-export function askText(title: string, initial: string): Promise<string | null> {
+export function askText(title: string, initial: string, label = 'Grid size:', placeholder = 'e.g. 50 mils, 1.27 mm'): Promise<string | null> {
   return new Promise((resolve) => {
     let m: Modal | null = null;
     const finish = (r: string | null) => {
@@ -150,7 +220,7 @@ export function askText(title: string, initial: string): Promise<string | null> 
     m = modal(title, 'kui-asktext', () => finish(null));
     const input = el('input', 'kd-text') as HTMLInputElement;
     input.value = initial;
-    input.placeholder = 'e.g. 50 mils, 1.27 mm';
+    input.placeholder = placeholder;
     input.addEventListener('keydown', (ev) => {
       ev.stopPropagation();
       if (ev.key === 'Enter') {
@@ -160,7 +230,7 @@ export function askText(title: string, initial: string): Promise<string | null> 
     });
     const bar = el('div', 'kui-dialog-buttons');
     bar.append(el('span', 'kui-spacer'), button('Cancel', () => finish(null)), button('OK', () => finish(input.value)));
-    m.body.append(el('div', '', 'Grid size:'), input, bar);
+    m.body.append(el('div', '', label), input, bar);
     input.focus();
     input.select();
   });

@@ -11,11 +11,38 @@ export { FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, FPEDIT_SCOPES, FPEDIT_TOOLBAR, fpedi
 export { PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, PCBNEW_SCOPES, PCBNEW_TOOLBAR, pcbnewIncludes } from './pcbnew';
 export {
   BUILTIN_COLOR_THEMES,
+  BUILTIN_THEME_NAMES,
+  DEFAULT_THEME_NAME,
   KICAD_CLASSIC_THEME,
   KICAD_DEFAULT_THEME,
+  SCH_COLOR_ITEMS,
+  colorThemeStore,
+  cssColor,
+  formatColor,
+  isBuiltinTheme,
+  normalizeColorSettings,
+  overridesItemColors,
+  parseColor,
   parseColorTheme,
+  resolveTheme,
+  rgbHex,
+  schColors,
+  schPalette,
+  schematicTheme,
   serializeColorTheme,
+  symbolTheme,
+  themeLabel,
+  themeNames,
+  validThemeName,
+  withOverride,
+  withSchColor,
+  type ColorThemeSettings,
+  type ColorThemeStore,
   type KiCadColorTheme,
+  type Rgba,
+  type SchColorKey,
+  type SchColors,
+  type SchPalette,
 } from './color-theme';
 export {
   addToolbarItem,
@@ -56,7 +83,9 @@ export { MenuBar, UNSUPPORTED_TITLE } from './menubar';
 export { ContextMenu } from './context-menu';
 export { GRID_DEFAULTS, OVERRIDE_KEYS, gridLabel, gridPrefsStore, gridsPage, normalizeGridPrefs, overrideFor, parseGridSize } from './grid-prefs';
 export type { GridPrefs, GridPrefsStore, OverrideKey } from './grid-prefs';
-export { formPageSpec, gridsPageSpec, toolbarsPageSpec } from './preferences';
+export { colorsPageSpec, formPageSpec, gridsPageSpec, pickColor, symbolColorsPageSpec, toolbarsPageSpec } from './preferences';
+export { colorPreview } from './colors-preview';
+export { schematicColorsPage, symbolColorsPage } from './colors-page';
 export { defaultsOf, formPage, formStore, normalizeForm } from './form-page';
 export type { FieldSpec, FormSpec, FormStore, FormValues } from './form-page';
 export { SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';

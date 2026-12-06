@@ -2008,3 +2008,25 @@
 .kui-form-off { opacity: 0.55; }
 .kui-form-note { font-style: italic; font-size: 0.9em; opacity: 0.85; margin: 2px 0; }
 .kui-form-inforow { display: grid; grid-template-columns: 90px 1fr; gap: 4px 12px; }
+
+/* Preferences › Colors（colors-page.ts） */
+.kui-colors { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; padding: 4px 6px; }
+.kui-colors-head { display: flex; align-items: center; gap: 24px; }
+.kui-colors-theme, .kui-colors-override { display: flex; align-items: center; gap: 8px; }
+.kui-colors-body { display: grid; grid-template-columns: 300px 1fr; gap: 10px; flex: 1; min-height: 0; }
+.kui-colors-list { overflow: auto; background: var(--kui-bg, #fff); min-height: 0; }
+.kui-colors-row { display: flex; align-items: center; gap: 12px; padding: 2px 3px; }
+.kui-colors-label { white-space: nowrap; }
+.kui-swatch { width: 48px; height: 21px; padding: 0; border: 0; cursor: pointer; background: transparent; flex: none; }
+.kui-swatch:disabled { cursor: default; opacity: 1; filter: none; }
+.kui-swatch-chip { display: block; width: 100%; height: 100%; border: 1px solid rgba(0, 0, 0, 0.25); box-sizing: border-box;
+  background: linear-gradient(var(--c, #000), var(--c, #000)), conic-gradient(#ccc 25%, #fff 0 50%, #ccc 0 75%, #fff 0) 0 0 / 8px 8px; }
+.kui-colors-previewbox { overflow: auto; min-height: 0; min-width: 0; }
+.kui-colors-preview { width: 100%; height: auto; display: block; }
+.kui-colors-note { min-height: 1.2em; color: #b00020; }
+.kui-colors-sym { display: flex; flex-direction: column; gap: 10px; padding: 8px 12px; }
+.kui-pickcolor { min-width: 320px; }
+.kui-pickcolor-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.kui-pickcolor-row > span:first-child { min-width: 64px; }
+.kui-pickcolor-chip { width: 48px; height: 21px; flex: none; }
+.kui-pickcolor-pct { min-width: 3em; text-align: right; }
