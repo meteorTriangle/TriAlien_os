@@ -11,6 +11,7 @@ import { DEFAULT_SAVE_SETTINGS, normalizeSaveSettings, saveSettingsStore, type S
 import { ContextMenu } from './context-menu';
 import { mousePrefsStore, type MousePrefsStore } from './mouse-prefs';
 import { mousePrefsPage } from './preferences-mouse';
+import { gridPrefsStore, gridsPage, type GridPrefsStore } from './grid-prefs';
 import { editPrefsStore, editingOptionsPage, type EditPrefsStore } from './edit-prefs';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
@@ -100,6 +101,33 @@ function modal(title: string, cls: string, onCancel: () => void): Modal {
   document.body.append(dlg);
   dlg.showModal();
   return m;
+}
+
+/** 單行文字輸入的小對話框（新增／編輯格點用）；null＝取消。 */
+export function askText(title: string, initial: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    let m: Modal | null = null;
+    const finish = (r: string | null) => {
+      m?.close();
+      resolve(r);
+    };
+    m = modal(title, 'kui-asktext', () => finish(null));
+    const input = el('input', 'kd-text') as HTMLInputElement;
+    input.value = initial;
+    input.placeholder = 'e.g. 50 mils, 1.27 mm';
+    input.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        finish(input.value);
+      }
+    });
+    const bar = el('div', 'kui-dialog-buttons');
+    bar.append(el('span', 'kui-spacer'), button('Cancel', () => finish(null)), button('OK', () => finish(input.value)));
+    m.body.append(el('div', '', 'Grid size:'), input, bar);
+    input.focus();
+    input.select();
+  });
 }
 
 /** Set Hotkey 對話框（KiCad 的 HK_PROMPT_DIALOG）：按下新的鍵、Esc 取消、或 Clear assigned hotkey。 */
@@ -413,6 +441,8 @@ export interface PreferencesOptions extends Omit<HotkeysPanelOptions, 'readOnly'
   mouse?: MousePrefsStore;
   /** 原理圖的 Editing Options（重複放置）。 */
   editing?: EditPrefsStore;
+  /** 原理圖的 Grids 頁。 */
+  grids?: GridPrefsStore;
   /** 一開始顯示的頁面（預設是上次的頁面，第一次是 Hotkeys）。 */
   page?: string;
   /** 對話框關閉後（App 把焦點還給畫布）。 */
@@ -479,7 +509,8 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
   const common = opts.save ? saveSettingsPage(opts.save.get()) : undefined;
   const mouse = opts.mouse ? mousePrefsPage(opts.mouse.get()) : undefined;
   const editing = opts.editing ? editingOptionsPage(opts.editing.get()) : undefined;
-  const pages: Record<string, { el: HTMLElement; reset(): void } | undefined> = { Common: common, 'Mouse and Touchpad': mouse, 'Schematic Editor/Editing Options': editing };
+  const grids = opts.grids ? gridsPage(opts.grids.get(), { ask: askText }) : undefined;
+  const pages: Record<string, { el: HTMLElement; reset(): void } | undefined> = { Common: common, 'Mouse and Touchpad': mouse, 'Schematic Editor/Editing Options': editing, 'Schematic Editor/Grids': grids };
   const supported = (path: string): boolean => SUPPORTED_PAGES.has(path) || !!pages[path];
   let m: Modal | null = null;
   const finish = (ok: boolean) => {
@@ -488,6 +519,7 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
       if (common) opts.save!.set(common.value());
       if (mouse) opts.mouse!.set(mouse.value());
       if (editing) opts.editing!.set(editing.value());
+      if (grids) opts.grids!.set(grids.value());
     }
     panel.close();
     m?.close();
@@ -663,6 +695,6 @@ export function implementHotkeyDialogs(actions: ActionManager, o: HotkeyDialogsO
   };
   const busy = () => !!document.querySelector('dialog.kui-dialog[open]');
   const [prefs, list] = HOTKEY_DIALOG_ACTIONS;
-  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, save: saveSettingsStore(o.settings), mouse: mousePrefsStore(o.settings), editing: o.editor === 'Schematic Editor' ? editPrefsStore(o.settings) : undefined })));
+  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, save: saveSettingsStore(o.settings), mouse: mousePrefsStore(o.settings), editing: o.editor === 'Schematic Editor' ? editPrefsStore(o.settings) : undefined, grids: o.editor === 'Schematic Editor' ? gridPrefsStore(o.settings) : undefined })));
   actions.implement(list, () => void (busy() || openHotkeyList(common())));
 }

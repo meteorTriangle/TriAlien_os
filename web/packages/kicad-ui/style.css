@@ -1961,3 +1961,17 @@
 .kd-lt-error { color: #b00020; padding: 4px 0; }
 .kd-lt-subs { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12px; }
 .kd-libtable .kd-spacer { flex: 1; }
+
+/* Preferences › Grids */
+.kui-grids { display: grid; grid-template-columns: 260px 1fr; grid-template-rows: auto 1fr auto; column-gap: 24px; align-items: start; }
+.kui-grids > .kui-prefs-section { grid-column: 1; }
+.kui-grids-list { grid-column: 1; border: 1px solid var(--kui-border, #aaa); min-height: 200px; background: var(--kui-bg, #fff); overflow: auto; }
+.kui-grids-item { padding: 3px 6px; cursor: default; }
+.kui-grids-item.selected { background: #3584e4; color: #fff; }
+.kui-grids-bar { grid-column: 1; display: flex; gap: 4px; margin-top: 6px; }
+.kui-grids-btn { min-width: 28px; }
+.kui-grids-right { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; gap: 8px; }
+.kui-grids-right .kui-prefs-row select { min-width: 12em; }
+.kui-asktext { min-width: 320px; }
+.kui-grids-right .kui-prefs-row span { white-space: nowrap; }
+.kui-grids-right .kui-prefs-row select { flex: 1; }

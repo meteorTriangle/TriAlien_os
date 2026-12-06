@@ -60,7 +60,8 @@
 | 選取：點選、加選、框選 | 12A | ✅ | `model.test.ts`（`boxSelect` window／crossing）、`symbol-editor/model.test.ts`；瀏覽器驗證兩種拉法選到的數量不同 | 左→右只選完整包含的（藍框）、右→左碰到就選（綠虛線框）；原理圖用線段與矩形相交判斷，符號編輯器用外框重疊（斜線的外框重疊但沒碰到時也會選到）；碰到欄位時選所屬符號 |
 | 【v10】套索選取、釐清選取選單、選取過濾器、雙擊開屬性 | 12A | ✅ | `kicad-ui/selection-filter.test.ts`、`apps/schematic/select.test.ts`；瀏覽器實測 | 原理圖與符號編輯器。原理圖接腳尚不能單獨選取（過濾器的 Pins 停用） |
 | 格點：格點清單（右鍵 Grid 子選單）、顯示格點 | 12A | ✅ | D12A-24、`canvas-ops.ts` |  |
-| 快速格點（`Alt+1`／`Alt+2`）、格點覆寫（`Ctrl+Shift+G`）、格點原點、吸附切換 | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 快速格點、格點覆寫、格點原點已在原理圖接線 |
+| 快速格點（`Alt+1`／`Alt+2`）、格點覆寫（`Ctrl+Shift+G`）、格點原點、吸附切換 | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 快速格點、格點覆寫、格點原點已在原理圖接線；覆寫格點依工具類別（連接物件／導線／文字／圖形）套用（D12A-59） |
+| Preferences › Schematic Editor › Grids 頁（格點清單增刪改排序、快速格點 1／2、四種覆寫） | 12A | ✅ | `kicad10/dialogs/preferences/sch-grids.txt`、`kicad-ui/grid-prefs.ts` + 測試；瀏覽器實測（新增 5 mils、Alt+2、右鍵 Grid 子選單） | 僅原理圖；符號編輯器的 Grids 頁尚未錄製與實作 |
 | 單位切換（`Ctrl+U`）、in／mils／mm，預設 mils | 12A | ✅ | 瀏覽器實測（`Ctrl+U` 觸發）；並排截圖（D12A-32） |  |
 | 縮放：Zoom to Fit（整張圖紙，留白與 KiCad 相同）、Zoom to Objects、在游標處縮放、狀態列 Z 值 | 12A | ✅ | `apps/schematic/model.test.ts`（與 KiCad 截圖的像素一致）；D12A-24、32 | 原理圖 |
 | 相對原點（`Space`）、極座標 | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 狀態列即時顯示 dx／dy／dist 與 r／θ |

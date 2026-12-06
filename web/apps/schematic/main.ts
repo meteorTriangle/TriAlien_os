@@ -83,6 +83,9 @@ import {
   readClipboardText,
   writeClipboardText,
   editPrefsStore,
+  gridPrefsStore,
+  gridLabel,
+  type GridPrefsStore,
   type EditPrefsStore,
   traceCrosshair,
   trackCtrlKey,
@@ -1387,6 +1390,7 @@ function bindInteraction(): void {
 
 let mousePrefs: MousePrefsStore;
 let editPrefs: EditPrefsStore;
+let gridPrefs: GridPrefsStore;
 /** 中鍵／右鍵拖曳的動作（按下時決定）。 */
 let dragButton: { action: MousePrefs['middleDrag']; anchor: Vec2 } = { action: 'pan', anchor: { x: 0, y: 0 } };
 let lastPointer: Vec2 | null = null;
@@ -1790,6 +1794,15 @@ function openContextMenu(e: PointerEvent): void {
   ctxMenu.open(menu, e.clientX, e.clientY, dyn);
 }
 
+/** 套用 Preferences › Grids：格點清單、快速格點與各工具的覆寫格點。 */
+function applyGridPrefs(): void {
+  const p = gridPrefs.get();
+  coords.setPresets(p.grids.map((mm) => ({ label: gridLabel(mm), mm })), p.fast1, p.fast2);
+  it.grid = coords.gridMm;
+  it.gridOverrides = () => (coords.gridOverride ? p : undefined);
+  statusGrid.textContent = coords.formatCoords(cursorWorld(), display.units).grid;
+}
+
 /** Zoom 與 Grid 子選單（每種選單都有）：倍率與格點清單取自記錄，勾選目前的狀態。 */
 function addViewItems(menu: MenuEntry[], dyn: Record<string, DynamicItem>, at: Vec2): void {
   const sub = (label: string) => menu.find((m): m is Extract<MenuEntry, { type: 'menu' }> => m.type === 'menu' && m.label === label)?.items ?? [];
@@ -1809,7 +1822,17 @@ function addViewItems(menu: MenuEntry[], dyn: Record<string, DynamicItem>, at: V
       },
     };
   }
-  for (const g of SCH_GRID_PRESETS) {
+  // 格點清單取自 Preferences › Grids（不是記錄的固定四項）
+  const gridMenu = menu.find((m): m is Extract<MenuEntry, { type: 'menu' }> => m.type === 'menu' && m.label === 'Grid');
+  if (gridMenu) {
+    const isGrid = (m: MenuEntry): boolean => m.type === 'item' && /\([\d.]+ mm\)$/.test(m.label);
+    const tpl = gridMenu.items.find(isGrid);
+    if (tpl && tpl.type === 'item') {
+      const rest = gridMenu.items.filter((m) => !isGrid(m));
+      gridMenu.items = [...coords.presets.map((g): MenuEntry => ({ ...tpl, label: g.label })), ...rest];
+    }
+  }
+  for (const g of coords.presets) {
     dyn[`Grid/${g.label}`] = {
       checked: Math.abs(it.grid - g.mm) < 1e-9,
       run: () => {
@@ -1876,7 +1899,7 @@ function setupActions(settings: Settings): void {
   // EDA 全螢幕＋Keyboard Lock（殼層標題列的 ⛶）：鎖定時 Ctrl+W 等保留鍵直接使用
   if (webos.embedded) webos.on('window', (d) => actions.setKeyboardLocked((d as WindowState).keyboardLocked === true));
   // Preferences（Ctrl+,）的 Hotkeys 頁與 List Hotkeys（Ctrl+F1）：自訂的快捷鍵存在使用者設定，與符號編輯器共用
-  implementHotkeyDialogs(actions, { editor: 'Schematic Editor', settings, menus: EESCHEMA_MENUS, menuActions: EESCHEMA_MENU_ACTIONS, notify: (t) => setMessage(t), onClose: () => canvas.focus() });
+  implementHotkeyDialogs(actions, { editor: 'Schematic Editor', settings, menus: EESCHEMA_MENUS, menuActions: EESCHEMA_MENU_ACTIONS, notify: (t) => setMessage(t), onClose: () => { applyGridPrefs(); canvas.focus(); } });
   const a = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean): void => void actions.implement(id, { run, enabled, checked });
   const hasSel = () => it.selection.size > 0;
   const edit = (fn: () => void) => () => {
@@ -2517,7 +2540,9 @@ async function main(): Promise<void> {
   guard = new SaveGuard({ webos, settings, isDirty: () => state.dirty, idle: () => it.idle && !rubber && !panning, autoSave: () => save(true), externalChange, message: setMessage });
   mousePrefs = mousePrefsStore(settings);
   editPrefs = editPrefsStore(settings);
+  gridPrefs = gridPrefsStore(settings);
   setupActions(settings);
+  applyGridPrefs();
   buildUi();
   wireCanvas();
   setupProbe();

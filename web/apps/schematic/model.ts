@@ -1,6 +1,6 @@
 // 原理圖編輯器的邏輯層（不依賴 DOM，可在 Node 測試）：專案載入／儲存、檢視座標、命中測試、工具互動。
 import { Selection } from '@webos/cmd';
-import { incrementLabel, type FilterKey } from '@webos/kicad-ui';
+import { incrementLabel, overrideFor, type FilterKey, type GridPrefs, type OverrideKey } from '@webos/kicad-ui';
 import { LibTable, ProjectDoc, SchematicDoc, SList, SymbolLibDoc, getAt, readPts, readSheet, type Vec2 } from '@webos/eda-core';
 import {
   SchEditor,
@@ -814,6 +814,8 @@ export class Interaction {
   dragOffset: Vec2 = { x: 0, y: 0 };
   /** 吸附格點（mm）；KiCad 原理圖預設 50 mil。 */
   grid = GRID;
+  /** Grid Overrides（Preferences › Grids）：覆寫開啟時回傳設定；沒有則一律使用 `grid`。 */
+  gridOverrides?: () => GridPrefs | undefined;
 
   constructor(
     readonly state: ProjectState,
@@ -901,17 +903,30 @@ export class Interaction {
     else if (d.undoOnCancel) this.onChange();
   }
 
+  /** 目前工具使用的格點：開啟覆寫時，依工具類別取連接物件／導線／文字／圖形的覆寫格點。 */
+  private snapGrid(): number {
+    const o = this.gridOverrides?.();
+    if (!o) return this.grid;
+    const kind: OverrideKey | undefined =
+      this.tool === 'wire' || this.tool === 'bus' ? 'wires'
+      : this.tool === 'label' || this.tool === 'global' || this.tool === 'hier' || this.tool === 'directive' || this.tool === 'text' ? 'text'
+      : this.tool === 'gline' || this.tool === 'rect' || this.tool === 'circle' || this.tool === 'arc' || this.tool === 'bezier' || this.tool === 'textbox' || this.tool === 'table' || this.tool === 'image' ? 'graphics'
+      : this.tool === 'select' ? (this.drag ? 'connected' : undefined)
+      : 'connected';
+    return (kind && overrideFor(o, kind)) || this.grid;
+  }
+
   move(world: Vec2): void {
-    this.cursor = snapPoint(world, this.grid);
+    this.cursor = snapPoint(world, this.snapGrid());
     if (this.drag) {
       this.drag.moved = true;
-      this.dragOffset = { x: snapTo(world.x - this.drag.from.x, this.grid), y: snapTo(world.y - this.drag.from.y, this.grid) };
+      this.dragOffset = { x: snapTo(world.x - this.drag.from.x, this.snapGrid()), y: snapTo(world.y - this.drag.from.y, this.snapGrid()) };
     }
   }
 
   /** 左鍵按下。`hit` 是點擊位置命中的節點（選取工具用）。 */
   down(world: Vec2, hit: SList | undefined, mods: { shift?: boolean; noDrag?: boolean } = {}): void {
-    const p = snapPoint(world, this.grid);
+    const p = snapPoint(world, this.snapGrid());
     this.cursor = p;
     if (this.tool !== 'select') return;
     if (this.drag?.sticky) return this.commitMove();
@@ -998,7 +1013,7 @@ export class Interaction {
   }
 
   private clickTool(world: Vec2): void {
-    const p = snapPoint(world, this.grid);
+    const p = snapPoint(world, this.snapGrid());
     this.cursor = p;
     const ed = this.ed();
     const prm = this.params;

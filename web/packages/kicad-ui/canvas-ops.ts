@@ -27,11 +27,25 @@ export class CoordState {
   activeFast: 1 | 2 = 1;
   gridIdx = 1;
 
-  constructor(readonly presets: readonly GridPreset[]) {
+  presets: readonly GridPreset[];
+
+  constructor(presets: readonly GridPreset[]) {
+    this.presets = presets;
     if (presets.length === 0) throw new Error('presets must not be empty');
     this.fastGrid1Idx = Math.min(1, presets.length - 1);
     this.fastGrid2Idx = Math.min(2, presets.length - 1);
     this.gridIdx = this.fastGrid1Idx;
+  }
+
+  /** 換一組格點（Preferences › Grids）：保持目前的格點大小（找不到時用快速格點 1）。 */
+  setPresets(presets: readonly GridPreset[], fast1: number, fast2: number): void {
+    if (presets.length === 0) return;
+    const cur = this.gridMm;
+    this.presets = presets;
+    this.fastGrid1Idx = Math.min(fast1, presets.length - 1);
+    this.fastGrid2Idx = Math.min(fast2, presets.length - 1);
+    const i = presets.findIndex((p) => Math.abs(p.mm - cur) < 1e-6);
+    this.gridIdx = i >= 0 ? i : this.fastGrid1Idx;
   }
 
   get gridMm(): number {

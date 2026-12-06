@@ -54,6 +54,8 @@ export { parseToolbars, toolbarActions } from './toolbar-data';
 export type { ToolbarItem, ToolbarSet } from './toolbar-data';
 export { MenuBar, UNSUPPORTED_TITLE } from './menubar';
 export { ContextMenu } from './context-menu';
+export { GRID_DEFAULTS, OVERRIDE_KEYS, gridLabel, gridPrefsStore, gridsPage, normalizeGridPrefs, overrideFor, parseGridSize } from './grid-prefs';
+export type { GridPrefs, GridPrefsStore, OverrideKey } from './grid-prefs';
 export { openLibTables, validateLibEntries } from './libtable-dialog';
 export type { LibTableDialogOptions, LibTableTab } from './libtable-dialog';
 export { confirmReplace, fileDialog } from './file-dialog';
