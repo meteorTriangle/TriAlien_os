@@ -1383,7 +1383,15 @@ async function schematicSetup(): Promise<void> {
 async function pageSettings(): Promise<void> {
   const inst = state.current;
   const sheets = state.design.sheets;
-  const res = await openPageSettings({ info: readPage(inst.doc), drawingSheetFile: String(state.project?.get('schematic', 'page_layout_descr_file') ?? ''), page: Number(inst.page) || sheets.indexOf(inst) + 1, pageCount: sheets.length });
+  const res = await openPageSettings({ info: readPage(inst.doc), drawingSheetFile: String(state.project?.get('schematic', 'page_layout_descr_file') ?? ''), page: Number(inst.page) || sheets.indexOf(inst) + 1, pageCount: sheets.length,
+    // 瀏覽：專案資料夾內的檔案存成相對路徑（KiCad 的做法），其他的存完整路徑
+    browse: async () => {
+      const cur = state.drawingSheetFile();
+      const path = await fileDialog({ title: 'Drawing Sheet File', mode: 'open', fs: dialogFs(), dir: cur ? parentOf(cur) : state.dir, filters: [{ label: 'Drawing sheet files (*.kicad_wks)', patterns: ['*.kicad_wks'] }], places: placesFor() });
+      const base = state.dir.endsWith('/') ? state.dir : state.dir + '/';
+      return path === null ? null : path.startsWith(base) ? path.slice(base.length) : path;
+    },
+  });
   canvas.focus();
   if (!res) return;
   const sheetRef = res.drawingSheetFile;

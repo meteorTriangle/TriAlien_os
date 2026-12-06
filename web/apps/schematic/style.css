@@ -514,6 +514,8 @@ dialog.dlg .sch-check input[type='checkbox'] {
 .sch-page-dialog .kd-body > * { gap: 8px; align-items: flex-start; }
 .sch-page-preview { width: 213px; height: 200px; display: block; }
 .sch-page-wks { width: 100%; min-width: 380px; }
+.sch-page-browse { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.sch-page-browse svg { width: 18px; height: 18px; }
 
 /* Schematic Setup 對話框 */
 .sch-setup-dialog .kd-body > * { align-items: stretch; gap: 8px; }

@@ -1,6 +1,6 @@
 // Page Settings 對話框（KiCad 的 Page Settings…）。版面照 KiCad 10.0.8 的錄製（packages/kicad-ui/kicad10/dialogs/page/，D12A-53）：
 // 左欄 Paper（Size、Orientation、Custom paper size、Export to other sheets、Preview），右欄 Drawing Sheet 檔案與 Title Block。
-import { CheckCtrl, ChoiceCtrl, KiDialog, TextCtrl, kdButton as button, formGrid, hbox, kdLabel as label, staticBox, vbox } from '@webos/kicad-ui';
+import { CheckCtrl, ChoiceCtrl, KiDialog, TextCtrl, kdButton as button, formGrid, hbox, iconElement, kdLabel as label, staticBox, vbox } from '@webos/kicad-ui';
 import { MILS_PER_MM, PAPER_CHOICES, type PageInfo } from '@webos/sch-tools';
 
 export interface PageDialogInput {
@@ -12,6 +12,8 @@ export interface PageDialogInput {
   pageCount: number;
   /** 專案只有一張圖時 Export to other sheets 沒有意義，但 KiCad 仍然顯示，所以照樣顯示。 */
   today?: () => string;
+  /** File 欄旁的瀏覽按鈕：開 `Drawing Sheet File` 檔案對話框（篩選 `*.kicad_wks`），回傳選到的路徑（null＝取消）；沒給就不顯示按鈕。 */
+  browse?: (current: string) => Promise<string | null>;
 }
 
 export interface PageDialogResult {
@@ -85,6 +87,19 @@ export async function openPageSettings(inp: PageDialogInput): Promise<PageDialog
 
   const sheetFile = new TextCtrl(d, inp.drawingSheetFile);
   sheetFile.el.classList.add('sch-page-wks');
+  // KiCad 的 File 欄右邊有個 24×24 的圖示按鈕（錄製：kicad10/dialogs/page/wks-file-chooser.txt）
+  const browseBtn = button('', () => {
+    void inp.browse?.((sheetFile.value ?? '').trim()).then((p) => {
+      if (p === null) return;
+      sheetFile.el.value = p;
+      sheetFile.el.dispatchEvent(new Event('input'));
+    });
+  });
+  browseBtn.classList.add('sch-page-browse');
+  browseBtn.title = 'Browse for drawing sheet file';
+  browseBtn.setAttribute('aria-label', 'Browse for drawing sheet file');
+  browseBtn.append(iconElement('common.Control.open', 'Open'));
+  browseBtn.hidden = !inp.browse;
 
   const dateField = new TextCtrl(d, i.date);
   const today = button('<<<', () => {
@@ -111,7 +126,7 @@ export async function openPageSettings(inp: PageDialogInput): Promise<PageDialog
     staticBox('Preview', previewHost),
   );
   const right = vbox(
-    staticBox('Drawing Sheet', hbox(label('File:'), sheetFile.el)),
+    staticBox('Drawing Sheet', hbox(label('File:'), sheetFile.el, browseBtn)),
     staticBox('Title Block', label(`Number of sheets: ${inp.pageCount}   Sheet number: ${inp.page}`), formGrid('auto 1fr auto', ...rows)),
   );
   d.body.append(hbox(left, right));
