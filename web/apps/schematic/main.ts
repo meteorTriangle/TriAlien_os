@@ -62,6 +62,7 @@ import {
   boxInPolygon,
   composeContextMenu,
   implementHotkeyDialogs,
+  MessagePanel,
   SearchPane,
   isCrossingBox,
   kicadLengthFormat,
@@ -82,11 +83,13 @@ import { WebOS } from '../../src/sdk/client';
 import type { Settings } from '@webos/settings';
 import type { FileDialogFs, FileFilter } from '@webos/kicad-ui';
 import { Finder, openFindDialog } from './find';
+import { messageFields } from './msg-panel';
 import { SaveGuard } from '../shared/save-guard';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, confirmDialog, promptDialog } from '../shared/dialog';
 import {
+  snapPoint,
   Interaction,
   ProjectState,
   TABLE_CELL,
@@ -140,14 +143,16 @@ let guard: SaveGuard;
 const view = new Viewport();
 const canvas = h('canvas', { class: 'sch-canvas', tabindex: 0 });
 const ctx = canvas.getContext('2d')!;
-const statusCursor = h('span', { class: 'muted' }, '');
-const statusRel = h('span', { class: 'muted' }, '');
-const statusGrid = h('span', { class: 'muted' }, '');
+const statusCursor = h('span', { class: 'muted kui-status-field' }, '');
+const statusRel = h('span', { class: 'muted kui-status-field' }, '');
+const statusGrid = h('span', { class: 'muted kui-status-field' }, '');
 const statusMsg = h('span', { class: 'grow' }, '');
 const hierBox = h('div', { class: 'sch-hier' });
 const ercBox = h('div', { class: 'sch-erc' });
-const statusZoom = h('span', { class: 'muted' }, '');
-const statusUnits = h('span', { class: 'muted' }, '');
+const statusZoom = h('span', { class: 'muted kui-status-field' }, '');
+const statusUnits = h('span', { class: 'muted kui-status-field' }, '');
+const statusTool = h('span', { class: 'muted kui-status-field' }, '');
+const messagePanel = new MessagePanel();
 /** KiCad 左工具列的顯示選項（與 KiCad 原理圖編輯器的預設相同：顯示格點、mils、小十字游標）。 */
 const display = { grid: true, units: 'mils' as 'in' | 'mils' | 'mm', crosshair: 'small' as 'small' | 'full' | '45' };
 const coords = new CoordState(SCH_GRID_PRESETS);
@@ -598,6 +603,8 @@ function refresh(): void {
   renderProps();
   updateTitle();
   queueSearchRefresh();
+  renderMessagePanel();
+  renderCoords();
   draw();
 }
 
@@ -1034,6 +1041,29 @@ function exportDialog(): void {
   );
 }
 
+// ───────────── 訊息面板 ─────────────
+
+/** 專案只有預設網路類別時回傳 'Default'；有自訂類別或指派時回傳 undefined（解析尚未支援，不亂填）。 */
+function defaultNetclass(): string | undefined {
+  const net = state.project?.get('net_settings') as { classes?: unknown[]; netclass_patterns?: unknown[]; netclass_assignments?: object | null } | undefined;
+  const custom = (net?.classes?.length ?? 0) > 1 || (net?.netclass_patterns?.length ?? 0) > 0 || Object.keys(net?.netclass_assignments ?? {}).length > 0;
+  return custom ? undefined : 'Default';
+}
+
+/** 游標座標與格點欄位（滑鼠移動以外的時機：開檔、切換單位）。 */
+function renderCoords(): void {
+  // 與 KiCad 相同：顯示吸附到格點的游標位置
+  const fc = coords.formatCoords(snapPoint(cursorWorld(), it.grid), display.units);
+  statusCursor.textContent = fc.abs;
+  statusRel.textContent = fc.rel;
+  statusGrid.textContent = fc.grid;
+}
+
+function renderMessagePanel(): void {
+  const items = it.selection.items();
+  messagePanel.set(items.length === 1 ? messageFields(items[0]!, { sheet: state.current, projectName: state.projectName, graph: () => state.getGraph(), netclass: defaultNetclass(), length: lengthText }) : []);
+}
+
 // ───────────── 尋找與搜尋面板 ─────────────
 
 const SEARCH_KEY = 'webos.schematic.search';
@@ -1177,6 +1207,7 @@ function bindInteraction(): void {
     queueMicrotask(() => {
       propsQueued = false;
       renderProps();
+      renderMessagePanel();
     });
   });
 }
@@ -1194,6 +1225,8 @@ const evPos = (e: MouseEvent | WheelEvent): Vec2 => {
 };
 
 function syncToolUi(): void {
+  const toolAction = TOOLS.find(([t]) => t === it.tool)?.[2];
+  statusTool.textContent = it.tool !== 'select' && toolAction ? actionLabel(toolAction) : '';
   canvas.classList.toggle('drawing', it.tool !== 'select');
   draw();
   actions?.notify();
@@ -1368,7 +1401,7 @@ function wireCanvas(): void {
     const p = evPos(e);
     lastMouse = p;
     const w = view.toWorld(p);
-    const fc = coords.formatCoords(w, display.units);
+    const fc = coords.formatCoords(snapPoint(w, it.grid), display.units);
     statusCursor.textContent = fc.abs;
     statusRel.textContent = fc.rel;
     statusGrid.textContent = fc.grid;
@@ -1577,6 +1610,7 @@ function addViewItems(menu: MenuEntry[], dyn: Record<string, DynamicItem>, at: V
       checked: Math.abs(it.grid - g.mm) < 1e-9,
       run: () => {
         it.grid = g.mm;
+        coords.setGridMm(g.mm);
         setMessage(`格點：${g.label}`);
         draw();
       },
@@ -1789,13 +1823,13 @@ function setupActions(settings: Settings): void {
   a('common.Interactive.selectSetRect', () => { selectMode = 'rect'; }, undefined, () => selectMode === 'rect');
   a('common.Interactive.selectSetLasso', () => { selectMode = 'lasso'; }, undefined, () => selectMode === 'lasso');
   a('common.Control.resetLocalCoords', () => {
-    coords.resetLocalCoords(cursorWorld());
-    const fc = coords.formatCoords(cursorWorld(), display.units);
+    coords.resetLocalCoords(snapPoint(cursorWorld(), it.grid));
+    const fc = coords.formatCoords(snapPoint(cursorWorld(), it.grid), display.units);
     statusRel.textContent = fc.rel;
   });
   a('common.Control.togglePolarCoords', () => {
     coords.polar = !coords.polar;
-    const fc = coords.formatCoords(cursorWorld(), display.units);
+    const fc = coords.formatCoords(snapPoint(cursorWorld(), it.grid), display.units);
     statusRel.textContent = fc.rel;
   }, undefined, () => coords.polar);
   const applyGrid = (mm: number) => {
@@ -2176,7 +2210,8 @@ function buildUi(): void {
     menubar.el,
     top.el,
     h('div', { class: 'kui-workspace' }, dock.left, leftTb.el, h('div', { class: 'sch-center' }, h('div', { class: 'sch-stage' }, canvas), searchPane.el), rightTb.el, dock.right),
-    h('div', { class: 'statusbar' }, statusMsg, statusZoom, statusCursor, statusRel, statusGrid, statusUnits),
+    messagePanel.el,
+    h('div', { class: 'statusbar' }, statusMsg, statusZoom, statusCursor, statusRel, statusGrid, statusUnits, statusTool),
   );
 }
 

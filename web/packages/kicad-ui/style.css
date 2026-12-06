@@ -1946,3 +1946,7 @@
 .kui-find-buttons { display: flex; flex-direction: column; gap: 6px; min-width: 100px; }
 .kui-find-foot { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 4px; display: flex; justify-content: space-between; gap: 12px; }
 .kui-find-link { border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 0; }
+.kui-msgpanel { flex: none; display: flex; gap: 32px; height: 36px; padding: 1px 12px; overflow: hidden; font-size: 12px; line-height: 17px; background: var(--bg-alt); border-top: 1px solid var(--line); white-space: nowrap; }
+.kui-msgpanel-field { min-width: 40px; max-width: 480px; overflow: hidden; }
+.kui-msgpanel-field > div { overflow: hidden; text-overflow: ellipsis; height: 17px; }
+.kui-status-field { white-space: pre; min-width: 7ch; }

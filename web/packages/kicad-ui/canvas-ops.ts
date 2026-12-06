@@ -93,8 +93,8 @@ export class CoordState {
     };
   }
 
+  /** 狀態列的三個欄位，寫法照 KiCad（單位另有一欄，所以數值不帶單位）。 */
   formatCoords(p: Pt, units: LengthUnits): { abs: string; rel: string; grid: string } {
-    const u = units === 'in' ? 'in' : units === 'mils' ? 'mil' : 'mm';
     const x = fmtUnit(p.x, units);
     const y = fmtUnit(p.y, units);
     const dxMm = p.x - this.relOrigin.x;
@@ -102,13 +102,16 @@ export class CoordState {
     const distMm = Math.hypot(dxMm, dyMm);
     let rel: string;
     if (this.polar) {
+      const u = units === 'in' ? 'in' : units === 'mils' ? 'mil' : 'mm';
       const ang = ((Math.atan2(-dyMm, dxMm) * 180) / Math.PI).toFixed(2);
       rel = `r ${fmtUnit(distMm, units)} ${u}  θ ${ang}°`;
     } else {
-      rel = `dx ${fmtUnit(dxMm, units)}  dy ${fmtUnit(dyMm, units)}  dist ${fmtUnit(distMm, units)} ${u}`;
+      // KiCad 的 mils 距離顯示整數（例如 4400、4300 → dist 6152）
+      const dist = units === 'mils' ? String(Math.round(distMm / 0.0254)) : fmtUnit(distMm, units);
+      rel = `dx ${fmtUnit(dxMm, units)}  dy ${fmtUnit(dyMm, units)}  dist ${dist}`;
     }
-    const grid = `Grid: ${fmtUnit(this.gridMm, units)} ${u}${this.gridOverride ? ' (ovr)' : ''}`;
-    return { abs: `X ${x}  Y ${y} ${u}`, rel, grid };
+    const grid = `grid ${fmtUnit(this.gridMm, units)}${this.gridOverride ? ' (ovr)' : ''}`;
+    return { abs: `X ${x}  Y ${y}`, rel, grid };
   }
 }
 

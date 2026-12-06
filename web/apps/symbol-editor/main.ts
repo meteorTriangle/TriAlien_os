@@ -15,7 +15,7 @@ import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
 import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type GraphicSpec, type ItemInfo, type ItemRef, type PinInfo, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
+import { MessagePanel, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
 import { itemTitle, symSelectionProps } from './props';
 import { editItemDialog, symbolPropertiesDialog, type SymDialogContext } from './dialogs';
 import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, filterKeyOf, hitCandidates, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinOps, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
@@ -72,7 +72,11 @@ const unitSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Unit', tit
 const styleSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Body Style', title: 'Body Style' });
 const gridSel = h('select', { 'aria-label': '格點', title: '格點' }, ...['0.635', '1.27', '2.54'].map((g) => h('option', { value: g, selected: g === String(grid) }, `${g} mm`)));
 const statusL = h('span', { class: 'grow' });
-const statusR = h('span', { class: 'muted' });
+/** 狀態列欄位（KiCad 的順序）：Z、X Y、dx dy dist、grid。 */
+const statusFields = [0, 1, 2, 3].map(() => h('span', { class: 'muted kui-status-field' }));
+const messagePanel = new MessagePanel();
+/** Space：相對座標歸零的位置。 */
+let relOrigin: Vec2 = { x: 0, y: 0 };
 const statusUnits = h('span', { class: 'muted' });
 const bottom = h('div', { class: 'bottom' });
 const libPanel = h('div', { class: 'side-left' });
@@ -108,7 +112,8 @@ function build(): void {
     top.el,
     banner,
     h('div', { class: 'kui-workspace' }, dock.left, leftTb.el, h('div', { class: 'canvas-wrap' }, canvas), rightTb.el, dock.right),
-    h('div', { class: 'statusbar' }, statusL, statusR, h('label', { class: 'inline muted' }, 'Grid ', gridSel), statusUnits),
+    messagePanel.el,
+    h('div', { class: 'statusbar' }, statusL, ...statusFields, h('label', { class: 'inline muted' }, 'Grid ', gridSel), statusUnits),
   );
   treeFilter.addEventListener('input', () => {
     libFilter = treeFilter.value.trim().toLowerCase();
@@ -126,6 +131,7 @@ function build(): void {
   });
   gridSel.addEventListener('change', () => {
     grid = Number(gridSel.value);
+    refreshStatus();
     draw();
   });
   setupCanvas();
@@ -996,6 +1002,10 @@ function setupActions(settings: Settings): void {
   actions.implement('eeschema.SymbolLibraryControl.showElectricalTypes', toggle(() => display.electricalTypes, (v) => (display.electricalTypes = v)));
   actions.implement('common.Control.toggleGrid', toggle(() => display.grid, (v) => (display.grid = v)));
   const units = { 'common.Control.metricUnits': 'mm', 'common.Control.mils': 'mils', 'common.Control.imperialUnits': 'in' } as const;
+  a('common.Control.resetLocalCoords', () => {
+    relOrigin = { ...cursor };
+    refreshStatus();
+  });
   for (const [id, u] of Object.entries(units)) a(id, () => setUnits(u), undefined, () => display.units === u);
   a('common.Control.toggleUnits', () => setUnits(display.units === 'mm' ? 'mils' : 'mm'));
   a('common.Control.cursorSmallCrosshairs', () => undefined, undefined, () => true);
@@ -1540,12 +1550,30 @@ async function pasteDialog(): Promise<void> {
 
 // ---- 重繪 ----
 
+/** 訊息面板：目前符號的 Name、Type、Description、Keywords、Datasheet（KiCad 的符號編輯器）。 */
+function renderMessagePanel(): void {
+  const e = ed();
+  const name = sym();
+  if (!e || !name) return messagePanel.set([]);
+  const field = (f: string) => e.field(name, f)?.value ?? '';
+  messagePanel.set([
+    ['Name', name],
+    ['Type', e.props(name).power === 'none' ? 'Symbol' : 'Power Symbol'],
+    ['Description', field('Description')],
+    ['Keywords', field('ki_keywords')],
+    ['Datasheet', field('Datasheet')],
+  ]);
+}
+
 function refreshStatus(): void {
   const pins = items().filter((i) => i.kind === 'pin').length;
   const toolId = TOOL_ACTIONS.find(([t]) => t === drafter.tool)?.[1];
   const tool = drafter.tool !== 'select' && toolId ? `${actionLabel(toolId)}${drafter.tool === 'pin' && pinAngleOverride !== null ? `（朝向 ${pinAngleOverride}°）` : ''}　` : '';
   statusL.textContent = `${curSym ? `${curSym}　` : ''}Unit ${unit}／Body ${bodyStyle}　${pins} pins　${selection.length ? `選取 ${selection.length}　` : ''}${tool}${message}`;
-  statusR.textContent = `X ${fmtLen(cursor.x)}  Y ${fmtLen(cursor.y)}　Z ${(view.scale / 4).toFixed(2)}`;
+  const dx = cursor.x - relOrigin.x;
+  const dy = cursor.y - relOrigin.y;
+  const values = [`Z ${(view.scale / 4).toFixed(2)}`, `X ${fmtLen(cursor.x)}  Y ${fmtLen(cursor.y)}`, `dx ${fmtLen(dx)}  dy ${fmtLen(dy)}  dist ${fmtLen(Math.hypot(dx, dy))}`, `grid ${fmtLen(grid)}`];
+  statusFields.forEach((el, i) => (el.textContent = values[i]!));
 }
 
 function refreshSelection(): void {
@@ -1590,6 +1618,7 @@ function refresh(): void {
   renderTree();
   renderProps();
   renderBottom();
+  renderMessagePanel();
   refreshStatus();
   draw();
 }

@@ -58,3 +58,10 @@ describe('canvas-ops', () => {
     expect(hitVertexHandle(handles, { x: 5.1, y: 0.1 }, 0.5)?.kind).toBe('midpoint');
   });
 });
+
+describe('status bar fields', () => {
+  it('matches the KiCad status bar in mils', () => {
+    const cs = new CoordState([{ label: '50 mil', mm: 1.27 }]);
+    expect(cs.formatCoords({ x: 111.76, y: 109.22 }, 'mils')).toEqual({ abs: 'X 4400  Y 4300', rel: 'dx 4400  dy 4300  dist 6152', grid: 'grid 50' });
+  });
+});
