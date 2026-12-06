@@ -22,6 +22,7 @@ export * from './search';
 export * from './search-rows';
 export * from './page';
 export * from './point-edit';
+export * from './arc-edit';
 export * from './embedded-files';
 export * from './xprobe';
 export * from './variants';

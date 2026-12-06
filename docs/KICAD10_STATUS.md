@@ -61,16 +61,18 @@
 | 【v10】套索選取、釐清選取選單、選取過濾器、雙擊開屬性 | 12A | ✅ | `kicad-ui/selection-filter.test.ts`、`apps/schematic/select.test.ts`；瀏覽器實測 | 原理圖與符號編輯器。原理圖接腳尚不能單獨選取（過濾器的 Pins 停用） |
 | 格點：格點清單（右鍵 Grid 子選單）、顯示格點 | 12A | ✅ | D12A-24、`canvas-ops.ts` |  |
 | 快速格點（`Alt+1`／`Alt+2`）、格點覆寫（`Ctrl+Shift+G`）、格點原點、吸附切換 | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 快速格點、格點覆寫、格點原點已在原理圖接線；覆寫格點依工具類別（連接物件／導線／文字／圖形）套用（D12A-59） |
-| Preferences › Schematic Editor › Grids 頁（格點清單增刪改排序、快速格點 1／2、四種覆寫） | 12A | ✅ | `kicad10/dialogs/preferences/sch-grids.txt`、`kicad-ui/grid-prefs.ts` + 測試；瀏覽器實測（新增 5 mils、Alt+2、右鍵 Grid 子選單） | 僅原理圖；符號編輯器的 Grids 頁尚未錄製與實作 |
+| Preferences › Schematic Editor › Grids 頁（格點清單增刪改排序、快速格點 1／2、四種覆寫） | 12A | ✅ | `kicad10/dialogs/preferences/sch-grids.txt`、`kicad-ui/grid-prefs.ts` + 測試；瀏覽器實測（新增 5 mils、Alt+2、右鍵 Grid 子選單） | 原理圖與符號編輯器各有一份（`kicad.sch.grids`／`kicad.sym.grids`，符號編輯器的錄製 `sym-grids.txt`）；格點線的樣式、粗細與最小間距見 Display Options（D12A-60） |
 | 單位切換（`Ctrl+U`）、in／mils／mm，預設 mils | 12A | ✅ | 瀏覽器實測（`Ctrl+U` 觸發）；並排截圖（D12A-32） |  |
 | 縮放：Zoom to Fit（整張圖紙，留白與 KiCad 相同）、Zoom to Objects、在游標處縮放、狀態列 Z 值 | 12A | ✅ | `apps/schematic/model.test.ts`（與 KiCad 截圖的像素一致）；D12A-24、32 | 原理圖 |
 | 相對原點（`Space`）、極座標 | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 狀態列即時顯示 dx／dy／dist 與 r／θ |
-| 點編輯器（拖曳頂點、中點、圓心半徑）、弧編輯模式（`Ctrl+Space`） | 12A | 🔶 | `sch-tools/point-edit.ts` + 測試；瀏覽器驗證（拖矩形角、復原） | 原理圖選取單一導線／匯流排／折線／矩形／圓／弧／貝茲曲線時顯示把手並可拖曳（格點吸附、一個復原步驟）；缺：折線中點插入頂點、弧編輯模式（`Ctrl+Space`）、符號編輯器 |
+| 點編輯器（拖曳頂點、中點、圓心半徑）、弧編輯模式（`Ctrl+Space`） | 12A | 🔶 | `sch-tools/point-edit.ts` + 測試；瀏覽器驗證（拖矩形角、復原） | 原理圖選取單一導線／匯流排／折線／矩形／圓／弧／貝茲曲線時顯示把手並可拖曳（格點吸附、一個復原步驟）；折線中點把手拖曳即插入頂點；弧三種編輯模式（Editing Options 設定、`Ctrl+Space` 循環，`sch-tools/arc-edit.ts` + 測試）；缺：符號編輯器 |
 | 測量工具（`Ctrl+Shift+M`） | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 畫布量測線與距離／角度提示完成 |
 | 列印 | 12A | 🚫 |  | 替代：產生 PDF 後由 PDF 檢視器列印（PARITY §6，待核准）；尚未接上 |
 | 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 | `sch-tools/page.ts`、`apps/schematic/page-dialog.ts` + `page.test.ts`；瀏覽器驗證（改紙張與標題後儲存） | Page Settings 對話框（Size、Orientation、Custom paper size、Export to other sheets、Preview、Drawing Sheet 檔案、Title Block 全部欄位）；圖框檔路徑寫入 `.kicad_pro` 並載入；缺：Drawing Sheet 欄的瀏覽按鈕（只能手打路徑）、預覽只畫外框與標題欄位置、專案檔變更不進復原歷史 |
 | 文字變數（`${…}`，專案與系統變數） | 12A | 🔶 | `kicad-ui/page-setup.ts` + `page-setup.test.ts`、`sch-tools/drawing-sheet.test.ts`、`apps/schematic/setup-dialog.ts` | 畫面與匯出會展開；File › Schematic Setup… 的 Text Variables 頁（欄位 Variable Name／Text Substitution 照錄製）寫入 `.kicad_pro`；缺：Setup 的其他頁（Phase 13B） |
-| 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35、49、52） | Common（自動儲存、備份）、Mouse and Touchpad、Hotkeys 可用，其他頁標示尚未支援 |
+| 偏好設定頁（路徑與 `KICAD10_*` 變數、字型、滑鼠、快捷鍵、備份、語言） | 12A | 🔶 | 偏好設定對話框與 KiCad 相同的頁面樹（D12A-35、49、52、59、60） | Common（自動儲存、備份）、Mouse and Touchpad、Hotkeys、兩個編輯器的 Display Options／Grids／Editing Options／Toolbars 可用；Colors、Common 的其餘分頁、其他編輯器的頁面標示尚未支援 |
+| Preferences › 原理圖與符號編輯器的 Display Options／Editing Options | 12A | 🔶 | D12A-60；錄製 `kicad10/dialogs/preferences/{sch,sym}-{display,editing}.txt`；`kicad-ui/prefs-specs.ts`＋`form-page.ts`；瀏覽器實測（改樣式、吸附、預設腳長、重複間距，重新載入後仍在） | 欄位標題與預設值與 KiCad 相同；格點樣式／粗細／最小間距、吸附模式、游標、顯示旗標、選取粗細與填色、線段模式、拖曳 vs 移動、自動標註、自動開始導線、弧模式、圖紙預設色、符號編輯器預設線寬／文字／腳長／腳名／腳號大小、腳位重複間距與標籤遞增都有實際效果。**控制項停用並標明原因**的：十字交叉探測（Phase 15）、模擬相關（Phase 13C）、預設字型（筆劃字型授權未決）、網路高亮／網路類別顏色、接腳互換、欄位自動擺放、本地電源符號、封裝預覽、Rescue 工具等尚未存在的功能 |
+| Preferences › 自訂工具列（Customize toolbars、左右清單、新增／移除／上下移、分隔線、還原預設） | 12A | 🔶 | D12A-60；`kicad-ui/toolbar-prefs.ts` + 測試；原理圖瀏覽器實測 | 原理圖與符號編輯器的 Toolbars 頁；存於使用者設定並套用到實際工具列（兩個編輯器都在瀏覽器實測：加一個動作與分隔線後工具列按鈕 43→44、重新載入仍在、Reset 還原）；其他編輯器待各 Phase |
 | 函式庫表：讀取全域與專案的 `sym-lib-table` | 12A | 🔶 | `apps/schematic/model.test.ts`、`eda-core` 的 `LibTable.setEntries` 測試、`kicad-ui/libtable-dialog.ts` + `libtable-dialog.test.ts`；瀏覽器驗證（加專案庫後寫入 `sym-lib-table`） | Manage Symbol Libraries 對話框（Global／Project 兩分頁、Enable／Show、Add Existing、↑↓🗑、Reset、路徑變數表）；全域表存 `user:/.config/kicad/10.0/sym-lib-table`；缺：`fp-lib-table`／`design-block-lib-table` 的對話框、Migrate Libraries |
 | KiCad 官方函式庫（部署時下載、唯讀 `kicad:` 磁碟、符號索引） | 12A | ✅ | `internal/kicadlib` 測試；與 KiCad 安裝逐位元組相同（D12A-25、26） |  |
 | 【v9】嵌入檔案 | 12A | 🔶 | eda-core 往返保留；`sch-tools/embedded-files.ts` + 測試；Schematic Setup › Embedded Files 頁 | 可列出、刪除、切換 Embed fonts；**不能新增或匯出**：KiCad 載入時驗證 checksum（實測改壞或拿掉整個檔案讀不進來），其演算法試過 MD5 與 MurmurHash3 多種變體都對不上，所以不寫可能讓 KiCad 打不開的檔案 |

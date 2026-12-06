@@ -27,6 +27,8 @@ import {
   POINT_EDITABLE,
   pointHandles,
   movePoint,
+  ARC_EDIT_MODES,
+  ARC_MODE_LABELS,
   listEmbedded,
   embedRef,
   embedFontsOn,
@@ -84,6 +86,22 @@ import {
   writeClipboardText,
   editPrefsStore,
   gridPrefsStore,
+  formPageSpec,
+  formStore,
+  drawGrid,
+  SCH_DISPLAY_SPEC,
+  SCH_EDITING_SPEC,
+  type FormStore,
+  type FormValues,
+  type GridDrawOptions,
+  type GridStyle,
+  gridsPageSpec,
+  toolbarsPageSpec,
+  toolbarPrefsStore,
+  effectiveToolbar,
+  type ToolbarDefaults,
+  type ToolbarName,
+  type ToolbarPrefsStore,
   gridLabel,
   type GridPrefsStore,
   type EditPrefsStore,
@@ -205,13 +223,26 @@ let markerIndex = -1;
 /** View → Zoom to Selection Area（Ctrl+F5）：拖曳範圍放大，Esc 結束。 */
 let zoomArea = false;
 
-/** View 選單的顯示開關（預設照 KiCad 10.0.8 的 EESCHEMA_SETTINGS appearance；存在 localStorage）。 */
-const SHOW_KEY = 'webos.schematic.show';
+/** View 選單的顯示開關（預設照 KiCad 10.0.8；存在使用者設定的 kicad.sch.display，與 Preferences › Display Options 同一份）。 */
 const show = { hiddenPins: false, hiddenFields: false, directiveLabels: true, ercErrors: true, ercWarnings: true, ercExclusions: false };
-try {
-  Object.assign(show, JSON.parse(localStorage.getItem(SHOW_KEY) ?? '{}') as Partial<typeof show>);
-} catch {
-  /* 預設值 */
+let displayStore: FormStore;
+let dispPrefs: FormValues = {};
+const gridDrawOptions = (): GridDrawOptions => ({ style: (dispPrefs.gridStyle as GridStyle) ?? 'dots', thickness: Number(dispPrefs.gridThickness ?? 1), minSpacing: Number(dispPrefs.minGridSpacing ?? 10), color: '#b8b6ad' });
+
+/** 把 Display Options 的值套到畫面狀態（開啟時與偏好設定按 OK 後）。 */
+function applyDisplayPrefs(): void {
+  dispPrefs = displayStore.get();
+  for (const k of Object.keys(show) as (keyof typeof show)[]) show[k] = dispPrefs[k] === true;
+  display.crosshair = dispPrefs.cursor as typeof display.crosshair;
+  it.snapEnabled = () => dispPrefs.snapMode === 'always' || (dispPrefs.snapMode === 'shown' && display.grid);
+  if (scene) rebuildScene();
+  draw();
+}
+
+/** View 選單與工具列改了顯示選項：寫回設定。 */
+function persistDisplay(patch: FormValues): void {
+  displayStore.set({ ...displayStore.get(), ...patch });
+  dispPrefs = displayStore.get();
 }
 const markVisible = (m: { severity: string }): boolean => (m.severity === 'error' ? show.ercErrors : m.severity === 'warning' ? show.ercWarnings : show.ercExclusions);
 let probeHighlight: SList[] = [];
@@ -307,7 +338,7 @@ async function clarify(at: { x: number; y: number }, nodes: SList[], add: boolea
 
 function rebuildScene(): void {
   const inst = state.current;
-  scene = buildScene(inst.doc, { ...sheetOptions(inst), pageLimits: true, showHiddenPins: show.hiddenPins, showHiddenFields: show.hiddenFields, showDirectiveLabels: show.directiveLabels });
+  scene = buildScene(inst.doc, { ...sheetOptions(inst), pageLimits: dispPrefs.pageLimits !== false, showHiddenPins: show.hiddenPins, showHiddenFields: show.hiddenFields, showDirectiveLabels: show.directiveLabels });
   fieldOwner = new Map();
   for (const n of [...inst.doc.symbolNodes(), ...inst.doc.sheetNodes()]) for (const p of n.children('property')) fieldOwner.set(p, n);
 }
@@ -333,14 +364,14 @@ function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
       else ctx.lineTo(x, y);
     });
     if (p.closed) ctx.closePath();
-    if (p.fill !== 'none' && !hl) {
+    if (p.fill !== 'none' && (!hl || dispPrefs.fillSel === true)) {
       ctx.fillStyle = p.fill;
       ctx.fill();
     }
     // 點陣圖的命中框（stroke none）只在選取時畫外框
     if (p.stroke === 'none' && !hl) return;
     ctx.strokeStyle = strokeOf(p, hl);
-    ctx.lineWidth = Math.max(1, p.width * s * (hl ? 1.8 : 1));
+    ctx.lineWidth = hl ? Math.max(Number(dispPrefs.selThickness ?? 3), p.width * s * 1.8) : Math.max(1, p.width * s);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -472,7 +503,9 @@ function dragPoint(world: Vec2): void {
   if (to.x === pointDrag.to.x && to.y === pointDrag.to.y) return;
   pointDrag.to = to;
   pointDrag.moved = true;
-  movePoint(pointDrag.node, pointDrag.id, to);
+  // 每次從原狀態重算（弧的模式不是單純移動座標，累積套用會漂移）
+  pointDrag.node.items.splice(0, pointDrag.node.items.length, ...pointDrag.orig.clone().items);
+  movePoint(pointDrag.node, pointDrag.id, to, editPrefs.get().arcMode);
   rebuildScene();
 }
 
@@ -480,10 +513,10 @@ function endPointDrag(): void {
   const d = pointDrag;
   pointDrag = null;
   if (!d || !d.moved) return;
-  d.node.items.splice(0, d.node.items.length, ...d.orig.items);
+  d.node.items.splice(0, d.node.items.length, ...d.orig.clone().items);
   const ed = state.editorFor();
   ed.tx('edit point', () => {
-    ed.ed.edit('edit point', d.node, () => movePoint(d.node, d.id, d.to));
+    ed.ed.edit('edit point', d.node, () => movePoint(d.node, d.id, d.to, editPrefs.get().arcMode));
     if (ed.autoJunction) ed.updateJunctions({ remove: false });
   });
   it.notify();
@@ -570,17 +603,12 @@ function draw(): void {
   if (!scene) return;
   const sel = new Set(it.selection.items());
   const probe = new Set(probeHighlight);
-  // 格點（目前的吸附格點，KiCad 原理圖預設 50 mil；太密時加倍間距直到看得到）
+  // 格點（目前的吸附格點，KiCad 原理圖預設 50 mil；樣式、粗細與最小間距見 Preferences › Display Options）
   if (display.grid) {
-    let g = it.grid;
-    while (g * view.scale < 8) g *= 2;
-    ctx.fillStyle = '#b8b6ad';
-    const x0 = Math.floor(view.x / g) * g;
-    const y0 = Math.floor(view.y / g) * g;
-    for (let x = x0; x < view.x + w / view.scale; x += g) for (let y = y0; y < view.y + hgt / view.scale; y += g) {
+    drawGrid(ctx, gridDrawOptions(), { minX: view.x, minY: view.y, maxX: view.x + w / view.scale, maxY: view.y + hgt / view.scale }, it.grid, view.scale, (x, y) => {
       const v = view.toScreen({ x, y });
-      ctx.fillRect(Math.round(v.x), Math.round(v.y), 1, 1);
-    }
+      return [v.x, v.y];
+    });
   }
   const drag = it.dragOffset;
   drawImages(sel, drag);
@@ -607,21 +635,16 @@ function draw(): void {
   ctx.lineWidth = Math.max(1, 0.1524 * view.scale);
   if (it.path.length > 0) {
     ctx.beginPath();
-    const pts = [...it.path, it.cursor];
-    pts.forEach((q, i) => {
-      const v = view.toScreen(i > 0 && (pts[i - 1]!.x !== q.x && pts[i - 1]!.y !== q.y) ? { x: q.x, y: pts[i - 1]!.y } : q);
+    it.previewPath().forEach((q, i) => {
+      const v = view.toScreen(q);
       if (i === 0) ctx.moveTo(v.x, v.y);
       else ctx.lineTo(v.x, v.y);
-      if (i > 0 && pts[i - 1]!.x !== q.x && pts[i - 1]!.y !== q.y) {
-        const e = view.toScreen(q);
-        ctx.lineTo(e.x, e.y);
-      }
     });
     ctx.stroke();
   }
   // 游標（KiCad 的 GAL 游標）：在吸附後的位置畫十字，顏色是預設配色的 cursor rgb(15,15,15)、1 px；
   // 小十字長 80 px。選取工具中是「強制顯示」的游標，KiCad 以一半的不透明度畫（KiCad 10.0.8 截圖實測：底色 245 上為 130）
-  if (lastMouse) {
+  if (lastMouse && (it.tool !== 'select' || dispPrefs.alwaysCursor !== false)) {
     const c = view.toScreen(it.cursor);
     const x = Math.round(c.x) + 0.5;
     const y = Math.round(c.y) + 0.5;
@@ -1137,7 +1160,7 @@ function defaultNetclass(): string | undefined {
 /** 游標座標與格點欄位（滑鼠移動以外的時機：開檔、切換單位）。 */
 function renderCoords(): void {
   // 與 KiCad 相同：顯示吸附到格點的游標位置
-  const fc = coords.formatCoords(snapPoint(cursorWorld(), it.grid), display.units);
+  const fc = coords.formatCoords(snapPoint(cursorWorld(), it.snapStep()), display.units);
   statusCursor.textContent = fc.abs;
   statusRel.textContent = fc.rel;
   statusGrid.textContent = fc.grid;
@@ -1391,6 +1414,27 @@ function bindInteraction(): void {
 let mousePrefs: MousePrefsStore;
 let editPrefs: EditPrefsStore;
 let gridPrefs: GridPrefsStore;
+let toolbarStore: ToolbarPrefsStore;
+let tbTop: Toolbar;
+let tbLeft: Toolbar;
+let tbRight: Toolbar;
+let variantControl: () => HTMLElement;
+const SCH_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: EESCHEMA_TOOLBARS.LEFT, Right: EESCHEMA_TOOLBARS.RIGHT, 'Top main': EESCHEMA_TOOLBARS.TOP_MAIN };
+
+/** Preferences › Toolbars 按 OK 後：依新的內容重建三條工具列。 */
+function applyToolbars(): void {
+  const p = toolbarStore.get();
+  const swap = (old: Toolbar, name: ToolbarName, orient: 'horizontal' | 'vertical', controls?: Record<string, () => HTMLElement | null>): Toolbar => {
+    const t = new Toolbar(effectiveToolbar(p, name, SCH_TOOLBAR_DEFAULTS), actions, orient, controls);
+    old.el.replaceWith(t.el);
+    old.dispose();
+    return t;
+  };
+  tbTop = swap(tbTop, 'Top main', 'horizontal', { 'control.currentVariant': variantControl, 'control.IPCPlugin': () => null });
+  tbLeft = swap(tbLeft, 'Left', 'vertical');
+  tbRight = swap(tbRight, 'Right', 'vertical');
+  requestAnimationFrame(resize);
+}
 /** 中鍵／右鍵拖曳的動作（按下時決定）。 */
 let dragButton: { action: MousePrefs['middleDrag']; anchor: Vec2 } = { action: 'pan', anchor: { x: 0, y: 0 } };
 let lastPointer: Vec2 | null = null;
@@ -1572,6 +1616,11 @@ function wireCanvas(): void {
         return;
       }
       // 'selected'（KiCad 預設）：拖沒選取的物件是框選，不是拖走
+      if (!e.shiftKey && editPrefs.get().autoStartWires && it.startWireAtPin(w)) {
+        syncToolUi();
+        afterInput();
+        return;
+      }
       const drags = !!hit && canDragItem(mousePrefs.get(), it.selection.has(hit));
       it.down(w, hit, { shift: e.shiftKey, noDrag: !drags });
       if (!drags && !(hit && e.shiftKey)) {
@@ -1597,7 +1646,7 @@ function wireCanvas(): void {
     const p = evPos(e);
     lastMouse = p;
     const w = view.toWorld(p);
-    const fc = coords.formatCoords(snapPoint(w, it.grid), display.units);
+    const fc = coords.formatCoords(snapPoint(w, it.snapStep()), display.units);
     statusCursor.textContent = fc.abs;
     statusRel.textContent = fc.rel;
     statusGrid.textContent = fc.grid;
@@ -1899,7 +1948,12 @@ function setupActions(settings: Settings): void {
   // EDA 全螢幕＋Keyboard Lock（殼層標題列的 ⛶）：鎖定時 Ctrl+W 等保留鍵直接使用
   if (webos.embedded) webos.on('window', (d) => actions.setKeyboardLocked((d as WindowState).keyboardLocked === true));
   // Preferences（Ctrl+,）的 Hotkeys 頁與 List Hotkeys（Ctrl+F1）：自訂的快捷鍵存在使用者設定，與符號編輯器共用
-  implementHotkeyDialogs(actions, { editor: 'Schematic Editor', settings, menus: EESCHEMA_MENUS, menuActions: EESCHEMA_MENU_ACTIONS, notify: (t) => setMessage(t), onClose: () => { applyGridPrefs(); canvas.focus(); } });
+  implementHotkeyDialogs(actions, { editor: 'Schematic Editor', settings, menus: EESCHEMA_MENUS, menuActions: EESCHEMA_MENU_ACTIONS, notify: (t) => setMessage(t), pages: {
+      'Schematic Editor/Display Options': formPageSpec(displayStore, SCH_DISPLAY_SPEC),
+      'Schematic Editor/Grids': gridsPageSpec(gridPrefs),
+      'Schematic Editor/Editing Options': formPageSpec(editPrefs.raw, SCH_EDITING_SPEC),
+      'Schematic Editor/Toolbars': toolbarsPageSpec(toolbarStore, SCH_TOOLBAR_DEFAULTS),
+    }, onClose: () => { applyGridPrefs(); applyDisplayPrefs(); applyToolbars(); canvas.focus(); } });
   const a = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean): void => void actions.implement(id, { run, enabled, checked });
   const hasSel = () => it.selection.size > 0;
   const edit = (fn: () => void) => () => {
@@ -1995,7 +2049,7 @@ function setupActions(settings: Settings): void {
       id,
       () => {
         show[k] = !show[k];
-        localStorage.setItem(SHOW_KEY, JSON.stringify(show));
+        persistDisplay({ [k]: show[k] });
         if (scene) rebuildScene();
         draw();
       },
@@ -2048,19 +2102,27 @@ function setupActions(settings: Settings): void {
   for (const [id, u] of Object.entries(units)) a(id, () => setUnits(u), undefined, () => display.units === u);
   a('common.Control.toggleUnits', () => setUnits(display.units === 'mm' ? 'mils' : 'mm'));
   const cross = { 'common.Control.cursorSmallCrosshairs': 'small', 'common.Control.cursorFullCrosshairs': 'full', 'common.Control.cursor45Crosshairs': '45' } as const;
-  for (const [id, c] of Object.entries(cross)) a(id, redraw(() => (display.crosshair = c)), undefined, () => display.crosshair === c);
+  for (const [id, c] of Object.entries(cross)) a(id, redraw(() => { display.crosshair = c; persistDisplay({ cursor: c }); }), undefined, () => display.crosshair === c);
+  const lineModes = { 'eeschema.EditorControl.lineModeFree': 'free', 'eeschema.EditorControl.lineModeOrthonal': '90', 'eeschema.EditorControl.lineMode45': '45' } as const;
+  for (const [id, m] of Object.entries(lineModes)) a(id, redraw(() => editPrefs.set({ lineMode: m })), undefined, () => editPrefs.get().lineMode === m);
+  a('eeschema.EditorControl.lineModeNext', redraw(() => editPrefs.set({ lineMode: ({ free: '90', '90': '45', '45': 'free' } as const)[editPrefs.get().lineMode] })));
+  a('common.Interactive.cycleArcEditMode', () => {
+    const next = ARC_EDIT_MODES[(ARC_EDIT_MODES.indexOf(editPrefs.get().arcMode) + 1) % ARC_EDIT_MODES.length]!;
+    editPrefs.set({ arcMode: next });
+    setMessage(`Arc editing mode: ${ARC_MODE_LABELS[next]}`);
+  });
   a('eeschema.EditorTool.showHierarchy', () => dock.toggle('hierarchy'), undefined, () => dock.isVisible('hierarchy'));
   a('common.Control.showProperties', () => dock.toggle('properties'), undefined, () => dock.isVisible('properties'));
   a('common.Interactive.selectSetRect', () => { selectMode = 'rect'; }, undefined, () => selectMode === 'rect');
   a('common.Interactive.selectSetLasso', () => { selectMode = 'lasso'; }, undefined, () => selectMode === 'lasso');
   a('common.Control.resetLocalCoords', () => {
-    coords.resetLocalCoords(snapPoint(cursorWorld(), it.grid));
-    const fc = coords.formatCoords(snapPoint(cursorWorld(), it.grid), display.units);
+    coords.resetLocalCoords(snapPoint(cursorWorld(), it.snapStep()));
+    const fc = coords.formatCoords(snapPoint(cursorWorld(), it.snapStep()), display.units);
     statusRel.textContent = fc.rel;
   });
   a('common.Control.togglePolarCoords', () => {
     coords.polar = !coords.polar;
-    const fc = coords.formatCoords(snapPoint(cursorWorld(), it.grid), display.units);
+    const fc = coords.formatCoords(snapPoint(cursorWorld(), it.snapStep()), display.units);
     statusRel.textContent = fc.rel;
   }, undefined, () => coords.polar);
   const applyGrid = (mm: number) => {
@@ -2468,9 +2530,14 @@ function buildUi(): void {
     const s = h('select', { class: 'kui-tb-control', disabled: true, title: `${actionLabel('control.currentVariant')}（尚未支援）` }, h('option', {}, '< Default >'));
     return s;
   };
-  const top = new Toolbar(EESCHEMA_TOOLBARS.TOP_MAIN, actions, 'horizontal', { 'control.currentVariant': variant, 'control.IPCPlugin': () => null });
-  const leftTb = new Toolbar(EESCHEMA_TOOLBARS.LEFT, actions, 'vertical');
-  const rightTb = new Toolbar(EESCHEMA_TOOLBARS.RIGHT, actions, 'vertical');
+  variantControl = variant;
+  const tp = toolbarStore.get();
+  tbTop = new Toolbar(effectiveToolbar(tp, 'Top main', SCH_TOOLBAR_DEFAULTS), actions, 'horizontal', { 'control.currentVariant': variant, 'control.IPCPlugin': () => null });
+  tbLeft = new Toolbar(effectiveToolbar(tp, 'Left', SCH_TOOLBAR_DEFAULTS), actions, 'vertical');
+  tbRight = new Toolbar(effectiveToolbar(tp, 'Right', SCH_TOOLBAR_DEFAULTS), actions, 'vertical');
+  const top = tbTop;
+  const leftTb = tbLeft;
+  const rightTb = tbRight;
   statusUnits.textContent = display.units;
   app.append(
     menubar.el,
@@ -2541,8 +2608,15 @@ async function main(): Promise<void> {
   mousePrefs = mousePrefsStore(settings);
   editPrefs = editPrefsStore(settings);
   gridPrefs = gridPrefsStore(settings);
+  displayStore = formStore(settings, 'kicad.sch.display', SCH_DISPLAY_SPEC);
+  toolbarStore = toolbarPrefsStore(settings, 'kicad.sch.toolbars', SCH_TOOLBAR_DEFAULTS);
   setupActions(settings);
   applyGridPrefs();
+  it.lineMode = () => editPrefs.get().lineMode;
+  it.dragMode = () => (editPrefs.get().dragIsDrag ? 'drag' : 'move');
+  it.autoAnnotate = () => editPrefs.get().autoAnnotate;
+  it.sheetColors = () => ({ border: editPrefs.get().sheetBorder, background: editPrefs.get().sheetBackground });
+  applyDisplayPrefs();
   buildUi();
   wireCanvas();
   setupProbe();

@@ -49,6 +49,19 @@ KiCad 的工具列不在 AT-SPI 中，但 KiCad 10 可以自訂工具列：在�
 
 左側的頁面樹（`web/packages/kicad-ui/preferences.ts` 的 `PREFERENCES_PAGES`）不在 AT-SPI 中（GTK 版的 wxTreeCtrl 是自繪的），是從截圖**人工抄錄**的：在輔助映像中從原理圖編輯器開 Preferences，以 `xdotool` 依序展開各群組後截圖（D12A-35）。KiCad 版本更新時要重新截圖核對。
 
+## 偏好設定各頁的控制項（錄製）
+
+`dialogs/preferences/` 下是各頁的控制項樹（腳本在 `scripts/kicad10-ui/dialogs/rec-grids.sh`、`rec-prefs2.sh`、`rec-symprefs.sh`、`rec-toolbars.sh`，以 `dialogs/` 內的 AT-SPI 工具走訪），`*-choices.txt` 是下拉選單展開後的選項：
+
+- `sch-display`／`sym-display`：Display Options（格點、游標、外觀、選取）。
+- `sch-grids`／`sym-grids`：Grids（格點清單、快速格點、覆寫）。
+- `sch-editing`／`sym-editing`：Editing Options。
+- `sch-colors`／`sym-colors`：Colors（尚未做成 App 頁面）。
+- `sch-toolbars`／`sym-toolbars`、`sch-toolbars-on`、`toolbars-choices`：Toolbars 頁（自訂工具列的左右清單與按鈕）。
+- `mouse`／`mouse-choices`：Mouse and Touchpad。
+
+頁面的欄位與預設值由 `form-page.ts`＋`prefs-specs.ts` 的宣告產生，標題與預設值以這些錄製為準。
+
 ## 尚未記錄
 
 - 封裝編輯器、PCB、GerbView、圖框編輯器、3D 檢視器的工具列（各 Phase 開工時）。

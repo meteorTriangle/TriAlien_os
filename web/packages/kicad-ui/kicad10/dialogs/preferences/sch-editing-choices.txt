@@ -1,0 +1,3 @@
+COMBO Preferences | '90 deg Angle' @438,83 -> ['Free Angle', '90 deg Angle', '45 deg Angle']
+COMBO Preferences | 'Keep center, adjust radius' @415,154 -> ['Keep center, adjust radius', 'Keep endpoints or direction of starting point', 'Keep center and radius, adjust endpoints']
+COMBO Preferences | 'Default' @446,430 -> ['Default', 'Global', 'Local']

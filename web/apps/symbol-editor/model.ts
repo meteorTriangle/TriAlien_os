@@ -376,6 +376,8 @@ const NEEDED: Partial<Record<Tool, number>> = { line: 2, rectangle: 2, circle: 2
 
 export interface DrawStyle {
   width: number;
+  /** 新文字的大小（mm）；沒給時 1.27。 */
+  textSize?: number;
   fill: 'none' | 'outline' | 'background';
 }
 
@@ -471,7 +473,7 @@ export class Drafter {
       case 'bezier':
         return { kind: 'bezier', points: [p[0]!, p[1]!, p[2]!, p[3]!], stroke };
       case 'text':
-        return { kind: 'text', text: '', at: p[0]!, size: 1.27 };
+        return { kind: 'text', text: '', at: p[0]!, size: s.textSize ?? 1.27 };
       default:
         return undefined;
     }

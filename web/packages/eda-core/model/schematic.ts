@@ -346,7 +346,7 @@ export class SchematicDoc extends EdaDocument {
     return this.insert(n);
   }
 
-  addSheet(o: { at: Vec2; size: Vec2; name: string; file: string; uuid?: string; project?: string; path?: string; page?: string }): SList {
+  addSheet(o: { at: Vec2; size: Vec2; name: string; file: string; uuid?: string; project?: string; path?: string; page?: string; border?: [number, number, number, number]; background?: [number, number, number, number] }): SList {
     const id = o.uuid ?? newUuid();
     const mk = (k: string, v: string, y: number, just: string): SList =>
       list('property', k, v, list('at', round6(o.at.x), round6(y), 0), list('show_name', yesNo(false)), list('do_not_autoplace', yesNo(false)), effectsNode({ justify: ['left', just] }));
@@ -358,8 +358,8 @@ export class SchematicDoc extends EdaDocument {
       list('in_bom', yesNo(true)),
       list('on_board', yesNo(true)),
       list('dnp', yesNo(false)),
-      strokeNode(0.1524, 'solid'),
-      list('fill', list('color', 0, 0, 0, 0)),
+      strokeNode(0.1524, 'solid', o.border),
+      list('fill', list('color', ...(o.background ?? [0, 0, 0, 0]))),
       list('uuid', id),
       mk('Sheetname', o.name, o.at.y - 0.7625, 'bottom'),
       mk('Sheetfile', o.file, o.at.y + o.size.y + 0.5, 'top'),

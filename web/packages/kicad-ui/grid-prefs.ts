@@ -73,14 +73,17 @@ export interface GridPrefsStore {
   set(v: GridPrefs): void;
 }
 
-const stores = new WeakMap<Settings, GridPrefsStore>();
+const stores = new WeakMap<Settings, Map<string, GridPrefsStore>>();
 
-export function gridPrefsStore(settings: Settings): GridPrefsStore {
-  let s = stores.get(settings);
+/** `key`：原理圖 `kicad.sch.grids`、符號編輯器 `kicad.sym.grids`。 */
+export function gridPrefsStore(settings: Settings, name = 'kicad.sch.grids'): GridPrefsStore {
+  let m = stores.get(settings);
+  if (!m) stores.set(settings, (m = new Map()));
+  let s = m.get(name);
   if (!s) {
-    const key = settings.define('kicad.sch.grids', { default: {} as Record<string, unknown>, validate: (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v) });
+    const key = settings.define(name, { default: {} as Record<string, unknown>, validate: (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v) });
     s = { get: () => normalizeGridPrefs(settings.get(key)), set: (v) => settings.set(key, JSON.parse(JSON.stringify(normalizeGridPrefs(v))) as Record<string, unknown>) };
-    stores.set(settings, s);
+    m.set(name, s);
   }
   return s;
 }
@@ -212,7 +215,7 @@ export function gridsPage(initial: GridPrefs, o: GridsPageOptions): { el: HTMLEl
       reindex(before);
       render();
     }),
-    btn('Delete grid', '🗑', () => {
+    btn('Delete grid', '✕', () => {
       if (st.grids.length <= 1) return;
       const before = [...st.grids];
       st.grids.splice(sel, 1);

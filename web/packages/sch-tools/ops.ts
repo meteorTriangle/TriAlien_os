@@ -107,7 +107,9 @@ export function busGroupLabel(prefix: string, members: readonly string[]): strin
 }
 
 /** 以 90° 轉角連接各點的導線端點序列（先水平或先垂直）。 */
-export function orthoPath(points: readonly Vec2[], horizontalFirst = true): Vec2[] {
+/** `ortho: false` 時不補直角（畫線模式 Free Angle／45° 已自行決定折點）。 */
+export function orthoPath(points: readonly Vec2[], horizontalFirst = true, ortho = true): Vec2[] {
+  if (!ortho) return points.map((p) => ({ ...p }));
   const out: Vec2[] = [];
   for (let i = 0; i < points.length; i++) {
     const p = points[i]!;
@@ -310,9 +312,9 @@ export class SchEditor {
   }
 
   /** 以直角連接各點畫導線，之後自動補 junction（`autoJunction`）。回傳新增的導線節點。 */
-  addWirePath(points: readonly Vec2[], opts: { horizontalFirst?: boolean; autoJunction?: boolean } = {}): SList[] {
+  addWirePath(points: readonly Vec2[], opts: { horizontalFirst?: boolean; autoJunction?: boolean; ortho?: boolean } = {}): SList[] {
     return this.tx('add wires', () => {
-      const pts = orthoPath(points, opts.horizontalFirst ?? true);
+      const pts = orthoPath(points, opts.horizontalFirst ?? true, opts.ortho ?? true);
       const out: SList[] = [];
       for (let i = 1; i < pts.length; i++) if (pts[i - 1]!.x !== pts[i]!.x || pts[i - 1]!.y !== pts[i]!.y) out.push(this.addWire(pts[i - 1]!, pts[i]!));
       if (opts.autoJunction ?? this.autoJunction) this.updateJunctions({ remove: false });
@@ -324,9 +326,9 @@ export class SchEditor {
     return this.viaDoc(() => this.doc.addBus({ x: round6(a.x), y: round6(a.y) }, { x: round6(b.x), y: round6(b.y) }), 'add bus');
   }
 
-  addBusPath(points: readonly Vec2[], opts: { horizontalFirst?: boolean } = {}): SList[] {
+  addBusPath(points: readonly Vec2[], opts: { horizontalFirst?: boolean; ortho?: boolean } = {}): SList[] {
     return this.tx('add buses', () => {
-      const pts = orthoPath(points, opts.horizontalFirst ?? true);
+      const pts = orthoPath(points, opts.horizontalFirst ?? true, opts.ortho ?? true);
       const out: SList[] = [];
       for (let i = 1; i < pts.length; i++) out.push(this.addBus(pts[i - 1]!, pts[i]!));
       if (this.autoJunction) this.updateJunctions({ remove: false });
@@ -486,9 +488,9 @@ export class SchEditor {
   }
 
   /** Draw Lines 的一串點：與導線相同以直角連接，每段一個 `polyline`。 */
-  addLinePath(points: readonly Vec2[], opts: { horizontalFirst?: boolean } = {}): SList[] {
+  addLinePath(points: readonly Vec2[], opts: { horizontalFirst?: boolean; ortho?: boolean } = {}): SList[] {
     return this.tx('add lines', () => {
-      const pts = orthoPath(points, opts.horizontalFirst ?? true);
+      const pts = orthoPath(points, opts.horizontalFirst ?? true, opts.ortho ?? true);
       const out: SList[] = [];
       for (let i = 1; i < pts.length; i++) if (pts[i - 1]!.x !== pts[i]!.x || pts[i - 1]!.y !== pts[i]!.y) out.push(this.addLine(pts[i - 1]!, pts[i]!));
       return out;
@@ -560,10 +562,10 @@ export class SchEditor {
   // ───────────── 階層圖紙 ─────────────
 
   /** 建立圖紙；`createChild` 為 true 時同時回傳一個空白的子圖文件（由呼叫端負責存檔）。 */
-  addSheet(o: { name: string; file: string; at: Vec2; size?: Vec2; createChild?: boolean }): { node: SList; child?: SchematicDoc } {
+  addSheet(o: { name: string; file: string; at: Vec2; size?: Vec2; createChild?: boolean; border?: [number, number, number, number]; background?: [number, number, number, number] }): { node: SList; child?: SchematicDoc } {
     const size = o.size ?? { x: 25.4, y: 12.7 };
     const page = String(1 + Math.max(1, ...this.doc.sheets().flatMap((s) => s.instances.map((i) => Number(i.page) || 1))));
-    const node = this.viaDoc(() => this.doc.addSheet({ at: { x: snap(o.at.x), y: snap(o.at.y) }, size, name: o.name, file: o.file, project: this.projectName, path: this.instancePath, page }), 'add sheet');
+    const node = this.viaDoc(() => this.doc.addSheet({ at: { x: snap(o.at.x), y: snap(o.at.y) }, size, name: o.name, file: o.file, project: this.projectName, path: this.instancePath, page, border: o.border, background: o.background }), 'add sheet');
     return { node, child: o.createChild ? SchematicDoc.create({ uuid: newUuid() }) : undefined };
   }
 

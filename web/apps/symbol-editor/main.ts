@@ -15,7 +15,7 @@ import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
 import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type GraphicSpec, type ItemInfo, type ItemRef, type PinInfo, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
-import { MessagePanel, autoPanDelta, canDragItem, dragZoomFactor, motionPans, mousePrefsStore, traceCrosshair, trackCtrlKey, wheelAction, type CrosshairMode, type MousePrefsStore, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
+import { MessagePanel, autoPanDelta, canDragItem, dragZoomFactor, motionPans, mousePrefsStore, traceCrosshair, trackCtrlKey, wheelAction, type CrosshairMode, type MousePrefsStore, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, effectiveToolbar, toolbarPrefsStore, toolbarsPageSpec, drawGrid, formStore, formPageSpec, gridPrefsStore, gridsPageSpec, overrideFor, incrementLabel, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC, type FormStore, type FormValues, type GridPrefsStore, type GridStyle, type OverrideKey, type ToolbarDefaults, type ToolbarName, type ToolbarPrefsStore, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
 import { itemTitle, symSelectionProps } from './props';
 import { editItemDialog, symbolPropertiesDialog, type SymDialogContext } from './dialogs';
 import { Drafter, PIN_COLUMNS, TOOL_ACTIONS, buildScene, cellPatch, filterKeyOf, hitCandidates, fitView, filterRows, graphicOps, hitTest, itemsInRect, nextPinNumber, pan, pinOps, pinRows, sameRef, sceneBBox, sideFor, snap, sortRows, toScreen, toWorld, visibleItems, zoomAt, type DrawOp, type PinColumn, type Tool, type View } from './model';
@@ -59,7 +59,7 @@ let cursor: Vec2 = { x: 0, y: 0 };
 const MAX_TABLE_ROWS = 600;
 const tableLibs = new Map<string, string>(); // 庫表項目名稱 → 庫檔路徑
 
-const drawStyle = { width: 0.254, fill: 'none' as 'none' | 'outline' | 'background' };
+const drawStyle = { width: 0, textSize: 1.27, fill: 'none' as 'none' | 'outline' | 'background' };
 
 // ---- 版面 ----
 
@@ -70,7 +70,18 @@ const treeFilter = h('input', { type: 'search', placeholder: 'Filter', 'aria-lab
 const canvas = h('canvas', { class: 'canvas', tabindex: '0', 'aria-label': '符號畫布' });
 const unitSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Unit', title: 'Unit' });
 const styleSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Body Style', title: 'Body Style' });
-const gridSel = h('select', { 'aria-label': '格點', title: '格點' }, ...['0.635', '1.27', '2.54'].map((g) => h('option', { value: g, selected: g === String(grid) }, `${g} mm`)));
+const gridSel = h('select', { 'aria-label': '格點', title: '格點' });
+/** Preferences › Grids 的格點清單、快速格點與覆寫（kicad.sym.grids）。 */
+let gridList: number[] = [2.54, 1.27, 0.635, 0.254];
+const fastGrid = { a: 1, b: 2, active: 1 as 1 | 2 };
+let gridOverrideOn = false;
+let gridPrefs: GridPrefsStore;
+let symDisplay: FormStore;
+let symEditing: FormStore;
+let dispPrefs: FormValues = {};
+let editPrefs: FormValues = {};
+/** 最後放下的腳位，Repeat Last Item（Insert）以它為樣板。 */
+let lastPin: (PinInfo & { unit: number; bodyStyle: number }) | null = null;
 const statusL = h('span', { class: 'grow' });
 /** 狀態列欄位（KiCad 的順序）：Z、X Y、dx dy dist、grid。 */
 const statusFields = [0, 1, 2, 3].map(() => h('span', { class: 'muted kui-status-field' }));
@@ -104,9 +115,13 @@ function build(): void {
     requestAnimationFrame(resize);
   });
   menubar = new MenuBar(SYMEDIT_MENUS, actions, SYMEDIT_MENU_ACTIONS);
-  const top = new Toolbar(SYMEDIT_TOOLBARS.TOP_MAIN, actions, 'horizontal', { 'control.UnitSelector': () => unitSel, 'control.BodyStyleSelector': () => styleSel });
-  const leftTb = new Toolbar(SYMEDIT_TOOLBARS.LEFT, actions, 'vertical');
-  const rightTb = new Toolbar(SYMEDIT_TOOLBARS.RIGHT, actions, 'vertical');
+  const tp = toolbarStore.get();
+  tbTop = new Toolbar(effectiveToolbar(tp, 'Top main', SYM_TOOLBAR_DEFAULTS), actions, 'horizontal', topControls);
+  tbLeft = new Toolbar(effectiveToolbar(tp, 'Left', SYM_TOOLBAR_DEFAULTS), actions, 'vertical');
+  tbRight = new Toolbar(effectiveToolbar(tp, 'Right', SYM_TOOLBAR_DEFAULTS), actions, 'vertical');
+  const top = tbTop;
+  const leftTb = tbLeft;
+  const rightTb = tbRight;
   app.append(
     menubar.el,
     top.el,
@@ -129,11 +144,7 @@ function build(): void {
     selection = [];
     refresh();
   });
-  gridSel.addEventListener('change', () => {
-    grid = Number(gridSel.value);
-    refreshStatus();
-    draw();
-  });
+  gridSel.addEventListener('change', () => setGrid(Number(gridSel.value)));
   setupCanvas();
   window.addEventListener('resize', () => resize());
   new ResizeObserver(() => resize()).observe(canvas.parentElement!);
@@ -551,21 +562,71 @@ function drawOps(c: CanvasRenderingContext2D, ops: DrawOp[], opts: { color?: str
   }
 }
 
+/** 目前工具使用的吸附格點（Display Options › Snap to grid；覆寫開啟時依工具取 Grid Overrides）；0＝不吸附。 */
+function snapStep(): number {
+  const mode = dispPrefs.snapMode;
+  if (mode === 'never' || (mode === 'shown' && !display.grid)) return 0;
+  if (gridOverrideOn) {
+    const o = gridPrefs.get();
+    const kind: OverrideKey = drafter.tool === 'pin' || drafter.tool === 'select' ? 'connected' : drafter.tool === 'text' ? 'text' : 'graphics';
+    return overrideFor(o, kind) ?? grid;
+  }
+  return grid;
+}
+
+const gridLabelIn = (mm: number): string => fmtLen(mm) + (display.units === 'mils' ? ' mil' : ` ${display.units}`);
+function fillGridSel(): void {
+  gridSel.replaceChildren(...gridList.map((g) => h('option', { value: String(g), selected: Math.abs(g - grid) < 1e-9 }, gridLabelIn(g))));
+}
+function setGrid(mm: number): void {
+  grid = mm;
+  fillGridSel();
+  refreshStatus();
+  draw();
+}
+
+/** 把 Grids 頁的設定套到畫面（開啟時與偏好設定按 OK 後）。 */
+function applyGridPrefs(): void {
+  const p = gridPrefs.get();
+  gridList = [...p.grids];
+  fastGrid.a = p.fast1;
+  fastGrid.b = p.fast2;
+  if (!gridList.some((g) => Math.abs(g - grid) < 1e-9)) grid = gridList[p.fast1]!;
+  fillGridSel();
+}
+
+/** 把 Display Options 與 Editing Options 的值套到畫面狀態。 */
+function applySymPrefs(): void {
+  dispPrefs = symDisplay.get();
+  editPrefs = symEditing.get();
+  showHiddenPins = dispPrefs.hiddenPins === true;
+  display.hiddenFields = dispPrefs.hiddenFields === true;
+  display.electricalTypes = dispPrefs.electricalType === true;
+  display.crosshair = dispPrefs.cursor as CrosshairMode;
+  drawStyle.width = Number(editPrefs.lineWidth ?? 0) * 0.0254;
+  drawStyle.textSize = Number(editPrefs.textSize ?? 50) * 0.0254;
+  actions?.notify();
+  refresh();
+}
+
+function persistDisplay(patch: FormValues): void {
+  symDisplay.set({ ...symDisplay.get(), ...patch });
+  dispPrefs = symDisplay.get();
+}
+
 function draw(): void {
   const c = ctx();
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, view.w, view.h);
-  // 格點（太密時略過）
-  const g = !display.grid ? 0 : view.scale * grid >= 6 ? grid : view.scale * grid * 2 >= 6 ? grid * 2 : 0;
-  if (g > 0) {
+  // 格點（樣式、粗細與最小間距見 Preferences › Display Options）
+  if (display.grid) {
     const a = toWorld(view, { x: 0, y: view.h });
     const b = toWorld(view, { x: view.w, y: 0 });
-    c.fillStyle = COLORS.grid;
-    for (let x = Math.ceil(a.x / g) * g; x <= b.x; x += g) for (let y = Math.ceil(a.y / g) * g; y <= b.y; y += g) {
-      const s = toScreen(view, { x, y });
-      c.fillRect(s.x - 0.5, s.y - 0.5, 1.2, 1.2);
-    }
+    drawGrid(c, { style: (dispPrefs.gridStyle as GridStyle) ?? 'dots', thickness: Number(dispPrefs.gridThickness ?? 1), minSpacing: Number(dispPrefs.minGridSpacing ?? 10), color: COLORS.grid }, { minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) }, grid, view.scale, (x, y) => {
+      const s2 = toScreen(view, { x, y });
+      return [s2.x, s2.y];
+    });
   }
   const o = toScreen(view, { x: 0, y: 0 });
   c.strokeStyle = COLORS.axis;
@@ -619,7 +680,7 @@ function draw(): void {
     c.setLineDash([]);
   }
   // 游標（KiCad 的 GAL 游標，與原理圖相同）：吸附後的位置畫 80 px 的十字，rgb(15,15,15)；選取工具中以一半的不透明度
-  if (lastMouse) {
+  if (lastMouse && (drafter.tool !== 'select' || dispPrefs.alwaysCursor !== false)) {
     const s = toScreen(view, cursor);
     const x = Math.round(s.x) + 0.5;
     const y = Math.round(s.y) + 0.5;
@@ -675,6 +736,27 @@ function drawFieldsPreview(c: CanvasRenderingContext2D, e: SymbolEditor): void {
 // ---- 畫布互動 ----
 
 let mousePrefs: MousePrefsStore;
+let toolbarStore: ToolbarPrefsStore;
+let tbTop: Toolbar;
+let tbLeft: Toolbar;
+let tbRight: Toolbar;
+const SYM_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: SYMEDIT_TOOLBARS.LEFT, Right: SYMEDIT_TOOLBARS.RIGHT, 'Top main': SYMEDIT_TOOLBARS.TOP_MAIN };
+const topControls: Record<string, () => HTMLElement | null> = { 'control.UnitSelector': () => unitSel, 'control.BodyStyleSelector': () => styleSel };
+
+/** Preferences › Toolbars 按 OK 後：依新的內容重建三條工具列。 */
+function applyToolbars(): void {
+  const p = toolbarStore.get();
+  const swap = (old: Toolbar, name: ToolbarName, orient: 'horizontal' | 'vertical', controls?: Record<string, () => HTMLElement | null>): Toolbar => {
+    const t = new Toolbar(effectiveToolbar(p, name, SYM_TOOLBAR_DEFAULTS), actions, orient, controls);
+    old.el.replaceWith(t.el);
+    old.dispose();
+    return t;
+  };
+  tbTop = swap(tbTop, 'Top main', 'horizontal', topControls);
+  tbLeft = swap(tbLeft, 'Left', 'vertical');
+  tbRight = swap(tbRight, 'Right', 'vertical');
+  requestAnimationFrame(resize);
+}
 let dragButton: { action: 'pan' | 'zoom' | 'none'; anchor: Vec2 } = { action: 'pan', anchor: { x: 0, y: 0 } };
 let lastPointer: { x: number; y: number } | null = null;
 let lastWheel = 0;
@@ -711,7 +793,7 @@ function setupCanvas(): void {
       return;
     }
     if (ev.button !== 0 || !sym()) return;
-    const p = snap(worldOf(ev), grid);
+    const p = snap(worldOf(ev), snapStep());
     if (drafter.tool === 'select') {
       const found = hitCandidates(selectable(shown()), worldOf(ev), 6 / view.scale);
       const hit = found[0]?.item;
@@ -771,7 +853,7 @@ function setupCanvas(): void {
       const d = autoPanDelta(mousePrefs.get(), { x: ev.clientX - r.left, y: ev.clientY - r.top }, { w: r.width, h: r.height });
       if (d.x || d.y) view = pan(view, d.x, d.y);
     }
-    cursor = snap(worldOf(ev), grid);
+    cursor = snap(worldOf(ev), snapStep());
     const rc = canvas.getBoundingClientRect();
     lastMouse = { x: ev.clientX - rc.left, y: ev.clientY - rc.top };
     if (marquee) {
@@ -849,7 +931,10 @@ function placePin(p: Vec2): void {
   const body = sceneBBox(shown().filter((i) => i.kind === 'graphic' && i.graphic.kind === 'rectangle'));
   const angle = pinAngleOverride ?? SIDE_ANGLE[sideFor(p, body)];
   // KiCad 10 的新腳位：名稱、編號空白，Input、Line、100 mils，Pin Properties 開啟（place-pin.txt）
-  void placeAndEdit('Place Pin', () => e.addPin(curSym, { number: '', name: '', type: 'input', at: p, angle, length: 2.54 }, { unit, bodyStyle }));
+  void placeAndEdit('Place Pin', () => e.addPin(curSym, { number: '', name: '', type: 'input', at: p, angle, length: Number(editPrefs.pinLength ?? 100) * 0.0254, nameSize: Number(editPrefs.pinNameSize ?? 50) * 0.0254, numberSize: Number(editPrefs.pinNumberSize ?? 50) * 0.0254 }, { unit, bodyStyle }), (i) => {
+    if (i.kind === 'pin') lastPin = { ...i.pin, unit, bodyStyle };
+    return true;
+  });
 }
 
 /** KiCad：放下物件後開它的屬性對話框；OK 才算放置（一個復原步驟），Cancel 收回。 */
@@ -919,7 +1004,18 @@ function setupActions(settings: Settings): void {
       message = t;
       refreshStatus();
     },
-    onClose: () => canvas.focus(),
+    pages: {
+      'Symbol Editor/Display Options': formPageSpec(symDisplay, SYM_DISPLAY_SPEC),
+      'Symbol Editor/Grids': gridsPageSpec(gridPrefs),
+      'Symbol Editor/Editing Options': formPageSpec(symEditing, SYM_EDITING_SPEC),
+      'Symbol Editor/Toolbars': toolbarsPageSpec(toolbarStore, SYM_TOOLBAR_DEFAULTS),
+    },
+    onClose: () => {
+      applyGridPrefs();
+      applySymPrefs();
+      applyToolbars();
+      canvas.focus();
+    },
   });
   const a = (id: string, run: () => void, enabled?: () => boolean, checked?: () => boolean): void => void actions.implement(id, { run, enabled, checked });
   const hasSym = (): boolean => !!sym();
@@ -939,6 +1035,43 @@ function setupActions(settings: Settings): void {
   });
   a('common.Interactive.finish', finishDrawing);
   a('common.Control.cursorDblClick', finishDrawing);
+  // 格點：Alt+1／Alt+2 快速切換、Grid Override 與格點清單（Preferences › Grids）
+  const fastTo = (k: 1 | 2): void => {
+    fastGrid.active = k;
+    const g = gridList[k === 1 ? fastGrid.a : fastGrid.b];
+    if (g !== undefined) setGrid(g);
+  };
+  const stepGrid = (d: number): void => {
+    const i = gridList.findIndex((g) => Math.abs(g - grid) < 1e-9);
+    const g = gridList[Math.min(gridList.length - 1, Math.max(0, (i < 0 ? 0 : i) + d))];
+    if (g !== undefined) setGrid(g);
+  };
+  a('common.Control.gridFast1', () => fastTo(1));
+  a('common.Control.gridFast2', () => fastTo(2));
+  a('common.Control.gridFastCycle', () => fastTo(fastGrid.active === 1 ? 2 : 1));
+  a('common.Control.gridNext', () => stepGrid(1));
+  a('common.Control.gridPrev', () => stepGrid(-1));
+  a('common.Control.toggleGridOverrides', () => {
+    gridOverrideOn = !gridOverrideOn;
+    refreshStatus();
+  }, undefined, () => gridOverrideOn);
+  // Insert：以最後放下的腳位為樣板，沿垂直於腳位的方向偏移 Pitch of repeated pins，編號與名稱依 Label increment 遞增
+  a('eeschema.InteractiveEdit.repeatDrawItem', () => {
+    const e = ed();
+    const p = lastPin;
+    if (!e || !p || !sym()) return;
+    const step = Number(editPrefs.pinPitch ?? 100) * 0.0254;
+    const horizontal = p.angle === 0 || p.angle === 180;
+    const at = horizontal ? { x: p.at.x, y: p.at.y - step } : { x: p.at.x + step, y: p.at.y };
+    const inc = Number(editPrefs.labelIncrement ?? 1);
+    const next = { ...p, at, number: incrementLabel(p.number, inc), name: incrementLabel(p.name, inc) };
+    const r = run(() => e.addPin(curSym, { number: next.number, name: next.name, type: next.type, style: next.style, at, angle: next.angle, length: next.length, nameSize: next.nameSize, numberSize: next.numberSize, hidden: next.hidden }, { unit: next.unit, bodyStyle: next.bodyStyle }));
+    if (r) {
+      lastPin = { ...next, unit: next.unit, bodyStyle: next.bodyStyle };
+      selection = [r];
+      refresh();
+    }
+  }, hasSym);
   a('common.Control.cursorClick', () => {
     if (drafter.tool === 'select' || !sym()) return;
     if (drafter.tool === 'pin') return placePin(cursor);
@@ -1017,14 +1150,15 @@ function setupActions(settings: Settings): void {
   a('common.Control.zoomFitObjects', fit);
   a('common.Control.zoomRedraw', draw);
   const toggle = (get: () => boolean, set: (v: boolean) => void) => ({ run: () => (set(!get()), draw()), checked: get });
-  actions.implement('eeschema.SymbolLibraryControl.showHiddenPins', toggle(() => showHiddenPins, (v) => (showHiddenPins = v)));
-  actions.implement('eeschema.SymbolLibraryControl.showHiddenFields', toggle(() => display.hiddenFields, (v) => (display.hiddenFields = v)));
-  actions.implement('eeschema.SymbolLibraryControl.showElectricalTypes', toggle(() => display.electricalTypes, (v) => (display.electricalTypes = v)));
+  actions.implement('eeschema.SymbolLibraryControl.showHiddenPins', toggle(() => showHiddenPins, (v) => { showHiddenPins = v; persistDisplay({ hiddenPins: v }); }));
+  actions.implement('eeschema.SymbolLibraryControl.showHiddenFields', toggle(() => display.hiddenFields, (v) => { display.hiddenFields = v; persistDisplay({ hiddenFields: v }); }));
+  actions.implement('eeschema.SymbolLibraryControl.showElectricalTypes', toggle(() => display.electricalTypes, (v) => { display.electricalTypes = v; persistDisplay({ electricalType: v }); }));
   actions.implement('common.Control.toggleGrid', toggle(() => display.grid, (v) => (display.grid = v)));
   const units = { 'common.Control.metricUnits': 'mm', 'common.Control.mils': 'mils', 'common.Control.imperialUnits': 'in' } as const;
   const cross = { 'common.Control.cursorSmallCrosshairs': 'small', 'common.Control.cursorFullCrosshairs': 'full', 'common.Control.cursor45Crosshairs': '45' } as const;
   for (const [id, m] of Object.entries(cross)) a(id, () => {
     display.crosshair = m;
+    persistDisplay({ cursor: m });
     actions.notify();
     draw();
   }, undefined, () => display.crosshair === m);
@@ -1045,7 +1179,7 @@ function setupActions(settings: Settings): void {
 function setUnits(u: typeof display.units): void {
   display.units = u;
   statusUnits.textContent = u;
-  for (const o of gridSel.options) o.textContent = fmtLen(Number(o.value)) + (u === 'mils' ? ' mil' : ` ${u}`);
+  fillGridSel();
   actions.notify();
   refreshStatus();
 }
@@ -1663,8 +1797,14 @@ async function boot(): Promise<void> {
     message: (t, error) => (error ? showError(t) : void ((message = t), refresh())),
   });
   mousePrefs = mousePrefsStore(settings);
+  toolbarStore = toolbarPrefsStore(settings, 'kicad.sym.toolbars', SYM_TOOLBAR_DEFAULTS);
+  gridPrefs = gridPrefsStore(settings, 'kicad.sym.grids');
+  symDisplay = formStore(settings, 'kicad.sym.display', SYM_DISPLAY_SPEC);
+  symEditing = formStore(settings, 'kicad.sym.editing', SYM_EDITING_SPEC);
   setupActions(settings);
   build();
+  applyGridPrefs();
+  applySymPrefs();
   setTool('select');
   setUnits(display.units);
   resize();

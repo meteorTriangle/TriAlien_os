@@ -1,6 +1,7 @@
 // 點編輯器：選取單一圖形時顯示的把手（頂點、矩形的角與邊、圓的圓心與半徑、弧的三點、貝茲曲線的四點）與拖曳它們的修改。
 // 純函式（直接改節點的座標）；畫面與拖曳在原理圖的 main.ts。
 import { SList, list, type Vec2 } from '@webos/eda-core';
+import { editArc, type ArcEditMode } from './arc-edit';
 
 export interface PointHandle {
   id: number;
@@ -28,9 +29,15 @@ export function pointHandles(node: SList): PointHandle[] {
   switch (node.head) {
     case 'wire':
     case 'bus':
-    case 'polyline':
     case 'bezier':
       return ptsOf(node).map((at, id) => ({ id, at, kind: 'vertex' as const }));
+    case 'polyline': {
+      // 頂點之外，每一段的中點是「插入頂點」把手（id 從頂點數開始；拖曳時在該段插入一個頂點）
+      const pts = ptsOf(node);
+      const verts = pts.map((at, id) => ({ id, at, kind: 'vertex' as const }));
+      const mids = pts.slice(1).map((p, i) => ({ id: pts.length + i, at: { x: (p.x + pts[i]!.x) / 2, y: (p.y + pts[i]!.y) / 2 }, kind: 'edge' as const }));
+      return [...verts, ...mids];
+    }
     case 'rectangle': {
       const b = rectBox(node);
       if (!b) return [];
@@ -68,15 +75,16 @@ function setXY(node: SList, name: string, p: Vec2): void {
 }
 
 /** 把手 `id` 拖到 `to`（直接改節點；呼叫端負責包成可復原的步驟）。 */
-export function movePoint(node: SList, id: number, to: Vec2): void {
+export function movePoint(node: SList, id: number, to: Vec2, arcMode: ArcEditMode = 'center'): void {
   switch (node.head) {
     case 'wire':
     case 'bus':
     case 'polyline':
     case 'bezier': {
       const pts = ptsOf(node);
-      if (!pts[id]) return;
-      pts[id] = to;
+      if (node.head === 'polyline' && id >= pts.length) pts.splice(id - pts.length + 1, 0, to);
+      else if (pts[id]) pts[id] = to;
+      else return;
       const pn = node.child('pts')!;
       pn.items.splice(1, pn.items.length - 1, ...pts.map((p) => list('xy', round6(p.x), round6(p.y))));
       return;
@@ -102,7 +110,15 @@ export function movePoint(node: SList, id: number, to: Vec2): void {
     }
     case 'arc': {
       const name = (['start', 'mid', 'end'] as const)[id];
-      if (name) setXY(node, name, to);
+      const s0 = xy(node.child('start'));
+      const m0 = xy(node.child('mid'));
+      const e0 = xy(node.child('end'));
+      if (!name) return;
+      if (!s0 || !m0 || !e0) return setXY(node, name, to);
+      const r = editArc({ start: s0, mid: m0, end: e0 }, name, to, arcMode);
+      setXY(node, 'start', r.start);
+      setXY(node, 'mid', r.mid);
+      setXY(node, 'end', r.end);
       return;
     }
     default:

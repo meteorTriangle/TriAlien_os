@@ -4,7 +4,9 @@ import { incrementLabel, overrideFor, type FilterKey, type GridPrefs, type Overr
 import { LibTable, ProjectDoc, SchematicDoc, SList, SymbolLibDoc, getAt, readPts, readSheet, type Vec2 } from '@webos/eda-core';
 import {
   SchEditor,
+  applyAnnotation,
   buildGraph,
+  planAnnotation,
   buildScene,
   ercSettingsFromProject,
   loadDesign,
@@ -32,8 +34,10 @@ export interface FileIO {
 }
 
 export const GRID = 1.27;
-export const snapTo = (v: number, g = GRID): number => Math.round(v / g) * g;
-export const snapPoint = (p: Vec2, g = GRID): Vec2 => ({ x: Math.round(snapTo(p.x, g) * 1e4) / 1e4, y: Math.round(snapTo(p.y, g) * 1e4) / 1e4 });
+/** `#rrggbb` → KiCad 的 (r g b a) 四元組（a 一律 1）；空字串＝未設定。 */
+export const rgbaOf = (hex: string): [number, number, number, number] | undefined => (/^#[0-9a-f]{6}$/i.test(hex) ? [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16), 1] : undefined);
+export const snapTo = (v: number, g = GRID): number => (g > 0 ? Math.round(v / g) * g : v);
+export const snapPoint = (p: Vec2, g = GRID): Vec2 => (g > 0 ? { x: Math.round(snapTo(p.x, g) * 1e4) / 1e4, y: Math.round(snapTo(p.y, g) * 1e4) / 1e4 } : { x: p.x, y: p.y });
 
 export const dirOf = (path: string): string => path.slice(0, path.lastIndexOf('/') + 1 || path.indexOf(':/') + 2);
 export const joinPath = (dir: string, name: string): string => (dir.endsWith('/') ? dir : dir + '/') + name;
@@ -816,6 +820,16 @@ export class Interaction {
   grid = GRID;
   /** Grid Overrides（Preferences › Grids）：覆寫開啟時回傳設定；沒有則一律使用 `grid`。 */
   gridOverrides?: () => GridPrefs | undefined;
+  /** Display Options › Snap to grid：false 時完全不吸附。 */
+  snapEnabled: () => boolean = () => true;
+  /** Editing Options › Defaults for New Objects：新圖紙的邊框與背景色（`#rrggbb`，空字串＝無）。 */
+  sheetColors: () => { border: string; background: string } = () => ({ border: '', background: '' });
+  /** Editing Options › Mouse drag performs Drag (G) operation。 */
+  dragMode: () => 'move' | 'drag' = () => 'drag';
+  /** Editing Options › Automatically annotate symbols：放下符號後立刻編號。 */
+  autoAnnotate: () => boolean = () => false;
+  /** Editing Options › Line drawing mode：free＝任意角度、90＝水平／垂直、45＝再加 45 度。 */
+  lineMode: () => 'free' | '90' | '45' = () => '90';
 
   constructor(
     readonly state: ProjectState,
@@ -827,6 +841,7 @@ export class Interaction {
     const prm = this.params;
     const s = prm.symbol!;
     const n = this.ed().placeSymbol({ libId: s.libId, libSymbol: s.libSymbol, at: p, unit: s.unit, reference: s.reference });
+    if (this.autoAnnotate()) this.annotateNew(n);
     const unit = s.unit ?? 1;
     if (s.once) {
       prm.symbol = undefined;
@@ -840,6 +855,12 @@ export class Interaction {
     } else if (s.allUnits !== undefined || s.repeat !== undefined) prm.symbol = undefined;
     this.selection.select(n);
     this.changed();
+  }
+
+  /** 只替剛放下的符號編號（其餘已有編號的不動）。 */
+  private annotateNew(node: SList): void {
+    const changes = planAnnotation(this.state.design, { scope: 'sheet', sheet: this.state.current, mode: 'incremental' }).filter((c) => c.node === node);
+    if (changes.length) applyAnnotation(changes, this.state.editorOfDoc);
   }
 
   private ed(): SchEditor {
@@ -904,7 +925,36 @@ export class Interaction {
   }
 
   /** 目前工具使用的格點：開啟覆寫時，依工具類別取連接物件／導線／文字／圖形的覆寫格點。 */
+  /** 畫線時從 `from` 走到 `to` 經過的點（含 `to`），依畫線模式補折點。 */
+  route(from: Vec2, to: Vec2): Vec2[] {
+    const mode = this.lineMode();
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    if (mode === 'free' || dx === 0 || dy === 0) return [to];
+    if (mode === '90') return [{ x: to.x, y: from.y }, to];
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (Math.abs(ax - ay) < 1e-6) return [to];
+    const d = Math.min(ax, ay);
+    const sx = Math.sign(dx);
+    const sy = Math.sign(dy);
+    // 先走直線的部分，最後 45 度斜線進到終點
+    const mid = ax > ay ? { x: from.x + sx * (ax - d), y: from.y } : { x: from.x, y: from.y + sy * (ay - d) };
+    return [mid, to];
+  }
+
+  /** 工具預覽用：已點下的點加上游標的路徑（含折點）。 */
+  previewPath(): Vec2[] {
+    const last = this.path[this.path.length - 1];
+    return last ? [...this.path, ...this.route(last, this.cursor)] : [];
+  }
+
+  snapStep(): number {
+    return this.snapGrid();
+  }
+
   private snapGrid(): number {
+    if (!this.snapEnabled()) return 0;
     const o = this.gridOverrides?.();
     if (!o) return this.grid;
     const kind: OverrideKey | undefined =
@@ -924,6 +974,27 @@ export class Interaction {
     }
   }
 
+  /**
+   * Editing Options › Automatically start wires on unconnected pins：在選取工具中點到符號未接線的腳位端點時，
+   * 切到導線工具並以該腳位為起點。回傳是否開始了導線。
+   */
+  startWireAtPin(world: Vec2): boolean {
+    if (this.tool !== 'select' || this.drag) return false;
+    const doc = this.state.current.doc;
+    const ends = doc.wires().flatMap((w) => readPts(w.child('pts')));
+    const near = (a: Vec2, b: Vec2, r: number): boolean => Math.hypot(a.x - b.x, a.y - b.y) <= r;
+    for (const node of doc.symbolNodes()) {
+      for (const pin of symbolPinPositions(doc, node)) {
+        if (!near(world, pin.at, 0.8) || ends.some((e) => near(e, pin.at, 1e-3))) continue;
+        this.setTool('wire');
+        this.path = [{ ...pin.at }];
+        this.cursor = { ...pin.at };
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** 左鍵按下。`hit` 是點擊位置命中的節點（選取工具用）。 */
   down(world: Vec2, hit: SList | undefined, mods: { shift?: boolean; noDrag?: boolean } = {}): void {
     const p = snapPoint(world, this.snapGrid());
@@ -933,7 +1004,7 @@ export class Interaction {
     if (hit) {
       if (mods.shift) this.selection.toggle(hit);
       else if (!this.selection.has(hit)) this.selection.select(hit);
-      if (!mods.noDrag) this.drag = { from: world, moved: false, mode: 'drag' };
+      if (!mods.noDrag) this.drag = { from: world, moved: false, mode: this.dragMode() };
     } else if (!mods.shift) this.selection.clear();
   }
 
@@ -1023,7 +1094,8 @@ export class Interaction {
       case 'gline': {
         const last = this.path[this.path.length - 1];
         if (last && last.x === p.x && last.y === p.y) return this.finish();
-        this.path.push(p);
+        if (last) this.path.push(...this.route(last, p));
+        else this.path.push(p);
         break;
       }
       case 'label':
@@ -1101,7 +1173,8 @@ export class Interaction {
           this.sheetCorner = undefined;
           const at = { x: Math.min(a.x, p.x), y: Math.min(a.y, p.y) };
           const size = { x: Math.max(Math.abs(p.x - a.x), 10.16), y: Math.max(Math.abs(p.y - a.y), 5.08) };
-          const r = ed.addSheet({ name: prm.sheetName, file: prm.sheetFile, at, size, createChild: !this.state.byFile.has(prm.sheetFile) });
+          const colors = this.sheetColors();
+          const r = ed.addSheet({ name: prm.sheetName, file: prm.sheetFile, at, size, createChild: !this.state.byFile.has(prm.sheetFile), border: rgbaOf(colors.border), background: rgbaOf(colors.background) });
           if (r.child) this.state.registerChild(prm.sheetFile, r.child);
           this.selection.select(r.node);
           this.changed();
@@ -1150,9 +1223,9 @@ export class Interaction {
   private finishPath(): void {
     if ((this.tool === 'wire' || this.tool === 'bus' || this.tool === 'gline') && this.path.length >= 2) {
       const ed = this.ed();
-      if (this.tool === 'wire') ed.addWirePath(this.path);
-      else if (this.tool === 'gline') ed.addLinePath(this.path);
-      else ed.addBusPath(this.path);
+      if (this.tool === 'wire') ed.addWirePath(this.path, { ortho: false });
+      else if (this.tool === 'gline') ed.addLinePath(this.path, { ortho: false });
+      else ed.addBusPath(this.path, { ortho: false });
       this.path = [];
       this.changed();
     } else this.path = [];

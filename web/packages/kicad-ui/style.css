@@ -417,8 +417,10 @@
 .kui-prefs-page {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: auto;
 }
 
 .kui-prefs-unsupported {
@@ -1975,3 +1977,34 @@
 .kui-asktext { min-width: 320px; }
 .kui-grids-right .kui-prefs-row span { white-space: nowrap; }
 .kui-grids-right .kui-prefs-row select { flex: 1; }
+
+/* Preferences › Toolbars */
+.kui-tbp { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.kui-tbp-custom { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--kui-border, #bbb); }
+.kui-tbp-body { display: grid; grid-template-columns: minmax(280px, 1fr) 44px minmax(280px, 1.2fr); gap: 8px; flex: 1; min-height: 0; }
+.kui-tbp-left, .kui-tbp-right { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.kui-tbp-bar { display: flex; align-items: center; gap: 8px; }
+.kui-tbp-bar select { flex: 1; }
+.kui-tbp-list, .kui-tbp-actions { flex: 1; min-height: 160px; overflow: auto; border: 1px solid var(--kui-border, #aaa); background: var(--kui-bg, #fff); }
+.kui-tbp-item, .kui-tbp-choice { display: flex; align-items: center; gap: 6px; padding: 2px 6px; cursor: default; white-space: nowrap; }
+.kui-tbp-item.child { padding-left: 30px; }
+.kui-tbp-item.selected, .kui-tbp-choice.selected { background: #3584e4; color: #fff; }
+.kui-tbp-item svg, .kui-tbp-choice svg { width: 20px; height: 20px; flex: none; }
+.kui-tbp-tools { display: flex; gap: 4px; }
+.kui-tbp-mid { display: flex; align-items: center; justify-content: center; }
+.kui-tbp.disabled .kui-tbp-body { opacity: 0.55; }
+.kui-tbp-tools .kui-btn { flex: none; padding: 2px 10px; }
+.kui-tbp-tools .kui-tbp-btn:first-child { margin-right: auto; }
+
+/* 宣告式偏好設定頁（form-page.ts） */
+.kui-form { display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap; }
+.kui-form-col { display: flex; flex-direction: column; gap: 16px; min-width: 300px; }
+.kui-form-section { display: flex; flex-direction: column; gap: 6px; }
+.kui-form-row { display: flex; align-items: center; gap: 8px; }
+.kui-form-lead { min-width: 0; }
+.kui-form-num { width: 7em; }
+.kui-form-radio { display: flex; flex-direction: column; gap: 4px; }
+.kui-form-radio.inline { flex-direction: row; gap: 14px; align-items: center; }
+.kui-form-off { opacity: 0.55; }
+.kui-form-note { font-style: italic; font-size: 0.9em; opacity: 0.85; margin: 2px 0; }
+.kui-form-inforow { display: grid; grid-template-columns: 90px 1fr; gap: 4px 12px; }

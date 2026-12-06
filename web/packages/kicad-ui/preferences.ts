@@ -11,11 +11,47 @@ import { DEFAULT_SAVE_SETTINGS, normalizeSaveSettings, saveSettingsStore, type S
 import { ContextMenu } from './context-menu';
 import { mousePrefsStore, type MousePrefsStore } from './mouse-prefs';
 import { mousePrefsPage } from './preferences-mouse';
-import { gridPrefsStore, gridsPage, type GridPrefsStore } from './grid-prefs';
-import { editPrefsStore, editingOptionsPage, type EditPrefsStore } from './edit-prefs';
+import { gridsPage, type GridPrefsStore } from './grid-prefs';
+import { toolbarsPage, type ToolbarDefaults, type ToolbarPrefsStore } from './toolbar-prefs';
+import { formPage, type FormSpec, type FormStore } from './form-page';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
 import { UNSUPPORTED_TITLE, childPath, el, type DynamicItem } from './popup';
+
+/** 一個偏好設定頁：create 在對話框開啟時呼叫；reset 是「Reset … to Defaults」；commit 在按 OK 時寫回設定。 */
+export interface PrefsPageSpec {
+  create(): { el: HTMLElement; reset(): void; commit(): void };
+}
+
+/** Grids 頁（原理圖與符號編輯器共用版面）。 */
+export function gridsPageSpec(store: GridPrefsStore): PrefsPageSpec {
+  return {
+    create() {
+      const p = gridsPage(store.get(), { ask: askText });
+      return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
+    },
+  };
+}
+
+/** 以 FormSpec 描述的頁面（Display Options、Editing Options）。 */
+export function formPageSpec(store: FormStore, spec: FormSpec): PrefsPageSpec {
+  return {
+    create() {
+      const p = formPage(spec, store.get());
+      return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
+    },
+  };
+}
+
+/** Toolbars 頁。 */
+export function toolbarsPageSpec(store: ToolbarPrefsStore, defaults: ToolbarDefaults): PrefsPageSpec {
+  return {
+    create() {
+      const p = toolbarsPage({ defaults, initial: store.get() });
+      return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
+    },
+  };
+}
 
 export interface PrefsPage {
   name: string;
@@ -439,10 +475,8 @@ export interface PreferencesOptions extends Omit<HotkeysPanelOptions, 'readOnly'
   save?: ReturnType<typeof saveSettingsStore>;
   /** 滑鼠與觸控板的設定。 */
   mouse?: MousePrefsStore;
-  /** 原理圖的 Editing Options（重複放置）。 */
-  editing?: EditPrefsStore;
-  /** 原理圖的 Grids 頁。 */
-  grids?: GridPrefsStore;
+  /** 其他頁面（路徑＝`<編輯器>/<頁名>`）：開啟時建立，按 OK 時 commit。 */
+  pages?: Readonly<Record<string, PrefsPageSpec>>;
   /** 一開始顯示的頁面（預設是上次的頁面，第一次是 Hotkeys）。 */
   page?: string;
   /** 對話框關閉後（App 把焦點還給畫布）。 */
@@ -508,9 +542,8 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
   const editor = new HotkeyEditor(opts.store);
   const common = opts.save ? saveSettingsPage(opts.save.get()) : undefined;
   const mouse = opts.mouse ? mousePrefsPage(opts.mouse.get()) : undefined;
-  const editing = opts.editing ? editingOptionsPage(opts.editing.get()) : undefined;
-  const grids = opts.grids ? gridsPage(opts.grids.get(), { ask: askText }) : undefined;
-  const pages: Record<string, { el: HTMLElement; reset(): void } | undefined> = { Common: common, 'Mouse and Touchpad': mouse, 'Schematic Editor/Editing Options': editing, 'Schematic Editor/Grids': grids };
+  const extra = Object.entries(opts.pages ?? {}).map(([path, spec]) => [path, spec.create()] as const);
+  const pages: Record<string, { el: HTMLElement; reset(): void } | undefined> = { Common: common, 'Mouse and Touchpad': mouse, ...Object.fromEntries(extra) };
   const supported = (path: string): boolean => SUPPORTED_PAGES.has(path) || !!pages[path];
   let m: Modal | null = null;
   const finish = (ok: boolean) => {
@@ -518,8 +551,7 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
       editor.apply();
       if (common) opts.save!.set(common.value());
       if (mouse) opts.mouse!.set(mouse.value());
-      if (editing) opts.editing!.set(editing.value());
-      if (grids) opts.grids!.set(grids.value());
+      for (const [, p] of extra) p.commit();
     }
     panel.close();
     m?.close();
@@ -676,6 +708,8 @@ export interface HotkeyDialogsOptions {
   menus: readonly MenuEntry[];
   menuActions: Readonly<Record<string, string>>;
   notify?(text: string): void;
+  /** 該編輯器的其他偏好設定頁（Grids、Toolbars…）。 */
+  pages?: Readonly<Record<string, PrefsPageSpec>>;
   /** 對話框關閉後（App 把焦點還給畫布）。 */
   onClose?(): void;
 }
@@ -695,6 +729,6 @@ export function implementHotkeyDialogs(actions: ActionManager, o: HotkeyDialogsO
   };
   const busy = () => !!document.querySelector('dialog.kui-dialog[open]');
   const [prefs, list] = HOTKEY_DIALOG_ACTIONS;
-  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, save: saveSettingsStore(o.settings), mouse: mousePrefsStore(o.settings), editing: o.editor === 'Schematic Editor' ? editPrefsStore(o.settings) : undefined, grids: o.editor === 'Schematic Editor' ? gridPrefsStore(o.settings) : undefined })));
+  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, save: saveSettingsStore(o.settings), mouse: mousePrefsStore(o.settings), pages: o.pages })));
   actions.implement(list, () => void (busy() || openHotkeyList(common())));
 }

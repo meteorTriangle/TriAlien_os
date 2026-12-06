@@ -125,6 +125,20 @@ describe('載入與儲存', () => {
 });
 
 describe('工具互動（全部經 SchEditor，可復原）', () => {
+  it('line drawing mode: free 直接連線、45 度補斜線', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => undefined);
+    it.setTool('wire');
+    it.lineMode = () => 'free';
+    expect(it.route({ x: 0, y: 0 }, { x: 5.08, y: 2.54 })).toEqual([{ x: 5.08, y: 2.54 }]);
+    it.lineMode = () => '90';
+    expect(it.route({ x: 0, y: 0 }, { x: 5.08, y: 2.54 })).toEqual([{ x: 5.08, y: 0 }, { x: 5.08, y: 2.54 }]);
+    it.lineMode = () => '45';
+    expect(it.route({ x: 0, y: 0 }, { x: 5.08, y: 2.54 })).toEqual([{ x: 2.54, y: 0 }, { x: 5.08, y: 2.54 }]);
+    expect(it.route({ x: 0, y: 0 }, { x: -2.54, y: 5.08 })).toEqual([{ x: 0, y: 2.54 }, { x: -2.54, y: 5.08 }]);
+    expect(it.route({ x: 0, y: 0 }, { x: 2.54, y: 2.54 })).toEqual([{ x: 2.54, y: 2.54 }]);
+  });
+
   it('wire tool: clicks add corner points, double-click finishes, auto-junction on a T, one undo step', async () => {
     const { state } = await project();
     let changes = 0;
@@ -134,9 +148,9 @@ describe('工具互動（全部經 SchEditor，可復原）', () => {
     it.click({ x: 200.2, y: 150.1 });
     it.click({ x: 215.1, y: 150.4 }); // 吸附到格點
     it.click({ x: 215.9, y: 160.2 });
-    expect(it.path).toHaveLength(3);
+    expect(it.path).toHaveLength(4); // 第三點不在同一條直線上 → 點下時補直角（Line drawing mode 90）
     it.finish();
-    expect(state.current.doc.wires().length).toBe(wires0 + 3); // 第三點不在同一條直線上 → 自動補直角
+    expect(state.current.doc.wires().length).toBe(wires0 + 3);
     expect(changes).toBe(1);
     // T 形：再畫一條起點落在上一條中間
     it.setTool('wire');

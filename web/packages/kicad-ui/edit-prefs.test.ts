@@ -11,6 +11,6 @@ describe('標籤遞增', () => {
   });
   it('偏好值正規化', () => {
     expect(normalizeEditPrefs(undefined)).toEqual(EDIT_DEFAULTS);
-    expect(normalizeEditPrefs({ repeatDx: 'x', repeatDy: 50.4, labelIncrement: 1e9 })).toEqual({ repeatDx: 0, repeatDy: 50, labelIncrement: 100 });
+    expect(normalizeEditPrefs({ repeatDx: 'x', repeatDy: 50.4, labelIncrement: 1e9 })).toMatchObject({ repeatDx: 0, repeatDy: 50, labelIncrement: 100 });
   });
 });
