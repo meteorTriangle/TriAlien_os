@@ -67,6 +67,43 @@ describe('載入與儲存', () => {
     expect(state.dirty).toBe(true);
   });
 
+  it('undo during a tool first removes the last pending point', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => {});
+    const wires = () => state.current.doc.root.children('wire').length;
+    const before = wires();
+    it.setTool('wire');
+    it.click({ x: 0, y: 0 });
+    it.click({ x: 10.16, y: 0 });
+    expect(it.undo()).toBe(true);
+    expect(it.path).toHaveLength(1);
+    expect(it.undo()).toBe(true);
+    expect(it.path).toHaveLength(0);
+    expect(wires()).toBe(before);
+    it.click({ x: 0, y: 0 });
+    it.click({ x: 10.16, y: 0 });
+    it.finish();
+    expect(wires()).toBe(before + 1);
+    it.undo();
+    expect(wires()).toBe(before);
+  });
+
+  it('Repeat Last Item copies the last placed item with offset and label increment', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => {});
+    expect(it.repeatLast(0, 2.54, 1)).toBeUndefined();
+    it.setTool('label');
+    it.params.text = 'D7';
+    it.click({ x: 10.16, y: 10.16 });
+    const c1 = it.repeatLast(0, 2.54, 1)!;
+    const c2 = it.repeatLast(0, 2.54, 1)!;
+    expect([c1.argText(0), c2.argText(0)]).toEqual(['D8', 'D9']);
+    expect(c2.child('at')?.argNum(1)).toBeCloseTo(15.24, 3);
+    expect(state.current.doc.labels().map((l) => l.argText(0))).toEqual(['SIG', 'D7', 'D8', 'D9']);
+    it.undo();
+    expect(state.current.doc.labels()).toHaveLength(3);
+  });
+
   it('missing child sheet files do not break loading', async () => {
     const io = new MemIO();
     const root = demoSchematic(lib);

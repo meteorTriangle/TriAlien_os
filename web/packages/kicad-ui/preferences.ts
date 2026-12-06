@@ -11,6 +11,7 @@ import { DEFAULT_SAVE_SETTINGS, normalizeSaveSettings, saveSettingsStore, type S
 import { ContextMenu } from './context-menu';
 import { mousePrefsStore, type MousePrefsStore } from './mouse-prefs';
 import { mousePrefsPage } from './preferences-mouse';
+import { editPrefsStore, editingOptionsPage, type EditPrefsStore } from './edit-prefs';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
 import { UNSUPPORTED_TITLE, childPath, el, type DynamicItem } from './popup';
@@ -410,6 +411,8 @@ export interface PreferencesOptions extends Omit<HotkeysPanelOptions, 'readOnly'
   save?: ReturnType<typeof saveSettingsStore>;
   /** 滑鼠與觸控板的設定。 */
   mouse?: MousePrefsStore;
+  /** 原理圖的 Editing Options（重複放置）。 */
+  editing?: EditPrefsStore;
   /** 一開始顯示的頁面（預設是上次的頁面，第一次是 Hotkeys）。 */
   page?: string;
   /** 對話框關閉後（App 把焦點還給畫布）。 */
@@ -475,7 +478,8 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
   const editor = new HotkeyEditor(opts.store);
   const common = opts.save ? saveSettingsPage(opts.save.get()) : undefined;
   const mouse = opts.mouse ? mousePrefsPage(opts.mouse.get()) : undefined;
-  const pages: Record<string, { el: HTMLElement; reset(): void } | undefined> = { Common: common, 'Mouse and Touchpad': mouse };
+  const editing = opts.editing ? editingOptionsPage(opts.editing.get()) : undefined;
+  const pages: Record<string, { el: HTMLElement; reset(): void } | undefined> = { Common: common, 'Mouse and Touchpad': mouse, 'Schematic Editor/Editing Options': editing };
   const supported = (path: string): boolean => SUPPORTED_PAGES.has(path) || !!pages[path];
   let m: Modal | null = null;
   const finish = (ok: boolean) => {
@@ -483,6 +487,7 @@ export function openPreferences(opts: PreferencesOptions): { close(): void } {
       editor.apply();
       if (common) opts.save!.set(common.value());
       if (mouse) opts.mouse!.set(mouse.value());
+      if (editing) opts.editing!.set(editing.value());
     }
     panel.close();
     m?.close();
@@ -658,6 +663,6 @@ export function implementHotkeyDialogs(actions: ActionManager, o: HotkeyDialogsO
   };
   const busy = () => !!document.querySelector('dialog.kui-dialog[open]');
   const [prefs, list] = HOTKEY_DIALOG_ACTIONS;
-  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, save: saveSettingsStore(o.settings), mouse: mousePrefsStore(o.settings) })));
+  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, save: saveSettingsStore(o.settings), mouse: mousePrefsStore(o.settings), editing: o.editor === 'Schematic Editor' ? editPrefsStore(o.settings) : undefined })));
   actions.implement(list, () => void (busy() || openHotkeyList(common())));
 }

@@ -107,6 +107,19 @@ describe('ActionManager', () => {
     expect(am.handleKeydown(ev('6', { code: 'Digit6' }))).toBe(false);
   });
 
+  it('nativeClipboard leaves Ctrl+C/X/V to the browser so the system clipboard works', () => {
+    const ran: string[] = [];
+    const native = new ActionManager({ hotkeys: KICAD10_HOTKEYS, scopes: EESCHEMA_SCOPES, nativeClipboard: true });
+    native.implement('common.Interactive.paste', () => void ran.push('paste'));
+    const v = ev('v', { ctrlKey: true, code: 'KeyV' });
+    expect(native.handleKeydown(v)).toBe(false);
+    expect(v.prevented).toBe(false);
+    const plain = new ActionManager({ hotkeys: KICAD10_HOTKEYS, scopes: EESCHEMA_SCOPES });
+    plain.implement('common.Interactive.paste', () => void ran.push('paste'));
+    expect(plain.handleKeydown(ev('v', { ctrlKey: true, code: 'KeyV' }))).toBe(true);
+    expect(ran).toEqual(['paste']);
+  });
+
   it('Esc runs cancel; disabled actions do nothing; blocked() suspends all keys', () => {
     const { am } = mk();
     let n = 0;

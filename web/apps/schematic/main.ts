@@ -24,6 +24,9 @@ import {
   planAnnotation,
   postXProbe,
   readPage,
+  POINT_EDITABLE,
+  pointHandles,
+  movePoint,
   listEmbedded,
   embedRef,
   embedFontsOn,
@@ -76,6 +79,11 @@ import {
   dragZoomFactor,
   motionPans,
   mousePrefsStore,
+  isTextInput,
+  readClipboardText,
+  writeClipboardText,
+  editPrefsStore,
+  type EditPrefsStore,
   traceCrosshair,
   trackCtrlKey,
   wheelAction,
@@ -418,6 +426,67 @@ function drawImages(sel: ReadonlySet<SList>, drag: Vec2): void {
   }
 }
 
+/** 點編輯器：選取單一圖形時的把手，以及拖曳中的狀態（拖曳中直接改節點，放開時還原再用一個復原步驟套用）。 */
+let pointDrag: { node: SList; id: number; orig: SList; to: Vec2; moved: boolean } | null = null;
+
+function pointEditNode(): SList | undefined {
+  if (it.tool !== 'select' || it.moving) return undefined;
+  const items = it.selection.items();
+  return items.length === 1 && POINT_EDITABLE.has(items[0]!.head) ? items[0] : undefined;
+}
+
+function drawPointHandles(): void {
+  const node = pointEditNode();
+  if (!node) return;
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = COLORS.notes;
+  ctx.lineWidth = 1.5;
+  for (const h of pointHandles(node)) {
+    const s = view.toScreen(h.at);
+    const r = h.kind === 'edge' ? 3 : 4.5;
+    ctx.beginPath();
+    if (h.kind === 'radius' || h.kind === 'center') ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+    else ctx.rect(s.x - r, s.y - r, r * 2, r * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+/** 按在把手上就開始拖曳；回傳是否接手。 */
+function startPointDrag(world: Vec2): boolean {
+  const node = pointEditNode();
+  if (!node) return false;
+  const tol = 7 / view.scale;
+  const hit = pointHandles(node).find((h) => Math.hypot(h.at.x - world.x, h.at.y - world.y) <= tol);
+  if (!hit) return false;
+  pointDrag = { node, id: hit.id, orig: node.clone(), to: hit.at, moved: false };
+  return true;
+}
+
+function dragPoint(world: Vec2): void {
+  if (!pointDrag) return;
+  const to = coords.snapPoint(world);
+  if (to.x === pointDrag.to.x && to.y === pointDrag.to.y) return;
+  pointDrag.to = to;
+  pointDrag.moved = true;
+  movePoint(pointDrag.node, pointDrag.id, to);
+  rebuildScene();
+}
+
+function endPointDrag(): void {
+  const d = pointDrag;
+  pointDrag = null;
+  if (!d || !d.moved) return;
+  d.node.items.splice(0, d.node.items.length, ...d.orig.items);
+  const ed = state.editorFor();
+  ed.tx('edit point', () => {
+    ed.ed.edit('edit point', d.node, () => movePoint(d.node, d.id, d.to));
+    if (ed.autoJunction) ed.updateJunctions({ remove: false });
+  });
+  it.notify();
+  afterInput();
+}
+
 /** 圖形工具（矩形、圓、弧、曲線、文字框、表格）的橡皮筋預覽：KiCad 用 Notes 的顏色畫出完成後的樣子。 */
 function drawShapePreview(): void {
   const pts = it.previewPts();
@@ -530,6 +599,7 @@ function draw(): void {
   }
   // 工具預覽
   drawShapePreview();
+  drawPointHandles();
   ctx.strokeStyle = it.tool === 'bus' ? '#000084' : it.tool === 'gline' ? COLORS.notes : '#009600';
   ctx.lineWidth = Math.max(1, 0.1524 * view.scale);
   if (it.path.length > 0) {
@@ -1316,6 +1386,7 @@ function bindInteraction(): void {
 // ───────────── 輸入事件 ─────────────
 
 let mousePrefs: MousePrefsStore;
+let editPrefs: EditPrefsStore;
 /** 中鍵／右鍵拖曳的動作（按下時決定）。 */
 let dragButton: { action: MousePrefs['middleDrag']; anchor: Vec2 } = { action: 'pan', anchor: { x: 0, y: 0 } };
 let lastPointer: Vec2 | null = null;
@@ -1460,6 +1531,7 @@ function wireCanvas(): void {
       if (m) setMessage(m.text);
       return draw();
     }
+    if (e.button === 0 && !e.shiftKey && !it.moving && startPointDrag(w)) return;
     // Move／Drag 中：點一下放下
     if (it.moving) {
       it.down(w, undefined);
@@ -1551,6 +1623,7 @@ function wireCanvas(): void {
       rubber.y1 = p.y;
       return draw();
     }
+    if (pointDrag) return dragPoint(w);
     it.move(w);
     if (it.moving) {
       const r = canvas.getBoundingClientRect();
@@ -1562,6 +1635,7 @@ function wireCanvas(): void {
   canvas.addEventListener('pointerup', (e) => {
     canvas.releasePointerCapture(e.pointerId);
     panning = null;
+    if (pointDrag) return endPointDrag();
     const right = rightDown;
     rightDown = null;
     if (e.button === 2) {
@@ -1791,6 +1865,7 @@ function setupActions(settings: Settings): void {
     settings,
     // 非 modal 的視窗（ERC）開著時快捷鍵照常作用
     blocked: () => !!document.querySelector('dialog:modal') || !!menubar?.isOpen || !!ctxMenu?.isOpen,
+    nativeClipboard: true,
     onUnsupported: (id) => {
       const k = actions.keyText(id);
       setMessage(`尚未支援：${MENU_LABEL.get(id) ?? id}${k ? `（${k}）` : ''}`);
@@ -2009,6 +2084,12 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
     it.startMove(cursorWorld(), 'move', { undoOnCancel: true });
     afterInput();
   }, hasSel);
+  a('eeschema.InteractiveEdit.repeatDrawItem', () => {
+    const p = editPrefs.get();
+    const c = it.repeatLast(p.repeatDx * 0.0254, p.repeatDy * 0.0254, p.labelIncrement);
+    if (!c) return setMessage('沒有可重複的物件（先放置一個）');
+    afterInput();
+  });
   a('eeschema.AlignToGrid', edit(() => {
     ed().alignToGrid(sel(), it.grid);
     it.notify();
@@ -2018,8 +2099,27 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   const copy = (): void => {
     const items = sel();
     clipboard = ed().copyText(items);
-    void navigator.clipboard?.writeText(clipboard).catch(() => undefined);
-    setMessage(`已複製 ${items.length} 個物件`);
+    void writeClipboardText(clipboard).then((ok) => setMessage(ok ? `已複製 ${items.length} 個物件` : `已複製 ${items.length} 個物件（瀏覽器不讓寫入系統剪貼簿，只能貼回這裡）`, !ok));
+  };
+  // 鍵盤的 Ctrl+C／X／V 走瀏覽器的 copy／cut／paste 事件：不需要授權、區網 http 也能用，才會和瀏覽器外的剪貼簿互通
+  document.addEventListener('copy', (e) => nativeCopy(e, false));
+  document.addEventListener('cut', (e) => nativeCopy(e, true));
+  document.addEventListener('paste', (e) => {
+    if (isTextInput(e.target) || document.querySelector('dialog:modal') || it.moving) return;
+    const text = e.clipboardData?.getData('text/plain') ?? '';
+    e.preventDefault();
+    void paste('unique', text);
+  });
+  const nativeCopy = (e: ClipboardEvent, cut: boolean): void => {
+    if (isTextInput(e.target) || document.querySelector('dialog:modal') || !hasSel()) return;
+    clipboard = ed().copyText(sel());
+    e.clipboardData?.setData('text/plain', clipboard);
+    e.preventDefault();
+    setMessage(`已${cut ? '剪下' : '複製'} ${sel().length} 個物件`);
+    if (cut) {
+      it.deleteSelection();
+      afterInput();
+    }
   };
   a('common.Interactive.copy', copy, hasSel);
   a('common.Interactive.cut', edit(() => {
@@ -2039,7 +2139,7 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
       return ['label', 'global_label', 'hierarchical_label', 'text', 'text_box'].includes(n.head) && t ? [t] : [];
     });
     if (texts.length === 0) return setMessage('選取的物件沒有文字');
-    void navigator.clipboard?.writeText(texts.join('\n')).then(() => setMessage(`已複製 ${texts.length} 段文字`), () => setMessage('瀏覽器不允許寫入剪貼簿', true));
+    void writeClipboardText(texts.join('\n')).then((ok) => setMessage(ok ? `已複製 ${texts.length} 段文字` : '瀏覽器不允許寫入剪貼簿', !ok));
   }, hasSel);
 
   // 屬性
@@ -2133,13 +2233,10 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   a('eeschema.EditorControl.selectOnPCB', () => postXProbe(window.parent, probe.selected(sel()), location.origin), () => webos.embedded && hasSel());
 }
 
-async function paste(mode: PasteMode = 'unique'): Promise<void> {
-  let text = '';
-  try {
-    text = (await navigator.clipboard?.readText()) ?? '';
-  } catch {
-    // 瀏覽器不允許讀剪貼簿（iframe 權限、使用者拒絕）：用上次複製的內容
-  }
+async function paste(mode: PasteMode = 'unique', given?: string): Promise<void> {
+  // 鍵盤貼上由 paste 事件帶來文字；選單貼上才讀 navigator.clipboard（需要安全環境與授權，不行時用上次複製的內容）
+  const text = given ?? (await readClipboardText()) ?? '';
+  if (given === undefined && !text && !clipboard) setMessage('瀏覽器不允許讀取系統剪貼簿；請改用 Ctrl+V');
   const ed = state.editorFor();
   let nodes: SList[] = [];
   for (const t of [text, clipboard]) {
@@ -2408,6 +2505,7 @@ async function main(): Promise<void> {
   const settings = await openUserSettings(webos);
   guard = new SaveGuard({ webos, settings, isDirty: () => state.dirty, idle: () => it.idle && !rubber && !panning, autoSave: () => save(true), externalChange, message: setMessage });
   mousePrefs = mousePrefsStore(settings);
+  editPrefs = editPrefsStore(settings);
   setupActions(settings);
   buildUi();
   wireCanvas();

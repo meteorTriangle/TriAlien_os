@@ -59,6 +59,8 @@ export interface ActionManagerOptions {
   onUnsupported?(id: string): void;
   /** 回傳 true 時暫停所有快捷鍵（例如對話框開啟中）。 */
   blocked?(): boolean;
+  /** Ctrl+C／X／V 不處理，交給瀏覽器送出 copy／cut／paste 事件（系統剪貼簿不需要授權就能讀寫）。 */
+  nativeClipboard?: boolean;
 }
 
 export class ActionManager {
@@ -122,6 +124,7 @@ export class ActionManager {
   /** 分派 keydown；回傳是否已處理。 */
   handleKeydown(ev: KeyEventLike): boolean {
     if (this.opts.blocked?.()) return false;
+    if (this.opts.nativeClipboard && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ['c', 'x', 'v'].includes(ev.key.toLowerCase())) return false;
     // 焦點在按鈕／連結上時，Tab／Enter／Space 保留給鍵盤操作（KiCad 的 Tab＝下一個網路項目、Return＝點擊、Space＝相對原點）
     const tag = ((ev.target as { tagName?: string } | null)?.tagName ?? '').toUpperCase();
     if ((tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') && (ev.key === 'Tab' || ev.key === 'Enter' || ev.key === ' ')) return false;

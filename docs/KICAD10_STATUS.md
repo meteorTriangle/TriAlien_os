@@ -48,9 +48,9 @@
 
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
-| 互動工具框架：`Esc` 取消、`End`／`Return` 完成、`Ins` 重複上一個物件 | 12A | 🔶 |  | `Esc`、`End`、雙擊完成已有；`Ins` 未做 |
-| 復原／重做 | 12A | 🔶 | Phase 13 模型測試；`dialog.test.ts` | 原理圖、符號編輯器；對話框內復原已做（D12A-41）；工具進行中的復原未做 |
-| 剪下／複製／貼上（KiCad 剪貼簿格式）、`Copy as Text` | 12A | 🔶 | D12A-23 | 原理圖；符號編輯器未做 |
+| 互動工具框架：`Esc` 取消、`End`／`Return` 完成、`Ins` 重複上一個物件 | 12A | ✅ | D12A-56；`model.test.ts`、`edit-prefs.test.ts` | `Ins`＝Repeat Last Item：複製最後放置的物件，位移與標籤遞增照 Editing Options 的 Repeated Items（預設水平 0、垂直 100 mils、遞增 1） |
+| 復原／重做 | 12A | 🔶 | Phase 13 模型測試；`dialog.test.ts` | 原理圖、符號編輯器；對話框內復原已做（D12A-41）；工具進行中的復原：先退掉畫線／圖形／圖紙已點下的最後一點，再復原文件（`model.test.ts`）；符號編輯器的工具進行中復原未做 |
+| 剪下／複製／貼上（KiCad 剪貼簿格式）、`Copy as Text` | 12A | 🔶 | D12A-23、D12A-56；`kicad-ui/clipboard.ts`；瀏覽器驗證與系統剪貼簿雙向互通（Chromium 授權剪貼簿） | 原理圖：鍵盤 Ctrl+C／X／V 走瀏覽器的 copy／cut／paste 事件（不需授權、區網 http 也可），選單的 Copy／Paste 用 `navigator.clipboard` 並在不可用時退回舊方法；符號編輯器未做 |
 | `Paste Special`、與 KiCad 桌面版的剪貼簿互通實測 | 12A | 🔶 | `apps/schematic/paste-dialog.ts`、`sch-tools` 的 Paste Special 測試；瀏覽器驗證對話框 | Paste Special 的三種位號處理（Assign unique／Keep existing／Clear）已做；Clear net assignments 的語意沒有驗證，停用；與 KiCad 桌面版剪貼簿互通**沒有實測**（容器內沒有可讀 X 剪貼簿的工具，也沒有桌面 KiCad 可對貼） |
 | 尋找（`Ctrl+F`）、尋找取代（`Ctrl+Alt+F`） | 12A | ✅ | D12A-50；錄製 `kicad10/dialogs/find/`；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。「Search net names」停用；其他編輯器在各自 Phase |
 | 搜尋面板（`Ctrl+G`）、標記導覽（`Ctrl+Shift+F3`） | 12A | ✅ | D12A-50；`apps/schematic/find.test.ts`；瀏覽器實測 | 原理圖。Symbols 分頁 Y 之後的欄位（排除屬性等）與面板齒輪選單未做 |
@@ -64,7 +64,7 @@
 | 單位切換（`Ctrl+U`）、in／mils／mm，預設 mils | 12A | ✅ | 瀏覽器實測（`Ctrl+U` 觸發）；並排截圖（D12A-32） |  |
 | 縮放：Zoom to Fit（整張圖紙，留白與 KiCad 相同）、Zoom to Objects、在游標處縮放、狀態列 Z 值 | 12A | ✅ | `apps/schematic/model.test.ts`（與 KiCad 截圖的像素一致）；D12A-24、32 | 原理圖 |
 | 相對原點（`Space`）、極座標 | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 狀態列即時顯示 dx／dy／dist 與 r／θ |
-| 點編輯器（拖曳頂點、中點、圓心半徑）、弧編輯模式（`Ctrl+Space`） | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `canvas-ops.test.ts` | 頂點／中點／弧模式純函式完成；畫布拖曳互動未接 |
+| 點編輯器（拖曳頂點、中點、圓心半徑）、弧編輯模式（`Ctrl+Space`） | 12A | 🔶 | `sch-tools/point-edit.ts` + 測試；瀏覽器驗證（拖矩形角、復原） | 原理圖選取單一導線／匯流排／折線／矩形／圓／弧／貝茲曲線時顯示把手並可拖曳（格點吸附、一個復原步驟）；缺：折線中點插入頂點、弧編輯模式（`Ctrl+Space`）、符號編輯器 |
 | 測量工具（`Ctrl+Shift+M`） | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 畫布量測線與距離／角度提示完成 |
 | 列印 | 12A | 🚫 |  | 替代：產生 PDF 後由 PDF 檢視器列印（PARITY §6，待核准）；尚未接上 |
 | 頁面設定、圖框與標題欄（`.kicad_wks`） | 12A | 🔶 | `sch-tools/page.ts`、`apps/schematic/page-dialog.ts` + `page.test.ts`；瀏覽器驗證（改紙張與標題後儲存） | Page Settings 對話框（Size、Orientation、Custom paper size、Export to other sheets、Preview、Drawing Sheet 檔案、Title Block 全部欄位）；圖框檔路徑寫入 `.kicad_pro` 並載入；缺：Drawing Sheet 欄的瀏覽按鈕（只能手打路徑）、預覽只畫外框與標題欄位置、專案檔變更不進復原歷史 |

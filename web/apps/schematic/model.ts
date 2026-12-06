@@ -1,7 +1,7 @@
 // 原理圖編輯器的邏輯層（不依賴 DOM，可在 Node 測試）：專案載入／儲存、檢視座標、命中測試、工具互動。
 import { Selection } from '@webos/cmd';
-import type { FilterKey } from '@webos/kicad-ui';
-import { LibTable, ProjectDoc, SchematicDoc, SymbolLibDoc, getAt, readPts, readSheet, type SList, type Vec2 } from '@webos/eda-core';
+import { incrementLabel, type FilterKey } from '@webos/kicad-ui';
+import { LibTable, ProjectDoc, SchematicDoc, SList, SymbolLibDoc, getAt, readPts, readSheet, type Vec2 } from '@webos/eda-core';
 import {
   SchEditor,
   buildGraph,
@@ -903,8 +903,56 @@ export class Interaction {
     this.changed();
   }
 
+  /** 最後放置的物件（Ins＝Repeat Last Item 的來源）。 */
+  lastPlaced?: SList;
+
+  /** 執行 `fn`，把它新加進文件的頂層物件記為最後放置的。 */
+  private tracking(fn: () => void): void {
+    const items = this.ed().doc.root.items;
+    const before = new Set<unknown>(items);
+    fn();
+    for (let i = items.length - 1; i >= 0; i--) {
+      const n = items[i];
+      if (n instanceof SList && !before.has(n) && n.head !== 'sheet') {
+        this.lastPlaced = n;
+        break;
+      }
+    }
+  }
+
+  /**
+   * Repeat Last Item（Ins）：複製最後放置的物件，位移 `dx`、`dy`（mm），標籤文字尾端的數字加 `inc`。
+   * 複本成為新的最後放置的物件並被選取；沒有可重複的物件時回傳 undefined。
+   */
+  repeatLast(dx: number, dy: number, inc: number): SList | undefined {
+    const last = this.lastPlaced;
+    if (!last || !this.ed().doc.root.items.includes(last)) return undefined;
+    const ed = this.ed();
+    const copy = ed.tx('repeat last item', () => {
+      const [c] = ed.duplicate([last]);
+      if (!c) return undefined;
+      if (dx !== 0 || dy !== 0) ed.ed.move([c], dx, dy);
+      const text = c.items[1];
+      if (['label', 'global_label', 'hierarchical_label', 'text'].includes(c.head) && typeof text === 'string') {
+        const next = incrementLabel(text, inc);
+        if (next !== text) ed.ed.edit('increment label', c, () => (c.items[1] = next));
+      }
+      return c;
+    });
+    if (!copy) return undefined;
+    this.lastPlaced = copy;
+    this.selection.select(copy);
+    this.changed();
+    return copy;
+  }
+
   /** 點擊（工具放置）。選取工具不處理（見 `down`）。 */
   click(world: Vec2): void {
+    if (this.tool === 'select') return this.clickTool(world);
+    this.tracking(() => this.clickTool(world));
+  }
+
+  private clickTool(world: Vec2): void {
     const p = snapPoint(world, this.grid);
     this.cursor = p;
     const ed = this.ed();
@@ -1036,6 +1084,10 @@ export class Interaction {
 
   /** 結束畫線（雙擊、Enter）。 */
   finish(): void {
+    this.tracking(() => this.finishPath());
+  }
+
+  private finishPath(): void {
     if ((this.tool === 'wire' || this.tool === 'bus' || this.tool === 'gline') && this.path.length >= 2) {
       const ed = this.ed();
       if (this.tool === 'wire') ed.addWirePath(this.path);
@@ -1076,7 +1128,18 @@ export class Interaction {
   }
 
   /** 復原／重做目前圖紙的文件。 */
+  /** 工具進行中（已點下的線段頂點、圖形的點、圖紙的第一個角）的復原：先退掉最後一點，沒有點了才復原文件。 */
+  private undoPending(): boolean {
+    if (this.path.length > 0) this.path.pop();
+    else if (this.shapePts.length > 0) this.shapePts.pop();
+    else if (this.sheetCorner) this.sheetCorner = undefined;
+    else return false;
+    this.onChange();
+    return true;
+  }
+
   undo(): boolean {
+    if (this.undoPending()) return true;
     const ok = this.ed().undo();
     if (ok) this.changed(true);
     return ok;
