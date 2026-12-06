@@ -13,8 +13,11 @@ import { SaveGuard } from '../shared/save-guard';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
-import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type GraphicSpec, type ItemInfo, type ItemRef, type PinInfo, type Vec2 } from '@webos/sym-editor';
+import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, transformSymItem, expandLibUri, libraryNameFromFile, readSymLibTable, newSymLibTable, registerLibrary, validSymbolName, type GraphicSpec, type ItemInfo, type ItemRef, type PinInfo, type Vec2 } from '@webos/sym-editor';
 import { mcuPinList } from '../../packages/sym-editor/sample';
+import { POINT_EDITABLE, movePoint, pointHandles } from '../../packages/sch-tools/point-edit';
+import { attachedPinMoves, normalizeRect } from '../../packages/sym-editor/point-edit';
+import { SList, translateT } from '@webos/eda-core';
 import { MessagePanel, autoPanDelta, canDragItem, dragZoomFactor, motionPans, mousePrefsStore, traceCrosshair, trackCtrlKey, wheelAction, type CrosshairMode, type MousePrefsStore, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, effectiveToolbar, toolbarPrefsStore, toolbarsPageSpec, drawGrid, formStore, formPageSpec, gridPrefsStore, gridsPageSpec, overrideFor, incrementLabel, colorThemeStore, symbolColorsPageSpec, schPalette, symbolTheme, type ColorThemeStore, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC, type FormStore, type FormValues, type GridPrefsStore, type GridStyle, type OverrideKey, type ToolbarDefaults, type ToolbarName, type ToolbarPrefsStore, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
 import { itemTitle, symSelectionProps } from './props';
 import { editItemDialog, symbolPropertiesDialog, type SymDialogContext } from './dialogs';
@@ -681,6 +684,7 @@ function draw(): void {
     }
     if (display.electricalTypes) drawPinTypes(c, list);
     drawFieldsPreview(c, e);
+    drawPointHandles(c);
   }
   if (drafter.active) {
     const pv = drafter.preview(cursor, drawStyle);
@@ -786,6 +790,95 @@ let lastWheel = 0;
 const ctrlKey = trackCtrlKey(window);
 let marquee: { a: Vec2; b: Vec2 } | null = null;
 let drag: { start: Vec2; last: Vec2; moved: boolean } | null = null;
+
+/**
+ * 點編輯器（選取單一圖形時的把手）：拖曳中直接改節點預覽，放開時還原再用一個復原步驟套用。
+ * 拖矩形的邊且 Editing Options 的 Keep pins attached when dragging edges 開著時，貼在該邊上的腳位一起移動（KiCad 10.0.8 實測，D12A-64）。
+ */
+let pointDrag: { info: ItemInfo; id: number; orig: SList; pins: { info: ItemInfo; orig: SList }[]; to: Vec2; moved: boolean } | null = null;
+
+function pointEditItem(): ItemInfo | undefined {
+  if (drafter.tool !== 'select' || drag || marquee || !sym()) return undefined;
+  const sel = shown().filter((i) => selection.some((s) => sameRef(s, i.ref)));
+  const only = sel.length === 1 && selection.length === 1 ? sel[0] : undefined;
+  return only && only.kind === 'graphic' && POINT_EDITABLE.has(only.node.head) ? only : undefined;
+}
+
+function drawPointHandles(c: CanvasRenderingContext2D): void {
+  const info = pointEditItem();
+  if (!info) return;
+  // KiCad：角與一般頂點是黑色方塊、邊的中點是黑色圓點（約 8 px）；背景是深色時改畫白色
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(COLORS.bg);
+  const dark = m ? (0.299 * parseInt(m[1]!, 16) + 0.587 * parseInt(m[2]!, 16) + 0.114 * parseInt(m[3]!, 16)) < 110 : false;
+  c.fillStyle = dark ? '#ffffff' : '#000000';
+  for (const h of pointHandles(info.node)) {
+    const s = toScreen(view, h.at);
+    c.beginPath();
+    if (h.kind === 'edge' || h.kind === 'radius') c.arc(s.x, s.y, 4, 0, Math.PI * 2);
+    else c.rect(s.x - 4, s.y - 4, 8, 8);
+    c.fill();
+  }
+}
+
+/** 按在把手上就開始拖曳；回傳是否接手。 */
+function startPointDrag(world: Vec2): boolean {
+  const info = pointEditItem();
+  if (!info) return false;
+  const tol = 7 / view.scale;
+  const hit = pointHandles(info.node).find((h) => Math.hypot(h.at.x - world.x, h.at.y - world.y) <= tol);
+  if (!hit) return false;
+  // 目前單元畫面上的腳位（矩形常放在共用的 unit 0，腳位在 unit 1、2…）
+  const pins = shown().filter((i) => i.kind === 'pin');
+  pointDrag = { info, id: hit.id, orig: info.node.clone(), pins: pins.map((p) => ({ info: p, orig: p.node.clone() })), to: hit.at, moved: false };
+  return true;
+}
+
+/** 拖到 `to` 時圖形與跟著移動的腳位要做的修改（`rect` 是還沒動過的矩形）。 */
+function pointEdits(d: NonNullable<typeof pointDrag>, rect: SList): { fn: (n: SList) => void; moves: { ref: ItemRef; dx: number; dy: number }[] } {
+  const keep = editPrefs.keepPinsAttached !== false && d.info.node.head === 'rectangle';
+  const geoms = d.pins.map((p) => (p.info.kind === 'pin' ? { at: p.info.pin.at, angle: p.info.pin.angle, length: p.info.pin.length } : { at: { x: NaN, y: NaN }, angle: 0, length: 0 }));
+  const moves = keep ? attachedPinMoves(rect, d.id, d.to, geoms).map((m) => ({ ref: d.pins[m.index]!.info.ref, dx: m.dx, dy: m.dy })) : [];
+  return {
+    fn: (n) => {
+      movePoint(n, d.id, d.to);
+      if (n.head === 'rectangle') normalizeRect(n);
+    },
+    moves,
+  };
+}
+
+function restoreNode(node: SList, orig: SList): void {
+  node.items.splice(0, node.items.length, ...orig.clone().items);
+}
+
+function dragPoint(world: Vec2): void {
+  const d = pointDrag;
+  if (!d || (world.x === d.to.x && world.y === d.to.y)) return;
+  d.to = world;
+  d.moved = true;
+  // 每次從原狀態重算（弧的模式不是單純移動座標，累積套用會漂移）
+  restoreNode(d.info.node, d.orig);
+  for (const p of d.pins) restoreNode(p.info.node, p.orig);
+  const { fn, moves } = pointEdits(d, d.orig);
+  fn(d.info.node);
+  for (const m of moves) {
+    const p = d.pins.find((q) => q.info.ref === m.ref)!;
+    transformSymItem(p.info.node, translateT(m.dx, m.dy));
+  }
+}
+
+function endPointDrag(cancel = false): void {
+  const d = pointDrag;
+  pointDrag = null;
+  if (!d || !d.moved) return;
+  restoreNode(d.info.node, d.orig);
+  for (const p of d.pins) restoreNode(p.info.node, p.orig);
+  if (!cancel) {
+    const { fn, moves } = pointEdits(d, d.info.node);
+    run(() => ed()!.editPoint(d.info.ref, fn, moves));
+  }
+  refresh();
+}
 let panning: { x: number; y: number } | null = null;
 
 const worldOf = (ev: MouseEvent): Vec2 => {
@@ -818,6 +911,7 @@ function setupCanvas(): void {
     if (ev.button !== 0 || !sym()) return;
     const p = snap(worldOf(ev), snapStep());
     if (drafter.tool === 'select') {
+      if (!ev.shiftKey && startPointDrag(worldOf(ev))) return;
       const found = hitCandidates(selectable(shown()), worldOf(ev), 6 / view.scale);
       const hit = found[0]?.item;
       const tied = ev.altKey ? found : found.filter((c) => c.score - found[0]!.score < 1e-6);
@@ -879,6 +973,11 @@ function setupCanvas(): void {
     cursor = snap(worldOf(ev), snapStep());
     const rc = canvas.getBoundingClientRect();
     lastMouse = { x: ev.clientX - rc.left, y: ev.clientY - rc.top };
+    if (pointDrag) {
+      dragPoint(cursor);
+      refreshStatus();
+      return draw();
+    }
     if (marquee) {
       marquee.b = worldOf(ev);
     } else if (drag) {
@@ -903,6 +1002,7 @@ function setupCanvas(): void {
   });
   canvas.addEventListener('pointerup', (ev) => {
     panning = null;
+    if (pointDrag) return endPointDrag();
     if (drag) {
       if (drag.moved) ed()!.history.commit();
       drag = null;
@@ -1053,7 +1153,8 @@ function setupActions(settings: Settings): void {
 
   for (const [tool, id] of TOOL_ACTIONS) a(id, () => setTool(tool), tool === 'select' ? undefined : hasSym, () => drafter.tool === tool);
   a('common.Interactive.cancel', () => {
-    if (drafter.active) drafter.cancel();
+    if (pointDrag) endPointDrag(true);
+    else if (drafter.active) drafter.cancel();
     else if (drafter.tool !== 'select') return setTool('select');
     else selection = [];
     refresh();

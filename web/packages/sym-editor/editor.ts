@@ -1020,6 +1020,19 @@ export class SymbolEditor {
     this.mutate(label, n, () => fn(n));
   }
 
+  /**
+   * 點編輯器的一次拖曳（一個復原步驟）：`fn` 改圖形節點，`pinMoves` 是跟著矩形的邊移動的腳位（位移 mm）。
+   */
+  editPoint(ref: ItemRef, fn: (node: SList) => void, pinMoves: { ref: ItemRef; dx: number; dy: number }[] = []): void {
+    const n = this.own(ref.symbol);
+    const node = this.resolveRef(ref);
+    const pins = pinMoves.map((m) => ({ node: this.resolveRef(m.ref), dx: m.dx, dy: m.dy }));
+    this.mutate('edit point', n, () => {
+      fn(node);
+      for (const m of pins) transformSymItem(m.node, translateT(m.dx, m.dy));
+    });
+  }
+
   updateGraphic(ref: ItemRef, patch: GraphicPatch): void {
     const n = this.own(ref.symbol);
     const node = this.resolveRef(ref);

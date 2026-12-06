@@ -1,3 +1,6 @@
+export { transformSymItem } from './xform';
+export { attachedPinMoves, normalizeRect, pinInnerEnd } from './point-edit';
+export type { PinGeom, PinMove } from './point-edit';
 export { parseSymClipboard, symClipboardText, itemsCentre } from './clipboard';
 export { SymbolEditor, buildGraphicNode, buildPinNode, decodeGraphic, decodePin, renameInPlace, validSymbolName, writePinPatch } from './editor';
 export type { ImportOptions, ImportReport, ItemInfo, NewSymbolOptions, PinInfo, SymbolProps } from './editor';
