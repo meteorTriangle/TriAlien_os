@@ -2232,3 +2232,29 @@
   min-width: 315px;
   padding: 6px 12px;
 }
+
+/* 浮動面板（dock.ts）：固定在視窗上，可拖曳標題列移動、拉右下角調整大小 */
+.kui-dock-floats {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.kui-dock-panel.floating {
+  position: fixed;
+  pointer-events: auto;
+  flex: none;
+  min-width: 180px;
+  min-height: 110px;
+  overflow: hidden;
+  resize: both;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+}
+
+.kui-dock-panel.floating .kui-dock-head {
+  cursor: move;
+}

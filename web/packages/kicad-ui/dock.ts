@@ -1,5 +1,6 @@
 // KiCad 式可停靠面板（wxAUI 的簡化版）：面板停在畫布左側或右側，可關閉（View → Panels 重新開啟）、
-// 移到另一側、拖曳邊界調整寬度；同一側的多個面板上下堆疊。版面依編輯器記在 localStorage（讀不到時用預設）。
+// 移到另一側、拖曳邊界調整寬度；同一側的多個面板上下堆疊。拖曳面板標題列可以拉出來變成浮動面板
+// （可移動、調整大小，雙擊標題列或拖回左右兩側貼邊處就停靠回去）。版面依編輯器記在 localStorage（讀不到時用預設）。
 
 export type DockSide = 'left' | 'right';
 
@@ -13,16 +14,46 @@ export interface DockPanelSpec {
   fixed?: boolean;
 }
 
+/** 浮動面板的位置與大小（視窗座標，px）。 */
+export interface FloatRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 interface PanelState {
   spec: DockPanelSpec;
   side: DockSide;
   visible: boolean;
   box: HTMLElement;
+  /** 有值＝浮動中。 */
+  float?: FloatRect;
 }
 
 interface SavedLayout {
-  panels: Record<string, { side: DockSide; visible: boolean }>;
+  panels: Record<string, { side: DockSide; visible: boolean; float?: FloatRect }>;
   width: Record<DockSide, number>;
+}
+
+export const FLOAT_MIN = { w: 180, h: 110 };
+
+/** 把浮動面板的矩形限制在視窗內（至少留標題列在畫面上）、大小不小於最小值。 */
+export function clampFloat(r: FloatRect, view: { w: number; h: number }): FloatRect {
+  const w = Math.round(Math.min(Math.max(r.w, FLOAT_MIN.w), Math.max(view.w, FLOAT_MIN.w)));
+  const h = Math.round(Math.min(Math.max(r.h, FLOAT_MIN.h), Math.max(view.h, FLOAT_MIN.h)));
+  const x = Math.round(Math.min(Math.max(r.x, 0), Math.max(view.w - w, 0)));
+  const y = Math.round(Math.min(Math.max(r.y, 0), Math.max(view.h - 24, 0)));
+  return { x, y, w, h };
+}
+
+/** 放開浮動面板時指標在哪：進入或貼近某一側的停靠區（`edge` px 內）就回傳那一側，否則 undefined（維持浮動）。 */
+export function dropSide(x: number, areas: Record<DockSide, { left: number; right: number } | undefined>, view: { w: number }, edge = 48): DockSide | undefined {
+  for (const side of ['left', 'right'] as const) {
+    const a = areas[side];
+    if (a ? x >= a.left - edge && x <= a.right + edge : side === 'left' ? x <= edge : x >= view.w - edge) return side;
+  }
+  return undefined;
 }
 
 export const DOCK_MIN_WIDTH = 160;
@@ -44,8 +75,12 @@ export function parseDockLayout(raw: string | null, known: readonly string[]): S
     for (const id of known) {
       const p = (o.panels as Record<string, unknown>)[id];
       if (typeof p !== 'object' || p === null) continue;
-      const { side, visible } = p as { side?: unknown; visible?: unknown };
-      if ((side === 'left' || side === 'right') && typeof visible === 'boolean') out.panels[id] = { side, visible };
+      const { side, visible, float } = p as { side?: unknown; visible?: unknown; float?: unknown };
+      if ((side === 'left' || side === 'right') && typeof visible === 'boolean') {
+        out.panels[id] = { side, visible };
+        const f = float as Partial<Record<keyof FloatRect, unknown>> | undefined;
+        if (typeof f === 'object' && f !== null && [f.x, f.y, f.w, f.h].every((n) => typeof n === 'number' && Number.isFinite(n))) out.panels[id]!.float = { x: f.x as number, y: f.y as number, w: f.w as number, h: f.h as number };
+      }
     }
   }
   if (typeof o.width === 'object' && o.width !== null) {
@@ -64,6 +99,8 @@ export class Dock {
   readonly left: HTMLElement;
   readonly right: HTMLElement;
   private panels = new Map<string, PanelState>();
+  /** 浮動面板所在的圖層（固定在視窗上）。 */
+  private readonly floating: HTMLElement;
   private width: Record<DockSide, number>;
   private listeners = new Set<() => void>();
 
@@ -75,11 +112,16 @@ export class Dock {
     this.width = saved.width;
     this.left = this.area('left');
     this.right = this.area('right');
+    this.floating = document.createElement('div');
+    this.floating.className = 'kui-dock-floats';
+    document.body.append(this.floating);
     for (const spec of specs) {
       const st = saved.panels[spec.id];
-      this.panels.set(spec.id, { spec, side: st?.side ?? spec.side, visible: st?.visible ?? spec.visible ?? true, box: this.panelBox(spec) });
+      this.panels.set(spec.id, { spec, side: st?.side ?? spec.side, visible: st?.visible ?? spec.visible ?? true, box: this.panelBox(spec), float: st?.float });
     }
+    for (const p of this.panels.values()) this.watchResize(p);
     this.layout();
+    window.addEventListener('resize', () => this.layout());
   }
 
   isVisible(id: string): boolean {
@@ -101,10 +143,26 @@ export class Dock {
     this.show(id, !this.isVisible(id));
   }
 
-  /** 移到另一側（顯示在那一側的最下方）。 */
+  isFloating(id: string): boolean {
+    return !!this.panels.get(id)?.float;
+  }
+
+  /** 浮動面板停靠回 `side`（沒給就是它上次停靠的那一側）；沒有浮動時什麼都不做。 */
+  dock(id: string, side?: DockSide): void {
+    const p = this.panels.get(id);
+    if (!p?.float) return;
+    p.float = undefined;
+    if (side) p.side = side;
+    this.panels.delete(id);
+    this.panels.set(id, p);
+    this.changed();
+  }
+
+  /** 移到另一側（顯示在那一側的最下方）；浮動中的面板改為停靠回原來那一側。 */
   moveToOtherSide(id: string): void {
     const p = this.panels.get(id);
     if (!p) return;
+    if (p.float) return this.dock(id);
     p.side = p.side === 'left' ? 'right' : 'left';
     p.visible = true;
     // 移到 Map 尾端，讓它排在該側最後
@@ -192,6 +250,7 @@ export class Dock {
     box.dataset.panel = spec.id;
     const head = document.createElement('div');
     head.className = 'kui-dock-head';
+    head.title = '拖曳標題列可拉出浮動面板；雙擊在浮動與停靠之間切換';
     const title = document.createElement('span');
     title.className = 'kui-dock-title';
     title.textContent = spec.title;
@@ -200,6 +259,13 @@ export class Dock {
     move.className = 'kui-dock-btn';
     move.textContent = '⇄';
     move.addEventListener('click', () => this.moveToOtherSide(spec.id));
+    head.addEventListener('pointerdown', (ev) => this.dragStart(spec.id, ev));
+    head.addEventListener('dblclick', (ev) => {
+      if ((ev.target as Element).closest('button')) return;
+      const p = this.panels.get(spec.id);
+      if (p?.float) this.dock(spec.id);
+      else if (p) this.floatPanel(spec.id);
+    });
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'kui-dock-btn';
@@ -219,7 +285,7 @@ export class Dock {
     for (const side of ['left', 'right'] as const) {
       const area = side === 'left' ? this.left : this.right;
       const stack = area.querySelector('.kui-dock-stack')!;
-      const shown = [...this.panels.values()].filter((p) => p.side === side && p.visible);
+      const shown = [...this.panels.values()].filter((p) => p.side === side && p.visible && !p.float);
       // 依內容高度的面板固定在該側最下方（KiCad 的預設位置）
       stack.replaceChildren(...[...shown.filter((p) => !p.spec.fixed), ...shown.filter((p) => p.spec.fixed)].map((p) => p.box));
       for (const p of shown) {
@@ -227,10 +293,98 @@ export class Dock {
         const other = side === 'left' ? '右側' : '左側';
         btn.title = `移到${other}`;
         btn.setAttribute('aria-label', `把 ${p.spec.title} 移到${other}`);
+        this.setBoxFloating(p, false);
       }
       area.hidden = shown.length === 0;
       this.applyWidth(side);
     }
+    const floats = [...this.panels.values()].filter((p) => p.float && p.visible);
+    for (const p of floats) {
+      p.float = clampFloat(p.float!, { w: window.innerWidth, h: window.innerHeight });
+      this.setBoxFloating(p, true);
+    }
+    this.floating.replaceChildren(...floats.map((p) => p.box));
+  }
+
+  /** 浮動面板被使用者拉大縮小（CSS resize）時記下新的大小。 */
+  private watchResize(p: PanelState): void {
+    if (typeof ResizeObserver === 'undefined') return;
+    new ResizeObserver(() => {
+      const f = p.float;
+      if (!f || !p.box.classList.contains('floating')) return;
+      const w = Math.round(p.box.offsetWidth);
+      const h = Math.round(p.box.offsetHeight);
+      if (w === f.w && h === f.h) return;
+      f.w = w;
+      f.h = h;
+      this.save();
+    }).observe(p.box);
+  }
+
+  /** 浮動與停靠的外觀切換：位置與大小用 CSSOM 設定（CSP 不允許 style 屬性）。 */
+  private setBoxFloating(p: PanelState, on: boolean): void {
+    const box = p.box;
+    box.classList.toggle('floating', on);
+    const btn = box.querySelector('.kui-dock-btn') as HTMLButtonElement;
+    if (on) {
+      const f = p.float!;
+      box.style.left = `${f.x}px`;
+      box.style.top = `${f.y}px`;
+      box.style.width = `${f.w}px`;
+      box.style.height = `${f.h}px`;
+      btn.title = `停靠回${p.side === 'left' ? '左側' : '右側'}`;
+      btn.setAttribute('aria-label', `把 ${p.spec.title} 停靠回${p.side === 'left' ? '左側' : '右側'}`);
+    } else {
+      for (const k of ['left', 'top', 'width', 'height'] as const) box.style[k] = '';
+    }
+  }
+
+  /** 讓面板浮動（位置與大小沿用目前在畫面上的樣子）。 */
+  floatPanel(id: string): void {
+    const p = this.panels.get(id);
+    if (!p || p.float) return;
+    const r = p.box.getBoundingClientRect();
+    p.visible = true;
+    p.float = { x: r.left + 24, y: r.top + 24, w: Math.max(r.width, 240), h: Math.min(Math.max(r.height, 160), 480) };
+    this.changed();
+  }
+
+  /** 按在標題列上拖曳：移動超過 6 px 才開始（拉出停靠區就變浮動），放開時貼近左右兩側的停靠區就停靠。 */
+  private dragStart(id: string, ev: PointerEvent): void {
+    const p = this.panels.get(id);
+    if (!p || ev.button !== 0 || (ev.target as Element).closest('button')) return;
+    const start = p.float ? { ...p.float } : (() => {
+      const r = p.box.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: Math.min(Math.max(r.height, 160), 480) };
+    })();
+    const x0 = ev.clientX;
+    const y0 = ev.clientY;
+    let moved = false;
+    // 面板在拖曳中會從停靠區搬到浮動圖層（DOM 搬移會讓標題列失去指標擷取），所以監聽整個視窗
+    const move = (e: PointerEvent): void => {
+      const dx = e.clientX - x0;
+      const dy = e.clientY - y0;
+      if (!moved && Math.hypot(dx, dy) < 6) return;
+      moved = true;
+      p.float = clampFloat({ ...start, x: start.x + dx, y: start.y + dy }, { w: window.innerWidth, h: window.innerHeight });
+      p.visible = true;
+      if (!p.box.classList.contains('floating')) this.layout();
+      else this.setBoxFloating(p, true);
+      this.emit();
+    };
+    const up = (e: PointerEvent): void => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      if (!moved) return;
+      const rect = (a: HTMLElement) => (a.hidden ? undefined : { left: a.getBoundingClientRect().left, right: a.getBoundingClientRect().right });
+      const side = dropSide(e.clientX, { left: rect(this.left), right: rect(this.right) }, { w: window.innerWidth });
+      if (side) this.dock(id, side);
+      else this.changed();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
 
   private applyWidth(side: DockSide): void {
@@ -247,7 +401,7 @@ export class Dock {
 
   private save(): void {
     const panels: SavedLayout['panels'] = {};
-    for (const [id, p] of this.panels) panels[id] = { side: p.side, visible: p.visible };
+    for (const [id, p] of this.panels) panels[id] = { side: p.side, visible: p.visible, ...(p.float ? { float: p.float } : {}) };
     try {
       localStorage.setItem(this.storageKey, JSON.stringify({ panels, width: this.width }));
     } catch {
