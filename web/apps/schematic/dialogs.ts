@@ -2,7 +2,7 @@
 // （scripts/kicad10-ui/dialogs/：AT-SPI 讀出的控制項＋截圖，D12A-41～D12A-43）。對話框框架在 kicad-ui/dialog.ts。
 // 只寫回使用者改過的值（沒改的欄位保持檔案原樣）；按 OK 時所有修改是一個復原步驟。
 import { SList, Sym, getAt, list, readPts, setAt, sym, unitLetters, yesNo, type SchematicDoc } from '@webos/eda-core';
-import { attributeOn, type SchAttribute, type SchEditor } from '@webos/sch-tools';
+import { attributeOn, tableOfCell, type SchAttribute, type SchEditor } from '@webos/sch-tools';
 import {
   CheckCtrl,
   ChoiceCtrl,
@@ -77,6 +77,8 @@ export interface DialogContext {
   confirm?(title: string, message: string): Promise<boolean>;
   /** Symbol Properties 的 Edit Symbol...／Edit Library Symbol... 按鈕。 */
   editLibSymbol?(symbol: SList): void;
+  /** Table Cell Properties 的 Edit Table... 按鈕：關掉儲存格對話框，開 Table Properties。 */
+  editTable?(table: SList): void;
 }
 
 // ───────────── 共用 ─────────────
@@ -94,7 +96,7 @@ async function run(d: KiDialog, c: DialogContext, title: string, apply: () => vo
 
 // ───────────── 對話框的選擇 ─────────────
 
-type Kind = 'wire-bus' | 'junction' | 'line' | 'graphic' | 'label' | 'directive' | 'text' | 'text_box' | 'table' | 'image' | 'sheet' | 'symbol';
+type Kind = 'wire-bus' | 'junction' | 'line' | 'graphic' | 'label' | 'directive' | 'text' | 'text_box' | 'table' | 'table-cell' | 'image' | 'sheet' | 'symbol';
 
 function kindOf(n: SList): Kind | null {
   switch (n.head) {
@@ -123,6 +125,8 @@ function kindOf(n: SList): Kind | null {
       return 'text_box';
     case 'table':
       return 'table';
+    case 'table_cell':
+      return 'table-cell';
     case 'image':
       return 'image';
     case 'sheet':
@@ -169,6 +173,8 @@ export function editProperties(nodes: readonly SList[], c: DialogContext): Promi
       return textDialog(n, c);
     case 'table':
       return tableDialog(n, c);
+    case 'table-cell':
+      return tableCellDialog(n, c);
     case 'image':
       return imageDialog(n, c);
     case 'sheet':
@@ -390,6 +396,77 @@ function tableDialog(n: SList, c: DialogContext): Promise<boolean> {
       if (rows.value !== null) sp.set('rows', [yesNo(rows.value)]);
       if (colLines.value !== null) sp.set('cols', [yesNo(colLines.value)]);
       writeLine(sp, s);
+    });
+  });
+}
+
+/**
+ * Table Cell Properties（KiCad 10.0.8 錄製：kicad10/dialogs/table/）：左邊是儲存格內容，右邊是對齊、字型、大小、粗斜體、
+ * 文字顏色、背景填色與四個內距（上、左、右、下）；左下 Edit Table... 與 Syntax help。
+ */
+function tableCellDialog(n: SList, c: DialogContext): Promise<boolean> {
+  const table = tableOfCell(c.doc.root, n);
+  const editTable = c.editTable;
+  const footer: HTMLElement[] = [
+    editTable && table ? kdButton('Edit Table...', () => (d.cancel(), editTable(table))) : kdButton('Edit Table...', () => undefined, UNSUPPORTED),
+    syntaxLink(c),
+  ];
+  const d = new KiDialog({ title: 'Table Cell Properties', units: c.units, footer, className: 'kd-cell-dlg' });
+  const st = readTextStyle(n);
+  const text = new TextCtrl(d, n.argText(0) ?? '', { multiline: true });
+  const h = hAlignToggles(d, st.h);
+  const v = vAlignToggles(d, st.v);
+  const font = fontCombo(d, st.face);
+  const size = new UnitCtrl(d, st.size);
+  const bold = new CheckCtrl(d, 'Bold', st.bold);
+  const italic = new CheckCtrl(d, 'Italic', st.italic);
+  const color = new ColorCtrl(d, st.color);
+  const fillType = n.child('fill')?.text('type') ?? 'none';
+  const fill = new ColorCtrl(d, fillType === 'color' ? colorOf(n.child('fill')) : '');
+  const m = n.child('margins');
+  const margin = (i: number) => new UnitCtrl(d, m ? m.argNum(i) : 0.9525);
+  const mTop = margin(1);
+  const mLeft = margin(0);
+  const mRight = margin(2);
+  const mBottom = margin(3);
+  // 版面比照 KiCad 10.0.8 錄製：每列各自靠左排列（標籤寬度各列不同，見 style.css 的 .kd-cell-*）
+  const row = (cls: string, ...children: HTMLElement[]): HTMLElement => {
+    const r = hbox(...children);
+    r.classList.add('kd-cell-row', cls);
+    return r;
+  };
+  const left = vbox(label('Cell contents:'), text.el);
+  left.classList.add('kd-cell-left');
+  const marginGrid = formGrid('121px 121px 121px', mLeft.el, spacer(), mRight.el, spacer(), mBottom.el, spacer());
+  marginGrid.classList.add('kd-cell-margins');
+  const rightCol = vbox(
+    row('kd-cell-align', label('Horizontal alignment:'), h.el),
+    row('kd-cell-align', label('Vertical alignment:'), v.el),
+    row('kd-cell-font', label('Font:'), font.el),
+    row('kd-cell-size', label('Size:'), size.el, size.unitEl),
+    row('kd-cell-style', label('Style:'), bold.el, italic.el),
+    row('kd-cell-color', label('Text color:'), color.el),
+    row('kd-cell-fill', label('Background fill:'), fill.el),
+    row('kd-cell-mtop', label('Cell margins:'), mTop.el, mTop.unitEl),
+    marginGrid,
+  );
+  rightCol.classList.add('kd-cell-right');
+  const cols = hbox(left, rightCol);
+  cols.classList.add('kd-cell-cols');
+  d.body.append(cols);
+  return run(d, c, 'Table Cell Properties', () => {
+    c.ed.ed.edit('edit table cell', n, () => {
+      if (text.changed && text.value !== null) n.items[1] = text.value;
+      writeTextStyle(n, { face: faceOf(font.value), bold: bold.value === true, italic: italic.value === true, h: h.value ?? undefined, v: v.value ?? undefined, size: size.value ?? undefined, color: color.value ?? undefined });
+      const f = n.child('fill') ?? n.set('fill', [list('type', sym('none'))], ['span', 'margins']);
+      const wanted = fill.value ?? '';
+      if (wanted) {
+        f.set('type', [sym('color')]);
+        f.set('color', colorNode(wanted).items.slice(1), ['type']);
+      } else if (fillType === 'color') f.set('type', [sym('none')]);
+      const cur = [0, 1, 2, 3].map((i) => (m ? m.argNum(i) : 0.9525));
+      const next = [mLeft.value ?? cur[0]!, mTop.value ?? cur[1]!, mRight.value ?? cur[2]!, mBottom.value ?? cur[3]!].map((x) => round6(Math.max(0, x)));
+      if (next.some((x, i) => x !== cur[i])) n.set('margins', next, ['size']);
     });
   });
 }

@@ -11,7 +11,9 @@ import {
   ercSettingsFromProject,
   loadDesign,
   runErc,
+  cellAt,
   symbolPinPositions,
+  tableOwners,
   textWidth,
   type Design,
   type ErcContext,
@@ -1025,7 +1027,7 @@ export class Interaction {
 
   /** 移動選取物件：`mode` 'drag'（預設，KiCad 的 Drag）時符號拉伸接上的導線；'move'（KiCad 的 Move）全部直接平移。 */
   moveSelection(dx: number, dy: number, mode: 'move' | 'drag' = 'drag'): void {
-    const items = this.selection.items();
+    const items = this.topItems();
     if (items.length === 0) return;
     const ed = this.ed();
     ed.tx('move', () => {
@@ -1235,23 +1237,38 @@ export class Interaction {
     } else this.path = [];
   }
 
+  /** 選取中的表格儲存格換成所屬的表格（移動、旋轉、鏡射、複製是對整張表格作用，KiCad 實測）。 */
+  topItems(): SList[] {
+    return tableOwners(this.ed().doc.root, this.selection.items());
+  }
+
+  /**
+   * Delete／Cut：選取的儲存格只清掉文字（儲存格留著，KiCad 實測），其他物件刪除。
+   * 整張表格被選取（或其他物件）時照常刪除。
+   */
   deleteSelection(): void {
     const items = this.selection.items();
     if (items.length === 0) return;
-    this.ed().delete(items);
+    const cells = items.filter((n) => n.head === 'table_cell');
+    const rest = items.filter((n) => n.head !== 'table_cell');
+    const ed = this.ed();
+    ed.tx('delete', () => {
+      if (cells.length > 0) ed.ed.edit('clear cells', tableOwners(ed.doc.root, cells), () => cells.forEach((c) => (c.items[1] = '')));
+      if (rest.length > 0) ed.delete(rest);
+    });
     this.selection.clear();
     this.changed();
   }
 
   rotateSelection(deg = 90): void {
-    const items = this.selection.items();
+    const items = this.topItems();
     if (items.length === 0) return;
     this.ed().rotate(items, deg);
     this.changed();
   }
 
   mirrorSelection(axis: 'x' | 'y'): void {
-    const items = this.selection.items();
+    const items = this.topItems();
     if (items.length === 0) return;
     this.ed().mirror(items, axis);
     this.changed();
@@ -1337,6 +1354,19 @@ export function placedUnits(state: ProjectState, sheet: SheetInst, node: SList):
   return out;
 }
 
+/** 命中的是表格時，改成游標下的儲存格（KiCad 點表格選到的是儲存格）；點不到格子就維持表格。 */
+export function cellForHit(hit: SList | undefined, w: Vec2): SList | undefined {
+  return hit?.head === 'table' ? (cellAt(hit, w) ?? hit) : hit;
+}
+
+/** 選取全是表格儲存格時的右鍵選單種類：單格、已合併的單格、多格（KiCad 10.0.8 的三種選單）；其他回傳 null。 */
+export function tableContextKind(items: readonly SList[]): SchContextKind | null {
+  if (items.length === 0 || !items.every((n) => n.head === 'table_cell')) return null;
+  if (items.length > 1) return 'table-cells';
+  const span = items[0]!.child('span');
+  return span && (span.argNum(0) > 1 || span.argNum(1) > 1) ? 'table-merged-cell' : 'table-cell';
+}
+
 /** 物件的右鍵選單種類（kicad-ui 的 SchContextKind）；沒有記錄的物件回傳 null（用各物件選單的共同項目）。 */
 export function contextKindOf(doc: SchematicDoc, node: SList): SchContextKind | null {
   switch (node.head) {
@@ -1367,6 +1397,8 @@ export function contextKindOf(doc: SchematicDoc, node: SList): SchContextKind | 
       return 'text';
     case 'sheet':
       return 'sheet';
+    case 'table':
+      return 'table';
     default:
       return null;
   }

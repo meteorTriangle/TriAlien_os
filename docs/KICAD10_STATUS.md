@@ -108,6 +108,7 @@
 | 網路、全域、階層、指示標籤；文字 | 13B | 🔶 | Phase 13 編輯往返 |  |
 | 階層圖紙、圖紙接腳同步 | 13B | 🔶 | Phase 13；D12A-17 |  |
 | 從匯流排展開（`C`） | 13B | 🔶 | `sch-tools/groups.ts` (`expandBusMembers`) | 向量／群組匯流排展開函式完成；畫布互動待接 |
+| 表格儲存格選取與編輯（點選、框選、Shift＋點、合併／取消合併、增刪列欄、拖曳欄寬列高、Export Table to CSV、Table Cell Properties） | 13B | 🔶 | D12A-69；`sch-tools/table.test.ts`（逐格比對 KiCad 10.0.8 存出的檔案）、`apps/schematic/table-ui.test.ts`；瀏覽器驗證 | 缺：表格旋轉／鏡射、多格選單的 Align 子選單；合併區域旁增刪列欄與 KiCad 的 `span` 資料不同（KiCad 存出的前後不一致） |
 | 文字方塊、表格、線／矩形／圓／弧／Bezier、圖片（【v10】拖放） | 13B | ❌ |  |  |
 | 【v9】規則區域、【v9／v10】設計區塊 | 13B | ❌ |  |  |
 | 【v10】群組 | 13B | 🔶 | `sch-tools/groups.ts` (`parseGroups`/`buildGroupNode`) | S-expr 往返與成員模型完成；畫布選單待接 |
@@ -116,7 +117,7 @@
 | 線段模式（`Shift+Space`）、姿態切換（`/`） | 13B | ❌ |  |  |
 | 移動（`M`）、拖曳（`G`）、旋轉、鏡射、對齊格點、截斷導線 | 13B | 🔶 | D12A-22 |  |
 | 自動放置欄位（`O`）、清理 | 13B | ❌ |  |  |
-| 屬性面板、屬性對話框、欄位編輯（`U`／`V`／`F`） | 13B | 🔶 | D12A-19、21、36、42；`apps/schematic/props.test.ts`、`dialogs.test.ts` | 面板的標題、分組、列名與順序照 KiCad 10.0.8 截圖（`kicad10/panels/properties.md`），可就地修改、多選 `<...>`；文字框、矩形、表格只有標題沒有列；圖片（Bitmap）有 Position／Scale／Transform Offset／Width／Height（D12A-68）；屬性對話框（`E`）照 KiCad 10.0.8 的版面，部分按鈕與分頁尚未支援（D12A-42） |
+| 屬性面板、屬性對話框、欄位編輯（`U`／`V`／`F`） | 13B | 🔶 | D12A-19、21、36、42；`apps/schematic/props.test.ts`、`dialogs.test.ts` | 面板的標題、分組、列名與順序照 KiCad 10.0.8 截圖（`kicad10/panels/properties.md`），可就地修改、多選 `<...>`；文字框、矩形只有標題沒有列；圖片（Bitmap）有 Position／Scale／Transform Offset／Width／Height（D12A-68）；表格與儲存格有 Basic／Table／Cell／Margins／Text Properties（D12A-69）；屬性對話框（`E`）照 KiCad 10.0.8 的版面，部分按鈕與分頁尚未支援（D12A-42） |
 | 符號欄位表、大量編輯 | 13B | ❌ |  |  |
 | 變更符號／從函式庫更新 | 13B | ❌ |  |  |
 | 交換（`Alt+S`）、【v10】腳位與閘交換 | 13B | ❌ |  |  |
@@ -253,7 +254,7 @@
 |---|---|---|---|---|
 | 2.1 專案管理器 | 12A | 93 | 31 | 62 |
 | 2.2 原理圖編輯器 | 13B | 175 | 76 | 99 |
-| 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 97 | 81 | 16 |
+| 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 116 | 95 | 21 |
 | 2.4 符號編輯器 | 13B | 108 | 40 | 68 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
 | 2.6 模擬器 | 13C | 84 | 0 | 84 |
@@ -556,68 +557,68 @@ Phase 13B；記錄：`kicad10/schematic-context-*.md`。已遷移到 KiCad 框�
 |---|---|---|---|---|
 | Draw Wires | `W` | 🔶 | `eeschema.InteractiveDrawingLineWireBus.drawWires` | 1 種物件 |
 | Draw Buses | `B` | 🔶 | `eeschema.InteractiveDrawingLineWireBus.drawBuses` | 1 種物件 |
-| Leave Sheet |  | 🔶 | `eeschema.NavigateTool.leaveSheet` | 14 種物件 |
-| Paste | `Ctrl+V` | 🔶 | `common.Interactive.paste` | 14 種物件 |
-| Paste Special... | `Ctrl+Shift+V` | 🔶 | `common.Interactive.pasteSpecial` | 14 種物件 |
-| Duplicate | `Ctrl+D` | 🔶 | `common.Interactive.duplicate` | 14 種物件 |
-| Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` | 14 種物件 |
-| Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` | 14 種物件 |
-| Zoom › Zoom: 0.05 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 0.07 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 0.10 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 0.15 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 0.20 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 0.30 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 0.50 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 0.70 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 1.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 1.50 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 2.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 3.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 4.50 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 6.50 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 10.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 15.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 20.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 30.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 45.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 65.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Zoom › Zoom: 100.00 |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Grid › Grid Origin... |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Grid › 100 mils (2.54 mm) |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Grid › 50 mils (1.27 mm) |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Grid › 25 mils (0.635 mm) |  | 🔶 |  | 依目前狀態產生；14 種物件 |
-| Grid › 10 mils (0.254 mm) |  | 🔶 |  | 依目前狀態產生；14 種物件 |
+| Leave Sheet |  | 🔶 | `eeschema.NavigateTool.leaveSheet` | 18 種物件 |
+| Paste | `Ctrl+V` | 🔶 | `common.Interactive.paste` | 18 種物件 |
+| Paste Special... | `Ctrl+Shift+V` | 🔶 | `common.Interactive.pasteSpecial` | 18 種物件 |
+| Duplicate | `Ctrl+D` | 🔶 | `common.Interactive.duplicate` | 18 種物件 |
+| Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` | 18 種物件 |
+| Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` | 18 種物件 |
+| Zoom › Zoom: 0.05 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.07 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.10 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.15 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.20 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.30 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.50 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.70 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 1.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 1.50 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 2.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 3.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 4.50 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 6.50 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 10.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 15.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 20.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 30.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 45.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 65.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 100.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › Grid Origin... |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 100 mils (2.54 mm) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 50 mils (1.27 mm) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 25 mils (0.635 mm) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 10 mils (0.254 mm) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
 | Select/Expand Connection | `Ctrl+4` | ❌ | `eeschema.InteractiveSelection.SelectConnection` | 尚未實作；11 種物件 |
-| Grouping › Group Items |  | ❌ | `common.Interactive.group` | 尚未實作；13 種物件 |
-| Grouping › Ungroup Items |  | ❌ | `common.Interactive.ungroup` | 尚未實作；13 種物件 |
-| Grouping › Add Items |  | ❌ | `common.Interactive.addToGroup` | 尚未實作；13 種物件 |
-| Grouping › Remove Items |  | ❌ | `common.Interactive.removeFromGroup` | 尚未實作；13 種物件 |
+| Grouping › Group Items |  | ❌ | `common.Interactive.group` | 尚未實作；17 種物件 |
+| Grouping › Ungroup Items |  | ❌ | `common.Interactive.ungroup` | 尚未實作；17 種物件 |
+| Grouping › Add Items |  | ❌ | `common.Interactive.addToGroup` | 尚未實作；17 種物件 |
+| Grouping › Remove Items |  | ❌ | `common.Interactive.removeFromGroup` | 尚未實作；17 種物件 |
 | Select on PCB |  | 🔶 | `eeschema.EditorControl.selectOnPCB` | 4 種物件 |
-| Move | `M` | 🔶 | `eeschema.InteractiveMove.move` | 13 種物件 |
-| Drag | `G` | 🔶 | `eeschema.InteractiveMove.drag` | 13 種物件 |
-| Align Items to Grid |  | 🔶 | `eeschema.AlignToGrid` | 13 種物件 |
-| Transform Selection › Rotate Counterclockwise | `R` | 🔶 | `eeschema.InteractiveEdit.rotateCCW` | 13 種物件 |
-| Transform Selection › Rotate Clockwise | `Shift+R` | 🔶 | `eeschema.InteractiveEdit.rotateCW` | 13 種物件 |
-| Transform Selection › Mirror Vertically | `Y` | 🔶 | `eeschema.InteractiveEdit.mirrorV` | 13 種物件 |
-| Transform Selection › Mirror Horizontally | `X` | 🔶 | `eeschema.InteractiveEdit.mirrorH` | 13 種物件 |
+| Move | `M` | 🔶 | `eeschema.InteractiveMove.move` | 17 種物件 |
+| Drag | `G` | 🔶 | `eeschema.InteractiveMove.drag` | 17 種物件 |
+| Align Items to Grid |  | 🔶 | `eeschema.AlignToGrid` | 17 種物件 |
+| Transform Selection › Rotate Counterclockwise | `R` | 🔶 | `eeschema.InteractiveEdit.rotateCCW` | 17 種物件 |
+| Transform Selection › Rotate Clockwise | `Shift+R` | 🔶 | `eeschema.InteractiveEdit.rotateCW` | 17 種物件 |
+| Transform Selection › Mirror Vertically | `Y` | 🔶 | `eeschema.InteractiveEdit.mirrorV` | 17 種物件 |
+| Transform Selection › Mirror Horizontally | `X` | 🔶 | `eeschema.InteractiveEdit.mirrorH` | 17 種物件 |
 | Attributes › Exclude from Simulation |  | 🔶 | `eeschema.EditorControl.setExcludeFromSimulation` | 4 種物件 |
 | Attributes › Exclude from Bill of Materials |  | 🔶 | `eeschema.EditorControl.setExcludeFromBOM` | 4 種物件 |
 | Attributes › Exclude from Board |  | 🔶 | `eeschema.EditorControl.setExcludeFromBoard` | 4 種物件 |
 | Attributes › Exclude from Position Files |  | 🔶 | `eeschema.EditorControl.setExcludeFromPosFiles` | 3 種物件 |
 | Attributes › Do not Populate |  | 🔶 | `eeschema.EditorControl.setDNP` | 4 種物件 |
-| Properties… | `E` | 🔶 | `eeschema.InteractiveEdit.properties` | 12 種物件 |
+| Properties… | `E` | 🔶 | `eeschema.InteractiveEdit.properties` | 15 種物件 |
 | Edit Main Fields › Edit Reference Designator... | `U` | 🔶 | `eeschema.InteractiveEdit.editReference` | 2 種物件 |
 | Edit Main Fields › Edit Value… | `V` | 🔶 | `eeschema.InteractiveEdit.editValue` | 2 種物件 |
 | Edit Main Fields › Edit Footprint… | `F` | 🔶 | `eeschema.InteractiveEdit.editFootprint` | 2 種物件 |
 | Autoplace Fields | `O` | ❌ | `eeschema.InteractiveEdit.autoplaceFields` | 尚未實作；8 種物件 |
-| Edit with Symbol Editor | `Ctrl+E` | ❌ | `eeschema.EditorControl.editWithSymbolEditor` | 尚未實作；3 種物件 |
+| Edit with Symbol Editor | `Ctrl+E` | 🔶 | `eeschema.EditorControl.editWithSymbolEditor` | 3 種物件 |
 | Change Symbol... |  | ❌ | `eeschema.InteractiveEdit.changeSymbol` | 尚未實作；3 種物件 |
 | Update Symbol... |  | ❌ | `eeschema.InteractiveEdit.updateSymbol` | 尚未實作；3 種物件 |
 | Show Datasheet | `D` | 🔶 | `common.Control.showDatasheet` | 2 種物件 |
-| Cut | `Ctrl+X` | 🔶 | `common.Interactive.cut` | 13 種物件 |
-| Copy | `Ctrl+C` | 🔶 | `common.Interactive.copy` | 13 種物件 |
-| Delete | `Del` | 🔶 | `common.Interactive.delete` | 13 種物件 |
+| Cut | `Ctrl+X` | 🔶 | `common.Interactive.cut` | 17 種物件 |
+| Copy | `Ctrl+C` | 🔶 | `common.Interactive.copy` | 17 種物件 |
+| Delete | `Del` | 🔶 | `common.Interactive.delete` | 17 種物件 |
 | Symbol Unit › A (already placed) |  | 🔶 |  | 依目前狀態產生；1 種物件 |
 | Symbol Unit › B |  | 🔶 |  | 依目前狀態產生；1 種物件 |
 | Symbol Unit › C |  | 🔶 |  | 依目前狀態產生；1 種物件 |
@@ -644,13 +645,32 @@ Phase 13B；記錄：`kicad10/schematic-context-*.md`。已遷移到 KiCad 框�
 | Change To › Change to Global Label |  | 🔶 | `eeschema.InteractiveEdit.toGLabel` | 4 種物件 |
 | Change To › Change to Text |  | 🔶 | `eeschema.InteractiveEdit.toText` | 4 種物件 |
 | Change To › Change to Text Box |  | ❌ | `eeschema.InteractiveEdit.toTextBox` | 尚未實作；5 種物件 |
-| Copy as Text | `Ctrl+Shift+C` | 🔶 | `common.Interactive.copyAsText` | 5 種物件 |
+| Copy as Text | `Ctrl+Shift+C` | 🔶 | `common.Interactive.copyAsText` | 9 種物件 |
 | Change To › Change to Label |  | 🔶 | `eeschema.InteractiveEdit.toLabel` | 4 種物件 |
 | Enter Sheet |  | 🔶 | `eeschema.NavigateTool.enterSheet` | 1 種物件 |
 | Place Pins from Sheet |  | ❌ | `eeschema.InteractiveDrawing.placeSheetPin` | 尚未實作；1 種物件 |
 | Autoplace All Sheet Pins |  | ❌ | `eeschema.InteractiveDrawing.autoplaceAllSheetPins` | 尚未實作；1 種物件 |
 | Sync Selected Sheet Pins... |  | 🔶 | `eeschema.InteractiveDrawing.syncSheetPins` | 1 種物件 |
 | Edit Sheet Page Number... |  | 🔶 | `eeschema.EditorControl.editPageNumber` | 1 種物件 |
+| Select Column(s) |  | 🔶 | `common.InteractiveSelection.SelectColumns` | 3 種物件 |
+| Select Row(s) |  | 🔶 | `common.InteractiveSelection.Rows` | 3 種物件 |
+| Select Table |  | 🔶 | `common.InteractiveSelection.SelectTable` | 3 種物件 |
+| Add Row Above |  | 🔶 | `common.TableEditor.addRowAbove` | 3 種物件 |
+| Add Row Below |  | 🔶 | `common.TableEditor.addRowBelow` | 3 種物件 |
+| Add Column Before |  | 🔶 | `common.TableEditor.addColBefore` | 3 種物件 |
+| Add Column After |  | 🔶 | `common.TableEditor.addColAfter` | 3 種物件 |
+| Delete Row(s) |  | 🔶 | `common.TableEditor.deleteRows` | 3 種物件 |
+| Delete Column(s) |  | 🔶 | `common.TableEditor.deleteColumns` | 3 種物件 |
+| Edit Table... | `Ctrl+E` | 🔶 | `pcbnew.TableEditor.editTable` | 3 種物件 |
+| Export Table to CSV... |  | 🔶 | `common.TableEditor.exportTableCSV` | 3 種物件 |
+| Align › Align to Left |  | ❌ | `eeschema.Align.alignLeft` | 尚未實作；1 種物件 |
+| Align › Align to Horizontal Center |  | ❌ | `eeschema.Align.alignCenterX` | 尚未實作；1 種物件 |
+| Align › Align to Right |  | ❌ | `eeschema.Align.alignRight` | 尚未實作；1 種物件 |
+| Align › Align to Top |  | ❌ | `eeschema.Align.alignTop` | 尚未實作；1 種物件 |
+| Align › Align to Vertical Center |  | ❌ | `eeschema.Align.alignCenterY` | 尚未實作；1 種物件 |
+| Align › Align to Bottom |  | ❌ | `eeschema.Align.alignBottom` | 尚未實作；1 種物件 |
+| Merge Cells |  | 🔶 | `common.TableEditor.mergeCells` | 1 種物件 |
+| Unmerge Cells |  | 🔶 | `common.TableEditor.unmergeCell` | 1 種物件 |
 
 ### 2.4 符號編輯器
 

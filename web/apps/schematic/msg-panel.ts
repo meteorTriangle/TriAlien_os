@@ -2,7 +2,7 @@
 import type { SList } from '@webos/eda-core';
 import { readSymbolInstance } from '@webos/eda-core';
 import type { MessageField } from '@webos/kicad-ui';
-import { imageInfo, instanceRef, type SchGraph, type SheetInst } from '@webos/sch-tools';
+import { cellAddress, cellRect, columnCount, imageInfo, instanceRef, tableOfCell, type SchGraph, type SheetInst } from '@webos/sch-tools';
 
 export interface MessageContext {
   sheet: SheetInst;
@@ -113,6 +113,20 @@ export function messageFields(n: SList, ctx: MessageContext): MessageField[] {
       const info = imageInfo(n);
       const size = (mm: number): string => ctx.length(mm).replace(/^(-?[\d.]+) mils$/, (_, v: string) => `${Math.round(Number(v))} mils`);
       return [['Bitmap', ''], ['PPI', String(info?.ppi ?? 300)], ['Scale', (info?.scale ?? n.num('scale', 1)).toFixed(6)], ['Width', size(info?.w ?? 0)], ['Height', size(info?.h ?? 0)]];
+    }
+    case 'table':
+      return [['Table', `${columnCount(n)} Columns`]];
+    case 'table_cell': {
+      // 實測：位址是欄字母＋從 0 起算的列；Text 的換行顯示成空白；寬高是合併後的整格
+      const table = tableOfCell(ctx.sheet.doc.root, n);
+      const r = cellRect(n);
+      return [
+        ['Table Cell', table ? cellAddress(table, n) : ''],
+        ['Text', (n.argText(0) ?? '').replaceAll('\n', ' ')],
+        ['Cell Width', ctx.length(r.w)],
+        ['Cell Height', ctx.length(r.h)],
+        ...textFields(n, ctx).slice(0, 3),
+      ];
     }
     case 'sheet': {
       const name = prop(n, 'Sheetname') || prop(n, 'Sheet name');

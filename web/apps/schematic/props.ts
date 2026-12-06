@@ -1,9 +1,9 @@
 // 原理圖的 Properties 面板內容（KiCad 10.0.8 的 PROPERTIES_PANEL）：每種物件的分組與欄位照 KiCad 的截圖
 // （scripts/kicad10-ui 錄製；wxPropertyGrid 不在 AT-SPI 裡，只能看畫面）。不依賴 DOM。
-import { SList, Sym, extractSymbol, getAt, readPts, setAt, sym, symbolTransform, unitLetters, yesNo, type SchematicDoc, type Vec2 } from '@webos/eda-core';
-import { attributeOn, imageInfo, type SchAttribute, type SchEditor } from '@webos/sch-tools';
+import { SList, Sym, extractSymbol, getAt, list, readPts, setAt, sym, symbolTransform, unitLetters, yesNo, type SchematicDoc, type Vec2 } from '@webos/eda-core';
+import { attributeOn, columnWidthOf, imageInfo, rowHeightOf, setColumnWidth, setRowHeight, tableOfCell, tableOrigin, type SchAttribute, type SchEditor } from '@webos/sch-tools';
 import type { PropGroup } from '@webos/kicad-ui';
-import { colorNode, colorOf, mergeRowGroups, roRow as ro, round6, rowMaker, setStroke, strokeRows, textRows, type Row, type RowGroup } from '../shared/kicad-props';
+import { LINE_STYLES, colorNode, colorOf, mergeRowGroups, roRow as ro, round6, rowMaker, setStroke, strokeRows, textRows, type Row, type RowGroup } from '../shared/kicad-props';
 import { setImageSize, setScale, setTransformOffset, transformOffset } from './image-props';
 import { bodyStyleOf, symbolUnits } from './model';
 
@@ -55,6 +55,8 @@ export function propTitle(node: SList): string {
       return 'Bitmap';
     case 'table':
       return 'Table';
+    case 'table_cell':
+      return 'Table Cell';
     default:
       return node.head;
   }
@@ -92,6 +94,10 @@ function rowGroups(node: SList, c: PropContext, changed: () => void): RowGroup[]
       return textGroups(node, ctx);
     case 'image':
       return imageGroups(node, ctx);
+    case 'table':
+      return tableGroups(node, ctx);
+    case 'table_cell':
+      return cellGroups(node, ctx);
     case 'junction':
       return [
         {
@@ -145,6 +151,91 @@ function imageGroups(node: SList, ctx: Ctx): RowGroup[] {
         ctx.row('Height', 'length', info?.h ?? 0, info ? (v) => apply(() => setImageSize(ctx.ed, node, 'h', Number(v))) : undefined),
       ],
     },
+  ];
+}
+
+// ───────────── 表格與儲存格（KiCad 10.0.8 截圖：kicad10/dialogs/table/） ─────────────
+
+/** 整張表格：Basic Properties（Start X／Y）、Table Properties（外框、標題列線、列與欄的分隔線）。 */
+function tableGroups(node: SList, ctx: Ctx): RowGroup[] {
+  const o = tableOrigin(node);
+  const yes = (n: SList | undefined, k: string): boolean => (n?.text(k) ?? 'yes') !== 'no';
+  const mine = (key: 'border' | 'separators'): SList =>
+    node.child(key) ?? node.set(key, [list(key === 'border' ? 'external' : 'rows', yesNo(true)), list(key === 'border' ? 'header' : 'cols', yesNo(true)), list('stroke', list('width', 0), list('type', sym('solid')))], key === 'border' ? ['column_count'] : ['border']);
+  const border = node.child('border');
+  const sep = node.child('separators');
+  const styleText = (n: SList | undefined): string => {
+    const t = n?.child('stroke')?.text('type') ?? 'solid';
+    return LINE_STYLES.find(([, f]) => f === t)?.[0] === 'Default' ? 'Solid' : (LINE_STYLES.find(([, f]) => f === t)?.[0] ?? 'Solid');
+  };
+  const line = (key: 'border' | 'separators', n: SList | undefined, names: [string, string, string]): Row[] => [
+    ctx.row(names[0], 'length', n?.child('stroke')?.num('width', 0) ?? 0, (v) => ctx.edit('set line width', () => setStroke(mine(key), 'width', round6(Math.max(0, Number(v)))))),
+    ctx.row(names[1], 'choice', styleText(n), (v) => ctx.edit('set line style', () => setStroke(mine(key), 'type', LINE_STYLES.find(([nm]) => nm === v)?.[1] ?? 'solid')), { choices: LINE_STYLES.filter(([nm]) => nm !== 'Default').map(([nm]) => nm) }),
+    ctx.row(names[2], 'color', colorOf(n?.child('stroke')), (v) => ctx.edit('set line color', () => setStroke(mine(key), 'color', colorNode(String(v))))),
+  ];
+  return [
+    {
+      name: 'Basic Properties',
+      rows: [
+        ctx.row('Start X', 'length', o.x, (v) => ctx.ed.move([node], Number(v) - tableOrigin(node).x, 0)),
+        ctx.row('Start Y', 'length', o.y, (v) => ctx.ed.move([node], 0, Number(v) - tableOrigin(node).y)),
+      ],
+    },
+    {
+      name: 'Table Properties',
+      rows: [
+        ctx.row('External Border', 'bool', yes(border, 'external'), (v) => ctx.edit('set external border', () => void mine('border').set('external', [yesNo(!!v)], []))),
+        ctx.row('Header Border', 'bool', yes(border, 'header'), (v) => ctx.edit('set header border', () => void mine('border').set('header', [yesNo(!!v)], ['external']))),
+        ...line('border', border, ['Border Width', 'Border Style', 'Border Color']),
+        ctx.row('Row Separators', 'bool', yes(sep, 'rows'), (v) => ctx.edit('set row separators', () => void mine('separators').set('rows', [yesNo(!!v)], []))),
+        ctx.row('Cell Separators', 'bool', yes(sep, 'cols'), (v) => ctx.edit('set cell separators', () => void mine('separators').set('cols', [yesNo(!!v)], ['rows']))),
+        ...line('separators', sep, ['Separators Width', 'Separators Style', 'Separators Color']),
+      ],
+    },
+  ];
+}
+
+/** 儲存格：Table（欄寬、列高）、Cell Properties（背景填色）、Margins、Text Properties。 */
+function cellGroups(node: SList, ctx: Ctx): RowGroup[] {
+  const table = tableOfCell(ctx.doc.root, node);
+  const onTable = (label: string, fn: (t: SList) => void): void => {
+    if (table) ctx.ed.ed.edit(label, table, () => fn(table));
+  };
+  const fill = node.child('fill');
+  const fillColor = (): SList => node.child('fill') ?? node.set('fill', [list('type', sym('none'))], ['span', 'margins']);
+  const m = node.child('margins');
+  const margins = (): number[] => [0, 1, 2, 3].map((i) => m?.argNum(i) ?? 0.9525);
+  const margin = (i: number, name: string): Row =>
+    ctx.row(`Margin ${name}`, 'length', margins()[i]!, (v) =>
+      ctx.edit('set margin', () => {
+        const a = margins();
+        a[i] = round6(Math.max(0, Number(v)));
+        node.set('margins', a, ['size']);
+      }),
+    );
+  return [
+    {
+      name: 'Table',
+      rows: [
+        ctx.row('Column Width', 'length', table ? columnWidthOf(table, node) : 0, (v) => onTable('set column width', (t) => setColumnWidth(t, node, Number(v)))),
+        ctx.row('Row Height', 'length', table ? rowHeightOf(table, node) : 0, (v) => onTable('set row height', (t) => setRowHeight(t, node, Number(v)))),
+      ],
+    },
+    {
+      name: 'Cell Properties',
+      rows: [
+        ctx.row('Background Fill', 'bool', (fill?.text('type') ?? 'none') === 'color', (v) =>
+          ctx.edit('set background fill', () => {
+            const f = fillColor();
+            f.set('type', [sym(v ? 'color' : 'none')]);
+            if (v && !f.child('color')) f.set('color', [0, 0, 0, 0], ['type']);
+          }),
+        ),
+        ctx.row('Background Fill Color', 'color', colorOf(fill), (v) => ctx.edit('set background fill color', () => void fillColor().set('color', colorNode(String(v)).items.slice(1), ['type']))),
+      ],
+    },
+    { name: 'Margins', rows: [margin(0, 'Left'), margin(1, 'Top'), margin(2, 'Right'), margin(3, 'Bottom')] },
+    { name: 'Text Properties', rows: textRows(node, ctx.row, ctx.edit, { text: { value: node.argText(0) ?? '', set: (v) => ctx.ed.setText(node, v) } }) },
   ];
 }
 

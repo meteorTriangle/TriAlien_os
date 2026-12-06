@@ -1,0 +1,56 @@
+# frame 'Table Properties' 960x474 @221,235
+filler @1,20 958x449
+  panel @1,20 958x449
+    panel [hidden] @-2147483869,-2147483883 1x1
+      icon [hidden] @-2147483869,-2147483883 1x1
+      label [hidden] @-2147483869,-2147483883 1x1
+      button [hidden] @-2147483869,-2147483883 1x1
+    label 'Cell contents:' @16,28 90x17
+    check box 'External border' [checked] @636,30 128x21
+    check box 'Header border' [checked] @787,30 121x21
+    label 'Width:' @636,69 43x17
+    text text='0' [editable] @682,61 121x34
+    label 'mils' @806,69 29x17
+    label 'Color:' @850,69 39x17
+    panel @894,66 50x23
+      panel @895,67 48x21
+        icon @895,67 48x21
+    label 'Style:' @636,106 38x17
+    combo box 'Solid' @682,98 262x34
+      menu [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Solid' [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Dashed' [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Dotted' [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Dash-Dot' [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Dash-Dot-Dot' [hidden] @-2147483869,-2147483883 1x1
+    check box 'Row lines' [checked] @636,158 91x21
+    check box 'Column lines' [checked] @787,158 113x21
+    label 'Width:' @636,195 43x17
+    text text='0' [editable] @682,187 121x34
+    label 'mils' @806,195 29x17
+    label 'Color:' @850,195 39x17
+    panel @894,192 50x23
+      panel @895,193 48x21
+        icon @895,193 48x21
+    label 'Style:' @636,232 38x17
+    combo box 'Solid' @682,224 262x34
+      menu [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Solid' [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Dashed' [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Dotted' [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Dash-Dot' [hidden] @-2147483869,-2147483883 1x1
+        menu item 'Dash-Dot-Dot' [hidden] @-2147483869,-2147483883 1x1
+    button 'OK' @857,430 85x34
+    button 'Cancel' @766,430 85x34
+    scroll pane @16,48 600x377
+      panel @16,48 600x377
+        panel [hidden] @-2147483869,-2147483883 1x1
+        panel [hidden] @-2147483869,-2147483883 1x1
+        panel [hidden] @-2147483869,-2147483883 1x1
+        panel @16,48 600x377
+          scroll pane @217,178 195x120
+            panel [focused] @217,178 195x120
+            scroll bar value=0 [hidden] @-2147483869,-2147483883 1x1
+            scroll bar value=0 [hidden] @-2147483869,-2147483883 1x1
+      scroll bar value=0 [hidden] @-2147483869,-2147483883 1x1
+      scroll bar value=0 [hidden] @-2147483869,-2147483883 1x1

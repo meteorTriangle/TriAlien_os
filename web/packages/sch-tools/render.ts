@@ -563,7 +563,7 @@ export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
     substituteVars(t.argText(0) ?? '', opts.textVars ?? {}).split('\n').forEach((line, i) => b.text('text', { x: at.x + mx, y: at.y + my + i * style.h * 1.5 }, line, { size: style.h, h: 'left', v: 'top', color: COLORS.text, src: t }));
   }
 
-  for (const t of doc.children('table')) drawTable(b, t);
+  for (const t of doc.children('table')) drawTable(b, t, titleVars(doc, opts));
   for (const im of doc.children('image')) {
     const r = imageRect(im);
     if (r) b.poly('image', [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }], { closed: true, width: 0, stroke: 'none', src: im });
@@ -576,7 +576,7 @@ export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
  * 表格（KiCad 9 起的 `table`）：每格的文字（左上對齊、內距 margins），外框（border external）、標題列下的線（border header）、
  * 列與欄的分隔線（separators）。全部的繪圖元素都屬於表格節點（點任何一格選到整個表格，與 KiCad 相同）。
  */
-function drawTable(b: Builder, t: SList): void {
+function drawTable(b: Builder, t: SList, vars: Readonly<Record<string, string>>): void {
   const cells = t.child('cells')?.children('table_cell') ?? [];
   const cols = Math.max(1, t.num('column_count', 1));
   const widths = t.child('column_widths')?.items.filter((x): x is number => typeof x === 'number') ?? [];
@@ -602,7 +602,7 @@ function drawTable(b: Builder, t: SList): void {
       const h = sz?.argNum(1) ?? 0;
       b.poly('text', [{ x: at.x, y: at.y }, { x: at.x + w, y: at.y }, { x: at.x + w, y: at.y + h }, { x: at.x, y: at.y + h }], { closed: true, width: 0, stroke: 'none', fill: rgba([fc.argNum(0), fc.argNum(1), fc.argNum(2), fc.argNum(3)], 'none'), src: t });
     }
-    (c.argText(0) ?? '').split('\n').forEach((line, i) => {
+    substituteVars(c.argText(0) ?? '', vars).split('\n').forEach((line, i) => {
       if (line) b.text('text', { x: at.x + (m ? m.argNum(0) : 0.9525), y: at.y + (m ? m.argNum(1) : 0.9525) + i * style.h * 1.5 }, line, { size: style.h, h: 'left', v: 'top', color: COLORS.notes, bold: style.bold, italic: style.italic, src: t });
     });
   }
@@ -777,7 +777,8 @@ function drawSheet(b: Builder, node: SList, opts: RenderOptions): void {
   }
 }
 
-function titleVars(doc: SchematicDoc, opts: RenderOptions): Record<string, string> {
+/** 文字裡 `${VAR}` 可用的變數：專案的文字變數、標題欄位、檔名、頁碼、圖紙名稱（根圖紙是 Root，KiCad 10.0.8 實測）。 */
+export function titleVars(doc: SchematicDoc, opts: RenderOptions): Record<string, string> {
   const tb = doc.root.child('title_block');
   const comments = new Map((tb?.children('comment') ?? []).map((c) => [c.argNum(0), c.argText(1) ?? '']));
   const vars: Record<string, string> = {
@@ -789,6 +790,7 @@ function titleVars(doc: SchematicDoc, opts: RenderOptions): Record<string, strin
     PAPER: doc.root.child('paper')?.argText(0) ?? 'A4',
     FILENAME: opts.fileName ?? '',
     SHEETPATH: opts.sheetPath ?? '/',
+    SHEETNAME: (opts.sheetPath ?? '/').split('/').filter(Boolean).pop() ?? 'Root',
     '#': String(opts.page ?? 1),
     '##': String(opts.pageCount ?? 1),
     KICAD_VERSION: 'WebOS EDA',

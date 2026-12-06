@@ -28,3 +28,4 @@ export * from './xprobe';
 export * from './variants';
 export * from './groups';
 export { textVariables } from './erc-symbols';
+export * from './table';

@@ -13,6 +13,10 @@ import noneMd from './kicad10/schematic-context-none.md?raw';
 import powerSymbolMd from './kicad10/schematic-context-power-symbol.md?raw';
 import sheetMd from './kicad10/schematic-context-sheet.md?raw';
 import symbolMd from './kicad10/schematic-context-symbol.md?raw';
+import tableCellMd from './kicad10/schematic-context-table-cell.md?raw';
+import tableCellsMd from './kicad10/schematic-context-table-cells.md?raw';
+import tableMergedCellMd from './kicad10/schematic-context-table-merged-cell.md?raw';
+import tableMd from './kicad10/schematic-context-table.md?raw';
 import textMd from './kicad10/schematic-context-text.md?raw';
 import wireMd from './kicad10/schematic-context-wire.md?raw';
 import { registerMenuLabels } from './labels';
@@ -37,7 +41,11 @@ export type SchContextKind =
   | 'hierarchical-label'
   | 'directive-label'
   | 'text'
-  | 'sheet';
+  | 'sheet'
+  | 'table'
+  | 'table-cell'
+  | 'table-cells'
+  | 'table-merged-cell';
 
 export const SCH_CONTEXT_MENUS: Readonly<Record<SchContextKind, MenuEntry[]>> = {
   none: parseMenuMarkdown(noneMd),
@@ -54,6 +62,10 @@ export const SCH_CONTEXT_MENUS: Readonly<Record<SchContextKind, MenuEntry[]>> = 
   'directive-label': parseMenuMarkdown(directiveLabelMd),
   text: parseMenuMarkdown(textMd),
   sheet: parseMenuMarkdown(sheetMd),
+  table: parseMenuMarkdown(tableMd),
+  'table-cell': parseMenuMarkdown(tableCellMd),
+  'table-cells': parseMenuMarkdown(tableCellsMd),
+  'table-merged-cell': parseMenuMarkdown(tableMergedCellMd),
 };
 
 /** 子選單的內容隨狀態產生（記錄中的內容只是當時的狀態）：App 以 DynamicItem 提供。 */
@@ -61,6 +73,25 @@ export const SCH_CONTEXT_DYNAMIC = ['Symbol Unit', 'Body Style', 'Zoom', 'Grid']
 
 export const SCH_CONTEXT_ACTIONS: Readonly<Record<string, string>> = {
   'Select/Expand Connection': 'eeschema.InteractiveSelection.SelectConnection',
+  'Select Column(s)': 'common.InteractiveSelection.SelectColumns',
+  'Select Row(s)': 'common.InteractiveSelection.Rows',
+  'Select Table': 'common.InteractiveSelection.SelectTable',
+  'Align/Align to Left': 'eeschema.Align.alignLeft',
+  'Align/Align to Horizontal Center': 'eeschema.Align.alignCenterX',
+  'Align/Align to Right': 'eeschema.Align.alignRight',
+  'Align/Align to Top': 'eeschema.Align.alignTop',
+  'Align/Align to Vertical Center': 'eeschema.Align.alignCenterY',
+  'Align/Align to Bottom': 'eeschema.Align.alignBottom',
+  'Add Row Above': 'common.TableEditor.addRowAbove',
+  'Add Row Below': 'common.TableEditor.addRowBelow',
+  'Add Column Before': 'common.TableEditor.addColBefore',
+  'Add Column After': 'common.TableEditor.addColAfter',
+  'Delete Row(s)': 'common.TableEditor.deleteRows',
+  'Delete Column(s)': 'common.TableEditor.deleteColumns',
+  'Merge Cells': 'common.TableEditor.mergeCells',
+  'Unmerge Cells': 'common.TableEditor.unmergeCell',
+  'Edit Table': 'pcbnew.TableEditor.editTable',
+  'Export Table to CSV': 'common.TableEditor.exportTableCSV',
   'Grouping/Group Items': 'common.Interactive.group',
   'Grouping/Ungroup Items': 'common.Interactive.ungroup',
   'Grouping/Add Items': 'common.Interactive.addToGroup',
@@ -155,7 +186,8 @@ export function intersectMenus(a: MenuEntry[], b: MenuEntry[]): MenuEntry[] {
   return tidySeparators(out);
 }
 
-const SELECTION_KINDS = (Object.keys(SCH_CONTEXT_MENUS) as SchContextKind[]).filter((k) => k !== 'none');
+/** 表格的選單是儲存格專用的（不是一般物件），不納入「沒有記錄的物件」的共同項目。 */
+const SELECTION_KINDS = (Object.keys(SCH_CONTEXT_MENUS) as SchContextKind[]).filter((k) => k !== 'none' && !k.startsWith('table'));
 
 /** 沒有記錄的物件（圖形、匯流排入口、文字框…）：所有物件選單的共同項目。 */
 export const SCH_CONTEXT_GENERIC: MenuEntry[] = SELECTION_KINDS.map((k) => SCH_CONTEXT_MENUS[k]).reduce((acc, m) => intersectMenus(acc, m));

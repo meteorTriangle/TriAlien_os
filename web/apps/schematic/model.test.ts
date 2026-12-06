@@ -611,6 +611,27 @@ describe('圖形工具（D12A-48）', () => {
     expect(it.shapePts).toEqual([]);
   });
 
+  it('Delete on selected table cells clears their text and keeps the cells; Delete on the table removes it; one undo step', async () => {
+    const { state } = await project();
+    const it = new Interaction(state, () => {});
+    const root = () => state.current.doc.root;
+    it.setTool('table');
+    it.click({ x: 0, y: 0 });
+    it.click({ x: 45.72, y: 5.08 });
+    const t = root().child('table')!;
+    const cells = t.child('cells')!.children('table_cell');
+    cells.forEach((c, i) => (c.items[1] = `t${i}`));
+    it.selection.replace([cells[0]!, cells[1]!]);
+    it.deleteSelection();
+    expect(root().child('table')).toBe(t);
+    expect(t.child('cells')!.children('table_cell').map((c) => c.argText(0))).toEqual(['', '', 't2', 't3']);
+    state.editorFor().undo();
+    expect(t.child('cells')!.children('table_cell').map((c) => c.argText(0))).toEqual(['t0', 't1', 't2', 't3']);
+    it.selection.replace([t]);
+    it.deleteSelection();
+    expect(root().children('table')).toHaveLength(0);
+  });
+
   it('Place Images places the chosen image once and returns to the select tool', async () => {
     const { state } = await project();
     const it = new Interaction(state, () => {});

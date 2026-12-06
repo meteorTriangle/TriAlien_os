@@ -1,0 +1,61 @@
+# frame 'Table Cell Properties' 791x516 @305,214
+filler @1,20 789x491
+  panel @1,20 789x491
+    panel [hidden] @-2147483953,-2147483862 1x1
+      icon [hidden] @-2147483953,-2147483862 1x1
+      label [hidden] @-2147483953,-2147483862 1x1
+      button [hidden] @-2147483953,-2147483862 1x1
+    label 'Cell contents:' @11,25 90x17
+    scroll pane @11,52 372x410
+      panel @11,52 372x410
+      scroll bar value=0 [hidden] @-2147483953,-2147483862 1x1
+      scroll bar value=0 [hidden] @-2147483953,-2147483862 1x1
+    label 'Horizontal alignment:' @413,49 142x17
+    panel @560,45 26x26
+    panel @586,45 26x26
+    panel @612,45 26x26
+    label 'Vertical alignment:' @413,80 124x17
+    panel @560,76 26x26
+    panel @586,76 26x26
+    panel @612,76 26x26
+    label 'Style:' @413,211 38x17
+    check box 'Bold' @456,209 57x21
+    check box 'Italic' @558,209 60x21
+    label 'Font:' @414,136 33x17
+    panel @456,128 324x34
+      text text='Default Font' [editable] @456,128 301x34
+    label 'Size:' @413,176 32x17
+    text text='50' [editable] @456,168 121x34
+    label 'mils' @580,176 29x17
+    label 'Text color:' @413,263 68x17
+    panel @520,255 156x34
+      panel [hidden] @-2147483953,-2147483862 156x34
+        combo box '-- mixed values --' [hidden] @-2147483953,-2147483862 156x34
+          menu [hidden] @-2147483953,-2147483862 1x1
+            menu item '-- mixed values --' [hidden] @-2147483953,-2147483862 1x1
+            menu item 'Set Color...' [hidden] @-2147483953,-2147483862 1x1
+      panel @520,255 156x34
+        panel @520,260 50x23
+          panel @521,261 48x21
+            icon @521,261 48x21
+    label 'Background fill:' @413,301 102x17
+    panel @520,293 156x34
+      panel [hidden] @-2147483953,-2147483862 156x34
+        combo box '-- mixed values --' [hidden] @-2147483953,-2147483862 156x34
+          menu [hidden] @-2147483953,-2147483862 1x1
+            menu item '-- mixed values --' [hidden] @-2147483953,-2147483862 1x1
+            menu item 'Set Color...' [hidden] @-2147483953,-2147483862 1x1
+      panel @520,293 156x34
+        panel @520,298 50x23
+          panel @521,299 48x21
+            icon @521,299 48x21
+    label 'Cell margins:' @413,360 87x17
+    text text='37.5' [editable] @536,352 121x34
+    label 'mils' @661,360 29x17
+    text text='37.5' [editable] @413,390 121x34
+    text text='37.5' [editable] @659,390 121x34
+    text text='37.5' [editable] @536,428 121x34
+    button 'Edit Table...' @11,472 109x34
+    button 'Syntax help' @130,477 77x24
+    button 'OK' @688,472 85x34
+    button 'Cancel' @597,472 85x34

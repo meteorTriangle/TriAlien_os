@@ -1338,6 +1338,73 @@
   width: 670px;
 }
 
+/* Table Cell Properties（KiCad 10.0.8 錄製：791×516；左欄內容 372 寬，右欄從 x=413 起，四個內距各 121 寬） */
+.kd-cell-dlg {
+  width: 791px;
+}
+
+/* 錄製的座標（對話框內 x 從 11 起）：左欄 372×410；右欄從 x=413 起，各列的控制項起點不同 */
+.kd-cell-dlg .kd-cell-cols {
+  align-items: flex-start;
+  gap: 30px;
+}
+
+.kd-cell-dlg .kd-cell-left textarea {
+  width: 372px;
+  height: 410px;
+  box-sizing: border-box;
+  resize: none;
+}
+
+.kd-cell-dlg .kd-cell-right {
+  gap: 4px;
+}
+
+.kd-cell-dlg .kd-cell-row {
+  align-items: center;
+  gap: 5px;
+}
+
+.kd-cell-dlg .kd-cell-align > .kd-label {
+  min-width: 142px;
+}
+
+.kd-cell-dlg .kd-cell-font {
+  margin-top: 21px;
+}
+
+.kd-cell-dlg .kd-cell-font > .kd-label,
+.kd-cell-dlg .kd-cell-size > .kd-label,
+.kd-cell-dlg .kd-cell-style > .kd-label {
+  min-width: 38px;
+}
+
+.kd-cell-dlg .kd-cell-style > :nth-child(3) {
+  margin-left: 40px;
+}
+
+.kd-cell-dlg .kd-cell-color {
+  margin-top: 18px;
+}
+
+.kd-cell-dlg .kd-cell-color > .kd-label,
+.kd-cell-dlg .kd-cell-fill > .kd-label {
+  min-width: 102px;
+}
+
+.kd-cell-dlg .kd-cell-mtop {
+  margin-top: 28px;
+}
+
+.kd-cell-dlg .kd-cell-mtop > .kd-label {
+  min-width: 118px;
+}
+
+.kd-cell-dlg .kd-cell-margins {
+  justify-content: start;
+  gap: 4px 2px;
+}
+
 .kd-fhead > .kd-fcell {
   height: auto;
   min-height: 24px;

@@ -29,6 +29,16 @@ import {
   POINT_EDITABLE,
   pointHandles,
   movePoint,
+  cellHandles,
+  cellRect,
+  columnWidths,
+  resizeColumn,
+  resizeRow,
+  rowHeights,
+  setSizes,
+  substituteVars,
+  tableCells,
+  titleVars,
   ARC_EDIT_MODES,
   ARC_MODE_LABELS,
   listEmbedded,
@@ -162,6 +172,7 @@ import {
   bodyStyleOf,
   ambiguousHits,
   boxSelect,
+  cellForHit,
   clarifyLabel,
   filterKeyOf,
   hitCandidates,
@@ -178,6 +189,7 @@ import {
   placedUnits,
   stemOf,
   symbolUnits,
+  tableContextKind,
   type FileIO,
   type ToolId,
 } from './model';
@@ -186,6 +198,7 @@ import { checkbox, field, openModal, select } from './ui';
 import { chooseSymbol, type ChooserSource } from './chooser';
 import { libIdOf, parseHistory, pushHistory, symbolInfo, type ChooserSymbol } from './chooser-model';
 import { selectionProps } from './props';
+import { boxTableSelection, cellSelection, registerTableActions, selectedTable, shiftClickCell } from './table-ui';
 import { dialogKind, editProperties, type DialogContext } from './dialogs';
 
 /** 連點判定的間隔（毫秒）。 */
@@ -512,6 +525,82 @@ function drawImages(sel: ReadonlySet<SList>, drag: Vec2): void {
   }
 }
 
+/** 選取的表格儲存格（整張表格被選取時是全部的格子）填上 KiCad 的淡藍色，畫在文字與線條下面。 */
+function drawTableSelection(sel: ReadonlySet<SList>, off: Vec2): void {
+  const cells = [...sel].flatMap((n) => (n.head === 'table' ? tableCells(n) : n.head === 'table_cell' ? [n] : []));
+  if (cells.length === 0) return;
+  // 深色背景用選取高亮色的半透明，淺色背景是 KiCad 的 rgb(170,230,255)（10.0.8 截圖取色）
+  const bg = /^#?([0-9a-f]{6})/i.exec(pal.background)?.[1];
+  const lum = bg ? (parseInt(bg.slice(0, 2), 16) * 0.3 + parseInt(bg.slice(2, 4), 16) * 0.59 + parseInt(bg.slice(4, 6), 16) * 0.11) / 255 : 1;
+  ctx.fillStyle = lum < 0.4 ? pal.selection : 'rgb(170,230,255)';
+  ctx.globalAlpha = lum < 0.4 ? 0.45 : 1;
+  for (const c of cells) {
+    const r = cellRect(c);
+    const a = view.toScreen({ x: r.x + off.x, y: r.y + off.y });
+    ctx.fillRect(a.x, a.y, r.w * view.scale, r.h * view.scale);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** 欄寬、列高的把手：只選一個儲存格時，右緣與下緣的中點各有一個黑色方塊（KiCad 10.0.8）；拖曳時改欄寬或列高。 */
+let cellDrag: { table: SList; cell: SList; kind: 'col' | 'row'; widths: number[]; heights: number[]; to: Vec2; moved: boolean } | null = null;
+
+function singleCell(): { table: SList; cell: SList } | undefined {
+  if (it.tool !== 'select' || it.moving) return undefined;
+  const s = cellSelection(state.current.doc.root, it.selection.items());
+  return s && s.cells.length === 1 ? { table: s.table, cell: s.cells[0]! } : undefined;
+}
+
+function drawCellHandles(): void {
+  const s = singleCell();
+  if (!s) return;
+  ctx.fillStyle = '#000';
+  for (const hnd of cellHandles(s.cell)) {
+    const v = view.toScreen(hnd.at);
+    ctx.fillRect(Math.round(v.x) - 4, Math.round(v.y) - 4, 8, 8);
+  }
+}
+
+/** 按在把手上就開始拖曳；回傳是否接手。 */
+function startCellDrag(world: Vec2): boolean {
+  const s = singleCell();
+  if (!s) return false;
+  const tol = 7 / view.scale;
+  const hit = cellHandles(s.cell).find((hnd) => Math.hypot(hnd.at.x - world.x, hnd.at.y - world.y) <= tol);
+  if (!hit) return false;
+  cellDrag = { ...s, kind: hit.id, widths: columnWidths(s.table), heights: rowHeights(s.table), to: hit.at, moved: false };
+  return true;
+}
+
+/** 拖曳中直接改節點預覽（resize 只設定絕對尺寸，重複套用不會累積）。 */
+function applyCellDrag(d: NonNullable<typeof cellDrag>): void {
+  if (d.kind === 'col') resizeColumn(d.table, d.cell, d.to.x);
+  else resizeRow(d.table, d.cell, d.to.y);
+}
+
+function cellDragTo(world: Vec2): void {
+  const d = cellDrag;
+  if (!d) return;
+  const to = coords.snapPoint(world);
+  if (to.x === d.to.x && to.y === d.to.y) return;
+  d.to = to;
+  d.moved = true;
+  applyCellDrag(d);
+  rebuildScene();
+  draw();
+}
+
+function endCellDrag(): void {
+  const d = cellDrag;
+  cellDrag = null;
+  if (!d || !d.moved) return;
+  // 還原成拖曳前的尺寸，再用一個復原步驟套用最後的結果
+  setSizes(d.table, d.widths, d.heights);
+  state.editorFor().ed.edit(d.kind === 'col' ? 'resize column' : 'resize row', d.table, () => applyCellDrag(d));
+  it.notify();
+  afterInput();
+}
+
 /** 點編輯器：選取單一圖形時的把手，以及拖曳中的狀態（拖曳中直接改節點，放開時還原再用一個復原步驟套用）。 */
 let pointDrag: { node: SList; id: number; orig: SList; to: Vec2; moved: boolean } | null = null;
 
@@ -559,6 +648,7 @@ function dragPoint(world: Vec2): void {
   pointDrag.node.items.splice(0, pointDrag.node.items.length, ...pointDrag.orig.clone().items);
   movePoint(pointDrag.node, pointDrag.id, to, editPrefs.get().arcMode);
   rebuildScene();
+  draw();
 }
 
 function endPointDrag(): void {
@@ -653,7 +743,9 @@ function draw(): void {
   ctx.fillStyle = pal.background;
   ctx.fillRect(0, 0, w, hgt);
   if (!scene) return;
-  const sel = new Set(it.selection.items());
+  // 移動中，選取的儲存格連同整張表格一起跟著游標（Move／Rotate 是對整張表格作用）
+  const moving = it.moving || it.dragOffset.x !== 0 || it.dragOffset.y !== 0;
+  const sel = new Set(moving ? it.topItems() : it.selection.items());
   const probe = new Set(probeHighlight);
   // 格點（目前的吸附格點，KiCad 原理圖預設 50 mil；樣式、粗細與最小間距見 Preferences › Display Options）
   if (display.grid) {
@@ -663,6 +755,7 @@ function draw(): void {
     });
   }
   const drag = it.dragOffset;
+  drawTableSelection(sel, moving ? drag : { x: 0, y: 0 });
   drawImages(sel, drag);
   for (const p of scene.prims) {
     const src = p.src && (sel.has(p.src) ? p.src : (fieldOwner.get(p.src) ?? p.src));
@@ -683,6 +776,7 @@ function draw(): void {
   // 工具預覽
   drawShapePreview();
   drawPointHandles();
+  drawCellHandles();
   ctx.strokeStyle = it.tool === 'bus' ? pal.bus : it.tool === 'gline' ? pal.notes : pal.wire;
   ctx.lineWidth = Math.max(1, 0.1524 * view.scale);
   if (it.path.length > 0) {
@@ -1547,6 +1641,7 @@ function setTool(t: ToolId): void {
 
 // ───────────── Place Images（D12A-48） ─────────────
 
+const CSV_FILTER: FileFilter = { label: 'CSV files (*.csv)', patterns: ['*.csv'] };
 const IMAGE_FILTER: FileFilter = { label: 'Image files (*.png; *.jpg; *.jpeg; *.bmp; *.gif)', patterns: ['*.png', '*.jpg', '*.jpeg', '*.bmp', '*.gif'] };
 
 /** 圖檔 → base64 PNG（KiCad 存 PNG；其他格式在瀏覽器裡解碼後重新編碼）。 */
@@ -1641,7 +1736,7 @@ function wireCanvas(): void {
       if (m) setMessage(m.text);
       return draw();
     }
-    if (e.button === 0 && !e.shiftKey && !it.moving && startPointDrag(w)) return;
+    if (e.button === 0 && !e.shiftKey && !it.moving && (startPointDrag(w) || startCellDrag(w))) return;
     // Move／Drag 中：點一下放下
     if (it.moving) {
       it.down(w, undefined);
@@ -1659,7 +1754,8 @@ function wireCanvas(): void {
         }
       }
       const candidates = hitCandidates(scene, w, 4 / view.scale, selectable);
-      const hit = candidates[0]?.node;
+      // 表格：命中的是游標下的儲存格（KiCad 點表格選到的是儲存格）
+      const hit = cellForHit(candidates[0]?.node, w);
       const tied = e.altKey ? candidates.map((c) => c.node) : ambiguousHits(candidates);
       if (clicks < 2 && tied.length > 1) {
         canvas.releasePointerCapture(e.pointerId);
@@ -1683,8 +1779,11 @@ function wireCanvas(): void {
         afterInput();
         return;
       }
-      const drags = !!hit && canDragItem(mousePrefs.get(), it.selection.has(hit));
-      it.down(w, hit, { shift: e.shiftKey, noDrag: !drags });
+      // 儲存格不能拖走（KiCad 10.0.8：從選取的儲存格開始拖曳是框選）；Shift+點擊儲存格是擴張成矩形範圍
+      const isCell = hit?.head === 'table_cell';
+      const drags = !!hit && !isCell && canDragItem(mousePrefs.get(), it.selection.has(hit));
+      if (isCell && e.shiftKey) it.selection.replace(shiftClickCell(state.current.doc.root, it.selection.items(), hit!));
+      else it.down(w, hit, { shift: e.shiftKey, noDrag: !drags });
       if (!drags && !(hit && e.shiftKey)) {
         if (selectMode === 'lasso') lassoPts = [p];
         else rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
@@ -1739,6 +1838,7 @@ function wireCanvas(): void {
       return draw();
     }
     if (pointDrag) return dragPoint(w);
+    if (cellDrag) return cellDragTo(w);
     it.move(w);
     if (it.moving) {
       const r = canvas.getBoundingClientRect();
@@ -1751,6 +1851,7 @@ function wireCanvas(): void {
     canvas.releasePointerCapture(e.pointerId);
     panning = null;
     if (pointDrag) return endPointDrag();
+    if (cellDrag) return endCellDrag();
     const right = rightDown;
     rightDown = null;
     if (e.button === 2) {
@@ -1795,8 +1896,12 @@ function wireCanvas(): void {
             return nb ? nb.minX >= a.x && nb.maxX <= b.x && nb.minY >= a.y && nb.maxY <= b.y : true;
           });
         }
+        // 表格：框住整張選表格本身，只碰到一部分時選碰到的儲存格（不分方向）
+        const tables = new Set<unknown>(state.current.doc.root.children('table'));
+        hits = hits.filter((n) => !tables.has(n));
+        const box = { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y };
         // 只選頂層物件；crossing 時碰到欄位就選所屬的符號／圖紙
-        it.selection.replace([...new Set(crossing ? hits.map((n) => fieldOwner.get(n) ?? n) : hits)].filter((n) => top.has(n) && selectable(n)));
+        it.selection.replace([...new Set(crossing ? hits.map((n) => fieldOwner.get(n) ?? n) : hits)].filter((n) => top.has(n) && selectable(n)).concat(boxTableSelection(state.current.doc.root, box, selectable)));
       }
       rubber = null;
       renderProps();
@@ -1855,7 +1960,7 @@ function openContextMenu(e: PointerEvent): void {
   const w = view.toWorld(p);
   ctxWorld = w;
   lastMouse = p;
-  const hit = hitTest(scene, w, 4 / view.scale, selectable);
+  const hit = cellForHit(hitTest(scene, w, 4 / view.scale, selectable), w);
   if (hit) {
     if (!it.selection.has(hit)) it.selection.select(hit);
   } else it.selection.clear();
@@ -1863,7 +1968,9 @@ function openContextMenu(e: PointerEvent): void {
   afterInput();
   const doc = state.current.doc;
   const items = it.selection.items();
-  let menu = composeContextMenu(items.map((n) => contextKindOf(doc, n)));
+  // 表格儲存格：單格、已合併的單格、多格各有自己的選單
+  const tableKind = tableContextKind(items);
+  let menu = composeContextMenu(tableKind ? [tableKind] : items.map((n) => contextKindOf(doc, n)));
   const dyn: Record<string, DynamicItem> = {};
   const drop: string[] = [];
   const sym = items.length === 1 && items[0]!.head === 'symbol' ? items[0]! : undefined;
@@ -2228,11 +2335,38 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
     it.selection.replace([...new Set(scene?.prims.flatMap((p) => (p.src && p.layer !== 'frame' && selectable(p.src) ? [fieldOwner.get(p.src) ?? p.src] : [])).filter((n) => top.has(n)) ?? [])]);
   }), () => !!scene && scene.prims.some((p) => p.src && p.layer !== 'frame'));
 
+  // 表格儲存格：Select Row／Column／Table、增刪列欄、合併、Edit Table、匯出 CSV
+  registerTableActions(a, {
+    ed,
+    selection: it.selection,
+    changed: () => it.notify(),
+    message: setMessage,
+    editTable: (t) => void editProperties([t], dialogCtx())?.then(() => canvas.focus()),
+    shownText: (text) => substituteVars(text, titleVars(state.current.doc, sheetOptions(state.current))),
+    saveCsv: async (text) => {
+      const path = await fileDialog({ title: 'Export Table to CSV', mode: 'save', fs: dialogFs(), dir: state.dir, name: '', filters: [CSV_FILTER], places: placesFor() });
+      canvas.focus();
+      if (!path) return;
+      const out = /\.csv$/i.test(path) ? path : `${path}.csv`;
+      try {
+        await io.writeText(out, text);
+        setMessage(webos.embedded ? `已匯出 ${out}` : `示範模式：已匯出 ${out}（已下載）`);
+      } catch (e) {
+        setMessage(`匯出失敗：${errorText(e)}`, true);
+      }
+    },
+  });
+  // Ctrl+E：選了表格或儲存格時是 Edit Table（KiCad 的選單項目就是 Ctrl+E）
+  a('eeschema.EditorControl.editWithSymbolEditor', () => {
+    const t = selectedTable(state.current.doc.root, it.selection.items());
+    if (t) void editProperties([t], dialogCtx())?.then(() => canvas.focus());
+  }, () => !!selectedTable(state.current.doc.root, it.selection.items()));
+
   // Move（M）／Drag（G）：選取物件跟著游標，點一下放下，Esc 取消
   a('eeschema.InteractiveMove.move', edit(() => it.startMove(cursorWorld(), 'move')), hasSel);
   a('eeschema.InteractiveMove.drag', edit(() => it.startMove(cursorWorld(), 'drag')), hasSel);
   a('common.Interactive.duplicate', () => {
-    const copies = ed().duplicate(sel());
+    const copies = ed().duplicate(it.topItems());
     it.notify();
     it.selection.replace(copies);
     it.startMove(cursorWorld(), 'move', { undoOnCancel: true });
@@ -2245,7 +2379,7 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
     afterInput();
   });
   a('eeschema.AlignToGrid', edit(() => {
-    ed().alignToGrid(sel(), it.grid);
+    ed().alignToGrid(it.topItems(), it.grid);
     it.notify();
   }), hasSel);
 
@@ -2257,6 +2391,8 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   // 剪貼簿：KiCad 的格式（可貼到桌面版 KiCad）；瀏覽器不允許讀系統剪貼簿時用上次複製的內容
   const copy = (): void => {
     const items = sel();
+    // 儲存格不能單獨複製（KiCad 10.0.8：什麼都不會發生）
+    if (copyable(items).length === 0) return;
     clipboard = ed().copyText(copyable(items));
     void writeClipboardText(clipboard).then((ok) => setMessage(ok ? `已複製 ${items.length} 個物件` : `已複製 ${items.length} 個物件（瀏覽器不讓寫入系統剪貼簿，只能貼回這裡）`, !ok));
   };
@@ -2271,6 +2407,15 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   });
   const nativeCopy = (e: ClipboardEvent, cut: boolean): void => {
     if (isTextInput(e.target) || document.querySelector('dialog:modal') || !hasSel()) return;
+    if (copyable(sel()).length === 0) {
+      // 儲存格：Cut 只清掉文字，Copy 什麼都不做
+      e.preventDefault();
+      if (cut) {
+        it.deleteSelection();
+        afterInput();
+      }
+      return;
+    }
     clipboard = ed().copyText(copyable(sel()));
     e.clipboardData?.setData('text/plain', clipboard);
     e.preventDefault();
@@ -2433,6 +2578,7 @@ function dialogCtx(): DialogContext {
     // KiCad 的訊息框：Error 只有 OK；Question（確認）是 Yes／No
     alert: async (title, message) => void (await choose(title, message, [{ label: 'OK', value: 'ok', kind: 'primary' }])),
     confirm: async (title, message) => (await choose(title, message, [{ label: 'No', value: '' }, { label: 'Yes', value: 'yes', kind: 'primary' }])) === 'yes',
+    editTable: (t) => void editProperties([t], dialogCtx())?.then(() => canvas.focus()),
     labelNames: () => [...new Set([...inst.doc.labels(), ...inst.doc.globalLabels(), ...inst.doc.root.children('hierarchical_label')].map((n) => n.argText(0) ?? '').filter(Boolean))].sort(),
     sheetPath: (sheet) => [stemOf(state.rootPath), ...inst.namePath.split('/').filter(Boolean), sheet.children('property').find((p) => p.argText(0) === 'Sheetname')?.argText(1) ?? ''].join('/'),
     sheetPage: (sheet) => {
