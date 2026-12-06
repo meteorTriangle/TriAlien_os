@@ -1,7 +1,7 @@
 // Place 選單的圖形（D12A-48）：檔案格式依 KiCad 10.0.8 的錄製（kicad10/dialogs/draw/）。
 import { describe, expect, it } from 'vitest';
 import { SchematicDoc, getAt, newUuid } from '@webos/eda-core';
-import { SchEditor, buildScene, imagePixelSize, imageRect } from './index';
+import { SchEditor, buildScene, imageInfo, imagePixelSize, imagePpi, imageRect } from './index';
 
 /** KiCad 10.0.8 Place Images 存下的 30×20 紅色 PNG（kicad10/dialogs/draw/image.kicad_sch）。 */
 const KICAD_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAB4AAAAUAQMAAACgZR+HAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGUExURf8AAP///0EdNBEAAAABYktHRAH/Ai3eAAAAB3RJTUUH6gwFDjc4O7661wAAAAxJREFUCNdjYKA9AAAAZAABV0cjagAAACV0RVh0ZGF0ZTpjcmVhdGUAMjAyNi0xMi0wNVQxNDo1NTo1NiswMDowMPQfC2sAAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjYtMTItMDVUMTQ6NTU6NTYrMDA6MDCFQrPXAAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDI2LTEyLTA1VDE0OjU1OjU2KzAwOjAw0leSCAAAAABJRU5ErkJggg==';
@@ -65,6 +65,54 @@ describe('點陣圖大小', () => {
     expect(r.w).toBeCloseTo(2.54);
     expect(r.h).toBeCloseTo(20 / 300 * 25.4);
     expect(r.x + r.w / 2).toBeCloseTo(10);
+  });
+});
+
+/** 只有 IHDR（30×20）與 pHYs 的 PNG 開頭（不含像素資料；只用來讀大小與解析度）。 */
+function pngWithPhys(ppm: number): string {
+  const be = (n: number): number[] => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+  const chunk = (type: string, body: number[]): number[] => [...be(body.length), ...[...type].map((c) => c.charCodeAt(0)), ...body, 0, 0, 0, 0];
+  const bytes = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...chunk('IHDR', [...be(30), ...be(20), 8, 2, 0, 0, 0]), ...chunk('pHYs', [...be(ppm), ...be(ppm), 1]), ...chunk('IDAT', [0])];
+  return btoa(String.fromCharCode(...bytes));
+}
+
+describe('點陣圖的解析度與大小（KiCad 10.0.8 實測）', () => {
+  it('沒有 pHYs 時是 300 PPI；有 pHYs 時取每公尺像素 × 0.0254 的整數部分（-density 600 → 599）', () => {
+    expect(imagePpi(KICAD_PNG)).toBe(300);
+    expect(imagePpi(pngWithPhys(23622))).toBe(599);
+    expect(imagePpi('AAAA')).toBe(300);
+  });
+
+  it('大小以 0.1 µm 的內部單位四捨五入：30×20 px、300 PPI 是 100 × 66.665 mils，縮放 0.5 是 50 × 33.335，600 PPI 的圖是 50.083 × 33.39', () => {
+    const { doc, ed } = fresh();
+    const n = ed.addImage({ x: 0, y: 0 }, KICAD_PNG);
+    const mils = (mm: number): number => Math.round((mm / 0.0254) * 1000) / 1000;
+    const a = imageInfo(n)!;
+    expect([mils(a.w), mils(a.h), a.ppi]).toEqual([100, 66.665, 300]);
+    ed.setImage(n, { scale: 0.5 });
+    const b = imageInfo(n)!;
+    expect([mils(b.w), mils(b.h)]).toEqual([50, 33.335]);
+    ed.setImage(n, { scale: 2 });
+    expect(mils(imageInfo(n)!.h)).toBe(133.335);
+    const m = ed.addImage({ x: 0, y: 0 }, pngWithPhys(23622));
+    const c = imageInfo(m)!;
+    expect([mils(c.w), mils(c.h)]).toEqual([50.083, 33.39]);
+    expect(doc.root.children('image')).toHaveLength(2);
+  });
+
+  it('setImage：scale 1 不寫 scale 節點、位置與資料各自可改，一個復原步驟', () => {
+    const { doc, ed } = fresh();
+    const n = ed.addImage({ x: 10, y: 20 }, KICAD_PNG);
+    ed.setImage(n, { scale: 2, at: { x: -50.8, y: -12.7 } });
+    expect(doc.serialize()).toMatch(/\(image\s+\(at -50\.8 -12\.7\)\s+\(scale 2\)\s+\(uuid/);
+    ed.setImage(n, { scale: 1 });
+    expect(n.child('scale')).toBeUndefined();
+    ed.setImage(n, { data: 'A'.repeat(200) });
+    expect(n.child('data')?.items.slice(1).map((x) => String(x).length)).toEqual([76, 76, 48]);
+    const before = doc.serialize();
+    ed.setImage(n, { scale: 3 });
+    ed.history.undo();
+    expect(doc.serialize()).toBe(before);
   });
 });
 

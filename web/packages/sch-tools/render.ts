@@ -650,16 +650,59 @@ export function imagePixelSize(base64: string): { w: number; h: number } | undef
   return undefined;
 }
 
-/** KiCad 的點陣圖：`at` 是中心，大小＝像素 ÷ 300 PPI（BITMAP_BASE 的預設）× scale。 */
-export function imageRect(n: SList): { x: number; y: number; w: number; h: number } | undefined {
+/** PNG 的解析度（pHYs，每公尺像素數 → PPI，取整數部分；KiCad 10.0.8 實測：`-density 600` 的 PNG 顯示 599 PPI）；沒有就是 KiCad 的預設 300。 */
+export function imagePpi(base64: string): number {
+  let bin: string;
+  try {
+    bin = atob(base64.slice(0, 64 * 1024 - ((64 * 1024) % 4)).replace(/[^A-Za-z0-9+/=]/g, ''));
+  } catch {
+    return DEFAULT_PPI;
+  }
+  if (!bin.startsWith('\x89PNG')) return DEFAULT_PPI;
+  const u32 = (i: number): number => (((bin.charCodeAt(i) & 0xff) << 24) | ((bin.charCodeAt(i + 1) & 0xff) << 16) | ((bin.charCodeAt(i + 2) & 0xff) << 8) | (bin.charCodeAt(i + 3) & 0xff)) >>> 0;
+  for (let i = 8; i + 12 <= bin.length; i += 12 + u32(i)) {
+    const type = bin.slice(i + 4, i + 8);
+    if (type === 'IDAT' || type === 'IEND') break;
+    if (type === 'pHYs' && i + 17 <= bin.length && (bin.charCodeAt(i + 16) & 0xff) === 1) {
+      const ppi = Math.trunc(u32(i + 8) * 0.0254);
+      return ppi > 0 ? ppi : DEFAULT_PPI;
+    }
+  }
+  return DEFAULT_PPI;
+}
+
+export const DEFAULT_PPI = 300;
+
+export interface ImageInfo {
+  /** 圖檔的像素大小。 */
+  px: { w: number; h: number };
+  ppi: number;
+  scale: number;
+  /** 目前大小（mm）：與 KiCad 相同以內部單位（0.1 µm）四捨五入。 */
+  w: number;
+  h: number;
+}
+
+/** 大小（mm）＝像素 ÷ PPI × 25.4 × scale，取整到 KiCad 原理圖的內部單位（0.1 µm；實測 30×20 px、300 PPI 的高是 66.665 mils，不是 66.667）。 */
+export function imageSizeMm(px: number, ppi: number, scale: number): number {
+  return Math.round(((px * 254000) / ppi) * scale) / 10000;
+}
+
+export function imageInfo(n: SList): ImageInfo | undefined {
   const data = (n.child('data')?.items.filter((x): x is string => typeof x === 'string') ?? []).join('');
   const px = imagePixelSize(data);
   if (!px) return undefined;
+  const ppi = imagePpi(data);
   const scale = n.num('scale', 1);
-  const w = (px.w / 300) * 25.4 * scale;
-  const h = (px.h / 300) * 25.4 * scale;
+  return { px, ppi, scale, w: imageSizeMm(px.w, ppi, scale), h: imageSizeMm(px.h, ppi, scale) };
+}
+
+/** KiCad 的點陣圖：`at` 是中心，大小＝像素 ÷ PPI（BITMAP_BASE 預設 300）× scale。 */
+export function imageRect(n: SList): { x: number; y: number; w: number; h: number } | undefined {
+  const info = imageInfo(n);
+  if (!info) return undefined;
   const at = getAt(n);
-  return { x: at.x - w / 2, y: at.y - h / 2, w, h };
+  return { x: at.x - info.w / 2, y: at.y - info.h / 2, w: info.w, h: info.h };
 }
 
 function dashOf(type: string): PolyPrim['dash'] {

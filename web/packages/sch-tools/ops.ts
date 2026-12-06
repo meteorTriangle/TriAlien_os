@@ -520,6 +520,25 @@ export class SchEditor {
     return this.addGraphic(list('image', list('at', round6(at.x), round6(at.y)), ...(scale !== 1 ? [list('scale', round6(scale))] : []), list('uuid', newUuid()), list('data', ...chunks)));
   }
 
+  /**
+   * 修改點陣圖：位置（中心）、縮放（1 時不寫 `scale`，與 KiCad 相同）、圖檔內容（base64，每 76 字元一段）。一個復原步驟。
+   * 縮放以中心為準，`at` 不變。
+   */
+  setImage(node: SList, o: { at?: Vec2; scale?: number; data?: string }): void {
+    this.ed.edit('edit image', node, () => {
+      if (o.at) node.set('at', [round6(o.at.x), round6(o.at.y)], []);
+      if (o.scale !== undefined) {
+        if (o.scale === 1) node.removeChild('scale');
+        else node.set('scale', [round6(o.scale)], ['at']);
+      }
+      if (o.data !== undefined) {
+        const chunks: string[] = [];
+        for (let i = 0; i < o.data.length; i += 76) chunks.push(o.data.slice(i, i + 76));
+        node.set('data', chunks, ['at', 'scale', 'uuid']);
+      }
+    });
+  }
+
   /** 表格（KiCad 9 起的 `table`）：左上角、欄寬、列高；每格是一個 `table_cell`。 */
   addTable(at: Vec2, colWidths: readonly number[], rowHeights: readonly number[]): SList {
     const cells: SList[] = [];

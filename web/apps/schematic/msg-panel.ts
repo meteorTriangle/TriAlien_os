@@ -2,7 +2,7 @@
 import type { SList } from '@webos/eda-core';
 import { readSymbolInstance } from '@webos/eda-core';
 import type { MessageField } from '@webos/kicad-ui';
-import { instanceRef, type SchGraph, type SheetInst } from '@webos/sch-tools';
+import { imageInfo, instanceRef, type SchGraph, type SheetInst } from '@webos/sch-tools';
 
 export interface MessageContext {
   sheet: SheetInst;
@@ -107,6 +107,13 @@ export function messageFields(n: SList, ctx: MessageContext): MessageField[] {
     case 'arc':
     case 'bezier':
       return [['Shape', title(n.head)], ['Line Style', stroke(n, 'Default')], ['Line Width', ctx.length(n.child('stroke')?.num('width', 0) ?? 0)]];
+    case 'image': {
+      // KiCad：Bitmap（標題）、PPI、Scale（6 位小數）、Width、Height
+      // 訊息面板的 mils 取整數（實測：66.665 mils 的高顯示 67 mils）
+      const info = imageInfo(n);
+      const size = (mm: number): string => ctx.length(mm).replace(/^(-?[\d.]+) mils$/, (_, v: string) => `${Math.round(Number(v))} mils`);
+      return [['Bitmap', ''], ['PPI', String(info?.ppi ?? 300)], ['Scale', (info?.scale ?? n.num('scale', 1)).toFixed(6)], ['Width', size(info?.w ?? 0)], ['Height', size(info?.h ?? 0)]];
+    }
     case 'sheet': {
       const name = prop(n, 'Sheetname') || prop(n, 'Sheet name');
       return [

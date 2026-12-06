@@ -1,9 +1,10 @@
 // 原理圖的 Properties 面板內容（KiCad 10.0.8 的 PROPERTIES_PANEL）：每種物件的分組與欄位照 KiCad 的截圖
 // （scripts/kicad10-ui 錄製；wxPropertyGrid 不在 AT-SPI 裡，只能看畫面）。不依賴 DOM。
 import { SList, Sym, extractSymbol, getAt, readPts, setAt, sym, symbolTransform, unitLetters, yesNo, type SchematicDoc, type Vec2 } from '@webos/eda-core';
-import { attributeOn, type SchAttribute, type SchEditor } from '@webos/sch-tools';
+import { attributeOn, imageInfo, type SchAttribute, type SchEditor } from '@webos/sch-tools';
 import type { PropGroup } from '@webos/kicad-ui';
 import { colorNode, colorOf, mergeRowGroups, roRow as ro, round6, rowMaker, setStroke, strokeRows, textRows, type Row, type RowGroup } from '../shared/kicad-props';
+import { setImageSize, setScale, setTransformOffset, transformOffset } from './image-props';
 import { bodyStyleOf, symbolUnits } from './model';
 
 export interface PropContext {
@@ -51,7 +52,7 @@ export function propTitle(node: SList): string {
     case 'bezier':
       return 'Graphic';
     case 'image':
-      return 'Image';
+      return 'Bitmap';
     case 'table':
       return 'Table';
     default:
@@ -89,6 +90,8 @@ function rowGroups(node: SList, c: PropContext, changed: () => void): RowGroup[]
     case 'netclass_flag':
     case 'text':
       return textGroups(node, ctx);
+    case 'image':
+      return imageGroups(node, ctx);
     case 'junction':
       return [
         {
@@ -120,6 +123,28 @@ function positionRows(node: SList, ctx: Ctx): Row[] {
   return [
     ctx.row('Position X', 'length', at.x, (v) => ctx.ed.move([node], Number(v) - getAt(node).x, 0)),
     ctx.row('Position Y', 'length', at.y, (v) => ctx.ed.move([node], 0, Number(v) - getAt(node).y)),
+  ];
+}
+
+// ───────────── 點陣圖（KiCad 的「Bitmap」） ─────────────
+
+function imageGroups(node: SList, ctx: Ctx): RowGroup[] {
+  const info = imageInfo(node);
+  const off = transformOffset(node);
+  // 不合法的值（太小、不是數字）不套用；對話框才會跳出錯誤訊息
+  const apply = (fn: () => string | null): void => void fn();
+  return [
+    { name: 'Basic Properties', rows: positionRows(node, ctx) },
+    {
+      name: 'Image Properties',
+      rows: [
+        ctx.row('Scale', 'text', String(round6(info?.scale ?? node.num('scale', 1))), (v) => apply(() => setScale(ctx.ed, node, Number(String(v).trim()) || 0))),
+        ctx.row('Transform Offset X', 'length', off.x, (v) => setTransformOffset(ctx.ed, node, 'x', Number(v))),
+        ctx.row('Transform Offset Y', 'length', off.y, (v) => setTransformOffset(ctx.ed, node, 'y', Number(v))),
+        ctx.row('Width', 'length', info?.w ?? 0, info ? (v) => apply(() => setImageSize(ctx.ed, node, 'w', Number(v))) : undefined),
+        ctx.row('Height', 'length', info?.h ?? 0, info ? (v) => apply(() => setImageSize(ctx.ed, node, 'h', Number(v))) : undefined),
+      ],
+    },
   ];
 }
 

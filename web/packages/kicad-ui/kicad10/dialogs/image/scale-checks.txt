@@ -1,0 +1,32 @@
+# Image Properties 的 Scale 檢查（scripts/kicad10-ui/dialogs/rec-imageprops4.sh，30×20 px、300 PPI 的圖，對每個 Scale 按 OK 的結果；Error／Question 視窗的文字）
+-1 | Error | Scale must be a positive number.（讀螢幕截圖 imgscale--1.png；腳本第一版只讀到底下的視窗名稱，沒存到文字）
+0.005／0.001／0.01／0.02／0.0 | Error | This scale results in an image which is too small (0.00 mm or 0.0 mil).（讀螢幕截圖）
+0 | Error | This scale results in an image which is too small (0.00 mm or 0.0 mil).（imgprops-bad0.png）
+abc | Error | This scale results in an image which is too small (0.00 mm or 0.0 mil).（imgprops-badtext.png）
+0.04 | Error | This scale results in an image which is too small (0.00 mm or 0.0 mil).
+0.05 | Error | This scale results in an image which is too small (0.08 mm or 3.3 mil).（讀螢幕截圖）
+0.06 | Error | This scale results in an image which is too small (0.08 mm or 3.3 mil).
+0.08 | Error | This scale results in an image which is too small (0.08 mm or 3.3 mil).
+0.1 | Error | This scale results in an image which is too small (0.17 mm or 6.7 mil).
+0.15 | Error | This scale results in an image which is too small (0.25 mm or 10.0 mil).
+0.2 | Error | This scale results in an image which is too small (0.34 mm or 13.3 mil).
+0.3 | Error | This scale results in an image which is too small (0.51 mm or 20.0 mil).
+0.4 | Error | This scale results in an image which is too small (0.68 mm or 26.7 mil).
+0.5 | Error | This scale results in an image which is too small (0.85 mm or 33.3 mil).
+0.6 | Error | This scale results in an image which is too small (1.02 mm or 40.0 mil).
+0.7 | Error | This scale results in an image which is too small (1.19 mm or 46.7 mil).
+0.75 | (no message: applied)
+0.8 | (no message: applied)
+0.85 | (no message: applied)
+0.9 | (no message: applied)
+0.95 | (no message: applied)
+100 | (no message: applied)
+150 | (no message: applied)
+190 | (no message: applied)
+200 | (no message: applied)
+210 | Question | This scale results in an image which is very large (533.4 mm or 21.00 in). Are you sure?
+300 | Question | This scale results in an image which is very large (762.0 mm or 30.00 in). Are you sure?
+500 | Question | This scale results in an image which is very large (1270.0 mm or 50.00 in). Are you sure?
+1000 | Question | This scale results in an image which is very large (2540.0 mm or 100.00 in). Are you sure?
+10000 | Question | This scale results in an image which is very large (25400.0 mm or 1000.00 in). Are you sure?
+100000 | Question | This scale results in an image which is very large (254000.0 mm or 10000.00 in). Are you sure?

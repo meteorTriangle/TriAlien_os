@@ -164,6 +164,20 @@ def dump_popup(title, path, note=CTX_NOTE):
     print(f'{path}: {len(out)} 行')
 
 
+def popup_do(path):
+    """目前開著的右鍵選單裡依「選單/子選單/項目」的名稱找到項目並執行（用來錄製選單動作的結果）。"""
+    node = popup_menu()
+    if node is None:
+        raise SystemExit('沒有開著的右鍵選單')
+    for name in path.split('/'):
+        cur = node
+        pred = lambda n, name=name, cur=cur: n is not cur and n.getRoleName() in ('menu', 'menu item', 'check menu item') and label(n).rstrip('.…') == name.rstrip('.…')
+        node = find(node, pred)
+        if node is None:
+            raise SystemExit(f'找不到選單項目：{path}')
+    node.queryAction().doAction(0)
+
+
 def canvas(title):
     """編輯器的繪圖畫布：視窗中面積最大的 scroll pane。"""
     best = None
@@ -277,6 +291,8 @@ if __name__ == '__main__':
         canvas(sys.argv[2])
     elif cmd == 'popup':
         dump_popup(sys.argv[2], sys.argv[3], *sys.argv[4:5])
+    elif cmd == 'popupdo':
+        popup_do(sys.argv[2])
     elif cmd == 'open':
         open_item(sys.argv[2], sys.argv[3])
     elif cmd == 'tree':

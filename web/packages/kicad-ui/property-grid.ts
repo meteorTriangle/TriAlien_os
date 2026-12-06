@@ -248,7 +248,8 @@ export type LengthUnits = 'mm' | 'mils' | 'in';
 
 const UNIT_MM: Record<LengthUnits, number> = { mm: 1, mils: 0.0254, in: 25.4 };
 const UNIT_TEXT: Record<LengthUnits, string> = { mm: 'mm', mils: 'mils', in: 'in' };
-const UNIT_DIGITS: Record<LengthUnits, number> = { mm: 4, mils: 2, in: 5 };
+// mils 取 3 位：KiCad 10.0.8 的 Bitmap 面板顯示 66.665、133.335、50.083 mils（D12A-68）
+const UNIT_DIGITS: Record<LengthUnits, number> = { mm: 4, mils: 3, in: 5 };
 
 /**
  * KiCad 面板的長度格式：目前單位加單位文字（`3950 mils`、`100.33 mm`、`3.95 in`）；輸入可以帶單位

@@ -116,7 +116,7 @@
 | 線段模式（`Shift+Space`）、姿態切換（`/`） | 13B | ❌ |  |  |
 | 移動（`M`）、拖曳（`G`）、旋轉、鏡射、對齊格點、截斷導線 | 13B | 🔶 | D12A-22 |  |
 | 自動放置欄位（`O`）、清理 | 13B | ❌ |  |  |
-| 屬性面板、屬性對話框、欄位編輯（`U`／`V`／`F`） | 13B | 🔶 | D12A-19、21、36、42；`apps/schematic/props.test.ts`、`dialogs.test.ts` | 面板的標題、分組、列名與順序照 KiCad 10.0.8 截圖（`kicad10/panels/properties.md`），可就地修改、多選 `<...>`；文字框、矩形、圖片、表格只有標題沒有列；屬性對話框（`E`）照 KiCad 10.0.8 的版面，部分按鈕與分頁尚未支援（D12A-42） |
+| 屬性面板、屬性對話框、欄位編輯（`U`／`V`／`F`） | 13B | 🔶 | D12A-19、21、36、42；`apps/schematic/props.test.ts`、`dialogs.test.ts` | 面板的標題、分組、列名與順序照 KiCad 10.0.8 截圖（`kicad10/panels/properties.md`），可就地修改、多選 `<...>`；文字框、矩形、表格只有標題沒有列；圖片（Bitmap）有 Position／Scale／Transform Offset／Width／Height（D12A-68）；屬性對話框（`E`）照 KiCad 10.0.8 的版面，部分按鈕與分頁尚未支援（D12A-42） |
 | 符號欄位表、大量編輯 | 13B | ❌ |  |  |
 | 變更符號／從函式庫更新 | 13B | ❌ |  |  |
 | 交換（`Alt+S`）、【v10】腳位與閘交換 | 13B | ❌ |  |  |

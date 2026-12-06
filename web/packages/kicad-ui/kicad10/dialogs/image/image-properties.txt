@@ -1,0 +1,18 @@
+# frame 'Image Properties' 513x480 @583,371
+filler @1,20 511x455
+  panel @1,20 511x455
+    label 'Position X:' @14,41 70x17
+    text text='-2800' [focused,editable] @89,33 376x34
+    label 'mils' @470,41 29x17
+    label 'Position Y:' @14,77 67x17
+    text text='-900' [editable] @89,69 376x34
+    label 'mils' @470,77 29x17
+    button 'OK' @410,436 85x34
+    button 'Cancel' @319,436 85x34
+    panel @6,116 501x310
+      panel @11,121 300x300
+      label 'Scale:' @326,134 40x17
+      text text='1' [editable] @371,126 126x34
+      label 'PPI:' @326,165 25x17
+      label '300' @371,165 126x17
+      button 'Convert to Greyscale' @326,237 171x34

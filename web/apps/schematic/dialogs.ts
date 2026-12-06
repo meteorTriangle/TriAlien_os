@@ -54,6 +54,7 @@ import {
 } from '../shared/kicad-dialogs';
 import { colorNode, colorOf, readTextStyle, round6, setStroke, writeTextStyle } from '../shared/kicad-props';
 import { bodyStyleOf, symbolUnits } from './model';
+import { imageDialog } from './image-dialog';
 import { setOrientation } from './props';
 
 export interface DialogContext {
@@ -70,6 +71,10 @@ export interface DialogContext {
   sheetPage?(sheet: SList): string;
   /** Syntax help 的說明視窗。 */
   syntaxHelp?(): void;
+  /** 錯誤訊息框（Image Properties 的 Scale 檢查）。 */
+  alert?(title: string, message: string): Promise<void>;
+  /** 確認框；回答「是」時 true。 */
+  confirm?(title: string, message: string): Promise<boolean>;
   /** Symbol Properties 的 Edit Symbol...／Edit Library Symbol... 按鈕。 */
   editLibSymbol?(symbol: SList): void;
 }
@@ -89,7 +94,7 @@ async function run(d: KiDialog, c: DialogContext, title: string, apply: () => vo
 
 // ───────────── 對話框的選擇 ─────────────
 
-type Kind = 'wire-bus' | 'junction' | 'line' | 'graphic' | 'label' | 'directive' | 'text' | 'text_box' | 'table' | 'sheet' | 'symbol';
+type Kind = 'wire-bus' | 'junction' | 'line' | 'graphic' | 'label' | 'directive' | 'text' | 'text_box' | 'table' | 'image' | 'sheet' | 'symbol';
 
 function kindOf(n: SList): Kind | null {
   switch (n.head) {
@@ -118,6 +123,8 @@ function kindOf(n: SList): Kind | null {
       return 'text_box';
     case 'table':
       return 'table';
+    case 'image':
+      return 'image';
     case 'sheet':
       return 'sheet';
     case 'symbol':
@@ -162,6 +169,8 @@ export function editProperties(nodes: readonly SList[], c: DialogContext): Promi
       return textDialog(n, c);
     case 'table':
       return tableDialog(n, c);
+    case 'image':
+      return imageDialog(n, c);
     case 'sheet':
       return sheetDialog(n, c);
     case 'symbol':

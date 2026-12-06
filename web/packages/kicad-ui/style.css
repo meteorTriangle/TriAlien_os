@@ -1915,6 +1915,29 @@
   flex-wrap: wrap;
 }
 
+/* Image Properties（錄製：300×300 的預覽在左，右邊是 Scale／PPI／Convert to Greyscale） */
+.kd-image-dlg .kd-body {
+  gap: 12px;
+}
+.kd-image-dlg .kd-hbox {
+  align-items: flex-start;
+  gap: 15px;
+}
+.kd-image-dlg .kd-image-preview {
+  display: block;
+  width: 300px;
+  height: 300px;
+  box-sizing: border-box;
+  border: 1px solid var(--k-444444, #444);
+  background: var(--k-f6f5f4, #f6f5f4);
+}
+.kd-image-dlg .kd-image-scale {
+  width: 126px;
+}
+.kd-image-dlg .kd-vbox {
+  gap: 52px;
+}
+
 /* Table Properties：Cell contents 的格子（KiCad 的 WX_GRID，每格 300×47） */
 .kd-table-cells {
   display: grid;

@@ -149,7 +149,7 @@ import { messageFields } from './msg-panel';
 import { SaveGuard } from '../shared/save-guard';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
-import { alertDialog, confirmDialog, promptDialog } from '../shared/dialog';
+import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
 import {
   snapPoint,
   Interaction,
@@ -2430,6 +2430,9 @@ function dialogCtx(): DialogContext {
       it.notify();
       afterInput();
     },
+    // KiCad 的訊息框：Error 只有 OK；Question（確認）是 Yes／No
+    alert: async (title, message) => void (await choose(title, message, [{ label: 'OK', value: 'ok', kind: 'primary' }])),
+    confirm: async (title, message) => (await choose(title, message, [{ label: 'No', value: '' }, { label: 'Yes', value: 'yes', kind: 'primary' }])) === 'yes',
     labelNames: () => [...new Set([...inst.doc.labels(), ...inst.doc.globalLabels(), ...inst.doc.root.children('hierarchical_label')].map((n) => n.argText(0) ?? '').filter(Boolean))].sort(),
     sheetPath: (sheet) => [stemOf(state.rootPath), ...inst.namePath.split('/').filter(Boolean), sheet.children('property').find((p) => p.argText(0) === 'Sheetname')?.argText(1) ?? ''].join('/'),
     sheetPage: (sheet) => {
