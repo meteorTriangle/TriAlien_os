@@ -20,7 +20,10 @@ export type FieldSpec =
   | (Common & { kind: 'select'; default: string; options: readonly { value: string; label: string }[] })
   | (Common & { kind: 'number'; default: number; min: number; max: number; unit?: string; int?: boolean })
   | (Common & { kind: 'color'; default: string })
-  | { kind: 'info'; key?: undefined; label: string; rows?: readonly (readonly [string, string])[] };
+  | (Common & { kind: 'text'; default: string; width?: number })
+  | { kind: 'info'; key?: undefined; label: string; rows?: readonly (readonly [string, string])[] }
+  /** 按鈕（Maintenance 頁）：按下時呼叫 `handlers[action]`，回傳字串就顯示在頁面頂端的訊息列。 */
+  | { kind: 'button'; key?: undefined; label: string; action: string; disabled?: string };
 
 export interface SectionSpec {
   title?: string;
@@ -61,6 +64,9 @@ export function normalizeForm(spec: FormSpec, raw: unknown): FormValues {
       case 'color':
         if (typeof v === 'string' && (v === '' || /^#[0-9a-f]{6}$/i.test(v))) out[f.key] = v;
         break;
+      case 'text':
+        if (typeof v === 'string') out[f.key] = v;
+        break;
     }
   }
   return out;
@@ -86,12 +92,14 @@ export function formStore(settings: Settings, key: string, spec: FormSpec): Form
   return s;
 }
 
-export function formPage(spec: FormSpec, initial: FormValues): { el: HTMLElement; value(): FormValues; reset(): void } {
+export function formPage(spec: FormSpec, initial: FormValues, handlers: Readonly<Record<string, () => string | void>> = {}): { el: HTMLElement; value(): FormValues; reset(): void } {
   const values = normalizeForm(spec, initial);
   const root = el('div', 'kui-form');
+  const infobar = el('div', 'kui-form-infobar');
+  infobar.hidden = true;
   const setters = new Map<string, (v: FormValue) => void>();
   const wrap = (f: FieldSpec, ctl: HTMLElement): void => {
-    if (f.kind !== 'info' && f.disabled) {
+    if (f.kind !== 'info' && f.disabled && f.kind !== 'button') {
       ctl.title = f.disabled;
       ctl.classList.add('kui-form-off');
       for (const i of ctl.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')) i.disabled = true;
@@ -162,6 +170,19 @@ export function formPage(spec: FormSpec, initial: FormValues): { el: HTMLElement
         wrap(f, r);
         return r;
       }
+      case 'text': {
+        const r = el('label', 'kui-form-row');
+        const i = el('input', 'kui-form-text') as HTMLInputElement;
+        i.type = 'text';
+        i.name = f.key;
+        i.spellcheck = false;
+        if (f.width) i.style.width = `${f.width}px`;
+        i.addEventListener('input', () => (values[f.key] = i.value));
+        setters.set(f.key, (v) => (i.value = String(v)));
+        r.append(el('span', 'kui-form-lead', f.label), i);
+        wrap(f, r);
+        return r;
+      }
       case 'color': {
         const r = el('label', 'kui-form-row');
         const c = el('input', '') as HTMLInputElement;
@@ -184,6 +205,23 @@ export function formPage(spec: FormSpec, initial: FormValues): { el: HTMLElement
         r.append(el('span', 'kui-form-lead', f.label), c, none, el('span', '', 'None'));
         wrap(f, r);
         return r;
+      }
+      case 'button': {
+        const b = el('button', 'kui-btn kui-form-button', f.label) as HTMLButtonElement;
+        b.type = 'button';
+        if (f.disabled) {
+          b.disabled = true;
+          b.title = f.disabled;
+        } else {
+          b.addEventListener('click', () => {
+            const msg = handlers[f.action]?.();
+            if (typeof msg === 'string') {
+              infobar.textContent = msg;
+              infobar.hidden = false;
+            }
+          });
+        }
+        return b;
       }
       case 'info': {
         const d = el('div', 'kui-form-info');
@@ -212,8 +250,10 @@ export function formPage(spec: FormSpec, initial: FormValues): { el: HTMLElement
     for (const [k, set] of setters) set(v[k]!);
   };
   fill(values);
+  const host = el('div', 'kui-form-host');
+  host.append(infobar, root);
   return {
-    el: root,
+    el: host,
     value: () => normalizeForm(spec, values),
     reset: () => {
       const d = defaultsOf(spec);

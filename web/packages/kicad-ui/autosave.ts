@@ -1,6 +1,7 @@
 // 自動儲存、`<專案>-backups/` 備份與外部改動偵測（PARITY §2.6；PLAN 規則 11）。三者都只透過注入的檔案介面（VFS）。
 import type { Settings } from '@webos/settings';
 import { backupDirFor, backupFileName, selectPrunedBackups } from './backup';
+import { commonPrefsStore } from './common-spec';
 import { createZip, type ZipEntry } from './zip';
 
 export interface SaveSettings {
@@ -34,25 +35,15 @@ export function normalizeSaveSettings(v: unknown): SaveSettings {
   return out;
 }
 
-const isRaw = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
 export interface SaveSettingsStore {
   get(): SaveSettings;
   set(v: SaveSettings): void;
 }
 
-const stores = new WeakMap<Settings, SaveSettingsStore>();
-
-/** 使用者設定中的儲存設定（原理圖與符號編輯器共用）。 */
+/** 使用者設定中的儲存設定（原理圖與符號編輯器共用）；與 Common 頁共用 `kicad.save`，只改自己的欄位、其餘欄位原樣保留。 */
 export function saveSettingsStore(settings: Settings): SaveSettingsStore {
-  // Settings.define 同一個鍵只能呼叫一次；自動儲存與偏好設定對話框共用
-  let store = stores.get(settings);
-  if (!store) {
-    const key = settings.define('kicad.save', { default: {} as Record<string, unknown>, validate: isRaw });
-    store = { get: () => normalizeSaveSettings(settings.get(key)), set: (v) => settings.set(key, { ...normalizeSaveSettings(v) }) };
-    stores.set(settings, store);
-  }
-  return store;
+  const form = commonPrefsStore(settings);
+  return { get: () => normalizeSaveSettings(form.get()), set: (v) => form.set({ ...form.get(), ...normalizeSaveSettings(v) }) };
 }
 
 // ───────────── 外部改動 ─────────────

@@ -181,6 +181,7 @@ export { PIN_ICONS } from './pin-icons';
 export { DialogUndo } from './dialog-undo';
 export type { UndoStep } from './dialog-undo';
 export { evalExpr, fmtEvaluated, fmtLength, MM_PER, UNIT_LABEL } from './unit-expr';
+export { COMMON_SPEC, KICAD_RECENT_KEY, MAINTENANCE_SPEC, applyCommonPrefs, commonPrefsStore, maintenanceHandlers, watchCommonPrefs } from './common-spec';
 export { AutoSaver, DEFAULT_SAVE_SETTINGS, FileWatcher, backupProject, backupTime, collectProjectFiles, normalizeSaveSettings, saveSettingsStore, type AutoSaveHost, type BackupFs, type FileStamp, type SaveSettings } from './autosave';
 export { createZip, extractZip, sanitizeZipPath, type ZipEntry } from './zip';
 export { SearchPane, paneMatcher, sortPaneRows, type PaneRow, type PaneTab, type SearchPaneOptions } from './search-pane';

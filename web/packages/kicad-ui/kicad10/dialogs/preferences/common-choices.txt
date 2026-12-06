@@ -1,0 +1,4 @@
+COMBO Preferences | 'High Quality Antialiasing' @425,134 -> ['No Antialiasing', 'Fast Antialiasing', 'High Quality Antialiasing']
+COMBO Preferences | 'Incremental' @972,499 -> ['Incremental', 'Zip archive']
+COMBO Preferences | 'Project directory' @972,535 -> ['Project directory', 'User data directory']
+COMBO Preferences | 'mm' @1327,125 -> ['mm', 'cm', 'in']

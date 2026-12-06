@@ -18,8 +18,10 @@ import {
   KICAD_TOOLBAR,
   KiDialog,
   MenuBar,
+  KICAD_RECENT_KEY,
   TextCtrl,
   Toolbar,
+  commonPrefsStore,
   fileDialog,
   formGrid,
   implementHotkeyDialogs,
@@ -35,13 +37,13 @@ import {
 import { WebOS } from '../../src/sdk/client';
 import { openUserSettings } from '../shared/user-settings';
 import { KIND_LABELS, defaultOutputDir, discoverHierarchy, jobText, parseExportResult, violationsText, type ExportKind } from '../kicad/model';
-import { KIND_ICON, classify, openerFor, parseRecent, projectTools, projectTree, pushRecent, resolveProject, stemOf, type KiProject, type TreeItem } from './model';
+import { KIND_ICON, RECENT_MAX, classify, openerFor, parseRecent, projectTools, projectTree, pushRecent, resolveProject, stemOf, type KiProject, type TreeItem } from './model';
 import { defaultPrl, parsePrl, serializePrl, type KicadPrl } from './prl';
 import { PROJECT_TEMPLATES, generateProjectFiles } from './templates';
 import { createZip, extractZip } from '@webos/kicad-ui';
 import { BUILTIN_PATH_VARS, LIB_KINDS, configurePaths, manageLibTables, readUserPathVars } from './libmgr';
 
-const RECENT_KEY = 'kicad-project.recent';
+const RECENT_KEY = KICAD_RECENT_KEY;
 const PRO_FILTER: FileFilter = { label: 'KiCad Project Files (*.kicad_pro)', patterns: ['*.kicad_pro'] };
 const ZIP_FILTER: FileFilter = { label: 'ZIP Archives (*.zip)', patterns: ['*.zip'] };
 
@@ -78,9 +80,12 @@ function setStatus(text: string, error = false): void {
   status.classList.toggle('error', error);
 }
 
+/** Preferences › Common 的 File history size。 */
+let recentMax = RECENT_MAX;
+
 function loadRecent(): string[] {
   try {
-    return parseRecent(localStorage.getItem(RECENT_KEY));
+    return parseRecent(localStorage.getItem(RECENT_KEY), recentMax);
   } catch {
     return [];
   }
@@ -724,7 +729,7 @@ async function loadProject(path: string): Promise<void> {
     }
   }
   await loadPrl(project);
-  if (project.pro) saveRecent(pushRecent(loadRecent(), project.pro));
+  if (project.pro) saveRecent(pushRecent(loadRecent(), project.pro, recentMax));
   const writable = await webos.fs
     .volumes()
     .then((vs) => new Set(vs.filter((v) => v.writable).map((v) => v.name)))
@@ -813,6 +818,11 @@ function showWelcome(): void {
 
 async function main(): Promise<void> {
   const settings = await openUserSettings(webos);
+  const common = commonPrefsStore(settings);
+  recentMax = Number(common.get().fileHistory);
+  settings.on((c) => {
+    if (c.key === 'kicad.save') recentMax = Number(common.get().fileHistory);
+  });
   actions = new ActionManager({
     hotkeys: KICAD10_HOTKEYS,
     scopes: KICAD_SCOPES,

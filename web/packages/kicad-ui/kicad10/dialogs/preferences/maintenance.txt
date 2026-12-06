@@ -1,0 +1,12 @@
+# frame 'Preferences' 1382x885 @0,0
+        panel @226,20 1155x814
+          label '3D cache file duration:' @241,38 147x17
+          spin button text='30' value=30 [editable] @393,30 116x34
+          label 'days' @514,38 32x17
+          button 'Clear "Open Recent" History' @236,84 315x34
+          button 'Reset "Don\'t Show Again" Dialogs' @236,138 315x34
+          button 'Reset All Dialogs to Defaults' @236,182 315x34
+          button 'Reset All Program Settings to Defaults' @236,226 315x34
+    button 'Open Preferences Directory' @256,841 213x34
+    button 'OK' @1279,841 85x34
+    button 'Cancel' @1188,841 85x34

@@ -350,7 +350,7 @@
 
 /* Preferences */
 .kui-prefs {
-  width: min(980px, calc(100vw - 24px));
+  width: min(1120px, calc(100vw - 24px));
   height: min(680px, calc(100vh - 24px));
   max-width: none;
   max-height: none;
@@ -2163,3 +2163,72 @@
 .kui-pickcolor-row > span:first-child { min-width: 64px; }
 .kui-pickcolor-chip { width: 48px; height: 21px; flex: none; }
 .kui-pickcolor-pct { min-width: 3em; text-align: right; }
+
+/* Preferences › Common 的效果（common-spec.ts 把設定寫在 <html> 的 data 屬性上）
+   工具列圖示大小（KiCad 10.0.8 實測：Small 16、Normal 24、Large 32 px 的圖示；WebOS 的圖示本來就比 KiCad 小一點，依比例縮放） */
+:root[data-kui-icon-size='small'] .kui-tb-btn {
+  width: 24px;
+  height: 24px;
+}
+
+:root[data-kui-icon-size='small'] .kui-tb-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+:root[data-kui-icon-size='large'] .kui-tb-btn {
+  width: 38px;
+  height: 38px;
+}
+
+:root[data-kui-icon-size='large'] .kui-tb-btn svg {
+  width: 30px;
+  height: 30px;
+}
+
+/* 圖示主題：Light＝深色線條的圖示、Dark＝淺色線條的圖示；Automatic（沒有屬性）跟著殼層的深淺色主題 */
+:root[data-kui-icons='light'] .kui-tb-btn {
+  color: #1c1c1c;
+}
+
+:root[data-kui-icons='dark'] .kui-tb-btn {
+  color: #dcdcdc;
+}
+
+/* 表格交替列顏色（KiCad 的 wxGrid／列表） */
+:root[data-kui-alt-rows='on'] .kd-fgrid > .kd-frow:not(.kd-fhead):not(.selected):nth-child(even),
+:root[data-kui-alt-rows='on'] .kui-hk-table tr.kui-hk-row:nth-child(even):not(.selected) td {
+  background: rgba(0, 0, 0, 0.045);
+}
+
+:root[data-theme='dark'][data-kui-alt-rows='on'] .kd-fgrid > .kd-frow:not(.kd-fhead):not(.selected):nth-child(even),
+:root[data-theme='dark'][data-kui-alt-rows='on'] .kui-hk-table tr.kui-hk-row:nth-child(even):not(.selected) td {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Preferences › Maintenance 等表單頁頂端的訊息列與按鈕 */
+.kui-form-host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kui-form-infobar {
+  padding: 6px 10px;
+  background: #f0e6dc;
+  color: #222;
+  border: 1px solid #e2d3c4;
+  border-radius: 3px;
+}
+
+:root[data-theme='dark'] .kui-form-infobar {
+  background: #4a4036;
+  border-color: #5c4f42;
+  color: #eee;
+}
+
+.kui-form-button {
+  align-self: flex-start;
+  min-width: 315px;
+  padding: 6px 12px;
+}

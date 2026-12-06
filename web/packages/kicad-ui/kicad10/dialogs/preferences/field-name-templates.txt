@@ -1,0 +1,14 @@
+# frame 'Preferences' 1382x885 @0,0
+        panel @226,20 1155x814
+          panel @226,20 1155x814
+            label 'Global Field Name Templates' @234,28 1147x17
+            scroll pane @226,48 1150x754
+              panel @226,48 1150x754
+                panel @226,48 1150x25
+                panel @226,73 1150x729
+            panel @226,805 24x24
+            panel @255,805 24x24
+            panel @284,805 24x24
+            panel @333,805 24x24
+    button 'OK' @1279,841 85x34
+    button 'Cancel' @1188,841 85x34

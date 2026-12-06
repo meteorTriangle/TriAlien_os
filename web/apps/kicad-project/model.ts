@@ -157,18 +157,19 @@ export function projectTools(project: KiProject, files: FileInfo[]): Tool[] {
   ];
 }
 
-const RECENT_MAX = 10;
+/** File history size 的預設值（Preferences › Common，KiCad 10.0.8 預設 9）。 */
+export const RECENT_MAX = 9;
 
-/** 最近開啟的專案：放到最前面、去除重複、最多 10 筆。 */
-export function pushRecent(list: readonly string[], path: string): string[] {
-  return [path, ...list.filter((p) => p !== path)].slice(0, RECENT_MAX);
+/** 最近開啟的專案：放到最前面、去除重複、最多 `max` 筆。 */
+export function pushRecent(list: readonly string[], path: string, max = RECENT_MAX): string[] {
+  return [path, ...list.filter((p) => p !== path)].slice(0, max);
 }
 
 /** 讀回的最近清單（不可信）：只留字串路徑。 */
-export function parseRecent(raw: string | null): string[] {
+export function parseRecent(raw: string | null, max = RECENT_MAX): string[] {
   try {
     const v: unknown = JSON.parse(raw ?? '[]');
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.endsWith('.kicad_pro')).slice(0, RECENT_MAX) : [];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.endsWith('.kicad_pro')).slice(0, max) : [];
   } catch {
     return [];
   }

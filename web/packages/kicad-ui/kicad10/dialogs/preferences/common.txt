@@ -1,0 +1,66 @@
+# frame 'Preferences' 1382x885 @0,0
+        panel @226,20 1155x814
+          panel @226,20 1155x814
+            label 'Rendering Engine' @239,33 396x17
+            separator @226,52 422x2
+            radio button 'Accelerated Graphics' [checked] @236,64 166x21
+            radio button 'Fallback Graphics' @236,89 142x21
+            label 'Antialiasing:' @236,125 82x17
+            combo box 'High Quality Antialiasing' @324,117 203x34
+            label 'Helper Applications' @239,179 128x17
+            separator @226,198 422x2
+            label 'Text editor:' @236,220 74x17
+            text [editable] @315,212 304x34
+            panel @619,217 24x24
+            radio button 'System default PDF viewer' [checked] @236,267 205x21
+            radio button 'Other:' @236,296 68x21
+            text [editable,disabled] @314,290 305x34
+            panel [disabled] @619,295 24x24
+            label 'User Interface' @239,357 93x17
+            separator @226,376 422x2
+            check box 'Show scrollbars in editors' @236,385 195x21
+            check box 'Focus follows mouse between schematic and PCB editors' @236,411 402x21
+            check box 'Show popup indicator when toggling settings with hotkeys' [checked] @236,437 407x21
+            check box 'Use alternating row colors in tables' @236,463 259x21
+            check box 'Disable custom cursors' @236,489 180x21
+            label 'Icon theme:' @236,525 78x17
+            radio button 'Light' @324,525 60x21
+            radio button 'Dark' @394,525 59x21
+            radio button 'Automatic' [checked] @463,525 95x21
+            label 'Toolbar icon size:' @236,556 113x17
+            radio button 'Small' @359,556 65x21
+            radio button 'Normal' [checked] @434,556 76x21
+            radio button 'Large' @520,556 64x21
+            label 'High-contrast mode dimming factor:' @236,595 238x17
+            text text='80' [editable] @479,587 58x34
+            label '%' @542,595 14x17
+            label 'Scaling' @701,33 662x17
+            separator @688,52 688x2
+            label 'Editing' @701,170 662x17
+            separator @688,189 688x2
+            check box 'Warp mouse to anchor of moved object' [checked] @698,203 284x21
+            check box 'First hotkey selects tool' @698,229 183x21
+            label 'Session' @701,283 662x17
+            separator @688,302 688x2
+            check box 'Remember open files for next project launch' @698,316 318x21
+            label 'File history size:' @698,362 107x17
+            spin button text='9' value=9 [editable] @810,354 116x34
+            label 'Project Backup' @701,421 662x17
+            separator @688,440 688x2
+            check box 'Automatically backup projects' [checked] @698,454 225x21
+            label 'Format:' @698,489 51x17
+            combo box 'Incremental' @889,482 166x34
+            label 'Location:' @698,525 60x17
+            combo box 'Project directory' @889,518 166x34
+            label 'Maximum total backup size:' @698,561 185x17
+            spin button text='100' value=100 [editable] @889,554 120x34
+            label 'MB' @1012,562 22x17
+            panel @698,64 668x78
+              label 'Display PPI: ' @703,72 82x17
+              spin button text='91' value=91 [editable] @790,64 120x34
+              button 'Detect' @920,64 85x34
+              panel @703,108 581x34
+              combo box 'mm' @1294,108 67x34
+    button 'Open Preferences Directory' @231,841 213x34
+    button 'OK' @1279,841 85x34
+    button 'Cancel' @1188,841 85x34

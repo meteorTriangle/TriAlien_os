@@ -76,13 +76,16 @@ describe('tools', () => {
 });
 
 describe('recent projects', () => {
-  it('keeps the newest first without duplicates, at most 10', () => {
+  it('keeps the newest first without duplicates, at most the file history size (default 9)', () => {
     let list: string[] = [];
     for (let i = 0; i < 12; i++) list = pushRecent(list, `user:/p${i}.kicad_pro`);
     list = pushRecent(list, 'user:/p5.kicad_pro');
     expect(list[0]).toBe('user:/p5.kicad_pro');
-    expect(list).toHaveLength(10);
-    expect(new Set(list).size).toBe(10);
+    expect(list).toHaveLength(9);
+    expect(new Set(list).size).toBe(9);
+    expect(pushRecent(list, 'user:/new.kicad_pro', 3)).toHaveLength(3);
+    expect(pushRecent(list, 'user:/new.kicad_pro', 0)).toEqual([]);
+    expect(parseRecent(JSON.stringify(list), 4)).toHaveLength(4);
   });
 
   it('ignores malformed storage', () => {
