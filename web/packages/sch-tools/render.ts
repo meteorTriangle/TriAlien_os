@@ -3,6 +3,7 @@ import {
   applyTVec,
   compose,
   scaleT,
+  arcBBox,
   arcToPolyline,
   extractSymbol,
   getAt,
@@ -19,11 +20,13 @@ import {
   type TextStyle,
   type SchematicDoc,
   type SymGraphic,
+  type SymPin,
   type SymbolShape,
   type Transform,
   type Vec2,
 } from '@webos/eda-core';
 import { DEFAULT_DRAWING_SHEET, layoutDrawingSheet, substituteVars } from './drawing-sheet';
+import { DNP_PIN_PAD_MM, DNP_STROKE_MM, boxOfPoints, dimDnpColor, dnpCross, dnpSheetBox, dnpSymbolBox, unionBox, type Box } from './dnp';
 import { parseMarkup, textWidthMm } from './font';
 
 export type Layer = 'frame' | 'wire' | 'bus' | 'junction' | 'noconnect' | 'label' | 'symbol' | 'pin' | 'field' | 'sheet' | 'text' | 'graphic' | 'image';
@@ -102,6 +105,16 @@ const DEFAULT_COLORS = {
   hidden: '#5ec2c2',
   frame: '#840000',
   pageLimits: '#b5b5b5',
+  /** 背景色：DNP 物件變暗時與它混合。 */
+  background: '#f5f4ef',
+  /** KiCad 預設配色的 DNP markers（rgba(220, 9, 13, 0.851)）：DNP 符號／圖紙上的 X。 */
+  dnp: 'rgba(220, 9, 13, 0.851)',
+  /** Drag net collisions（rgba(230, 9, 13, 0.8)）：拖曳時網路短路處的圓圈。 */
+  dragCollision: 'rgba(230, 9, 13, 0.8)',
+  /** Rule areas（rgb(255, 0, 0)）。 */
+  ruleArea: '#ff0000',
+  /** Hovered items（rgb(0, 0, 255)）。 */
+  hovered: '#0000ff',
   none: 'none',
 } as const;
 
@@ -265,6 +278,23 @@ function asHidden(b: Builder, draw: () => void): void {
   }
 }
 
+/** 把索引 n 之後新加的繪圖元素變暗（KiCad 對 DNP 的符號與圖紙這樣畫）。 */
+function dimSince(b: Builder, n: number): void {
+  for (let i = n; i < b.prims.length; i++) {
+    const p = b.prims[i]!;
+    if (p.t === 'text') p.color = dimDnpColor(p.color, COLORS.background);
+    else {
+      p.stroke = dimDnpColor(p.stroke, COLORS.background);
+      p.fill = dimDnpColor(p.fill, COLORS.background);
+    }
+  }
+}
+
+/** DNP 的 X：外框兩條對角線（沒有 `src`，不可選取），畫在最上層。 */
+function dnpMarker(b: Builder, box: Box): void {
+  for (const [a, c] of dnpCross(box)) b.poly('symbol', [a, c], { width: DNP_STROKE_MM, stroke: COLORS.dnp });
+}
+
 function textProp(b: Builder, node: SList, text: string, layer: Layer, color: string, opts: RenderOptions, forceHidden?: boolean): void {
   const eff = node.child('effects');
   const style = readTextStyle(eff);
@@ -406,15 +436,59 @@ function drawPinShape(b: Builder, shape: SymbolShape, pin: SymbolShape['pins'][n
   }
 }
 
+/**
+ * DNP 的 X 外框（原理圖座標）：本體圖形的外框（含線寬一半）與連腳位的外框，交給 `dnpSymbolBox` 放大。
+ * 沒有任何圖形與腳位時回傳 undefined。
+ */
+function symbolDnpBox(graphics: SymGraphic[], pins: SymPin[], t: Transform): Box | undefined {
+  const T = (p: Vec2): Vec2 => applyT(t, p);
+  let body: Box | undefined;
+  for (const g of graphics) {
+    const pad = (g.stroke.width > 0 ? g.stroke.width : DEFAULT_SYM_W) / 2;
+    let pts: Vec2[];
+    switch (g.kind) {
+      case 'polyline':
+      case 'bezier':
+        pts = g.pts;
+        break;
+      case 'rect':
+      case 'textbox':
+        pts = [g.start, g.end];
+        break;
+      case 'circle':
+        pts = [{ x: g.center.x - g.radius, y: g.center.y - g.radius }, { x: g.center.x + g.radius, y: g.center.y + g.radius }];
+        break;
+      case 'arc': {
+        const a = arcBBox({ start: g.start, mid: g.mid, end: g.end });
+        pts = [{ x: a.minX, y: a.minY }, { x: a.maxX, y: a.maxY }];
+        break;
+      }
+      default:
+        continue; // 符號庫中的文字不計入（KiCad 會計入文字框；少見，這裡略過）
+    }
+    body = unionBox(body, boxOfPoints(pts.map(T), pad));
+  }
+  let withPins = body;
+  for (const p of pins) {
+    const r = (p.angle * Math.PI) / 180;
+    const tip = { x: p.at.x + Math.cos(r) * p.length, y: p.at.y + Math.sin(r) * p.length };
+    withPins = unionBox(withPins, boxOfPoints([T(p.at), T(tip)], DNP_PIN_PAD_MM));
+  }
+  return withPins ? dnpSymbolBox(body ?? withPins, withPins) : undefined;
+}
+
 function drawSymbol(b: Builder, doc: SchematicDoc, node: SList, opts: RenderOptions): void {
   const s = readSymbolInstance(node);
   const def = doc.libSymbolNode(s.libName ?? s.libId) ?? doc.libSymbolNode(s.libId);
   const t = symbolTransform(s.at, s.angle, s.mirror);
+  const first = b.prims.length;
+  let dnpBox: Box | undefined;
   if (def) {
     const shape = extractSymbol(def);
     const { graphics, pins } = symbolItems(shape, s.unit, s.bodyStyle);
     for (const g of graphics) symbolGraphics(b, g, t, node);
     for (const p of pins) drawPin(b, shape, p, t, node, opts);
+    if (s.dnp) dnpBox = symbolDnpBox(graphics, pins, t);
   }
   for (const prop of node.children('property')) {
     const name = prop.argText(0) ?? '';
@@ -425,6 +499,10 @@ function drawSymbol(b: Builder, doc: SchematicDoc, node: SList, opts: RenderOpti
       if (def && extractSymbol(def).unitCount > 1) value += String.fromCharCode(64 + unit);
     } else if (name === 'Reference' && def && extractSymbol(def).unitCount > 1) value += String.fromCharCode(64 + s.unit);
     symbolField(b, prop, value, t, name === 'Reference' ? COLORS.reference : name === 'Value' ? COLORS.value : COLORS.field, opts);
+  }
+  if (s.dnp) {
+    dimSince(b, first);
+    if (dnpBox) dnpMarker(b, dnpBox);
   }
 }
 
@@ -500,6 +578,7 @@ export function buildScene(doc: SchematicDoc, opts: RenderOptions = {}): Scene {
   if (opts.frame !== false) drawFrame(b, doc, paper, opts);
 
   for (const n of doc.children('polyline')) drawShape(b, n);
+  for (const n of doc.children('rule_area')) drawRuleArea(b, n);
   for (const head of ['rectangle', 'circle', 'arc', 'bezier'] as const) for (const n of doc.children(head)) drawShape(b, n);
 
   for (const w of doc.buses()) {
@@ -709,17 +788,27 @@ function dashOf(type: string): PolyPrim['dash'] {
   return type === 'dash' || type === 'dot' || type === 'dash_dot' || type === 'dash_dot_dot' ? type : undefined;
 }
 
-function drawShape(b: Builder, n: SList): void {
+/**
+ * 規則區域（`rule_area`）：包著一個多邊形 `polyline`（預設虛線、不填色），沒有指定線色時用 Colors › Rule areas，
+ * 並畫成封閉的多邊形。目前只顯示：不帶 `src`，所以不能選取與編輯（Rule Areas 篩選項仍是不支援）。
+ */
+function drawRuleArea(b: Builder, n: SList): void {
+  const poly = n.child('polyline');
+  if (poly) drawShape(b, poly, { display: true, fallback: COLORS.ruleArea, closed: true });
+}
+
+function drawShape(b: Builder, n: SList, o: { display?: boolean; fallback?: string; closed?: boolean } = {}): void {
+  const src = o.display ? undefined : n;
   const st = readStroke(n);
   const fill = readFill(n);
   const width = st.width > 0 ? st.width : DEFAULT_WIRE_W;
-  const stroke = rgba(st.color, COLORS.notes);
+  const stroke = rgba(st.color, o.fallback ?? COLORS.notes);
   const fc = n.child('fill')?.child('color');
   const fillColor = fill === 'color' && fc ? rgba([fc.argNum(0), fc.argNum(1), fc.argNum(2), fc.argNum(3)], 'none') : fill === 'outline' ? stroke : fill === 'background' ? COLORS.bodyFill : 'none';
   const pt = (name: string): Vec2 => ({ x: n.child(name)?.argNum(0) ?? 0, y: n.child(name)?.argNum(1) ?? 0 });
   switch (n.head) {
     case 'polyline':
-      b.poly('graphic', readPts(n.child('pts')), { width, stroke, fill: fillColor, dash: dashOf(st.type), src: n });
+      b.poly('graphic', readPts(n.child('pts')), { closed: o.closed ?? false, width, stroke, fill: fillColor, dash: dashOf(st.type), src });
       break;
     case 'rectangle': {
       const a = pt('start');
@@ -743,6 +832,16 @@ function drawShape(b: Builder, n: SList): void {
 }
 
 function drawSheet(b: Builder, node: SList, opts: RenderOptions): void {
+  const first = b.prims.length;
+  drawSheetBody(b, node, opts);
+  if (node.flag('dnp')) {
+    const sh = readSheet(node);
+    dimSince(b, first);
+    dnpMarker(b, dnpSheetBox(sh.at, sh.size));
+  }
+}
+
+function drawSheetBody(b: Builder, node: SList, opts: RenderOptions): void {
   const sh = readSheet(node);
   const st = readStroke(node);
   const w = st.width > 0 ? st.width : 0.1524;

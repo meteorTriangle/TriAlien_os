@@ -820,6 +820,10 @@ export class Interaction {
    * （Duplicate、Paste 後的移動，取消就不留下複本）。
    */
   private drag?: { from: Vec2; moved: boolean; sticky?: boolean; mode: 'move' | 'drag'; undoOnCancel?: boolean };
+  /** 目前移動的方式（沒有在移動時 undefined）。 */
+  get movingMode(): 'move' | 'drag' | undefined {
+    return this.drag?.mode;
+  }
   /** 拖曳中的位移（預覽用）。 */
   dragOffset: Vec2 = { x: 0, y: 0 };
   /** 吸附格點（mm）；KiCad 原理圖預設 50 mil。 */

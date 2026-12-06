@@ -15,6 +15,8 @@ export * from './bom';
 export * from './exports';
 export * from './drawing-sheet';
 export * from './render';
+export * from './dnp';
+export * from './drag-collision';
 export * from './svg';
 export * from './pdf';
 export * from './font';

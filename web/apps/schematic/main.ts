@@ -44,6 +44,10 @@ import {
   tableCells,
   titleVars,
   ARC_EDIT_MODES,
+  DRAG_COLLISION_RADIUS_MM,
+  DRAG_COLLISION_RING_MM,
+  collisionColors,
+  dragCollisions,
   ARC_MODE_LABELS,
   listEmbedded,
   embedRef,
@@ -395,6 +399,26 @@ function rebuildScene(): void {
 function strokeOf(p: Prim, hl: string | undefined): string {
   if (hl === PROBE) return pal.brightened;
   return p.t === 'text' ? p.color : p.stroke;
+}
+
+/** 拖曳（G）符號時，腳位落在其他具名網路上的位置畫圓圈（Colors › Drag net collisions；Move 不畫）。 */
+function drawDragCollisions(): void {
+  const off = it.dragOffset;
+  if (it.movingMode !== 'drag' || (off.x === 0 && off.y === 0)) return;
+  const symbols = new Set(it.topItems().filter((n) => n.head === 'symbol'));
+  const pts = dragCollisions(state.getGraph(), state.current.index, symbols, off);
+  if (pts.length === 0) return;
+  const col = collisionColors(pal.dragCollision);
+  for (const p of pts) {
+    const v = view.toScreen(p);
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, DRAG_COLLISION_RADIUS_MM * view.scale, 0, Math.PI * 2);
+    ctx.fillStyle = col.fill;
+    ctx.fill();
+    ctx.strokeStyle = col.ring;
+    ctx.lineWidth = Math.max(1, DRAG_COLLISION_RING_MM * view.scale);
+    ctx.stroke();
+  }
 }
 
 function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
@@ -773,6 +797,7 @@ function draw(): void {
     const hl = src && sel.has(src) ? SEL : src && probe.has(src) ? PROBE : undefined;
     drawPrim(p, hl, hl === SEL ? drag : undefined);
   }
+  drawDragCollisions();
   // ERC 標記（KiCad 預設配色：錯誤紅、警告橘；View → Show ERC Errors／Warnings 控制）
   ctx.lineWidth = 2;
   for (const [i, m] of ercMarks.entries()) {
