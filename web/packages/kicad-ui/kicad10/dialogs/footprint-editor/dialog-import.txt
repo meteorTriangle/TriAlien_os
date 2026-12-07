@@ -1,0 +1,9 @@
+# alert 'Information' 411x102 @496,429
+filler @1,20 409x81
+  filler @36,25 339x17
+    filler @36,25 339x17
+      label "Footprint exported to file '/out/exported.kicad_mod'." @36,25 339x17
+      label [hidden] @-2147484144,-2147484077 1x1
+  filler @1,67 409x34
+    filler @1,67 409x34
+      button 'OK' @1,67 409x34

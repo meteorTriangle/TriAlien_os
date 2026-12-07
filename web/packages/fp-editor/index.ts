@@ -9,3 +9,6 @@ export * from './edit';
 export * from './text';
 export * from './measure';
 export * from './handles';
+export * from './newfootprint';
+export * from './library';
+export * from './libraries';

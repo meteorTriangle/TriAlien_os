@@ -90,7 +90,7 @@ func footprintsArchive(t *testing.T, top string) []byte {
 	return tarGz(t, []entry{
 		{name: top + "/fp-lib-table", body: "(fp_lib_table\n)\n"},
 		{name: top + "/LICENSE.md", body: "CC-BY-SA 4.0"},
-		{name: top + "/R.pretty/R_0402.kicad_mod", body: "(footprint \"R_0402\")\n"},
+		{name: top + "/R.pretty/R_0402.kicad_mod", body: "(footprint \"R_0402\"\n\t(version 20260206)\n\t(descr \"Resistor SMD 0402 \\\"thin\\\"\")\n\t(tags \"resistor\")\n\t(property \"Description\" \"not this\")\n\t(fp_text user \"(descr no)\" (at 0 0) (layer \"F.Fab\"))\n)\n"},
 		{name: top + "/R.pretty/README.md", body: "readme"},
 	})
 }
@@ -200,6 +200,16 @@ func TestInstallSymbolsAndFootprints(t *testing.T) {
 	}}
 	if !reflect.DeepEqual(idx, want) {
 		t.Fatalf("index = %+v", idx)
+	}
+	var fidx FootprintIndex
+	if err := json.Unmarshal([]byte(read(t, filepath.Join(dest, MetaDir, FootprintIndexName))), &fidx); err != nil {
+		t.Fatal(err)
+	}
+	fwant := FootprintIndex{Format: FootprintIndexFormat, Version: "1.2.3", Libraries: []FootprintLibrary{
+		{Name: "R", Footprints: []FootprintEntry{{Name: "R_0402", Description: `Resistor SMD 0402 "thin"`, Tags: "resistor"}}},
+	}}
+	if !reflect.DeepEqual(fidx, fwant) {
+		t.Fatalf("footprint index = %+v", fidx)
 	}
 	got := InstalledParts(dest)
 	if got["symbols"].Version != "1.2.3" || got["symbols"].SHA256 == "" || got["footprints"].Files != 3 {
@@ -347,5 +357,52 @@ func TestPackRules(t *testing.T) {
 	}
 	if _, err := scanSymbolLib([]byte("(kicad_symbol_lib))")); err == nil {
 		t.Fatal("unbalanced accepted")
+	}
+}
+
+func TestScanFootprintMeta(t *testing.T) {
+	d, k := scanFootprintMeta([]byte("(footprint \"X\" (descr \"a (b)\") (tags \"t1 t2\") (fp_text user \"x\" (descr \"deep\")))"))
+	if d != "a (b)" || k != "t1 t2" {
+		t.Fatalf("got %q %q", d, k)
+	}
+	// 壞檔：已讀到的部分照留
+	d, k = scanFootprintMeta([]byte("(footprint \"X\" (descr \"ok\") (tags \"broken"))
+	if d != "ok" || k != "" {
+		t.Fatalf("broken: got %q %q", d, k)
+	}
+}
+
+// 官方語料（KICAD_CORPUS，預設 ~/kicad-corpus）存在時：整個封裝庫建索引，數量與已知封裝的說明要對。
+func TestBuildFootprintIndexCorpus(t *testing.T) {
+	root := os.Getenv("KICAD_CORPUS")
+	if root == "" {
+		home, _ := os.UserHomeDir()
+		root = filepath.Join(home, "kicad-corpus")
+	}
+	dir := filepath.Join(root, "footprints")
+	if !isDir(dir) {
+		t.Skip("no corpus")
+	}
+	idx, err := BuildFootprintIndex(dir, "10.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	var r *FootprintEntry
+	for _, l := range idx.Libraries {
+		n += len(l.Footprints)
+		if l.Name == "Resistor_SMD" {
+			for i := range l.Footprints {
+				if l.Footprints[i].Name == "R_0603_1608Metric" {
+					r = &l.Footprints[i]
+				}
+			}
+		}
+	}
+	if len(idx.Libraries) != 155 || n != 15468 {
+		t.Fatalf("libraries=%d footprints=%d", len(idx.Libraries), n)
+	}
+	if r == nil || !strings.HasPrefix(r.Description, "Resistor SMD 0603") || r.Tags == "" {
+		t.Fatalf("R_0603_1608Metric = %+v", r)
 	}
 }

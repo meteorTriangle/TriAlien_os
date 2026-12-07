@@ -41,6 +41,8 @@ const (
 	manifestName = "manifest.json"
 	// IndexName 是符號索引的檔名（在 MetaDir 中）。
 	IndexName = "symbols-index.json"
+	// FootprintIndexName 是封裝索引的檔名（在 MetaDir 中）。
+	FootprintIndexName = "footprints-index.json"
 
 	manifestFormat = 1
 	userAgent      = "webos-kicad-libs"
@@ -259,7 +261,7 @@ func Install(ctx context.Context, o Options) (Result, error) {
 
 	if rec, ok := man.Parts["symbols"]; ok && isDir(filepath.Join(o.Dest, "symbols")) {
 		idxPath := filepath.Join(o.Dest, MetaDir, IndexName)
-		if slices.Contains(res.Installed, "symbols") || !indexCurrent(idxPath, rec.Version) {
+		if slices.Contains(res.Installed, "symbols") || !indexCurrent(idxPath, rec.Version, IndexFormat) {
 			idx, err := BuildSymbolIndex(filepath.Join(o.Dest, "symbols"), rec.Version)
 			if err != nil {
 				return res, fmt.Errorf("symbol index: %w", err)
@@ -273,6 +275,24 @@ func Install(ctx context.Context, o Options) (Result, error) {
 				n += len(l.Symbols)
 			}
 			o.Logger.Info("kicad symbol index written", "libraries", len(idx.Libraries), "symbols", n)
+		}
+	}
+	if rec, ok := man.Parts["footprints"]; ok && isDir(filepath.Join(o.Dest, "footprints")) {
+		idxPath := filepath.Join(o.Dest, MetaDir, FootprintIndexName)
+		if slices.Contains(res.Installed, "footprints") || !indexCurrent(idxPath, rec.Version, FootprintIndexFormat) {
+			idx, err := BuildFootprintIndex(filepath.Join(o.Dest, "footprints"), rec.Version)
+			if err != nil {
+				return res, fmt.Errorf("footprint index: %w", err)
+			}
+			if err := writeJSON(idxPath, stage, idx); err != nil {
+				return res, err
+			}
+			res.Indexed = true
+			n := 0
+			for _, l := range idx.Libraries {
+				n += len(l.Footprints)
+			}
+			o.Logger.Info("kicad footprint index written", "libraries", len(idx.Libraries), "footprints", n)
 		}
 	}
 	return res, nil
@@ -578,7 +598,7 @@ func readManifest(dest string) Manifest {
 	return got
 }
 
-func indexCurrent(p, version string) bool {
+func indexCurrent(p, version string, format int) bool {
 	b, err := os.ReadFile(p)
 	if err != nil {
 		return false
@@ -587,7 +607,7 @@ func indexCurrent(p, version string) bool {
 		Format  int    `json:"format"`
 		Version string `json:"version"`
 	}
-	return json.Unmarshal(b, &head) == nil && head.Format == IndexFormat && head.Version == version
+	return json.Unmarshal(b, &head) == nil && head.Format == format && head.Version == version
 }
 
 // writeJSON 先寫到暫存區（同一個檔案系統）再 rename，讀者不會看到寫到一半的檔案。

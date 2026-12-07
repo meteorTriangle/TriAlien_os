@@ -1,6 +1,9 @@
 // Choose Symbol／Choose Power Symbol（KiCad 的 DIALOG_SYMBOL_CHOOSER，D12A-46）的資料：函式庫樹、搜尋與排序、最近使用。
 // 版面與行為照 KiCad 10.0.8 的錄製（kicad10/dialogs/chooser/）。DOM 在 chooser.ts。
 import type { SList } from '@webos/eda-core';
+import { flattenTree, matchScore, nameCompare, searchTerms } from '@webos/kicad-ui/lib-search';
+
+export { matchScore, nameCompare, searchTerms };
 
 /** 樹中的一個符號。 */
 export interface ChooserSymbol {
@@ -57,31 +60,6 @@ export function unitLetter(unit: number): string {
 
 export const unitLabel = (unit: number): string => `Unit ${unitLetter(unit)}`;
 
-/** KiCad 的 StrNumCmp：不分大小寫、數字依數值。 */
-const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
-export const nameCompare = (a: string, b: string): number => collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
-
-export const searchTerms = (q: string): string[] => q.toLowerCase().split(/\s+/).filter(Boolean);
-
-/**
- * 符合程度（0 = 不符合）：每個詞都要出現在「庫:名稱」、說明或關鍵字中（KiCad 的 EDA_COMBINED_MATCHER）。
- * 名稱完全相同 > 名稱開頭相同 > 名稱包含全部的詞 > 關鍵字整字相同 > 其他。
- */
-export function matchScore(s: ChooserSymbol, terms: readonly string[]): number {
-  if (terms.length === 0) return 1;
-  const name = s.name.toLowerCase();
-  const id = `${s.lib}:${s.name}`.toLowerCase();
-  const text = `${id} ${s.desc} ${s.keywords}`.toLowerCase();
-  if (!terms.every((t) => text.includes(t))) return 0;
-  const whole = terms.join(' ');
-  if (name === whole || id === whole) return 100;
-  if (name.startsWith(whole)) return 80;
-  if (terms.every((t) => name.includes(t))) return 60;
-  const keys = new Set(s.keywords.toLowerCase().split(/\s+/));
-  if (terms.every((t) => keys.has(t))) return 40;
-  return 20;
-}
-
 function symNode(s: ChooserSymbol, parent: string, score: number): TreeNode {
   const key = `${parent}/${libIdOf(s)}`;
   const children = s.units > 1 ? Array.from({ length: s.units }, (_, i): TreeNode => ({ kind: 'unit', key: `${key}#${i + 1}`, label: unitLabel(i + 1), desc: '', children: [], sym: s, unit: i + 1, score })) : [];
@@ -131,17 +109,7 @@ export interface FlatRow {
 }
 
 /** 展開狀態下看得到的列（虛擬捲動用）。 */
-export function flatten(roots: readonly TreeNode[], expanded: ReadonlySet<string>): FlatRow[] {
-  const out: FlatRow[] = [];
-  const walk = (nodes: readonly TreeNode[], depth: number): void => {
-    for (const n of nodes) {
-      out.push({ node: n, depth });
-      if (n.children.length > 0 && expanded.has(n.key)) walk(n.children, depth + 1);
-    }
-  };
-  walk(roots, 0);
-  return out;
-}
+export const flatten = (roots: readonly TreeNode[], expanded: ReadonlySet<string>): FlatRow[] => flattenTree(roots, expanded);
 
 /** 符號庫中一個符號的樹資料（專案庫等已載入的庫；官方庫用索引）。 */
 export function symbolInfo(lib: string, node: SList, units = countUnits(node)): ChooserSymbol {

@@ -150,3 +150,36 @@ export class LibTable {
 }
 
 export const parseLibTable = (text: string): LibTable => LibTable.parse(text);
+
+/** 展開庫表 URI 裡的 `${VAR}`；找不到的變數保留原樣。 */
+export function expandLibUri(uri: string, vars: Readonly<Record<string, string>>): string {
+  return uri.replace(/\$\{([A-Za-z0-9_]+)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k]! : m));
+}
+
+/** kicad-libs 在部署時把官方函式庫下載到唯讀的 kicad volume，配置與 KiCad 的 /usr/share/kicad 相同。 */
+export const KICAD_PATH_VARS: Readonly<Record<string, string>> = {
+  KICAD10_SYMBOL_DIR: 'kicad:/symbols',
+  KICAD10_FOOTPRINT_DIR: 'kicad:/footprints',
+  KICAD10_3DMODEL_DIR: 'kicad:/3dmodels',
+  KICAD10_TEMPLATE_DIR: 'kicad:/template',
+};
+
+/**
+ * 庫表的 URI → VFS 路徑：`${KIPRJMOD}` 是專案目錄、`${KICAD10_*}` 是官方庫，並處理 `.`／`..`。
+ * 其他變數、本機絕對路徑或超出磁碟根目錄時回傳 undefined。
+ */
+export function libUriToPath(uri: string, projectDir: string): string | undefined {
+  const vars: Record<string, string> = { ...KICAD_PATH_VARS, KIPRJMOD: projectDir.replace(/\/+$/, '') };
+  const expanded = uri.replace(/\$\{([A-Za-z0-9_]+)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k]! : m));
+  const m = /^([a-z][a-z0-9_-]*):(\/.*)$/.exec(expanded);
+  if (!m || expanded.includes('${')) return undefined;
+  const segs: string[] = [];
+  for (const seg of m[2]!.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (segs.length === 0) return undefined;
+      segs.pop();
+    } else segs.push(seg);
+  }
+  return `${m[1]}:/${segs.join('/')}`;
+}

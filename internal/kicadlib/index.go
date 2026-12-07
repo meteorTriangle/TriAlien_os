@@ -216,3 +216,114 @@ func readQuoted(b []byte) (string, int, error) {
 	}
 	return "", 0, errors.New("unterminated string")
 }
+
+// FootprintIndexFormat 是 footprints-index.json 的格式版本；改格式時加一，舊索引會在下次執行時重建。
+const FootprintIndexFormat = 1
+
+// FootprintEntry 是索引中的一個封裝（檔名去掉 .kicad_mod，加上說明與標籤，約 1.5 萬個封裝）。
+type FootprintEntry struct {
+	Name        string `json:"n"`
+	Description string `json:"d,omitempty"`
+	Tags        string `json:"k,omitempty"`
+}
+
+// FootprintLibrary 是一個封裝庫（.pretty 資料夾）的索引。
+type FootprintLibrary struct {
+	Name       string           `json:"name"`
+	Footprints []FootprintEntry `json:"footprints"`
+}
+
+// FootprintIndex 讓瀏覽器不必讀 1.5 萬個檔案就能列出與搜尋封裝（`kicad:/.webos/footprints-index.json`）。
+type FootprintIndex struct {
+	Format    int                `json:"format"`
+	Version   string             `json:"version"`
+	Libraries []FootprintLibrary `json:"libraries"`
+}
+
+// BuildFootprintIndex 讀 dir 下所有 .pretty 資料夾裡的 .kicad_mod（不遞迴），庫與封裝都依名稱排序。
+// 單一檔案讀不懂時只留名稱（沒有說明與標籤），不讓整個索引失敗。
+func BuildFootprintIndex(dir, version string) (*FootprintIndex, error) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	idx := &FootprintIndex{Format: FootprintIndexFormat, Version: version, Libraries: []FootprintLibrary{}}
+	for _, e := range ents {
+		if !e.IsDir() || filepath.Ext(e.Name()) != ".pretty" {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(dir, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		lib := FootprintLibrary{Name: strings.TrimSuffix(e.Name(), ".pretty"), Footprints: []FootprintEntry{}}
+		for _, f := range files {
+			if !f.Type().IsRegular() || filepath.Ext(f.Name()) != ".kicad_mod" {
+				continue
+			}
+			b, err := os.ReadFile(filepath.Join(dir, e.Name(), f.Name()))
+			if err != nil {
+				return nil, err
+			}
+			d, k := scanFootprintMeta(b)
+			lib.Footprints = append(lib.Footprints, FootprintEntry{Name: strings.TrimSuffix(f.Name(), ".kicad_mod"), Description: d, Tags: k})
+		}
+		sort.Slice(lib.Footprints, func(i, j int) bool { return lib.Footprints[i].Name < lib.Footprints[j].Name })
+		idx.Libraries = append(idx.Libraries, lib)
+	}
+	sort.Slice(idx.Libraries, func(i, j int) bool { return idx.Libraries[i].Name < idx.Libraries[j].Name })
+	return idx, nil
+}
+
+// scanFootprintMeta 取出封裝最上層的 (descr "…") 與 (tags "…")；格式不對時回傳已讀到的部分。
+func scanFootprintMeta(data []byte) (descr, tags string) {
+	depth := 0
+	var head string
+	atHead := false
+	for i := 0; i < len(data); {
+		c := data[i]
+		switch {
+		case c == '(':
+			depth++
+			atHead = true
+			head = ""
+			i++
+		case c == ')':
+			depth--
+			atHead = false
+			head = ""
+			i++
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
+			i++
+		default:
+			var tok string
+			quoted := c == '"'
+			if quoted {
+				s, n, err := readQuoted(data[i:])
+				if err != nil {
+					return descr, tags
+				}
+				tok = s
+				i += n
+			} else {
+				j := i
+				for j < len(data) && !strings.ContainsRune(" \t\r\n()\"", rune(data[j])) {
+					j++
+				}
+				tok = string(data[i:j])
+				i = j
+			}
+			if atHead {
+				head, atHead = tok, false
+			} else if depth == 2 {
+				switch head {
+				case "descr":
+					descr, head = tok, ""
+				case "tags":
+					tags, head = tok, ""
+				}
+			}
+		}
+	}
+	return descr, tags
+}

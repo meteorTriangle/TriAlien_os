@@ -87,10 +87,7 @@ export function readSymLibTable(text: string): LibTable {
 
 export const newSymLibTable = (entries: Partial<LibEntry>[] = []): LibTable => LibTable.create('sym', entries);
 
-/** 展開 `${VAR}`；找不到的變數保留原樣。 */
-export function expandLibUri(uri: string, vars: Record<string, string>): string {
-  return uri.replace(/\$\{([A-Za-z0-9_]+)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k]! : m));
-}
+export { expandLibUri } from '@webos/eda-core';
 
 /** 檔名（或路徑）→ 庫名（去掉 `.kicad_sym`）。 */
 export function libraryNameFromFile(file: string): string {

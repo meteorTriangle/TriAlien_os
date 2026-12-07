@@ -205,6 +205,13 @@ export class History {
     this.emit({ type: 'save' });
   }
 
+  /** 目前狀態視為「未儲存」（還沒有檔案的新文件：KiCad 的 New Footprint 一開始標題就有 `*`），直到下次 markSaved()。 */
+  markUnsaved(): void {
+    this.savedAt = null;
+    this.mergeable = false;
+    this.emit({ type: 'save' });
+  }
+
   /** 清除所有歷史（不復原任何命令）；目前狀態視為已儲存。 */
   clear(): void {
     this.undoStack = [];

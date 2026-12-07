@@ -1,7 +1,7 @@
 // 原理圖編輯器的邏輯層（不依賴 DOM，可在 Node 測試）：專案載入／儲存、檢視座標、命中測試、工具互動。
 import { Selection } from '@webos/cmd';
 import { incrementLabel, overrideFor, type FilterKey, type GridPrefs, type OverrideKey } from '@webos/kicad-ui';
-import { LibTable, ProjectDoc, SchematicDoc, SList, SymbolLibDoc, getAt, readPts, readSheet, type Vec2 } from '@webos/eda-core';
+import { KICAD_PATH_VARS, LibTable, libUriToPath, ProjectDoc, SchematicDoc, SList, SymbolLibDoc, getAt, readPts, readSheet, type Vec2 } from '@webos/eda-core';
 import {
   SchEditor,
   applyAnnotation,
@@ -48,17 +48,11 @@ export const joinPath = (dir: string, name: string): string => (dir.endsWith('/'
 
 // ───────────── KiCad 官方函式庫 ─────────────
 
-/** kicad-libs 在部署時把官方函式庫下載到唯讀的 kicad volume，配置與 KiCad 的 /usr/share/kicad 相同。 */
-export const KICAD_PATH_VARS: Readonly<Record<string, string>> = {
-  KICAD10_SYMBOL_DIR: 'kicad:/symbols',
-  KICAD10_FOOTPRINT_DIR: 'kicad:/footprints',
-  KICAD10_3DMODEL_DIR: 'kicad:/3dmodels',
-  KICAD10_TEMPLATE_DIR: 'kicad:/template',
-};
 /** 全域庫表（KiCad 第一次執行時從 template 複製的那份；目前所有使用者共用、唯讀）。 */
 export const GLOBAL_SYM_LIB_TABLE = 'kicad:/template/sym-lib-table';
 /** 使用者自己的全域庫表（對應 KiCad 的 ~/.config/kicad/10.0/sym-lib-table）；存在時取代官方範本。 */
 export const USER_SYM_LIB_TABLE = 'user:/.config/kicad/10.0/sym-lib-table';
+export { KICAD_PATH_VARS, libUriToPath };
 export const GLOBAL_FP_LIB_TABLE = 'kicad:/template/fp-lib-table';
 /** kicad-libs 產生的符號索引（不必下載整個庫就能列出與搜尋）。 */
 export const SYMBOL_INDEX_PATH = 'kicad:/.webos/symbols-index.json';
@@ -99,26 +93,6 @@ export function parseSymbolIndex(text: string): SymbolIndexLib[] {
     out.push({ name: l.name, symbols: (l.symbols as SymbolIndexLib['symbols']).filter((x) => typeof x?.n === 'string') });
   }
   return out;
-}
-
-/**
- * 庫表的 URI → VFS 路徑：`${KIPRJMOD}` 是專案目錄、`${KICAD10_*}` 是官方庫，並處理 `.`／`..`。
- * 其他變數、本機絕對路徑或超出磁碟根目錄時回傳 undefined。
- */
-export function libUriToPath(uri: string, projectDir: string): string | undefined {
-  const vars: Record<string, string> = { ...KICAD_PATH_VARS, KIPRJMOD: projectDir.replace(/\/+$/, '') };
-  const expanded = uri.replace(/\$\{([A-Za-z0-9_]+)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k]! : m));
-  const m = /^([a-z][a-z0-9_-]*):(\/.*)$/.exec(expanded);
-  if (!m || expanded.includes('${')) return undefined;
-  const segs: string[] = [];
-  for (const seg of m[2]!.split('/')) {
-    if (seg === '' || seg === '.') continue;
-    if (seg === '..') {
-      if (segs.length === 0) return undefined;
-      segs.pop();
-    } else segs.push(seg);
-  }
-  return `${m[1]}:/${segs.join('/')}`;
 }
 
 async function readLibTable(io: FileIO, path: string): Promise<ReturnType<LibTable['entries']>> {

@@ -1,0 +1,172 @@
+# *Untitled [Unsaved] — Footprint Editor
+
+> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定、剛開啟未載入文件）以 AT-SPI 自動產生，請勿手動編輯。
+> ☐／☑：勾選項目與預設狀態；（停用）：此狀態下不可用（多半是因為沒有開啟文件或沒有選取）；`鍵`：選單上顯示的快捷鍵。
+
+## 選單
+
+- **File**
+  - New Library…
+  - Add Library…
+  - New Footprint `Ctrl+N`
+  - Create Footprint...
+  - Edit Library Footprint… `Ctrl+Shift+E`
+  - ---
+  - Save `Ctrl+S`
+  - Save As… `Ctrl+Shift+S`
+  - Revert
+  - ---
+  - **Import**
+    - Footprint...
+    - Graphics...
+  - **Export**
+    - Footprint...
+    - View as PNG...
+  - ---
+  - Footprint Properties...
+  - ---
+  - Print... `Ctrl+P`
+  - ---
+  - Close `Ctrl+W`
+- **Edit**
+  - Undo `Ctrl+Z`
+  - Redo `Ctrl+Y`
+  - ---
+  - Cut `Ctrl+X`
+  - Copy `Ctrl+C`
+  - Paste `Ctrl+V`
+  - Delete `Del`
+  - Duplicate `Ctrl+D`
+  - ---
+  - **Select**
+    - Select All `Ctrl+A`
+    - Unselect All `Ctrl+Shift+A`
+  - ---
+  - Edit Text & Graphics Properties...
+  - Pad Table...
+  - Default Pad Properties…
+  - Renumber Pads…
+  - Grid Origin...
+- **View**
+  - **Panels**
+    - ☐ Properties
+    - ☐ Library Tree
+    - ☐ Appearance
+  - ---
+  - Footprint Library Browser
+  - 3D Viewer `Alt+3`
+  - ---
+  - Zoom In
+  - Zoom Out
+  - Zoom to Fit `Home`
+  - Zoom to Selection Area `Ctrl+F5`
+  - Refresh `F5`
+  - ---
+  - **Drawing Mode**
+    - ☐ Sketch Pads
+    - ☐ Sketch Graphic Items
+    - ☐ Sketch Text Items
+  - **Contrast Mode**
+    - ☐ Inactive Layer View Mode
+    - Decrease Layer Opacity `{`
+    - Increase Layer Opacity `}`
+  - ☐ Flip Board View
+- **Place**
+  - Add Pad
+  - Draw Rule Areas `Ctrl+Shift+K`
+  - ---
+  - Draw Lines `Ctrl+Shift+L`
+  - Draw Arcs `Ctrl+Shift+A`
+  - Draw Rectangles
+  - Draw Circles `Ctrl+Shift+C`
+  - Draw Polygons `Ctrl+Shift+P`
+  - Draw Bezier Curve `Ctrl+Shift+B`
+  - Place Reference Images
+  - Draw Text `Ctrl+Shift+T`
+  - Draw Text Boxes
+  - Draw Tables
+  - Place Point
+  - Add Barcode
+  - ---
+  - Draw Orthogonal Dimensions `Ctrl+Shift+H`
+  - Draw Aligned Dimensions
+  - Draw Center Dimensions
+  - Draw Radial Dimensions
+  - Draw Leaders
+  - ---
+  - Place the Footprint Anchor `Ctrl+Shift+N`
+  - Grid Origin
+  - ---
+  - Reset Grid Origin
+- **Inspect**
+  - Measure Tool `Ctrl+Shift+M`
+  - ---
+  - Footprint Checker
+  - ---
+  - Show Datasheet `D`
+- **Tools**
+  - Load footprint from current PCB
+  - Insert footprint into PCB
+  - ---
+  - Cleanup Graphics...
+  - Repair Footprint
+- **Preferences**
+  - Configure Paths…
+  - Manage Footprint Libraries...
+  - Preferences... `Ctrl+,`
+  - ---
+  - **Set Language**
+    - ☐ Default
+    - ☐ العربية
+    - ☐ فارسی
+    - ☐ Bahasa Indonesia
+    - ☐ Български
+    - ☐ Català
+    - ☐ Čeština
+    - ☐ Dansk
+    - ☐ Deutsch
+    - ☐ Ελληνικά
+    - ☐ Eesti
+    - ☐ English
+    - ☐ Español
+    - ☐ Español (Latinoamericano)
+    - ☐ Français
+    - ☐ עברית
+    - ☐ हिन्दी
+    - ☐ Hrvatski
+    - ☐ 한국어
+    - ☐ Italiano
+    - ☐ Latviešu
+    - ☐ Lietuvių
+    - ☐ Magyar
+    - ☐ Nederlands
+    - ☐ Norsk Bokmål
+    - ☐ 日本語
+    - ☐ ქართული
+    - ☐ ภาษาไทย
+    - ☐ Polski
+    - ☐ Português
+    - ☐ Português (Brasil)
+    - ☐ Română
+    - ☐ Русский
+    - ☐ Српски
+    - ☐ Slovenčina
+    - ☐ Slovenščina
+    - ☐ Suomi
+    - ☐ Svenska
+    - ☐ Tiếng Việt
+    - ☐ தமிழ்
+    - ☐ తెలుగు
+    - ☐ Türkçe
+    - ☐ Українська
+    - ☐ 简体中文
+    - ☐ 繁體中文
+- **Help**
+  - Help
+  - Getting Started with KiCad
+  - List Hotkeys... `Ctrl+F1`
+  - Get Involved
+  - Donate
+  - Report Bug
+  - ---
+  - About KiCad

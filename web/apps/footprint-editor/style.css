@@ -29,3 +29,273 @@
 .fp-layer-wrap { display: inline-flex; align-items: center; margin-left: 6px; border: 1px solid var(--line); background: var(--bg, #fff); }
 .fp-layer-wrap .fp-combo { margin-left: 0; border: 0; }
 .fp-layer-chip { width: 14px; height: 14px; margin: 0 4px 0 6px; border: 1px solid rgba(0, 0, 0, 0.3); }
+
+/* ── Libraries 面板（KiCad 10.0.8 的封裝編輯器左側函式庫樹） ── */
+.fp-lib-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  padding: 3px;
+  gap: 4px;
+  box-sizing: border-box;
+}
+.fp-lib-searchrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  flex: none;
+}
+.fp-lib-searchbox {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid #b6b6b3;
+  border-radius: 5px;
+  background: var(--k-ffffff, #fff);
+  padding: 0 6px;
+  gap: 6px;
+  box-sizing: border-box;
+}
+.fp-lib-searchbox:focus-within {
+  border: 2px solid #3584e4;
+  padding: 0 5px;
+}
+.fp-lib-mag {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: #2e3436;
+}
+.fp-lib-search {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+  background: transparent;
+}
+.fp-lib-clear,
+.fp-lib-gear {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 15px;
+  color: #444;
+}
+.fp-lib-gear {
+  width: 26px;
+  height: 26px;
+}
+.fp-lib-menu {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 4px 0;
+  background: var(--k-ffffff, #fff);
+  border: 1px solid #b6b6b3;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+.fp-lib-menu hr {
+  width: 100%;
+  margin: 3px 0;
+  border: none;
+  border-top: 1px solid var(--k-dddddd, #ddd);
+}
+.fp-lib-menuitem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 4px 12px 4px 6px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fp-lib-menuitem:hover {
+  background: #3584e4;
+  color: #fff;
+}
+.fp-lib-check {
+  width: 16px;
+}
+.fp-lib-tree {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--k-cdc7c2, #cdc7c2);
+  background: var(--k-ffffff, #fff);
+  font-size: 13px;
+}
+.fp-lib-head {
+  height: 25px;
+  flex: none;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  border-bottom: 1px solid #e1dedb;
+  color: #8a8a8a;
+  font-weight: bold;
+}
+.fp-lib-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+.fp-lib-spacer {
+  position: relative;
+  min-width: 100%;
+}
+.fp-lib-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 25px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  cursor: default;
+}
+.fp-lib-row.selected {
+  background: #3584e4;
+  color: #fff;
+}
+.fp-lib-item {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.fp-lib-exp {
+  width: 21px;
+  flex: none;
+  text-align: center;
+  font-size: 14px;
+}
+.fp-lib-label.current {
+  font-weight: bold;
+}
+
+/* ── 封裝庫流程的對話框 ── */
+.fp-msg-dialog .kd-body {
+  min-width: 360px;
+  max-width: 520px;
+  padding: 14px 18px;
+}
+.fp-msg-title {
+  font-weight: bold;
+  font-size: 15px;
+  margin-bottom: 14px;
+}
+.fp-msg-text {
+  font-size: 13px;
+}
+.fp-msg-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fp-msg-warn {
+  color: #e5a50a;
+  font-size: 22px;
+}
+.fp-saveas .kd-body {
+  width: 600px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+.fp-saveas-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fp-saveas-name,
+.fp-saveas-filter {
+  flex: 1;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid #b6b6b3;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 14px;
+}
+.fp-saveas-list {
+  height: 200px;
+  overflow: auto;
+  border: 1px solid #cdc7c2;
+  background: var(--k-ffffff, #fff);
+  outline: none;
+}
+.fp-saveas-row {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  align-items: center;
+  height: 23px;
+  white-space: nowrap;
+  font-size: 13px;
+  padding-left: 2px;
+}
+.fp-saveas-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fp-saveas-row.selected {
+  background: #3584e4;
+  color: #fff;
+}
+
+/* 唯讀庫提示列 */
+.fp-infobar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  background: #fbf3dd;
+  border-bottom: 1px solid #e5d9a8;
+  font-size: 13px;
+  color: #2e3436;
+}
+.fp-infobar[hidden] {
+  display: none;
+}
+.fp-infobar-text {
+  flex: 1;
+}
+.fp-infobar-link {
+  color: #1c71d8;
+}
+.fp-infobar-close {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  color: #444;
+}
+.fp-lib-star {
+  margin-right: 4px;
+  color: #5e5c64;
+}
+.fp-lib-row.selected .fp-lib-star {
+  color: #fff;
+}

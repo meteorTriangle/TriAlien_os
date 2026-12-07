@@ -1,0 +1,8 @@
+# frame 'Confirmation' 406x116 @498,402
+filler @1,20 404x95
+  panel @1,20 404x95
+    icon @11,30 16x16
+    label 'Footprint R_0603_1608Metric already exists in demo.' @47,30 348x17
+    button 'Overwrite' [focused] @285,71 98x34
+    button 'Cancel' @194,71 85x34
+    separator @11,57 384x2

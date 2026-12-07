@@ -1,0 +1,8 @@
+# frame 'Change Footprint Name' 338x172 @532,376
+filler @1,20 336x147
+  panel @1,20 336x147
+    label 'New name:' @13,32 75x17
+    text text='R_0603_1608Metric' [focused,editable] @19,61 300x34
+    button 'OK' @228,121 85x34
+    button 'Cancel' @137,121 85x34
+    separator @13,107 312x2

@@ -1,6 +1,9 @@
 // 封裝編輯器選單（kicad10/footprint-editor.md）的項目 → KiCad 10 動作名稱（kicad10/default.hotkeys）。
 import fpeditMenuMd from './kicad10/footprint-editor.md?raw';
 import fpeditToolbars from './kicad10/toolbars/fpedit-toolbars.json?raw';
+import treeFootprintMd from './kicad10/dialogs/footprint-editor/tree-footprint.md?raw';
+import treeFootprintOpenMd from './kicad10/dialogs/footprint-editor/tree-footprint-open.md?raw';
+import treeLibraryMd from './kicad10/dialogs/footprint-editor/tree-library.md?raw';
 import { registerMenuLabels } from './labels';
 import { parseMenuMarkdown } from './menu-data';
 import { parseToolbars, toolbarActions } from './toolbar-data';
@@ -64,6 +67,25 @@ export const FPEDIT_MENU_ACTIONS: Readonly<Record<string, string>> = {
 };
 
 registerMenuLabels(FPEDIT_MENU_ACTIONS);
+
+/**
+ * 函式庫樹的右鍵選單（`dialogs/rec-fplib2.sh` 在 KiCad 10.0.8 錄製）：庫列、封裝列、目前開啟的封裝列（多一個 Export Current Footprint）。
+ * 錄製時兩個 Pin 項目都列在封裝列；實際一次只顯示一個（庫已釘選時是 Unpin Library），由 App 依狀態決定。
+ */
+export const FPEDIT_TREE_MENUS = { library: parseMenuMarkdown(treeLibraryMd), footprint: parseMenuMarkdown(treeFootprintMd), current: parseMenuMarkdown(treeFootprintOpenMd) };
+
+/** 右鍵選單中與主選單相同的動作；針對右鍵那一列的項目（Rename、Delete、Cut… 與 Pin）由 App 以動態項目提供。 */
+export const FPEDIT_TREE_ACTIONS: Readonly<Record<string, string>> = {
+  'New Footprint': 'pcbnew.ModuleEditor.newFootprint',
+  'Create Footprint': 'pcbnew.ModuleEditor.createFootprint',
+  Save: 'common.Control.save',
+  'Save As': 'common.Control.saveAs',
+  Revert: 'common.Control.revert',
+  'Footprint Properties': 'pcbnew.ModuleEditor.footprintProperties',
+  'Import Footprint': 'pcbnew.ModuleEditor.importFootprint',
+  'Export Current Footprint': 'pcbnew.ModuleEditor.exportFootprint',
+  'Hide Library Tree': 'common.Control.showLibraryTree',
+};
 
 export const FPEDIT_SCOPES = ['pcbnew', 'common'];
 

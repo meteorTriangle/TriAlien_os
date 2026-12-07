@@ -1,0 +1,15 @@
+# frame 'Save Footprint As' 624x391 @389,267
+filler @1,20 622x366
+  panel @1,20 622x366
+    label 'Save in library:' @11,74 98x17
+    scroll pane @11,96 602x202
+      panel @11,96 602x202
+        panel @12,97 594x200
+      scroll bar value=0 @11,292 602x6
+      scroll bar value=0 @607,96 6x202
+    text [editable] @11,303 602x34
+    button 'OK' @521,347 85x34
+    button 'Cancel' @430,347 85x34
+    label 'Name:' @11,38 44x17
+    text text='R_1206_3216Metric' [focused,editable] @60,30 553x34
+    button 'New Library…' @11,347 125x34

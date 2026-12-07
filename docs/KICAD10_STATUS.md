@@ -268,7 +268,7 @@
 | 2.4 符號編輯器 | 13B | 108 | 40 | 68 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
 | 2.6 模擬器 | 13C | 84 | 0 | 84 |
-| 2.7 封裝編輯器 | 14 | 130 | 31 | 99 |
+| 2.7 封裝編輯器 | 14 | 130 | 37 | 93 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
 | 2.10 PCB 編輯器 | 15、16 | 205 | 25 | 180 |
@@ -915,17 +915,17 @@ Phase 14；記錄：`kicad10/footprint-editor.md`。已遷移到 KiCad 框架（
 
 | 選單項目 | 鍵 | 狀態 | 動作名稱 | 備註 |
 |---|---|---|---|---|
-| File › New Library… |  | ❌ | `common.Control.newLibrary` | 尚未實作 |
-| File › Add Library… |  | ❌ | `common.Control.addLibrary` | 尚未實作 |
+| File › New Library… |  | 🔶 | `common.Control.newLibrary` |  |
+| File › Add Library… |  | 🔶 | `common.Control.addLibrary` |  |
 | File › New Footprint | `Ctrl+N` | 🔶 | `pcbnew.ModuleEditor.newFootprint` |  |
 | File › Create Footprint... |  | 🔶 | `pcbnew.ModuleEditor.createFootprint` |  |
 | File › Edit Library Footprint… | `Ctrl+Shift+E` | ❌ |  | 尚未對應動作 |
 | File › Save | `Ctrl+S` | 🔶 | `common.Control.save` |  |
 | File › Save As… | `Ctrl+Shift+S` | 🔶 | `common.Control.saveAs` |  |
-| File › Revert |  | ❌ | `common.Control.revert` | 尚未實作 |
-| File › Import › Footprint... |  | ❌ | `pcbnew.ModuleEditor.importFootprint` | 尚未實作 |
+| File › Revert |  | 🔶 | `common.Control.revert` |  |
+| File › Import › Footprint... |  | 🔶 | `pcbnew.ModuleEditor.importFootprint` |  |
 | File › Import › Graphics... |  | ❌ |  | 尚未對應動作 |
-| File › Export › Footprint... |  | ❌ | `pcbnew.ModuleEditor.exportFootprint` | 尚未實作 |
+| File › Export › Footprint... |  | 🔶 | `pcbnew.ModuleEditor.exportFootprint` |  |
 | File › Export › View as PNG... |  | ❌ |  | 尚未對應動作 |
 | File › Footprint Properties... |  | ❌ | `pcbnew.ModuleEditor.footprintProperties` | 尚未實作 |
 | File › Print... | `Ctrl+P` | ❌ |  | 尚未對應動作 |
@@ -945,7 +945,7 @@ Phase 14；記錄：`kicad10/footprint-editor.md`。已遷移到 KiCad 框架（
 | Edit › Renumber Pads… |  | ❌ |  | 尚未對應動作 |
 | Edit › Grid Origin... |  | ❌ |  | 尚未對應動作 |
 | View › Panels › Properties |  | 🔶 | `common.Control.showProperties` |  |
-| View › Panels › Library Tree |  | ❌ | `common.Control.showLibraryTree` | 尚未實作 |
+| View › Panels › Library Tree |  | 🔶 | `common.Control.showLibraryTree` |  |
 | View › Panels › Appearance |  | 🔶 | `pcbnew.Control.showLayersManager` |  |
 | View › Footprint Library Browser |  | ❌ | `common.Control.showFootprintBrowser` | 尚未實作 |
 | View › 3D Viewer | `Alt+3` | 🔶 | `common.Control.show3DViewer` |  |
