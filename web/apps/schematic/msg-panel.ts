@@ -67,6 +67,11 @@ export function messageFields(n: SList, ctx: MessageContext): MessageField[] {
       return [['Line Type', title(n.head)], ['Line Style', stroke(n, 'from netclass')], ...netFields(n, ctx, n.head === 'wire')];
     case 'polyline':
       return [['Line Type', 'Graphical'], ['Line Style', stroke(n, 'from netclass')]];
+    case 'rule_area': {
+      // KiCad 10.0.8 的 Rule Area：第一欄只有標題，其後是點數、線型、線寬、Resolved netclass
+      const poly = n.child('polyline');
+      return [['Rule Area', ''], ['Points', String(poly?.child('pts')?.children('xy').length ?? 0)], ['Line Style', poly ? stroke(poly, 'Default') : 'Default'], ['Line Width', ctx.length(poly?.child('stroke')?.num('width', 0) ?? 0)], ['Resolved netclass', '<None>']];
+    }
     case 'label':
     case 'global_label':
     case 'hierarchical_label':

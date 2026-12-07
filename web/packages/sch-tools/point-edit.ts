@@ -23,10 +23,24 @@ function rectBox(node: SList): { x0: number; y0: number; x1: number; y1: number 
 }
 
 /** 可以用點編輯器改的物件種類。 */
-export const POINT_EDITABLE = new Set(['wire', 'bus', 'polyline', 'rectangle', 'circle', 'arc', 'bezier']);
+export const POINT_EDITABLE = new Set(['wire', 'bus', 'polyline', 'rectangle', 'circle', 'arc', 'bezier', 'rule_area']);
+
+/** 規則區域的多邊形（`rule_area` 裡的 `polyline`）；它是封閉的，最後一點接回第一點。 */
+const ruleAreaPoly = (node: SList): SList | undefined => node.child('polyline');
 
 export function pointHandles(node: SList): PointHandle[] {
   switch (node.head) {
+    case 'rule_area': {
+      const poly = ruleAreaPoly(node);
+      const pts = poly ? ptsOf(poly) : [];
+      const verts = pts.map((at, id) => ({ id, at, kind: 'vertex' as const }));
+      // 每一邊（含最後一點到第一點的封閉邊）的中點是「插入頂點」把手
+      const mids = pts.map((p, i) => {
+        const q = pts[(i + 1) % pts.length]!;
+        return { id: pts.length + i, at: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, kind: 'edge' as const };
+      });
+      return pts.length < 3 ? verts : [...verts, ...mids];
+    }
     case 'wire':
     case 'bus':
     case 'bezier':
@@ -77,6 +91,18 @@ function setXY(node: SList, name: string, p: Vec2): void {
 /** 把手 `id` 拖到 `to`（直接改節點；呼叫端負責包成可復原的步驟）。 */
 export function movePoint(node: SList, id: number, to: Vec2, arcMode: ArcEditMode = 'center'): void {
   switch (node.head) {
+    case 'rule_area': {
+      const poly = ruleAreaPoly(node);
+      if (!poly) return;
+      const pts = ptsOf(poly);
+      // 邊 i（pts[i] → pts[i+1]，最後一邊接回第一點）的把手：在 pts[i] 之後插入新頂點
+      if (id >= pts.length) pts.splice(id - pts.length + 1, 0, to);
+      else if (pts[id]) pts[id] = to;
+      else return;
+      const pn = poly.child('pts')!;
+      pn.items.splice(1, pn.items.length - 1, ...pts.map((p) => list('xy', round6(p.x), round6(p.y))));
+      return;
+    }
     case 'wire':
     case 'bus':
     case 'polyline':

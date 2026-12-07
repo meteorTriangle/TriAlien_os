@@ -101,7 +101,7 @@ async function run(d: KiDialog, c: DialogContext, title: string, apply: () => vo
 
 // ───────────── 對話框的選擇 ─────────────
 
-type Kind = 'wire-bus' | 'junction' | 'line' | 'graphic' | 'label' | 'directive' | 'text' | 'text_box' | 'table' | 'table-cell' | 'image' | 'sheet' | 'symbol';
+type Kind = 'wire-bus' | 'junction' | 'line' | 'graphic' | 'rule-area' | 'label' | 'directive' | 'text' | 'text_box' | 'table' | 'table-cell' | 'image' | 'sheet' | 'symbol';
 
 function kindOf(n: SList): Kind | null {
   switch (n.head) {
@@ -118,6 +118,8 @@ function kindOf(n: SList): Kind | null {
     case 'arc':
     case 'bezier':
       return 'graphic';
+    case 'rule_area':
+      return 'rule-area';
     case 'label':
     case 'global_label':
     case 'hierarchical_label':
@@ -169,6 +171,8 @@ export function editProperties(nodes: readonly SList[], c: DialogContext): Promi
       return lineDialog(nodes, c);
     case 'graphic':
       return graphicDialog(n, c);
+    case 'rule-area':
+      return n.child('polyline') ? graphicDialog(n.child('polyline')!, c, n) : null;
     case 'label':
       return labelDialog(n, c);
     case 'directive':
@@ -303,8 +307,17 @@ function fillName(n: SList): string {
   return FILL_TYPES.find(([, f]) => f === t)?.[0] ?? 'None';
 }
 
-function graphicDialog(n: SList, c: DialogContext): Promise<boolean> {
-  const d = new KiDialog({ title: 'Graphic Properties', units: c.units });
+/**
+ * Graphic Properties；規則區域（`rule` 是 `rule_area` 節點，`n` 是它裡面的 `polyline`）用同一個對話框，標題是
+ * Rule Area Properties，上方多四個屬性勾選方塊（Exclude from simulation／bill of materials／board、Do not populate），
+ * 版面照 KiCad 10.0.8 的錄製（`kicad10/colors/drawing.md`）。
+ */
+function graphicDialog(n: SList, c: DialogContext, rule?: SList): Promise<boolean> {
+  const title = rule ? 'Rule Area Properties' : 'Graphic Properties';
+  const d = new KiDialog({ title, units: c.units });
+  const attrs = rule
+    ? ([['Exclude from simulation', 'excludeFromSim'], ['Exclude from bill of materials', 'excludeFromBom'], ['Exclude from board', 'excludeFromBoard'], ['Do not populate', 'dnp']] as const).map(([name, a]) => ({ a, ctl: new CheckCtrl(d, name, attributeOn(rule, a)) }))
+    : [];
   const border = new CheckCtrl(d, 'Border', widthOf(n) >= 0);
   border.disabled = true;
   border.el.title = UNSUPPORTED;
@@ -321,6 +334,7 @@ function graphicDialog(n: SList, c: DialogContext): Promise<boolean> {
   };
   fill.onChange(syncFill);
   syncFill();
+  if (rule) d.body.append(vbox(...attrs.map((x) => x.ctl.el)));
   d.body.append(
     hbox(
       vbox(border.el, formGrid('auto 121px auto auto auto', label('Width:'), width.el, width.unitEl, label('Color:'), color.el, label('Style:'), span(style.el, 2, 6)), hint("Set border width to 0 to use schematic's default\nline width.")),
@@ -328,7 +342,8 @@ function graphicDialog(n: SList, c: DialogContext): Promise<boolean> {
       vbox(formGrid('auto 207px', label('Fill:'), fill.el, fillColorLabel, hbox(fillColor.el)), hint('Clear colors to use Schematic Editor colors.')),
     ),
   );
-  return run(d, c, 'Graphic Properties', () => {
+  return run(d, c, title, () => {
+    if (rule) for (const x of attrs) if (x.ctl.value !== null && x.ctl.value !== attributeOn(rule, x.a)) c.ed.setAttribute([rule], x.a, x.ctl.value);
     c.ed.ed.edit('edit graphic properties', n, () => {
       if (width.changed && width.value !== null) setStroke(n, 'width', round6(Math.max(0, width.value)));
       if (style.value !== null && style.value !== styleOf(n, 'Solid')) setStroke(n, 'type', styleFile(style.value));

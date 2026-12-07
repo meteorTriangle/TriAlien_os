@@ -47,6 +47,7 @@ import {
   DRAG_COLLISION_RADIUS_MM,
   DRAG_COLLISION_RING_MM,
   collisionColors,
+  dashPattern,
   dragCollisions,
   ARC_MODE_LABELS,
   listEmbedded,
@@ -323,6 +324,7 @@ const TOOLS: [ToolId, string, string][] = [
   ['sheet', '階層圖紙', 'eeschema.InteractiveDrawing.drawSheet'],
   ['symbol', '放置符號', 'eeschema.InteractiveDrawing.placeSymbol'],
   ['gline', '圖形線', 'eeschema.InteractiveDrawingLineWireBus.drawLines'],
+  ['rulearea', '規則區域', 'eeschema.InteractiveDrawing.drawRuleArea'],
   ['rect', '矩形', 'eeschema.InteractiveDrawing.drawRectangle'],
   ['circle', '圓', 'eeschema.InteractiveDrawing.drawCircle'],
   ['arc', '圓弧', 'eeschema.InteractiveDrawing.drawArc'],
@@ -462,7 +464,11 @@ function drawPrim(p: Prim, hl?: string, off?: Vec2): void {
     }
     ctx.strokeStyle = strokeOf(p, hl);
     ctx.lineWidth = hl === PROBE ? Math.max(selW, base * 1.8) : base;
+    // 虛線／點線：樣式以線寬為單位（KiCad 實測值，見 `dashPattern`）；縮得太小（週期不到 2 px）就畫成實線
+    const dash = p.dash && hl !== PROBE ? dashPattern(p.dash, p.width).map((d) => d * s) : undefined;
+    if (dash && dash.reduce((a, b) => a + b, 0) >= 2) ctx.setLineDash(dash);
     ctx.stroke();
+    ctx.setLineDash([]);
   } else if (p.t === 'circle') {
     const [x, y] = P(p.c);
     ctx.beginPath();
@@ -813,8 +819,8 @@ function draw(): void {
   drawShapePreview();
   drawPointHandles();
   drawCellHandles();
-  ctx.strokeStyle = it.tool === 'bus' ? pal.bus : it.tool === 'gline' ? pal.notes : pal.wire;
-  ctx.lineWidth = Math.max(1, 0.1524 * view.scale);
+  ctx.strokeStyle = it.tool === 'bus' ? pal.bus : it.tool === 'gline' ? pal.notes : it.tool === 'rulearea' ? pal.ruleArea : pal.wire;
+  ctx.lineWidth = it.tool === 'rulearea' ? 1 : Math.max(1, 0.1524 * view.scale);
   if (it.path.length > 0) {
     ctx.beginPath();
     it.previewPath().forEach((q, i) => {
@@ -822,6 +828,12 @@ function draw(): void {
       if (i === 0) ctx.moveTo(v.x, v.y);
       else ctx.lineTo(v.x, v.y);
     });
+    // 規則區域：畫的時候是封閉的多邊形，內部淡淡填色、框線 1 px（KiCad 10.0.8 實測），完成後才變成虛線
+    if (it.tool === 'rulearea') {
+      ctx.closePath();
+      ctx.fillStyle = collisionColors(pal.ruleArea).fill;
+      ctx.fill();
+    }
     ctx.stroke();
   }
   // 游標（KiCad 的 GAL 游標）：在吸附後的位置畫十字，顏色是預設配色的 cursor rgb(15,15,15)、1 px；
@@ -1869,7 +1881,7 @@ function wireCanvas(): void {
         else rubber = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
       }
       renderProps();
-    } else if (clicks >= 2 && (it.tool === 'wire' || it.tool === 'bus' || it.tool === 'gline')) it.finish();
+    } else if (clicks >= 2 && (it.tool === 'wire' || it.tool === 'bus' || it.tool === 'gline' || it.tool === 'rulearea')) it.finish();
     else if ((it.tool === 'symbol' || it.tool === 'power') && !it.params.symbol) {
       // 放完一個（沒有勾 Place repeated copies）後再點畫布：重新開選擇器（KiCad）
       window.addEventListener('pointerup', () => void pickSymbol(it.tool === 'power'), { once: true });
@@ -2811,7 +2823,7 @@ const joinVfs = (dir: string, rel: string): string => (dir.endsWith('/') ? dir :
 function buildUi(): void {
   // KiCad 的版面：可停靠面板（屬性、階層）→ 左工具列 → 畫布 → 右工具列 →（停在右側的面板）。
   // 面板要先建立：選單與工具列建立時就會查詢 View → Panels 的勾選狀態
-  selFilter = new SelectionFilter({ layout: SCH_FILTER_LAYOUT, storageKey: 'webos.schematic.selfilter', unsupported: ['pins', 'ruleAreas'] });
+  selFilter = new SelectionFilter({ layout: SCH_FILTER_LAYOUT, storageKey: 'webos.schematic.selfilter', unsupported: ['pins'] });
   netNavMenu = new ContextMenu(actions, {});
   netNav = new NetNavigator({ nets: () => buildNetNavigator(state.design, state.getGraph(), lengthText), jump: focusNavItem, menu: netNavMenu, storageKey: 'webos.schematic.netnav.mode' });
   dock = new Dock('webos.schematic.dock', [

@@ -110,7 +110,8 @@
 | 從匯流排展開（`C`） | 13B | 🔶 | `sch-tools/groups.ts` (`expandBusMembers`) | 向量／群組匯流排展開函式完成；畫布互動待接 |
 | 表格儲存格選取與編輯（點選、框選、Shift＋點、合併／取消合併、增刪列欄、拖曳欄寬列高、Export Table to CSV、Table Cell Properties） | 13B | 🔶 | D12A-69；`sch-tools/table.test.ts`（逐格比對 KiCad 10.0.8 存出的檔案）、`apps/schematic/table-ui.test.ts`；瀏覽器驗證 | 缺：表格旋轉／鏡射、多格選單的 Align 子選單；合併區域旁增刪列欄與 KiCad 的 `span` 資料不同（KiCad 存出的前後不一致） |
 | 文字方塊、表格、線／矩形／圓／弧／Bezier、圖片（【v10】拖放） | 13B | ❌ |  |  |
-| 【v9】規則區域、【v9／v10】設計區塊 | 13B | ❌ |  |  |
+| 【v9】規則區域（Draw Rule Areas、選取、Rule Area Properties、Properties 面板、頂點編輯） | 13B | 🔶 | D12A-78；`rule-area.test.ts`；Chromium 實測 | 規則區域對 ERC／DNP／BOM 的實際作用未做 |
+| 【v9／v10】設計區塊 | 13B | ❌ |  |  |
 | 【v10】群組 | 13B | 🔶 | `sch-tools/groups.ts` (`parseGroups`/`buildGroupNode`) | S-expr 往返與成員模型完成；畫布選單待接 |
 | 【v10】交叉跳線顯示（hop-over） | 13B | ❌ |  |  |
 | 【v10】拖曳即時更新 junction、短路警告 | 13B | ❌ |  |  |
@@ -131,7 +132,9 @@
 | 【v10】跳線 | 13B | 🔶 | `sch-tools/groups.ts` (`jumperPeers`) | 跳線腳位組解析完成 |
 | DNP、不放入 BOM／電路板／位置檔、不參與模擬 | 13B | 🔶 | D12A-21 |  |
 | DNP 標記：符號／圖紙變暗並畫 X（顏色、線寬、外框幾何依 KiCad 10.0.8 實測） | 12A | 🔶 | D12A-74；`sch-tools/dnp.test.ts`、`dnp-render.test.ts`；瀏覽器實測 | X 外框有 2–3 mil 的量測誤差；圖紙外擴是經驗值；庫符號文字不計入外框；選取時 X 不變亮 |
-| 規則區域（rule_area）顯示與 Colors › Rule areas | 12A | 🔶 | D12A-75；`dnp-render.test.ts` | 只顯示，不能選取編輯；Draw Rule Areas 工具與 Rule Area Properties 對話框未做 |
+| 規則區域（rule_area）顯示與 Colors › Rule areas | 12A | ✅ | D12A-75、D12A-78；`dnp-render.test.ts`、`rule-area.test.ts` | 工具、選取與編輯見 13B 列 |
+| 單一圖形物件旋轉／鏡射的樞紐（導線、折線、矩形、圓、弧、規則區域） | 13B | 🔶 | D12A-80；`rotate-pivot.test.ts`（對照 KiCad 實測存檔） | 文字方塊、Bezier、圖片、表格、圖紙、群組的單一物件樞紐未錄製；半格固定 0.635 mm |
+| 畫布虛線／點線（線型 dash、dot、dash_dot、dash_dot_dot） | 13B | 🔶 | D12A-79；`dash.test.ts` | 樣式取自 kicad-cli SVG；圓與弧尚無 dash |
 | 拖曳（G）時的 Drag net collisions 圓圈 | 12A | 🔶 | D12A-76；`drag-collision.test.ts`；瀏覽器實測 | 只在腳位新位置（KiCad 也在導線繞線轉角）；導線預覽不拉伸；兩個無名網路不算碰撞 |
 | Colors › Hovered items 的畫法 | 12A | ❌ | D12A-77 | KiCad 10.0.8 四次錄製都看不到任何變化，沒有可重現的情境 |
 | Net Navigator 面板：網路／圖紙／物件三層樹、點選跳到物件（必要時換圖紙）、過濾（Wildcard／Regex）、右鍵 Expand／Collapse All、右鍵畫布 Find in Net Navigator | 12A | 🔶 | D12A-72，瀏覽器實測 | 網路順序不同（KiCad 的順序無規律，WebOS 依字母）；點選會選取物件（KiCad 只移動游標）；Find in Net Inspector 停用 |
@@ -258,7 +261,7 @@
 | 視窗 | Phase | 選單項目 | 🔶 已接上 | ❌ |
 |---|---|---|---|---|
 | 2.1 專案管理器 | 12A | 93 | 31 | 62 |
-| 2.2 原理圖編輯器 | 13B | 175 | 77 | 98 |
+| 2.2 原理圖編輯器 | 13B | 175 | 78 | 97 |
 | 2.3 原理圖右鍵選單（14 種物件的聯集） | 13B | 116 | 96 | 20 |
 | 2.4 符號編輯器 | 13B | 108 | 40 | 68 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
@@ -456,7 +459,7 @@ Phase 13B；記錄：`kicad10/schematic-editor.md`。已遷移到 KiCad 框架�
 | Place › Place Net Labels | `L` | 🔶 | `eeschema.InteractiveDrawing.placeLabel` |  |
 | Place › Place Global Labels | `Ctrl+L` | 🔶 | `eeschema.InteractiveDrawing.placeGlobalLabel` |  |
 | Place › Place Directive Labels |  | 🔶 | `eeschema.InteractiveDrawing.placeClassLabel` |  |
-| Place › Draw Rule Areas |  | ❌ | `eeschema.InteractiveDrawing.drawRuleArea` | 尚未實作 |
+| Place › Draw Rule Areas |  | 🔶 | `eeschema.InteractiveDrawing.drawRuleArea` |  |
 | Place › Place Hierarchical Labels | `H` | 🔶 | `eeschema.InteractiveDrawing.placeHierarchicalLabel` |  |
 | Place › Draw Hierarchical Sheets | `S` | 🔶 | `eeschema.InteractiveDrawing.drawSheet` |  |
 | Place › Place Pins from Sheet |  | ❌ | `eeschema.InteractiveDrawing.placeSheetPin` | 尚未實作 |

@@ -53,6 +53,8 @@ export function propTitle(node: SList): string {
       return 'Graphic';
     case 'image':
       return 'Bitmap';
+    case 'rule_area':
+      return 'Rule Area';
     case 'table':
       return 'Table';
     case 'table_cell':
@@ -92,6 +94,8 @@ function rowGroups(node: SList, c: PropContext, changed: () => void): RowGroup[]
     case 'netclass_flag':
     case 'text':
       return textGroups(node, ctx);
+    case 'rule_area':
+      return ruleAreaGroups(node, ctx);
     case 'image':
       return imageGroups(node, ctx);
     case 'table':
@@ -431,6 +435,44 @@ function lineGroups(node: SList, ctx: Ctx): RowGroup[] {
     },
   ];
 }
+
+/**
+ * 規則區域（KiCad 10.0.8 截圖 `kicad10/colors/drawing.md`）：Attributes（四個旗標）與 Shape Properties
+ * （Shape 唯讀 Polygon、Line Width、Line Style、Line Color、Fill、Fill Color；線與填色寫在裡面的 `polyline`）。
+ */
+function ruleAreaGroups(node: SList, ctx: Ctx): RowGroup[] {
+  const poly = node.child('polyline');
+  const attr = (name: string, a: SchAttribute) => ctx.row(name, 'bool', attributeOn(node, a), (v) => ctx.ed.setAttribute([node], a, !!v));
+  const groups: RowGroup[] = [
+    {
+      name: 'Attributes',
+      rows: [attr('Exclude From Board', 'excludeFromBoard'), attr('Exclude From Simulation', 'excludeFromSim'), attr('Exclude From Bill of Materials', 'excludeFromBom'), attr('Do not Populate', 'dnp')],
+    },
+  ];
+  if (!poly) return groups;
+  const fill = poly.child('fill');
+  const fillType = fill?.text('type') ?? 'none';
+  const fillName = FILL_NAMES.find(([, f]) => f === fillType)?.[0] ?? 'None';
+  const editPoly = (label: string, fn: () => void) => ctx.edit(label, fn);
+  groups.push({
+    name: 'Shape Properties',
+    rows: [
+      ro('Shape', 'text', 'Polygon'),
+      ...strokeRows(poly, ctx.row, editPoly, { styleName: 'Line Style', colorName: 'Line Color', order: 'width-first', defaultStyle: 'Solid' }),
+      ctx.row('Fill', 'choice', fillName, (v) => editPoly('set fill', () => void (poly.child('fill') ?? poly.set('fill', [list('type', sym('none'))], ['stroke'])).set('type', [sym(FILL_NAMES.find(([n]) => n === v)?.[1] ?? 'none')])), { choices: FILL_NAMES.map(([n]) => n) }),
+      ctx.row('Fill Color', 'color', colorOf(fill), (v) => editPoly('set fill color', () => void (poly.child('fill') ?? poly.set('fill', [list('type', sym('none'))], ['stroke'])).set('color', colorNode(String(v)).items.slice(1), ['type']))),
+    ],
+  });
+  return groups;
+}
+
+const FILL_NAMES: readonly [string, string][] = [
+  ['None', 'none'],
+  ['Hatched', 'hatch'],
+  ['Reverse Hatched', 'reverse_hatch'],
+  ['Cross-hatched', 'cross_hatch'],
+  ['Solid', 'color'],
+];
 
 /** KiCad 的預設導線寬度 6 mil（Wire Entry 的寬度是 0 時面板顯示實際寬度）。 */
 const WIRE_WIDTH = 0.1524;

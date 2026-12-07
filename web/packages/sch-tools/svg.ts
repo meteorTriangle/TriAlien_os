@@ -1,16 +1,14 @@
 import { layoutText } from './font';
-import type { Scene, Prim } from './render';
+import { dashPattern, type Scene, type Prim } from './render';
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n = (v: number): string => String(Math.round(v * 1e4) / 1e4);
-
-const DASH: Record<string, number[]> = { dash: [4, 1.5], dot: [1, 1.5], dash_dot: [4, 1.5, 1, 1.5], dash_dot_dot: [4, 1.5, 1, 1.5, 1, 1.5] };
 
 function primToSvg(p: Prim): string {
   if (p.t === 'poly') {
     if (p.pts.length === 0) return '';
     const d = p.pts.map((q, i) => `${i === 0 ? 'M' : 'L'}${n(q.x)} ${n(q.y)}`).join(' ') + (p.closed ? ' Z' : '');
-    const dash = p.dash ? ` stroke-dasharray="${DASH[p.dash]!.map((x) => n(x * Math.max(p.width, 0.1524) * 3)).join(' ')}"` : '';
+    const dash = p.dash ? ` stroke-dasharray="${dashPattern(p.dash, p.width).map(n).join(' ')}"` : '';
     return `<path d="${d}" fill="${p.fill}" stroke="${p.stroke}" stroke-width="${n(p.width)}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
   }
   if (p.t === 'circle') return `<circle cx="${n(p.c.x)}" cy="${n(p.c.y)}" r="${n(p.r)}" fill="${p.fill}" stroke="${p.stroke}" stroke-width="${n(p.width)}"/>`;

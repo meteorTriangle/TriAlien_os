@@ -1,5 +1,5 @@
 import { layoutText } from './font';
-import type { Scene, Prim } from './render';
+import { dashPattern, type Scene, type Prim } from './render';
 
 const PT = 72 / 25.4;
 const f = (v: number): string => String(Math.round(v * 1e3) / 1e3);
@@ -22,7 +22,6 @@ function pdfString(s: string): string {
   return o;
 }
 
-const DASH: Record<string, number[]> = { dash: [4, 1.5], dot: [1, 1.5], dash_dot: [4, 1.5, 1, 1.5], dash_dot_dot: [4, 1.5, 1, 1.5, 1, 1.5] };
 const K = 0.5522847498;
 
 function content(scene: Scene): string {
@@ -36,7 +35,7 @@ function content(scene: Scene): string {
       const filled = p.fill !== 'none';
       out.push(`${f(p.width * PT)} w ${rgb(p.stroke)} RG`);
       if (filled) out.push(`${rgb(p.fill)} rg`);
-      out.push(p.dash ? `[${DASH[p.dash]!.map((d) => f(d * Math.max(p.width, 0.1524) * 3 * PT)).join(' ')}] 0 d` : '[] 0 d');
+      out.push(p.dash ? `[${dashPattern(p.dash, p.width).map((d) => f(d * PT)).join(' ')}] 0 d` : '[] 0 d');
       out.push(p.pts.map((q, i) => `${X(q.x)} ${Y(q.y)} ${i === 0 ? 'm' : 'l'}`).join(' ') + (p.closed ? ' h' : ''));
       out.push(filled ? (p.closed || p.pts.length > 2 ? 'B' : 'S') : 'S');
     } else if (p.t === 'circle') {

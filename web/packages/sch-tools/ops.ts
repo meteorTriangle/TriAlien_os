@@ -4,6 +4,8 @@ import {
   SCH_ITEM_ORDER,
   SchematicDoc,
   SList,
+  arcBBox,
+  arcGeometry,
   buildSymbol,
   effectsNode,
   extractSymbol,
@@ -287,15 +289,19 @@ export class SchEditor {
     });
   }
 
-  /** 旋轉（度，逆時針為正）；`center` 省略時繞各自的原點（單一符號就地旋轉），多個物件繞選取外框中心。 */
+  /**
+   * 旋轉（度，逆時針為正）。`center` 省略時的樞紐依 KiCad 10.0.8 實測（`rec-rotate.sh`、`rec-rotate2.sh`，D12A-80）：
+   * 單一導線／匯流排／兩點折線繞**終點**；單一矩形、多邊形（含規則區域）、圓、弧、Bezier 繞外框中心（對齊 0.635 mm 半格）；
+   * 其他單一物件繞自己的位置（`at`）；多個物件繞選取外框中心（同樣對齊半格）。
+   */
   rotate(nodes: SList[], deg = 90, center?: Vec2): void {
-    const c = center ?? (nodes.length === 1 ? { ...getAt(nodes[0]!) } : bboxCenter(nodes));
+    const c = center ?? pivotOf(nodes, 'rotate');
     this.ed.rotate(nodes, deg, { x: c.x, y: c.y });
   }
 
-  /** `axis` 'x'：上下翻轉（KiCad 的 mirror x）；'y'：左右翻轉。 */
+  /** `axis` 'x'：上下翻轉（KiCad 的 mirror x）；'y'：左右翻轉。單一物件的樞紐是它的位置（導線＝起點、矩形＝start、多邊形＝第一點、圓與弧＝圓心），多個物件是選取外框中心（半格）。 */
   mirror(nodes: SList[], axis: 'x' | 'y', center?: Vec2): void {
-    const c = center ?? (nodes.length === 1 ? { ...getAt(nodes[0]!) } : bboxCenter(nodes));
+    const c = center ?? pivotOf(nodes, 'mirror');
     if (axis === 'x') this.ed.mirrorVertical(nodes, c.y);
     else this.ed.mirrorHorizontal(nodes, c.x);
   }
@@ -495,6 +501,18 @@ export class SchEditor {
       for (let i = 1; i < pts.length; i++) if (pts[i - 1]!.x !== pts[i]!.x || pts[i - 1]!.y !== pts[i]!.y) out.push(this.addLine(pts[i - 1]!, pts[i]!));
       return out;
     });
+  }
+
+  /**
+   * 規則區域（Place → Draw Rule Areas）：`(rule_area 屬性 (polyline (pts …) (stroke (width 0) (type dash)) (fill (type none)) (uuid …)))`，
+   * 欄位與順序照 KiCad 10.0.8 存出的檔案。點依直角／自由連接後去掉重複與結尾回到起點的點；少於 3 點回傳 undefined。
+   */
+  addRuleArea(points: readonly Vec2[], opts: { ortho?: boolean } = {}): SList | undefined {
+    let pts = orthoPath(points, true, opts.ortho ?? false).filter((p, i, a) => i === 0 || p.x !== a[i - 1]!.x || p.y !== a[i - 1]!.y);
+    while (pts.length > 1 && pts[0]!.x === pts[pts.length - 1]!.x && pts[0]!.y === pts[pts.length - 1]!.y) pts = pts.slice(0, -1);
+    if (pts.length < 3) return undefined;
+    const poly = list('polyline', list('pts', ...pts.map(xy)), list('stroke', list('width', 0), list('type', sym('dash'))), fillNone(), list('uuid', newUuid()));
+    return this.addGraphic(list('rule_area', list('exclude_from_sim', yesNo(false)), list('in_bom', yesNo(true)), list('on_board', yesNo(true)), list('dnp', yesNo(false)), poly));
   }
 
   addRectangle(a: Vec2, b: Vec2): SList {
@@ -833,9 +851,9 @@ const ATTRIBUTES: Record<SchAttribute, { field: string; invert: boolean; fallbac
 /** 符號與圖紙的屬性欄位在 KiCad 檔案中的順序（新增欄位時插在前一個欄位之後）。 */
 const ATTRIBUTE_ORDER = ['lib_id', 'at', 'mirror', 'size', 'unit', 'body_style', 'convert', 'exclude_from_sim', 'in_bom', 'on_board', 'in_pos_files', 'dnp'];
 
-/** 屬性適用的物件：符號全部；圖紙沒有 Exclude from Position Files。 */
+/** 屬性適用的物件：符號全部；圖紙與規則區域沒有 Exclude from Position Files。 */
 export function attributeApplies(node: SList, attr: SchAttribute): boolean {
-  return node.head === 'symbol' || (node.head === 'sheet' && attr !== 'excludeFromPosFiles');
+  return node.head === 'symbol' || ((node.head === 'sheet' || node.head === 'rule_area') && attr !== 'excludeFromPosFiles');
 }
 
 /** 節點的屬性是否成立（沒有欄位時用 KiCad 的預設）。 */
@@ -859,6 +877,117 @@ function pinPoints(doc: SchematicDoc, symNode: SList): Vec2[] {
   return symbolPinPositions(doc, symNode).map((p) => p.at);
 }
 
+/** 半格：KiCad 的 `GetNearestHalfGridPosition`（預設格點 50 mil 的一半）。 */
+const HALF_GRID = GRID / 2;
+const halfSnap = (v: number): number => round6(Math.round(v / HALF_GRID) * HALF_GRID);
+
+/** 沒有 `at` 的圖形物件（單一物件旋轉／鏡射的樞紐不是 `at`）。 */
+const SHAPE_TYPES = new Set(['rectangle', 'circle', 'arc', 'bezier', 'polyline', 'rule_area', 'wire', 'bus']);
+
+/** 圖形物件上的點（折線、規則區域的多邊形、導線／匯流排）。 */
+function shapePts(n: SList): Vec2[] {
+  const poly = n.head === 'rule_area' ? n.child('polyline') : n;
+  const pts = poly?.child('pts');
+  return pts ? readPts(pts) : [];
+}
+
+/** 兩點的折線、導線、匯流排在 KiCad 都是 `SCH_LINE`。 */
+const isLineItem = (n: SList): boolean => n.head === 'wire' || n.head === 'bus' || (n.head === 'polyline' && shapePts(n).length === 2);
+
+/** 圖形物件的外框（不含線寬）；不是圖形物件時回傳 undefined。 */
+function shapeBox(n: SList): { minX: number; minY: number; maxX: number; maxY: number } | undefined {
+  const box = (pts: Vec2[]): { minX: number; minY: number; maxX: number; maxY: number } | undefined =>
+    pts.length === 0 ? undefined : { minX: Math.min(...pts.map((p) => p.x)), minY: Math.min(...pts.map((p) => p.y)), maxX: Math.max(...pts.map((p) => p.x)), maxY: Math.max(...pts.map((p) => p.y)) };
+  const pt = (name: string): Vec2 | undefined => {
+    const c = n.child(name);
+    return c ? { x: Number(c.items[1]), y: Number(c.items[2]) } : undefined;
+  };
+  switch (n.head) {
+    case 'wire':
+    case 'bus':
+    case 'polyline':
+    case 'rule_area':
+      return box(shapePts(n));
+    case 'rectangle': {
+      const a = pt('start');
+      const b = pt('end');
+      return a && b ? box([a, b]) : undefined;
+    }
+    case 'circle': {
+      const c = pt('center');
+      const r = Number(n.child('radius')?.items[1] ?? 0);
+      return c ? { minX: c.x - r, minY: c.y - r, maxX: c.x + r, maxY: c.y + r } : undefined;
+    }
+    case 'arc': {
+      const a = pt('start');
+      const m = pt('mid');
+      const e = pt('end');
+      if (!a || !m || !e) return undefined;
+      const b = arcBBox({ start: a, mid: m, end: e });
+      return { minX: b.minX, minY: b.minY, maxX: b.maxX, maxY: b.maxY };
+    }
+    case 'bezier': {
+      const pts = n.child('pts');
+      return pts ? box(readPts(pts)) : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** 單一圖形物件的「位置」（KiCad `GetPosition()`）：導線＝起點、矩形＝start、多邊形＝第一點、圓與弧＝圓心。 */
+function shapePosition(n: SList): Vec2 | undefined {
+  const pt = (name: string): Vec2 | undefined => {
+    const c = n.child(name);
+    return c ? { x: Number(c.items[1]), y: Number(c.items[2]) } : undefined;
+  };
+  switch (n.head) {
+    case 'wire':
+    case 'bus':
+    case 'polyline':
+    case 'rule_area':
+    case 'bezier':
+      return n.head === 'bezier' ? readPts(n.child('pts') ?? list('pts'))[0] : shapePts(n)[0];
+    case 'rectangle':
+      return pt('start');
+    case 'circle':
+      return pt('center');
+    case 'arc': {
+      const a = pt('start');
+      const m = pt('mid');
+      const e = pt('end');
+      return a && m && e ? arcGeometry({ start: a, mid: m, end: e }).center : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** 旋轉／鏡射的樞紐（見 `SchEditor.rotate`／`mirror`）。 */
+function pivotOf(nodes: SList[], op: 'rotate' | 'mirror'): Vec2 {
+  if (nodes.length === 1) {
+    const n = nodes[0]!;
+    if (SHAPE_TYPES.has(n.head)) {
+      if (op === 'rotate') {
+        if (isLineItem(n)) {
+          const pts = shapePts(n);
+          return { ...pts[pts.length - 1]! };
+        }
+        const b = shapeBox(n);
+        if (b) return { x: halfSnap((b.minX + b.maxX) / 2), y: halfSnap((b.minY + b.maxY) / 2) };
+      } else {
+        const p = shapePosition(n);
+        if (p) return { x: p.x, y: p.y };
+      }
+    } else {
+      const a = getAt(n);
+      return { x: a.x, y: a.y };
+    }
+  }
+  return bboxCenter(nodes);
+}
+
+/** 多個物件的外框中心，對齊半格。 */
 function bboxCenter(nodes: SList[]): Vec2 {
   let minX = Infinity;
   let minY = Infinity;
@@ -871,12 +1000,14 @@ function bboxCenter(nodes: SList[]): Vec2 {
     maxY = Math.max(maxY, p.y);
   };
   for (const n of nodes) {
-    const pts = n.child('pts');
-    if (pts) readPts(pts).forEach(add);
-    else {
+    const b = shapeBox(n);
+    if (b) {
+      add({ x: b.minX, y: b.minY });
+      add({ x: b.maxX, y: b.maxY });
+    } else {
       const a = getAt(n);
       add({ x: a.x, y: a.y });
     }
   }
-  return { x: snap((minX + maxX) / 2), y: snap((minY + maxY) / 2) };
+  return { x: halfSnap((minX + maxX) / 2), y: halfSnap((minY + maxY) / 2) };
 }

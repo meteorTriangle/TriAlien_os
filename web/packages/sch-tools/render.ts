@@ -37,6 +37,24 @@ interface PrimBase {
   src?: SList;
 }
 
+/**
+ * 線型 → 虛線樣式（單位：線寬的倍數，圓端點）。數值取自 KiCad 10.0.8 `kicad-cli sch export svg` 的 `stroke-dasharray`
+ * （預設線寬 0.1524 mm 與 0.5 mm 兩種線寬量測，比例一致）：dash＝11w、空隙 4w；dot＝0.2w、空隙 4w。
+ * 圓端點各吃掉半個線寬，所以畫面上看起來是 12w 的線段、3w 的空隙、約 1.2w 的點。
+ */
+const DASH_RATIOS: Record<NonNullable<PolyPrim['dash']>, readonly number[]> = {
+  dash: [11, 4],
+  dot: [0.2, 4],
+  dash_dot: [11, 4, 0.2, 4],
+  dash_dot_dot: [11, 4, 0.2, 4, 0.2, 4],
+};
+
+/** 虛線樣式（mm）；線寬小於預設線寬時以預設線寬計。 */
+export function dashPattern(kind: NonNullable<PolyPrim['dash']>, width: number): number[] {
+  const w = Math.max(width, DEFAULT_WIRE_W);
+  return DASH_RATIOS[kind].map((x) => x * w);
+}
+
 export interface PolyPrim extends PrimBase {
   t: 'poly';
   pts: Vec2[];
@@ -790,15 +808,15 @@ function dashOf(type: string): PolyPrim['dash'] {
 
 /**
  * 規則區域（`rule_area`）：包著一個多邊形 `polyline`（預設虛線、不填色），沒有指定線色時用 Colors › Rule areas，
- * 並畫成封閉的多邊形。目前只顯示：不帶 `src`，所以不能選取與編輯（Rule Areas 篩選項仍是不支援）。
+ * 並畫成封閉的多邊形；選取與命中的對象是 `rule_area` 節點本身。
  */
 function drawRuleArea(b: Builder, n: SList): void {
   const poly = n.child('polyline');
-  if (poly) drawShape(b, poly, { display: true, fallback: COLORS.ruleArea, closed: true });
+  if (poly) drawShape(b, poly, { src: n, fallback: COLORS.ruleArea, closed: true });
 }
 
-function drawShape(b: Builder, n: SList, o: { display?: boolean; fallback?: string; closed?: boolean } = {}): void {
-  const src = o.display ? undefined : n;
+function drawShape(b: Builder, n: SList, o: { src?: SList; fallback?: string; closed?: boolean } = {}): void {
+  const src = o.src ?? n;
   const st = readStroke(n);
   const fill = readFill(n);
   const width = st.width > 0 ? st.width : DEFAULT_WIRE_W;

@@ -22,6 +22,7 @@
 
 ## Phase 13B：原理圖與符號編輯器對齊 KiCad 10 — 進行中
 
+- **2026-12-07**：**規則區域（rule_area）完整功能**（D12A-78）：Place › Draw Rule Areas 工具、選取（點選、框選、Selection Filter）、頂點與邊中點編輯、Rule Area Properties 對話框、Properties 面板與訊息面板、移動／旋轉／鏡射／刪除／復原，存檔與 KiCad 10.0.8 的 `rule_area` 逐項相同。驗證時額外發現並修正兩個既有問題：(1) **畫布從不畫虛線**（D12A-79）：改用 `kicad-cli sch export svg` 實測的 dash 樣式（11w／4w、dot 0.2w／4w），SVG／PDF 輸出也改成同一組實測值；(2) **單一導線、折線、矩形等旋轉會繞頁面原點轉出頁面**（D12A-80）：以兩輪 KiCad 實測（`rec-rotate.sh`、`rec-rotate2.sh`）修正單一／多個物件的旋轉與鏡射樞紐（導線繞終點、圖形繞外框中心的半格、鏡射繞位置），矩形與弧的存檔正規化也對齊。檢查：`tsc` 通過；vitest 新增 `rule-area.test.ts`、`dash.test.ts`、`rotate-pivot.test.ts`（34 項，與 KiCad 存檔座標逐一相同）。Chromium 實測（選單開工具→畫→封閉→選取→對話框→移動→旋轉→鏡射→存檔→刪除→復原，無 console 錯誤）。**未做**：規則區域對 ERC／DNP／BOM 的實際作用；有 `at` 的物件（文字方塊、Bezier 等）的旋轉樞紐沒有錄製。
 - **2026-12-05**：新增 `sch-tools/variants.ts`（`VariantManager` 設計變體覆寫與解析）、`sch-tools/groups.ts`（KiCad 10 原理圖群組 S-expr 往返、跳線腳位組 `jumperPeers`、匯流排展開 `expandBusMembers`、匯流排別名與網路類別比對）、`sch-tools/exports.ts`（擴充 `orcadpcb2`／`cadstar`／`spice` 網表格式）、`sym-editor/pinlist.ts`（`exportPinsCsv` 腳位表 CSV 匯出與往返測試）。`sch-tools`＋`sym-editor` 8 個測試檔 82 個測試與 `tsc` 通過；畫布互動 UI 與 `kicad-cli` 差分驗收待續。
 
 ## Phase 12A：KiCad 介面框架與專案管理器（v3）— 進行中（PLAN 列的驗收條件已通過；範圍內尚有未做項目）

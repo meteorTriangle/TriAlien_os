@@ -97,10 +97,10 @@ describe('規則區域（Colors › Rule areas）', () => {
     expect(p!.t === 'poly' && p!.width).toBeCloseTo(0.1524, 4);
   });
 
-  it('改色盤後跟著變；目前只顯示、不帶 src（不能選取）', () => {
+  it('改色盤後跟著變；選取的對象是 rule_area 節點', () => {
     applyPalette({ ruleArea: '#123456' });
     const p = scene().prims.find((q) => q.t === 'poly' && q.dash === 'dash')!;
     expect(p.t === 'poly' && p.stroke).toBe('#123456');
-    expect(p.src).toBeUndefined();
+    expect(p.src?.head).toBe('rule_area');
   });
 });

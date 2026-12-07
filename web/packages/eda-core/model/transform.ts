@@ -114,6 +114,36 @@ export function transformSchItem(node: SList, t: Transform): void {
     return;
   }
   transformCoords(node, t);
+  // KiCad 10.0.8 實測（`rec-rotate.sh`）：變換後矩形的 start 一律是左上角、end 是右下角（`Normalize()`）；
+  // 鏡射（行列式為負）後弧的 start 與 end 對調，維持原本的轉向。
+  if (node.head === 'rectangle') normalizeRectangle(node);
+  else if (node.head === 'arc' && t.a * t.d - t.b * t.c < 0) swapArcEnds(node);
+}
+
+function normalizeRectangle(node: SList): void {
+  const s = node.child('start');
+  const e = node.child('end');
+  if (!s || !e) return;
+  const x0 = s.argNum(0);
+  const y0 = s.argNum(1);
+  const x1 = e.argNum(0);
+  const y1 = e.argNum(1);
+  s.items[1] = Math.min(x0, x1);
+  s.items[2] = Math.min(y0, y1);
+  e.items[1] = Math.max(x0, x1);
+  e.items[2] = Math.max(y0, y1);
+}
+
+function swapArcEnds(node: SList): void {
+  const s = node.child('start');
+  const e = node.child('end');
+  if (!s || !e) return;
+  const x = s.items[1]!;
+  const y = s.items[2]!;
+  s.items[1] = e.items[1]!;
+  s.items[2] = e.items[2]!;
+  e.items[1] = x;
+  e.items[2] = y;
 }
 
 /** 表格的中心：第一格的 `at` 加上欄寬、列高總和的一半。 */

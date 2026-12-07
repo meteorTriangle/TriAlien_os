@@ -733,7 +733,7 @@ export function nodeBounds(scene: Scene, node: SList): { minX: number; minY: num
 
 export type ToolId =
   | 'select' | 'wire' | 'bus' | 'label' | 'global' | 'hier' | 'directive' | 'power' | 'noconnect' | 'junction' | 'text' | 'sheet' | 'symbol' | 'busentry'
-  | 'gline' | 'rect' | 'circle' | 'arc' | 'bezier' | 'textbox' | 'table' | 'image';
+  | 'gline' | 'rect' | 'circle' | 'arc' | 'bezier' | 'textbox' | 'table' | 'image' | 'rulearea';
 
 /** 圖形工具（Place → Draw …）完成一個圖形需要的點數（KiCad 的互動：矩形兩角、圓心與半徑、弧的起點終點與位置、曲線的起點終點與兩個控制點）。 */
 export const SHAPE_POINTS: Partial<Record<ToolId, number>> = { rect: 2, circle: 2, arc: 3, bezier: 4, textbox: 2, table: 2 };
@@ -970,7 +970,7 @@ export class Interaction {
     const kind: OverrideKey | undefined =
       this.tool === 'wire' || this.tool === 'bus' ? 'wires'
       : this.tool === 'label' || this.tool === 'global' || this.tool === 'hier' || this.tool === 'directive' || this.tool === 'text' ? 'text'
-      : this.tool === 'gline' || this.tool === 'rect' || this.tool === 'circle' || this.tool === 'arc' || this.tool === 'bezier' || this.tool === 'textbox' || this.tool === 'table' || this.tool === 'image' ? 'graphics'
+      : this.tool === 'gline' || this.tool === 'rulearea' || this.tool === 'rect' || this.tool === 'circle' || this.tool === 'arc' || this.tool === 'bezier' || this.tool === 'textbox' || this.tool === 'table' || this.tool === 'image' ? 'graphics'
       : this.tool === 'select' ? (this.drag ? 'connected' : undefined)
       : 'connected';
     return (kind && overrideFor(o, kind)) || this.grid;
@@ -1101,9 +1101,13 @@ export class Interaction {
     switch (this.tool) {
       case 'wire':
       case 'bus':
+      case 'rulearea':
       case 'gline': {
         const last = this.path[this.path.length - 1];
         if (last && last.x === p.x && last.y === p.y) return this.finish();
+        // 規則區域：點回第一點就封閉並完成（至少三個點）
+        const first = this.path[0];
+        if (this.tool === 'rulearea' && this.path.length >= 3 && first && first.x === p.x && first.y === p.y) return this.finish();
         if (last) this.path.push(...this.route(last, p));
         else this.path.push(p);
         break;
@@ -1231,6 +1235,14 @@ export class Interaction {
   }
 
   private finishPath(): void {
+    if (this.tool === 'rulearea') {
+      if (this.path.length >= 3) {
+        const n = this.ed().addRuleArea(this.path, { ortho: false });
+        if (n) this.changed();
+      }
+      this.path = [];
+      return;
+    }
     if ((this.tool === 'wire' || this.tool === 'bus' || this.tool === 'gline') && this.path.length >= 2) {
       const ed = this.ed();
       if (this.tool === 'wire') ed.addWirePath(this.path, { ortho: false });
