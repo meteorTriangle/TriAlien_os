@@ -186,12 +186,18 @@ export function readPad(n: SList, netTable?: Map<number, string>): Pad {
   };
 }
 
-/** 焊盤的 `PadGeometry`。`origin`／`rotation` 為封裝在板上的位置與角度（.kicad_mod 內傳預設值即可）。 */
+/**
+ * 焊盤的 `PadGeometry`。`origin`／`rotation` 為封裝在板上的位置與角度（.kicad_mod 內傳預設值即可）。
+ * `(at …)` 是鑽孔中心；`(drill … (offset x y))` 其實是銅箔外形相對鑽孔的位移，並且跟著焊盤旋轉（`PAD::ShapePos`，
+ * 以 kicad-cli 10.0.8 的 SVG 驗證：TO-92_HandSolder 的第 2 腳銅箔比 `at` 高出 2×0.4 mm）。
+ */
 export function padGeometry(p: Pad, origin: Vec2 = { x: 0, y: 0 }, fpAngle = 0, absoluteAngle = false): PadGeometry {
   const at = vRotate(p.at, fpAngle);
+  const rotation = absoluteAngle ? p.angle : p.angle + fpAngle;
+  const off = p.drill?.offset ? vRotate(p.drill.offset, rotation) : { x: 0, y: 0 };
   return {
-    at: { x: origin.x + at.x, y: origin.y + at.y },
-    rotation: absoluteAngle ? p.angle : p.angle + fpAngle,
+    at: { x: origin.x + at.x + off.x, y: origin.y + at.y + off.y },
+    rotation,
     shape: p.shape,
     size: p.size,
     roundrectRatio: p.roundrectRatio,

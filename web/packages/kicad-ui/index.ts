@@ -68,8 +68,10 @@ export {
   type VertexHandle,
 } from './canvas-ops';
 export { KICAD_MENUS, KICAD_MENU_ACTIONS, KICAD_SCOPES, KICAD_TOOLBAR, kicadIncludes } from './kicad';
-export { FilterState, SCH_FILTER_LAYOUT, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection } from './selection-filter';
+export { FP_FILTER_LAYOUT, FilterState, SCH_FILTER_LAYOUT, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection } from './selection-filter';
 export type { FilterKey, SelectionFilterOptions } from './selection-filter';
+export { BoardAppearance } from './board-appearance';
+export type { AppearanceLayerRow, AppearanceModel, AppearanceObjectRow, BoardAppearanceOptions, PresetEntry } from './board-appearance';
 export { Dock, DOCK_MAX_WIDTH, DOCK_MIN_WIDTH, clampWidth, parseDockLayout } from './dock';
 export type { DockPanelSpec, DockSide } from './dock';
 export { SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, symeditIncludes } from './symedit';

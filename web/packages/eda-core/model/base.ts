@@ -1,6 +1,7 @@
 import { round6 } from '../units';
 import { newUuid } from '../uuid';
 import { SList, Sym, atomText, list, sym, type Node } from '../sexpr/types';
+import { arcToPolyline } from '../geom/arc';
 import type { Vec2 } from '../geom/vec';
 
 /** KiCad 10 鎖定的格式版本與產生器字串（見 docs/DECISIONS.md D12-1）。 */
@@ -184,7 +185,10 @@ export function readVersion(root: SList): number {
   return v;
 }
 
-/** 讀 `(pts (xy x y) …)` 的座標（`arc` 等非 xy 項目會被略過）。 */
+/**
+ * 讀 `(pts (xy x y) …)` 的座標。多邊形的邊可以是圓弧：`(arc (start) (mid) (end))`（KiCad 10 的圓角多邊形），
+ * 圓弧取樣成折線接在前一個點後面。
+ */
 export function readPts(pts: SList | undefined): Vec2[] {
   if (!pts) return [];
   const c = pts.compactXY;
@@ -193,8 +197,17 @@ export function readPts(pts: SList | undefined): Vec2[] {
     for (let i = 0; i < c.length; i += 2) out.push({ x: c[i]!, y: c[i + 1]! });
     return out;
   }
+  const xy = (n: SList | undefined): Vec2 => ({ x: n?.argNum(0) ?? 0, y: n?.argNum(1) ?? 0 });
   for (const n of pts.items) {
-    if (n instanceof SList && n.head === 'xy') out.push({ x: n.argNum(0), y: n.argNum(1) });
+    if (!(n instanceof SList)) continue;
+    if (n.head === 'xy') out.push({ x: n.argNum(0), y: n.argNum(1) });
+    else if (n.head === 'arc' && n.child('start') && n.child('mid') && n.child('end')) {
+      const line = arcToPolyline({ start: xy(n.child('start')), mid: xy(n.child('mid')), end: xy(n.child('end')) }, 0.005);
+      for (const q of line) {
+        const last = out[out.length - 1];
+        if (!last || Math.abs(last.x - q.x) > 1e-9 || Math.abs(last.y - q.y) > 1e-9) out.push(q);
+      }
+    }
   }
   return out;
 }

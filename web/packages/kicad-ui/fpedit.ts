@@ -48,6 +48,7 @@ export const FPEDIT_MENU_ACTIONS: Readonly<Record<string, string>> = {
 
   'View/Panels/Properties': 'common.Control.showProperties',
   'View/Panels/Library Tree': 'common.Control.showLibraryTree',
+  'View/Panels/Appearance': 'pcbnew.Control.showLayersManager',
   'View/Footprint Library Browser': 'common.Control.showFootprintBrowser',
   'View/3D Viewer': 'common.Control.show3DViewer',
   'View/Zoom In': 'common.Control.zoomInCenter',

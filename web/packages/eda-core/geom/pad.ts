@@ -50,7 +50,7 @@ export function padOutline(p: PadGeometry, circleSegments = 24): Vec2[][] {
       return [place(ovalPolygon(o, p.size.x, p.size.y, 0, Math.max(4, circleSegments / 4)))];
     case 'roundrect': {
       const r = (p.roundrectRatio ?? 0.25) * Math.min(p.size.x, p.size.y);
-      return [place(roundRectPolygon(o, p.size.x, p.size.y, r, 0, Math.max(3, circleSegments / 8)))];
+      return [place(roundRectPolygon(o, p.size.x, p.size.y, r, 0, Math.max(6, circleSegments / 4)))];
     }
     case 'trapezoid': {
       const hw = p.size.x / 2;
@@ -69,16 +69,25 @@ export function padOutline(p: PadGeometry, circleSegments = 24): Vec2[][] {
       const sz = p.size;
       if (p.anchor === 'rect') out.push(place(rectPolygon(o, sz.x, sz.y)));
       else out.push(place(circlePolygon(o, Math.max(sz.x, 0.0001) / 2, circleSegments)));
+      // 圖元的線寬：KiCad 會把外框以該寬度加粗（`PCB_SHAPE::TransformShapeToPolygon`）；填滿的圖元是「填色 + 外框」，沒填滿的只有外框
+      const stroke = (pts: Vec2[], width: number, closed: boolean): void => {
+        if (width <= 0) return;
+        const n = closed ? pts.length : pts.length - 1;
+        for (let i = 0; i < n; i++) out.push(place(capsulePolygon(pts[i]!, pts[(i + 1) % pts.length]!, width, 4)));
+      };
       for (const pr of p.primitives ?? []) {
-        if (pr.kind === 'poly') out.push(place(local(pr.pts)));
-        else if (pr.kind === 'line') out.push(place(capsulePolygon(pr.start, pr.end, Math.max(pr.width, 0.0001), 4)));
+        if (pr.kind === 'poly') {
+          if (pr.filled) out.push(place(local(pr.pts)));
+          stroke(pr.pts, pr.width, true);
+        } else if (pr.kind === 'line') out.push(place(capsulePolygon(pr.start, pr.end, Math.max(pr.width, 0.0001), 4)));
         else if (pr.kind === 'rect') {
-          const cx = (pr.start.x + pr.end.x) / 2;
-          const cy = (pr.start.y + pr.end.y) / 2;
-          out.push(place(rectPolygon({ x: cx, y: cy }, Math.abs(pr.end.x - pr.start.x), Math.abs(pr.end.y - pr.start.y))));
+          const corners: Vec2[] = [pr.start, { x: pr.end.x, y: pr.start.y }, pr.end, { x: pr.start.x, y: pr.end.y }];
+          if (pr.filled) out.push(place(corners));
+          stroke(corners, pr.width, true);
         } else if (pr.kind === 'circle') {
           const r = Math.hypot(pr.end.x - pr.center.x, pr.end.y - pr.center.y);
-          out.push(place(circlePolygon(pr.center, r + (pr.filled ? 0 : pr.width / 2), circleSegments)));
+          if (pr.filled) out.push(place(circlePolygon(pr.center, r + pr.width / 2, circleSegments)));
+          else stroke(circlePolygon(pr.center, r, circleSegments), pr.width, true);
         } else {
           const pl = arcToPolyline(pr.arc, 0.02);
           for (let i = 0; i + 1 < pl.length; i++) out.push(place(capsulePolygon(pl[i]!, pl[i + 1]!, Math.max(pr.width, 0.0001), 4)));

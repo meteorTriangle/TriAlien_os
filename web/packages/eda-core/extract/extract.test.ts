@@ -109,8 +109,9 @@ describe('footprint extraction', () => {
     expect(g.rotation).toBe(45);
     const gb = padGeometry(p, { x: 10, y: 20 }, 90, true);
     expect(gb.rotation).toBe(45);
-    expect(gb.at.x).toBeCloseTo(10 + 2, 9); // 本地 (1,2) 旋轉 90° → (2,-1)
-    expect(gb.at.y).toBeCloseTo(20 - 1, 9);
+    // 本地 (1,2) 旋轉 90° → (2,-1)；`at` 是鑽孔中心，銅形狀再加上 drill offset (0.1,0) 隨焊盤旋轉 45°
+    expect(gb.at.x).toBeCloseTo(10 + 2 + 0.1 * Math.SQRT1_2, 9);
+    expect(gb.at.y).toBeCloseTo(20 - 1 - 0.1 * Math.SQRT1_2, 9); // 與 (1,2)→(2,-1) 同一個旋轉方向：(0.1,0) → (0.0707,-0.0707)
     const bb = footprintBBox(fp);
     expect(bb.maxX).toBeGreaterThan(1);
     expect(footprintBBox(fp, (l) => l === 'nothing').minX).toBeLessThan(5);

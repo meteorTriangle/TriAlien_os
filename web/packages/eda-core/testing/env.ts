@@ -34,7 +34,7 @@ export const env = (name: string): string | undefined => proc?.env[name];
 export const fs = proc?.getBuiltinModule('node:fs') as FsLike;
 export const path = proc?.getBuiltinModule('node:path') as PathLike;
 export const childProcess = proc?.getBuiltinModule('node:child_process') as {
-  execFileSync(cmd: string, args: string[], opts: { cwd?: string; stdio?: string; timeout?: number; encoding?: 'utf8' }): string;
+  execFileSync(cmd: string, args: string[], opts: { cwd?: string; stdio?: string; timeout?: number; maxBuffer?: number; encoding?: 'utf8' }): string;
 };
 export const workerThreads = proc?.getBuiltinModule('node:worker_threads') as {
   Worker: new (url: URL | string, opts?: { workerData?: unknown; execArgv?: string[] }) => {
@@ -84,5 +84,5 @@ export const kicadCli = (): string | undefined => env('WEBOS_TEST_KICAD_CLI');
 
 /** 在 `cwd` 執行 kicad-cli（相對路徑參數），回傳 stdout；失敗丟錯。 */
 export function runKicadCli(cwd: string, args: string[]): string {
-  return childProcess.execFileSync(kicadCli()!, args, { cwd, stdio: 'pipe', timeout: 300000, encoding: 'utf8' });
+  return childProcess.execFileSync(kicadCli()!, args, { cwd, stdio: 'pipe', timeout: 1_800_000, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 }

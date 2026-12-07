@@ -268,7 +268,7 @@
 | 2.4 符號編輯器 | 13B | 108 | 40 | 68 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
 | 2.6 模擬器 | 13C | 84 | 0 | 84 |
-| 2.7 封裝編輯器 | 14 | 130 | 15 | 115 |
+| 2.7 封裝編輯器 | 14 | 130 | 16 | 114 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
 | 2.10 PCB 編輯器 | 15、16 | 205 | 25 | 180 |
@@ -946,7 +946,7 @@ Phase 14；記錄：`kicad10/footprint-editor.md`。已遷移到 KiCad 框架（
 | Edit › Grid Origin... |  | ❌ |  | 尚未對應動作 |
 | View › Panels › Properties |  | 🔶 | `common.Control.showProperties` |  |
 | View › Panels › Library Tree |  | ❌ | `common.Control.showLibraryTree` | 尚未實作 |
-| View › Panels › Appearance |  | ❌ |  | 尚未對應動作 |
+| View › Panels › Appearance |  | 🔶 | `pcbnew.Control.showLayersManager` |  |
 | View › Footprint Library Browser |  | ❌ | `common.Control.showFootprintBrowser` | 尚未實作 |
 | View › 3D Viewer | `Alt+3` | 🔶 | `common.Control.show3DViewer` |  |
 | View › Zoom In |  | 🔶 | `common.Control.zoomInCenter` |  |

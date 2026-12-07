@@ -20,3 +20,12 @@
   background: #1a1e26;
   border: 1px solid var(--line);
 }
+
+.fp-tb-spacer { flex: 1; }
+.fp-combo { height: 28px; margin-left: 6px; padding: 0 6px; font: inherit; }
+.fp-combo-grid { min-width: 210px; }
+.fp-combo-zoom { min-width: 120px; }
+.fp-combo-layer { min-width: 150px; }
+.fp-layer-wrap { display: inline-flex; align-items: center; margin-left: 6px; border: 1px solid var(--line); background: var(--bg, #fff); }
+.fp-layer-wrap .fp-combo { margin-left: 0; border: 0; }
+.fp-layer-chip { width: 14px; height: 14px; margin: 0 4px 0 6px; border: 1px solid rgba(0, 0, 0, 0.3); }

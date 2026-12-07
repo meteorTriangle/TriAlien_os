@@ -19,7 +19,12 @@ PY
 }
 mkboard soic Package_SO SOIC-8_3.9x4.9mm_P1.27mm
 mkboard hdr Connector_PinHeader_2.54mm PinHeader_1x04_P2.54mm_Vertical
-for n in soic; do
+mkboard mh MountingHole MountingHole_3.2mm_M3
+mkboard sma Connector_Coaxial SMA_Amphenol_132134-10_Vertical
+mkboard pot Potentiometer_THT Potentiometer_Alps_RK09K_Single_Horizontal
+mkboard led LED_SMD LED_Osram_Lx_P47F_D2mm_ReverseMount
+mkboard ant RF_Antenna Texas_SWRA416_868MHz_915MHz
+for n in soic hdr mh sma pot led ant; do
   pcbnew /tmp/fp/$n/$n.kicad_pcb >/dev/null 2>&1 &
   for _ in $(seq 60); do setup_wizard; $M list 2>/dev/null | grep -q -- " — PCB Editor" && break; sleep 1; done
   sleep 5; setup_wizard; sleep 1
@@ -31,7 +36,18 @@ for n in soic; do
   import -window root /out/$n-pcb.png
   xdotool key ctrl+e; sleep 6
   $M list > /out/$n-windows.txt 2>&1
+  fw=$(xdotool search --name " — Footprint Editor" | head -1)
+  xdotool windowmove "$fw" 0 0 windowsize "$fw" 1400 900; sleep 3
+  xdotool windowactivate --sync "$fw"; sleep 1
   import -window root /out/$n-fp.png
   $M tree "Footprint Editor" /out/$n-fp.txt >/dev/null 2>&1 || true
+  # Appearance 的 Objects 分頁
+  pos=$(grep "page tab 'Objects'" /out/$n-fp.txt | grep -v hidden | sed -n 's/.*@\([0-9]*\),\([0-9]*\) .*/\1 \2/p' | head -1)
+  if [ -n "$pos" ]; then
+    set -- $pos
+    xdotool mousemove $(($1 + 20)) $(($2 + 12)) click 1; sleep 2
+    import -window root /out/$n-fp-objects.png
+    $M tree "Footprint Editor" /out/$n-fp-objects.txt >/dev/null 2>&1 || true
+  fi
   pkill -9 pcbnew; sleep 2
 done

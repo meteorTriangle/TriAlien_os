@@ -1,15 +1,22 @@
 // KiCad 的 Selection Filter 面板：勾選哪些類型的物件可以被選取；旁邊是「釐清選取」(Clarify Selection) 選單。
-export type FilterKey = 'symbols' | 'pins' | 'wires' | 'labels' | 'graphics' | 'images' | 'text' | 'ruleAreas' | 'other';
+export type FilterKey = 'symbols' | 'pins' | 'wires' | 'labels' | 'graphics' | 'images' | 'text' | 'ruleAreas' | 'other' | 'locked' | 'footprints' | 'tracks' | 'vias' | 'pads' | 'zones' | 'dimensions' | 'points';
 
 const LABELS: Record<FilterKey, string> = {
   symbols: 'Symbols', pins: 'Pins', wires: 'Wires', labels: 'Labels', graphics: 'Graphics', images: 'Images', text: 'Text', ruleAreas: 'Rule Areas', other: 'Other items',
+  locked: 'Locked items', footprints: 'Footprints', tracks: 'Tracks', vias: 'Vias', pads: 'Pads', zones: 'Zones', dimensions: 'Dimensions', points: 'Points',
 };
 
 /** 兩欄、由左至右由上至下的排列，與 KiCad 10.0.8 相同（`null` 是空格）。 */
 export const SCH_FILTER_LAYOUT: readonly (FilterKey | 'all' | null)[] = ['all', 'ruleAreas', 'symbols', 'pins', 'wires', 'labels', 'graphics', 'images', 'text', 'other'];
+/** 電路板與封裝編輯器（KiCad 10.0.8 實測：兩欄，Locked items 在 All items 右邊，Points 在最後一列左邊）。 */
+export const FP_FILTER_LAYOUT: readonly (FilterKey | 'all' | null)[] = ['all', 'locked', 'footprints', 'text', 'tracks', 'vias', 'pads', 'graphics', 'zones', 'ruleAreas', 'dimensions', 'other', 'points', null];
 export const SYM_FILTER_LAYOUT: readonly (FilterKey | 'all' | null)[] = ['all', null, 'pins', 'text', 'graphics', 'other'];
 
-/** 勾選狀態（不含畫面）。讀回的儲存值不可信，只接受已知鍵的 false。 */
+/**
+ * 勾選狀態（不含畫面）。讀回的儲存值不可信，只接受已知鍵。
+ * `locked`（鎖定的物件）預設不勾，而且不算在「All items」裡（KiCad 10.0.8 實測：All items 打勾、Locked items 沒勾是預設）；
+ * 儲存格式是「沒勾的鍵」陣列，`locked` 勾了才寫 `+locked`。
+ */
 export class FilterState {
   private off = new Set<FilterKey>();
   readonly keys: readonly FilterKey[];
@@ -23,25 +30,29 @@ export class FilterState {
       v = null;
     }
     if (Array.isArray(v)) for (const k of v) if (this.keys.includes(k as FilterKey)) this.off.add(k as FilterKey);
+    if (this.keys.includes('locked') && !(Array.isArray(v) && v.includes('+locked'))) this.off.add('locked');
   }
 
   allows(k: FilterKey): boolean {
     return !this.off.has(k);
   }
 
+  /** 除了 `locked` 以外都勾著。 */
   get all(): boolean {
-    return this.off.size === 0;
+    return this.keys.every((k) => k === 'locked' || !this.off.has(k));
   }
 
   set(k: FilterKey | 'all', on: boolean): void {
-    for (const key of k === 'all' ? this.keys : [k]) {
+    for (const key of k === 'all' ? this.keys.filter((x) => x !== 'locked') : [k]) {
       if (on) this.off.delete(key);
       else this.off.add(key);
     }
   }
 
   serialize(): string {
-    return JSON.stringify([...this.off]);
+    const out: string[] = [...this.off].filter((k) => k !== 'locked');
+    if (this.keys.includes('locked') && !this.off.has('locked')) out.push('+locked');
+    return JSON.stringify(out);
   }
 }
 

@@ -28,6 +28,12 @@ const mod360 = (a: number): number => ((a % 360) + 360) % 360;
 export function arcGeometry(arc: Arc3): ArcGeometry {
   const { start: a, mid: b, end: c } = arc;
   const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+  // 起點與終點重合、中點在對面：整圓（直徑是起點到中點，KiCad 的 `fp_arc` 這樣表示圓）
+  if (vDist(a, c) < 1e-9 && vDist(a, b) > 1e-9) {
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const sa = angleOf(center, a);
+    return { center, radius: vDist(center, a), startAngle: mod360(sa), endAngle: mod360(sa), sweep: 360, degenerate: false };
+  }
   if (Math.abs(d) < 1e-12) {
     return { center: { ...b }, radius: 0, startAngle: 0, endAngle: 0, sweep: 0, degenerate: true };
   }
