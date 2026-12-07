@@ -29,22 +29,36 @@ interface Part {
   tolerance: string;
 }
 
-/** KiCad 的 `StrNumCmp`：數字段依數值比、其餘依位元組比（腳號 `2` 在 `10` 之前、`A1` 在 `B1` 之前）。 */
-export function compareNatural(a: string, b: string): number {
-  const re = /(\d+)|(\D+)/g;
-  const pa = a.match(re) ?? [];
-  const pb = b.match(re) ?? [];
-  for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
-    const x = pa[i]!;
-    const y = pb[i]!;
-    const nx = /^\d/.test(x);
-    const ny = /^\d/.test(y);
-    if (nx && ny) {
-      const d = Number(x) - Number(y);
-      if (d !== 0) return d;
-    } else if (x !== y) return x < y ? -1 : 1;
+/**
+ * KiCad 的 `StrNumCmp`：逐字元比較，兩邊同時遇到數字時整段數字依數值比（腳號 `2` 在 `10` 之前、`A1` 在 `B1` 之前）；
+ * 數字對上非數字時照字元比（`TEST#/SDA` 在 `TEST#2` 之前，因為 `/` < `2`）。`ignoreCase` 時字母先轉大寫。
+ */
+export function compareNatural(a: string, b: string, ignoreCase = false): number {
+  const isDigit = (c: string): boolean => c >= '0' && c <= '9';
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (isDigit(a[i]!) && isDigit(b[j]!)) {
+      let n1 = 0;
+      let n2 = 0;
+      while (i < a.length && isDigit(a[i]!)) n1 = n1 * 10 + Number(a[i++]);
+      while (j < b.length && isDigit(b[j]!)) n2 = n2 * 10 + Number(b[j++]);
+      if (n1 !== n2) return n1 - n2;
+      continue;
+    }
+    let x = a[i]!;
+    let y = b[j]!;
+    if (ignoreCase) {
+      x = x.toUpperCase();
+      y = y.toUpperCase();
+    }
+    if (x !== y) return x < y ? -1 : 1;
+    i++;
+    j++;
   }
-  return pa.length - pb.length;
+  if (i < a.length) return 1;
+  if (j < b.length) return -1;
+  return 0;
 }
 
 /** 空白換成底線（OrcadPCB2、CADSTAR、PADS 的名稱欄位不能有空白）。 */

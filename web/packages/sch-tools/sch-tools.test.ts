@@ -545,10 +545,50 @@ describe('BOM、網表、SVG、PDF', () => {
       expect(exportNetlist(d, { format: 'orcadpcb2', date: '2026-01-02T03:04:05' })).toMatch(/^\( \{ EESchema Netlist Version 1.1 created {2}2026-01-02T03:04:05 \}\n \( \/[^ ]* /);
       expect(exportNetlist(d, { format: 'cadstar', date: 'D' })).toMatch(/^\.HEA\n\.TIM D\n\.APP "Eeschema 10\.0\.8"\n\.TYP FULL\n/);
       expect(exportNetlist(d, { format: 'pads' })).toMatch(/^\*PADS-PCB\*\n\*PART\*\n/);
+      expect(exportNetlist(d, { format: 'kicadxml', date: 'D', source: 'x.kicad_sch' })).toMatch(/^<\?xml version="1\.0" encoding="UTF-8"\?>\n<export version="E">\n  <design>\n    <source>x\.kicad_sch<\/source>\n    <date>D<\/date>\n    <tool>Eeschema 10\.0\.8<\/tool>/);
+      expect(exportNetlist(d, { format: 'kicadsexpr', date: 'D' })).toMatch(/^\(export\n\t\(version "E"\)\n\t\(design\n/);
       expect(exportNetlist(d, { format: 'allegro', source: 'x.kicad_sch', date: 'D' })).toMatch(/^\(NETLIST\)\n\(Source: x\.kicad_sch\)\n\(Date: D\)\n\$PACKAGES\n/);
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('KiCad netlists: XML lists off-board symbols, S-expression leaves them (and their pins) out but keeps their libpart', () => {
+    const doc = SchematicDoc.create({ uuid: newUuid() });
+    const ed = new SchEditor(doc, { projectName: 'root' });
+    ed.placeSymbol({ libId: 'Device:R', libSymbol: RES()!, at: { x: 50.8, y: 25.4 }, reference: 'R1', value: 'A&B<1k>', footprint: 'Demo:R_0603' });
+    const off = ed.placeSymbol({ libId: 'Device:R', libSymbol: RES()!, at: { x: 90, y: 25.4 }, reference: 'R2', value: '1k' });
+    ed.ed.edit('onb', off, () => void (off.child('on_board')!.items[1] = sym('no')));
+    ed.addLabel({ kind: 'local', text: 'N"1', at: { x: 50.8, y: 21.59 } });
+    const d = design(doc);
+    const xml = exportNetlist(d, { format: 'kicadxml', date: 'D' });
+    expect(xml).toContain('<comp ref="R1">');
+    expect(xml).toContain('<comp ref="R2">');
+    expect(xml).toContain('<property name="exclude_from_board"/>');
+    expect(xml).toContain('<value>A&amp;B&lt;1k&gt;</value>');
+    expect(xml).toContain('<libpart lib="Device" part="R">');
+    const sx = exportNetlist(d, { format: 'kicadsexpr', date: 'D' });
+    expect(sx).toContain('(ref "R1")');
+    expect(sx).not.toContain('(ref "R2")');
+    expect(sx).toContain('(libpart');
+    expect(sx).toContain('(groups)');
+    expect(sx).toContain('(variants)');
+    expect(sx).not.toContain('"R2"');
+  });
+
+  it('netlist `+no_connect`: a marker flags the pin only when it is the sole component pin on its wire (not at the end of a multi-pin net)', () => {
+    const doc = SchematicDoc.create({ uuid: newUuid() });
+    const ed = new SchEditor(doc, { projectName: 'root' });
+    for (const [ref, y] of [['R1', 25.4], ['R2', 38.1], ['R3', 63.5]] as const) ed.placeSymbol({ libId: 'Device:R', libSymbol: RES()!, at: { x: 50.8, y }, reference: ref, value: '1k' });
+    // R1.2 – R2.1 相連，連線另一端放 NC：兩個腳位，不標；R3.1 上直接放 NC：標
+    ed.addWire({ x: 50.8, y: 29.21 }, { x: 50.8, y: 34.29 });
+    ed.addWire({ x: 50.8, y: 29.21 }, { x: 60.96, y: 29.21 });
+    ed.addNoConnect({ x: 60.96, y: 29.21 });
+    ed.addNoConnect({ x: 50.8, y: 59.69 });
+    const xml = exportNetlist(design(doc), { format: 'kicadxml', date: 'D' });
+    expect(xml.match(/pintype="passive\+no_connect"/g)).toHaveLength(1);
+    expect(xml).toMatch(/<node ref="R3" pin="1"[^>]*pintype="passive\+no_connect"\/>/);
+    expect(xml).toMatch(/<node ref="R1" pin="2"[^>]*pintype="passive"\/>/);
   });
 
   it('SVG contains one path per wire/shape and a text element per visible text', () => {

@@ -45,6 +45,8 @@ export interface SchPinRef {
   symbolUuid?: string;
   /** 含頁面實例 uuid 的路徑（`/rootUuid/sheetUuid`）。 */
   instancePath: string;
+  /** 這個腳位所在的連線上有「不連接」標記（網表的腳位型別寫成 `passive+no_connect`）。 */
+  noConnect?: boolean;
 }
 
 export interface SchNet {
@@ -65,6 +67,8 @@ export interface SchConnectivity {
   warnings: string[];
   /** 偵測到的圖紙實例數（含根圖）。 */
   sheetInstances: number;
+  /** 有名稱（標籤或電源）但沒有任何元件腳位的網路名稱，含有標籤的 bus（KiCad 網表會替它們編號但不輸出）。 */
+  pinlessNets: string[];
 }
 
 interface PointItem {
@@ -224,6 +228,12 @@ export function buildSchConnectivity(root: SchematicDoc, opts: SchConnectivityOp
   const sheetPinLinks: { sub: number; name: string; childInstance: string }[] = [];
   const keyLinks: [number, number][] = [];
   const components: SchConnectivity['components'] = [];
+  /** 有標籤的 bus 名稱（KiCad 網表把 bus 也當成一個網路編號，但不輸出）。 */
+  const busNetNames = new Set<string>();
+  /** 階層 bus：`<子圖紙實例路徑>|<名稱>` → 父圖紙上接到該 sheet pin 的 bus 子圖。 */
+  const parentBusOf = new Map<string, number>();
+  /** 沒有標籤的父圖 bus → 接上的子圖階層標籤名稱（只有排序最前的那個當 bus 名稱）。 */
+  const hierBusCandidates = new Map<number, string[]>();
 
   // 每個 sheet 實例的 (名稱 → 該實例中的 sub) 對應 hier label
   for (const inst of insts) analyzeSheet(inst);
@@ -416,7 +426,9 @@ export function buildSchConnectivity(root: SchematicDoc, opts: SchConnectivityOp
     };
     wireSegs.forEach((s, i) => {
       const si = subOf(i);
-      if (s.bus) busSubs.add(si);
+      if (s.bus) {
+        busSubs.add(si);
+      }
     });
     const localKey = (name: string): string => `L${inst.instancePath}|${name}`;
     const addKey = (si: number, k: string): void => {
@@ -476,7 +488,10 @@ export function buildSchConnectivity(root: SchematicDoc, opts: SchConnectivityOp
           if (isBus) {
             const mem = expandBusMembers(text, aliases) ?? [text];
             addPort(si, mem, localKey, 'pin-parent');
-            if (childInst) addPort(si, mem, (m) => `L${childInst.instancePath}|${m}`, 'pin');
+            if (childInst) {
+              addPort(si, mem, (m) => `L${childInst.instancePath}|${m}`, 'pin');
+              parentBusOf.set(`${childInst.instancePath}|${text}`, si);
+            }
           } else {
             sub.drivers.push({ priority: PRI.SHEET_PIN, name: prefix + escapeNet(text), text, depth: inst.depth });
             if (childInst) sheetPinLinks.push({ sub: si, name: text, childInstance: childInst.instancePath });
@@ -488,6 +503,30 @@ export function buildSchConnectivity(root: SchematicDoc, opts: SchConnectivityOp
           break;
         default:
       }
+    }
+    // 每條有標籤的 bus 以優先權最高的標籤命名（全域 > 區域 > 階層）。階層標籤的 bus 與父圖上接到同名 sheet pin 的 bus 是同一條：
+    // 父圖的 bus 有（全域或區域）標籤時名稱由父圖決定；只有 sheet pin 沒有標籤時才由子圖的階層標籤命名（kicad-cli 實測）
+    for (const si of busSubs) {
+      let best: { pri: number; name: string } | undefined;
+      for (const l of subs[si]!.labels) {
+        if (l.sheetPath !== prefix) continue;
+        let pri = l.kind === 'global' ? PRI.GLOBAL_LABEL : l.kind === 'local' ? PRI.LOCAL_LABEL : l.kind === 'hier' ? PRI.HIER_LABEL : 0;
+        if (pri === 0) continue;
+        if (l.kind === 'hier') {
+          const parent = parentBusOf.get(`${inst.instancePath}|${l.text}`);
+          if (parent !== undefined) {
+            if (!subs[parent]!.labels.some((x) => x.kind === 'global' || x.kind === 'local')) {
+              const cands = hierBusCandidates.get(parent) ?? [];
+              cands.push(prefix + escapeNet(l.text));
+              hierBusCandidates.set(parent, cands);
+            }
+            continue;
+          }
+        }
+        const name = (l.kind === 'global' ? '' : prefix) + escapeNet(l.text);
+        if (!best || pri > best.pri || (pri === best.pri && cmpName(name, best.name) < 0)) best = { pri, name };
+      }
+      if (best) busNetNames.add(best.name);
     }
     // 同一條 bus 上有多個向量標籤／階層腳位時，成員依索引位置對應（A[0..3] 與 B[0..3] → A0=B0…）
     for (const all of busPorts.values()) {
@@ -522,6 +561,17 @@ export function buildSchConnectivity(root: SchematicDoc, opts: SchConnectivityOp
   for (const l of sheetPinLinks) {
     for (const other of keyToSubs.get(`L${l.childInstance}|${l.name}`) ?? []) uf.union(l.sub, other);
   }
+  // 「不連接」標記：在標記所在的連線上，並經由 sheet pin 與階層標籤的連接傳到另一層（網表的腳位型別寫成 `passive+no_connect`）
+  const ncSubs = new Set<number>();
+  subs.forEach((s, i) => s.noConnect && ncSubs.add(i));
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const l of sheetPinLinks) {
+      const others = keyToSubs.get(`L${l.childInstance}|${l.name}`) ?? [];
+      const all = [l.sub, ...others];
+      if (all.some((x) => ncSubs.has(x))) for (const x of all) if (!ncSubs.has(x)) (ncSubs.add(x), (changed = true));
+    }
+  }
 
   // 同一張圖上，區域標籤與同名的全域標籤／電源會連在一起（kicad-cli 實測）
   for (const [k, owners] of keyToSubs) {
@@ -542,22 +592,32 @@ export function buildSchConnectivity(root: SchematicDoc, opts: SchConnectivityOp
   });
 
   const nets: SchNet[] = [];
+  const pinlessNames = new Set<string>();
   const used = new Set<string>();
   const pinNet = new Map<string, string>();
   const pending: { noConnect: boolean; auto: boolean; sortName: string; pins: SchPinRef[]; labels: SchNet['labels']; cand: string; ordinal: number }[] = [];
   for (const g of groups.values()) {
     const pins: SchPinRef[] = [];
+    const hierNc: SchPinRef[] = [];
     const labels: SchNet['labels'] = [];
     const drivers: Driver[] = [];
     for (const si of g) {
       const s = subs[si]!;
-      pins.push(...s.pins);
+      // 「不連接」標記只在那條連線上剛好一個元件腳位時才標到腳位上；標記接在一條多腳位的連線末端（例如 GND）不會標任何腳位（kicad-cli 實測）
+      pins.push(...(s.noConnect && s.pins.filter((p) => !p.ref.startsWith('#')).length === 1 ? s.pins.map((p) => ({ ...p, noConnect: true })) : s.pins));
+      if (!s.noConnect && ncSubs.has(si)) hierNc.push(...s.pins);
       labels.push(...s.labels);
       drivers.push(...s.drivers);
     }
-    const realPins = pins.filter((p) => !p.ref.startsWith('#'));
+    let realPins = pins.filter((p) => !p.ref.startsWith('#'));
+    // 標記在另一層的 sheet pin 上：只有網路上剛好一個腳位時才算這個腳位「不連接」（kicad-cli 實測）
+    if (realPins.length === 1 && hierNc.includes(realPins[0]!)) realPins = [{ ...realPins[0]!, noConnect: true }];
     if (realPins.length === 0 && drivers.length === 0) continue;
-    if (realPins.length === 0) continue;
+    if (realPins.length === 0) {
+      drivers.sort((a, b) => b.priority - a.priority || a.depth - b.depth || cmpName(a.name, b.name));
+      pinlessNames.add(drivers[0]!.name);
+      continue;
+    }
     let name: string | undefined;
     if (drivers.length > 0) {
       drivers.sort((a, b) => b.priority - a.priority || a.depth - b.depth || cmpName(a.name, b.name));
@@ -587,7 +647,7 @@ export function buildSchConnectivity(root: SchematicDoc, opts: SchConnectivityOp
     nets.push(net);
     for (const k of dedup.keys()) pinNet.set(k, nm);
   }
-  return { nets, pinNet, components, warnings, sheetInstances: insts.length };
+  return { nets, pinNet, components, warnings, sheetInstances: insts.length, pinlessNets: [...new Set([...pinlessNames, ...busNetNames, ...[...hierBusCandidates.values()].map((c) => c.sort(cmpName)[0]!)])].filter((n) => !nets.some((x) => x.name === n)) };
 }
 
 /** 同優先權的 driver 取名稱最小者（逐字元比較；kicad-cli 實測）。 */

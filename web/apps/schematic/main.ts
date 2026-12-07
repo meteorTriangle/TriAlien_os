@@ -1335,6 +1335,7 @@ function exportDialog(): void {
   // 網表格式與副檔名（與 KiCad 的「Export Netlist」對話框相同）
   const NETLIST_FORMATS: [NetlistFormat, string, string][] = [
     ['kicadsexpr', 'KiCad', 'net'],
+    ['kicadxml', 'KiCad XML', 'xml'],
     ['orcadpcb2', 'OrcadPCB2', 'net'],
     ['allegro', 'Allegro', 'alg'],
     ['pads', 'PADS', 'asc'],
@@ -1348,9 +1349,10 @@ function exportDialog(): void {
       { label: '儲存 BOM（CSV）', onClick: run(() => writeOut(`${stem}-bom.csv`, bomToCsv(bom()))) },
       {
         label: '匯出網表',
-        onClick: run(() => {
+        onClick: run(async () => {
           const [format, , ext] = NETLIST_FORMATS.find(([id]) => id === (netlistFormat as HTMLSelectElement).value) ?? NETLIST_FORMATS[0]!;
-          return writeOut(`${stem}.${ext}`, exportNetlist(state.design, { format, source: state.rootPath }));
+          const table = await io.readText(joinPath(state.dir, 'sym-lib-table')).then((t) => LibTable.parse(t).entries(), () => []);
+          return writeOut(`${stem}.${ext}`, exportNetlist(state.design, { format, source: state.rootPath, symLibTable: table.map((e) => ({ name: e.name, uri: e.uri })) }));
         }),
       },
       { label: '目前圖紙 SVG', onClick: run(() => writeOut(`${stem}-${(state.current.namePath.split('/').filter(Boolean).pop() ?? 'root')}.svg`, sceneToSvg(buildScene(state.current.doc, sheetOptions(state.current))))) },

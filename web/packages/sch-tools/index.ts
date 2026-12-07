@@ -33,3 +33,4 @@ export { textVariables } from './erc-symbols';
 export * from './table';
 export * from './net-nav';
 export * from './netlist-formats';
+export * from './netlist-kicad';
