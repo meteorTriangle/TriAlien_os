@@ -11,12 +11,15 @@ import { COMMON_SPEC, MAINTENANCE_SPEC, commonPrefsStore, maintenanceHandlers, w
 import { ContextMenu } from './context-menu';
 import { mousePrefsStore, type MousePrefsStore } from './mouse-prefs';
 import { mousePrefsPage } from './preferences-mouse';
-import { gridsPage, type GridPrefsStore } from './grid-prefs';
-import { toolbarsPage, type ToolbarDefaults, type ToolbarPrefsStore } from './toolbar-prefs';
-import { formPage, type FormSpec, type FormStore } from './form-page';
-import { cssColor, parseColor, rgbHex, type ColorThemeStore, type Rgba } from './color-theme';
+import { gridsPage, gridPrefsStore, type GridPrefsStore } from './grid-prefs';
+import { toolbarPrefsStore, toolbarsPage, type ToolbarDefaults, type ToolbarPrefsStore } from './toolbar-prefs';
+import { formPage, formStore, type FormSpec, type FormStore } from './form-page';
+import { colorThemeStore, cssColor, parseColor, rgbHex, type ColorThemeStore, type Rgba } from './color-theme';
 import { schematicColorsPage, symbolColorsPage } from './colors-page';
-import { fieldTemplatesPage, type FieldTemplatesStore } from './field-templates';
+import { fieldTemplatesPage, fieldTemplatesStore, type FieldTemplatesStore } from './field-templates';
+import { EESCHEMA_TOOLBARS } from './eeschema';
+import { SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
+import { SYMEDIT_TOOLBARS } from './symedit';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
 import { UNSUPPORTED_TITLE, childPath, el, type DynamicItem } from './popup';
@@ -131,6 +134,31 @@ export function fieldTemplatesPageSpec(store: FieldTemplatesStore): PrefsPageSpe
       const p = fieldTemplatesPage(store.get());
       return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
     },
+  };
+}
+
+/** 原理圖編輯器與符號編輯器的預設工具列（Preferences › Toolbars 與各編輯器共用，兩邊不會各寫一份而不同步）。 */
+export const SCH_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: EESCHEMA_TOOLBARS.LEFT, Right: EESCHEMA_TOOLBARS.RIGHT, 'Top main': EESCHEMA_TOOLBARS.TOP_MAIN };
+export const SYM_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: SYMEDIT_TOOLBARS.LEFT, Right: SYMEDIT_TOOLBARS.RIGHT, 'Top main': SYMEDIT_TOOLBARS.TOP_MAIN };
+
+/**
+ * 原理圖與符號編輯器的偏好設定頁（直接讀寫使用者設定）。KiCad 的偏好設定是全域的，從專案管理員、封裝編輯器或 PCB 編輯器
+ * 開啟也能改這些頁；開著的編輯器視窗在下次開啟（或重新載入設定）時套用。編輯器自己開啟時會用自己的頁面（改完立即重畫）取代這裡的。
+ */
+export function sharedEditorPages(settings: Settings): Record<string, PrefsPageSpec> {
+  const colors = colorThemeStore(settings);
+  return {
+    'Symbol Editor/Display Options': formPageSpec(formStore(settings, 'kicad.sym.display', SYM_DISPLAY_SPEC), SYM_DISPLAY_SPEC),
+    'Symbol Editor/Grids': gridsPageSpec(gridPrefsStore(settings, 'kicad.sym.grids')),
+    'Symbol Editor/Editing Options': formPageSpec(formStore(settings, 'kicad.sym.editing', SYM_EDITING_SPEC), SYM_EDITING_SPEC),
+    'Symbol Editor/Colors': symbolColorsPageSpec(colors),
+    'Symbol Editor/Toolbars': toolbarsPageSpec(toolbarPrefsStore(settings, 'kicad.sym.toolbars', SYM_TOOLBAR_DEFAULTS), SYM_TOOLBAR_DEFAULTS),
+    'Schematic Editor/Display Options': formPageSpec(formStore(settings, 'kicad.sch.display', SCH_DISPLAY_SPEC), SCH_DISPLAY_SPEC),
+    'Schematic Editor/Grids': gridsPageSpec(gridPrefsStore(settings)),
+    'Schematic Editor/Editing Options': formPageSpec(formStore(settings, 'kicad.sch.editing', SCH_EDITING_SPEC), SCH_EDITING_SPEC),
+    'Schematic Editor/Colors': colorsPageSpec(colors),
+    'Schematic Editor/Toolbars': toolbarsPageSpec(toolbarPrefsStore(settings, 'kicad.sch.toolbars', SCH_TOOLBAR_DEFAULTS), SCH_TOOLBAR_DEFAULTS),
+    'Schematic Editor/Field Name Templates': fieldTemplatesPageSpec(fieldTemplatesStore(settings)),
   };
 }
 
@@ -551,7 +579,7 @@ export interface PreferencesOptions extends Omit<HotkeysPanelOptions, 'readOnly'
   /** 全部 KiCad 動作的快捷鍵（createHotkeyStore；與編輯器共用使用者設定）。 */
   store: Shortcuts;
   /** 目前的編輯器：它的群組在頁面樹中展開（KiCad 相同）。 */
-  editor: 'Schematic Editor' | 'Symbol Editor';
+  editor: 'Schematic Editor' | 'Symbol Editor' | 'Footprint Editor' | 'PCB Editor';
   /** Common 頁的設定（`commonPrefsStore`）。 */
   common?: FormStore;
   /** 滑鼠與觸控板的設定。 */
@@ -741,7 +769,7 @@ export interface HotkeyDialogsOptions {
   menus: readonly MenuEntry[];
   menuActions: Readonly<Record<string, string>>;
   notify?(text: string): void;
-  /** 該編輯器的其他偏好設定頁（Grids、Toolbars…）。 */
+  /** 該編輯器自己的偏好設定頁（Grids、Toolbars…）：連到編輯器的即時狀態，取代 `sharedEditorPages` 的同名頁。 */
   pages?: Readonly<Record<string, PrefsPageSpec>>;
   /** 對話框關閉後（App 把焦點還給畫布）。 */
   onClose?(): void;
@@ -763,6 +791,6 @@ export function implementHotkeyDialogs(actions: ActionManager, o: HotkeyDialogsO
   };
   const busy = () => !!document.querySelector('dialog.kui-dialog[open]');
   const [prefs, list] = HOTKEY_DIALOG_ACTIONS;
-  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, common: commonPrefsStore(o.settings), mouse: mousePrefsStore(o.settings), pages: o.pages })));
+  actions.implement(prefs, () => void (busy() || openPreferences({ ...common(), editor: o.editor, common: commonPrefsStore(o.settings), mouse: mousePrefsStore(o.settings), pages: { ...sharedEditorPages(o.settings), ...o.pages } })));
   actions.implement(list, () => void (busy() || openHotkeyList(common())));
 }

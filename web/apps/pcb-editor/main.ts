@@ -492,7 +492,7 @@ async function main(): Promise<void> {
   });
 
   implementHotkeyDialogs(actions, {
-    editor: 'Schematic Editor',
+    editor: 'PCB Editor',
     settings,
     menus: PCBNEW_MENUS,
     menuActions: PCBNEW_MENU_ACTIONS,

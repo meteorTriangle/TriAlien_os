@@ -247,7 +247,7 @@ async function main(): Promise<void> {
   });
 
   implementHotkeyDialogs(actions, {
-    editor: 'Schematic Editor',
+    editor: 'Footprint Editor',
     settings,
     menus: FPEDIT_MENUS,
     menuActions: FPEDIT_MENU_ACTIONS,

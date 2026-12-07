@@ -80,7 +80,7 @@ import {
   EESCHEMA_MENU_ACTIONS,
   EESCHEMA_SCOPES,
   eeschemaIncludes,
-  EESCHEMA_TOOLBARS,
+  SCH_TOOLBAR_DEFAULTS,
   fileDialog,
   formGrid,
   KICAD10_HOTKEYS,
@@ -124,7 +124,6 @@ import {
   toolbarsPageSpec,
   toolbarPrefsStore,
   effectiveToolbar,
-  type ToolbarDefaults,
   type ToolbarName,
   type ToolbarPrefsStore,
   gridLabel,
@@ -1685,7 +1684,6 @@ let tbTop: Toolbar;
 let tbLeft: Toolbar;
 let tbRight: Toolbar;
 let variantControl: () => HTMLElement;
-const SCH_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: EESCHEMA_TOOLBARS.LEFT, Right: EESCHEMA_TOOLBARS.RIGHT, 'Top main': EESCHEMA_TOOLBARS.TOP_MAIN };
 
 /** Preferences › Toolbars 按 OK 後：依新的內容重建三條工具列。 */
 function applyToolbars(): void {
