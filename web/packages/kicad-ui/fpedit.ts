@@ -1,26 +1,14 @@
 // 封裝編輯器選單（kicad10/footprint-editor.md）的項目 → KiCad 10 動作名稱（kicad10/default.hotkeys）。
 import fpeditMenuMd from './kicad10/footprint-editor.md?raw';
+import fpeditToolbars from './kicad10/toolbars/fpedit-toolbars.json?raw';
 import { registerMenuLabels } from './labels';
 import { parseMenuMarkdown } from './menu-data';
-import type { ToolbarItem } from './toolbar-data';
+import { parseToolbars, toolbarActions } from './toolbar-data';
 
 export const FPEDIT_MENUS = parseMenuMarkdown(fpeditMenuMd);
 
-export const FPEDIT_TOOLBAR: ToolbarItem[] = [
-  { type: 'TOOL', name: 'pcbnew.ModuleEditor.newFootprint' },
-  { type: 'TOOL', name: 'common.Control.save' },
-  { type: 'SEPARATOR' },
-  { type: 'TOOL', name: 'common.Interactive.undo' },
-  { type: 'TOOL', name: 'common.Interactive.redo' },
-  { type: 'SEPARATOR' },
-  { type: 'TOOL', name: 'common.Control.zoomInCenter' },
-  { type: 'TOOL', name: 'common.Control.zoomOutCenter' },
-  { type: 'TOOL', name: 'common.Control.zoomFitScreen' },
-  { type: 'SEPARATOR' },
-  { type: 'TOOL', name: 'pcbnew.PadTool.placePad' },
-  { type: 'TOOL', name: 'pcbnew.ModuleEditor.checkFootprint' },
-  { type: 'TOOL', name: 'common.Control.show3DViewer' },
-];
+/** KiCad 10 封裝編輯器的預設工具列（左、右、上；`rec-fpedit.sh` 在「Customize toolbars」勾選後取得的 JSON）。 */
+export const FPEDIT_TOOLBARS = parseToolbars(fpeditToolbars);
 
 export const FPEDIT_MENU_ACTIONS: Readonly<Record<string, string>> = {
   'File/New Library': 'common.Control.newLibrary',
@@ -79,9 +67,30 @@ registerMenuLabels(FPEDIT_MENU_ACTIONS);
 
 export const FPEDIT_SCOPES = ['pcbnew', 'common'];
 
+/** 只有熱鍵、不在選單與工具列的編輯動作（KiCad 預設熱鍵）。 */
+const FPEDIT_HOTKEY_ONLY = [
+  'common.Interactive.cancel',
+  'common.Control.gridNext',
+  'common.Control.gridPrev',
+  'common.Control.zoomIn',
+  'common.Control.zoomOut',
+  'common.Control.zoomCenter',
+  'common.Control.zoomFitObjects',
+  'pcbnew.InteractiveMove.move',
+  'pcbnew.InteractiveEdit.flip',
+  'pcbnew.InteractiveEdit.moveExact',
+  'pcbnew.InteractiveEdit.properties',
+  'pcbnew.InteractiveEdit.duplicateIncrementPads',
+  'pcbnew.InteractiveDrawing.deleteLastPoint',
+  'pcbnew.InteractiveDrawing.incWidth',
+  'pcbnew.InteractiveDrawing.decWidth',
+  'pcbnew.InteractiveDrawing.arcPosture',
+];
+
 const FPEDIT_KNOWN = new Set([
   ...Object.values(FPEDIT_MENU_ACTIONS),
-  'common.Interactive.cancel',
+  ...toolbarActions([...FPEDIT_TOOLBARS.LEFT, ...FPEDIT_TOOLBARS.RIGHT, ...FPEDIT_TOOLBARS.TOP_MAIN]),
+  ...FPEDIT_HOTKEY_ONLY,
 ]);
 
 export const fpeditIncludes = (id: string): boolean => FPEDIT_KNOWN.has(id);

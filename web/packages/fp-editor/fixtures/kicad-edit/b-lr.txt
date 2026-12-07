@@ -1,0 +1,87 @@
+(footprint "lib:T2"
+(layer "F.Cu")
+(uuid "e15b3119-005b-4ec0-aab7-3212fdbf5945")
+(at 100 100)
+(property "Reference" "REF**"
+	(at 0 -6 0)
+	(layer "F.SilkS")
+	(uuid "2574c62e-4cbe-413a-b14e-cb238b559bf0")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Value" "T2"
+	(at 0 6 0)
+	(layer "F.Fab")
+	(uuid "8945872c-5c4b-431e-83b4-ef57316c8338")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Datasheet" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "1152ff39-e8f3-4893-ac3b-6d18c6175deb")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(property "Description" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "bd107dcf-fde0-4744-a557-855bec611a71")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(duplicate_pad_numbers_are_jumpers no)
+(fp_arc
+	(start 2 -5)
+	(mid 3.41421 -4.41421)
+	(end 4 -3)
+	(stroke
+		(width 0.12)
+		(type solid)
+	)
+	(layer "F.SilkS")
+	(uuid "40b9fe46-f7b0-45b1-8da4-d28273154f37")
+)
+(fp_text user "AB"
+	(at 6 -4 15)
+	(layer "F.SilkS")
+	(uuid "e3f1fd10-70f0-4e93-80a4-d3d6f358f078")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(pad "2" thru_hole oval
+	(at 6 0 90)
+	(size 2 1.2)
+	(drill oval 1.2 0.6)
+	(layers "*.Cu" "*.Mask")
+	(remove_unused_layers no)
+	(uuid "b75ca0f0-b019-4c23-8335-bee813cb2162")
+)
+(pad "3" smd rect
+	(at 0 4)
+	(size 1 1)
+	(layers "F.Cu")
+	(uuid "b6dec6ed-6ced-445a-90c6-65a20b8edac6")
+)
+(embedded_fonts no)
+)

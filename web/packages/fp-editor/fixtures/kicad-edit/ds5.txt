@@ -1,0 +1,63 @@
+(footprint "lib:T3"
+(layer "F.Cu")
+(uuid "bd564ab2-7fed-4896-8e49-f49bb011ee37")
+(at 100 100)
+(property "Reference" "REF**"
+	(at 0 -6 0)
+	(layer "F.SilkS")
+	(uuid "cfd420fd-ddc7-4cc3-b012-fc8e4e7d0b42")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Value" "T3"
+	(at 0 6 0)
+	(layer "F.Fab")
+	(uuid "c55dfb61-d6fd-4a49-8c53-7163cfc77825")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Datasheet" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "3ef67327-e032-47ae-9f28-0595cd441ffe")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(property "Description" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "0aef90f7-e691-4a09-a070-e308be901df2")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(duplicate_pad_numbers_are_jumpers no)
+(pad "1" smd rect
+	(at -3.5 2.5)
+	(size 1 1)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(uuid "47caf25b-755c-48f1-ac07-0a8bd333935f")
+)
+(pad "3" smd rect
+	(at 0 4)
+	(size 1 1)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(uuid "d427097d-92da-4197-a6d5-5b37bc405fb7")
+)
+(embedded_fonts no)
+)

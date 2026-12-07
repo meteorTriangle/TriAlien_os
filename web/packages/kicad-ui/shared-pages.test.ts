@@ -11,7 +11,9 @@ describe('sharedEditorPages', () => {
     const want: string[] = [];
     for (const g of ['Symbol Editor', 'Schematic Editor']) for (const c of PREFERENCES_PAGES.find((p) => p.name === g)!.children!) if (!['Data Sources', 'Simulator'].includes(c)) want.push(`${g}/${c}`);
     expect(want).toHaveLength(11);
-    expect([...have].sort()).toEqual(want.sort());
+    // 封裝編輯器的三頁（Editing Options、Footprint Defaults、Graphics Defaults）也註冊在共用頁面（D14-7）
+    expect([...have].filter((k) => k.startsWith('Footprint Editor/')).sort()).toEqual(['Footprint Editor/Editing Options', 'Footprint Editor/Footprint Defaults', 'Footprint Editor/Graphics Defaults']);
+    expect([...have].filter((k) => !k.startsWith('Footprint Editor/')).sort()).toEqual(want.sort());
   });
 
   it('預設工具列：原理圖與符號編輯器各有自己的三條', () => {

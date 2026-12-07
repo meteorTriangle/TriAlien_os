@@ -2298,3 +2298,16 @@
 .kui-app-radio { display: flex; align-items: center; gap: 5px; }
 .kui-app-label { padding: 8px 6px 2px; }
 .kui-app-select { margin: 0 6px 4px; padding: 5px 4px; font: inherit; }
+
+/* 封裝編輯器偏好頁：Graphics Defaults／Footprint Defaults */
+.kui-form.kui-fpgfx, .kui-form.kui-fpdef { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; padding: 8px 12px; overflow: auto; }
+.kui-fpgfx .kui-form-title, .kui-fpdef .kui-form-title { font-weight: 600; margin-top: 6px; }
+.kui-fpgfx-table { border-collapse: collapse; align-self: flex-start; }
+.kui-fpgfx-table th { text-align: left; font-weight: 500; padding: 2px 10px 2px 2px; white-space: nowrap; }
+.kui-fpgfx-table td { padding: 1px 4px; border: 1px solid var(--line); }
+.kui-fpgfx-table td.kui-fpgfx-off { background: var(--bg-alt); color: var(--fg-dim, inherit); opacity: 0.7; }
+.kui-fpgfx-cell { width: 7.5em; border: 0; background: transparent; color: inherit; padding: 2px 4px; }
+.kui-fpgfx .kui-form-row { gap: 10px; }
+.kui-fpgfx .kui-form-row .kui-form-lead { min-width: 14em; }
+.kui-fpdef-add, .kui-fpdef-del { border: 1px solid var(--line); background: var(--bg-alt); color: inherit; cursor: pointer; border-radius: 3px; min-width: 24px; margin-left: 6px; }
+.kui-fpdef-add { align-self: flex-start; }

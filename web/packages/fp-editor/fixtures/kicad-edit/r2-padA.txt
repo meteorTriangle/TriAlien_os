@@ -1,0 +1,116 @@
+(footprint "lib:T2"
+(layer "F.Cu")
+(uuid "9e2cf78d-db80-40ec-9893-11841da246d5")
+(at 100 100)
+(property "Reference" "REF**"
+	(at 0 -6 0)
+	(layer "F.SilkS")
+	(uuid "91aff141-a8b1-4ade-aa77-aad01a628597")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Value" "T2"
+	(at 0 6 0)
+	(layer "F.Fab")
+	(uuid "fd9b8693-5a3a-4db1-99c8-352a30a5aecc")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Datasheet" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "0dd8724c-a4d8-47ad-9806-9544315356e7")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(property "Description" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "2a45cef4-50f6-40a3-a5d0-63134cda6905")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(duplicate_pad_numbers_are_jumpers no)
+(fp_arc
+	(start 2 -5)
+	(mid 3.41421 -4.41421)
+	(end 4 -3)
+	(stroke
+		(width 0.12)
+		(type solid)
+	)
+	(layer "F.SilkS")
+	(uuid "3a8b42f1-5618-4549-8d29-88a8e691db60")
+)
+(fp_poly
+	(pts
+		(xy -8 -3.5) (xy -5 -3.5) (xy -6.5 -5)
+	)
+	(stroke
+		(width 0.12)
+		(type solid)
+	)
+	(fill no)
+	(layer "F.SilkS")
+	(uuid "a341fa33-454c-4379-8e07-10793fec1125")
+)
+(fp_line
+	(start -2 -2)
+	(end 1 -3.3)
+	(stroke
+		(width 0.1)
+		(type solid)
+	)
+	(layer "F.Fab")
+	(uuid "f22d30b1-b56d-4f00-84b1-6d742ce7f12b")
+)
+(fp_text user "AB"
+	(at 6 -4 15)
+	(layer "F.SilkS")
+	(uuid "e3b03b9b-0251-489c-b2fc-1599eab3c265")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(pad "1" smd roundrect
+	(at -6 0 120)
+	(size 2 1)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(roundrect_rratio 0.25)
+	(uuid "24610d6a-14d0-43d0-ac9c-f58897b4898b")
+)
+(pad "2" thru_hole oval
+	(at 6 0 90)
+	(size 2 1.2)
+	(drill oval 1.2 0.6)
+	(layers "*.Cu" "*.Mask")
+	(remove_unused_layers no)
+	(uuid "b27eba5b-1908-4caf-a568-cb45ba097db1")
+)
+(pad "3" smd rect
+	(at 0 4)
+	(size 1 1)
+	(layers "F.Cu")
+	(uuid "d066954f-5578-4cfb-9e67-2b9b7ad1164a")
+)
+(embedded_fonts no)
+)

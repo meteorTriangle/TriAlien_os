@@ -1,0 +1,4 @@
+COMBO Preferences | 'Automatic' @440,334 -> ['Inches', 'Mils', 'Millimeters', 'Automatic']
+COMBO Preferences | 'Outside' @884,334 -> ['Outside', 'Inline']
+COMBO Preferences | '1234' @440,373 -> ['1234', '1234 mm', '1234 (mm)']
+COMBO Preferences | '0.0000' @440,412 -> ['0', '0.0', '0.00', '0.000', '0.0000', '0.00000']

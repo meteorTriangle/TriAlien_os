@@ -268,7 +268,7 @@
 | 2.4 符號編輯器 | 13B | 108 | 40 | 68 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
 | 2.6 模擬器 | 13C | 84 | 0 | 84 |
-| 2.7 封裝編輯器 | 14 | 130 | 16 | 114 |
+| 2.7 封裝編輯器 | 14 | 130 | 31 | 99 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
 | 2.10 PCB 編輯器 | 15、16 | 205 | 25 | 180 |
@@ -930,15 +930,15 @@ Phase 14；記錄：`kicad10/footprint-editor.md`。已遷移到 KiCad 框架（
 | File › Footprint Properties... |  | ❌ | `pcbnew.ModuleEditor.footprintProperties` | 尚未實作 |
 | File › Print... | `Ctrl+P` | ❌ |  | 尚未對應動作 |
 | File › Close | `Ctrl+W` | 🔶 | `common.Control.close` |  |
-| Edit › Undo | `Ctrl+Z` | ❌ | `common.Interactive.undo` | 尚未實作 |
-| Edit › Redo | `Ctrl+Y` | ❌ | `common.Interactive.redo` | 尚未實作 |
-| Edit › Cut | `Ctrl+X` | ❌ | `common.Interactive.cut` | 尚未實作 |
-| Edit › Copy | `Ctrl+C` | ❌ | `common.Interactive.copy` | 尚未實作 |
-| Edit › Paste | `Ctrl+V` | ❌ | `common.Interactive.paste` | 尚未實作 |
-| Edit › Delete | `Del` | ❌ | `common.Interactive.delete` | 尚未實作 |
-| Edit › Duplicate | `Ctrl+D` | ❌ | `common.Interactive.duplicate` | 尚未實作 |
-| Edit › Select › Select All | `Ctrl+A` | ❌ | `common.Interactive.selectAll` | 尚未實作 |
-| Edit › Select › Unselect All | `Ctrl+Shift+A` | ❌ | `common.Interactive.unselectAll` | 尚未實作 |
+| Edit › Undo | `Ctrl+Z` | 🔶 | `common.Interactive.undo` |  |
+| Edit › Redo | `Ctrl+Y` | 🔶 | `common.Interactive.redo` |  |
+| Edit › Cut | `Ctrl+X` | 🔶 | `common.Interactive.cut` |  |
+| Edit › Copy | `Ctrl+C` | 🔶 | `common.Interactive.copy` |  |
+| Edit › Paste | `Ctrl+V` | 🔶 | `common.Interactive.paste` |  |
+| Edit › Delete | `Del` | 🔶 | `common.Interactive.delete` |  |
+| Edit › Duplicate | `Ctrl+D` | 🔶 | `common.Interactive.duplicate` |  |
+| Edit › Select › Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` |  |
+| Edit › Select › Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` |  |
 | Edit › Edit Text & Graphics Properties... |  | ❌ |  | 尚未對應動作 |
 | Edit › Pad Table... |  | ❌ | `pcbnew.ModuleEditor.padTable` | 尚未實作 |
 | Edit › Default Pad Properties… |  | ❌ |  | 尚未對應動作 |
@@ -963,14 +963,14 @@ Phase 14；記錄：`kicad10/footprint-editor.md`。已遷移到 KiCad 框架（
 | View › Flip Board View |  | ❌ |  | 尚未對應動作 |
 | Place › Add Pad |  | 🔶 | `pcbnew.PadTool.placePad` |  |
 | Place › Draw Rule Areas | `Ctrl+Shift+K` | ❌ |  | 尚未對應動作 |
-| Place › Draw Lines | `Ctrl+Shift+L` | ❌ | `pcbnew.InteractiveDrawing.line` | 尚未實作 |
-| Place › Draw Arcs | `Ctrl+Shift+A` | ❌ | `pcbnew.InteractiveDrawing.arc` | 尚未實作 |
-| Place › Draw Rectangles |  | ❌ | `pcbnew.InteractiveDrawing.rectangle` | 尚未實作 |
-| Place › Draw Circles | `Ctrl+Shift+C` | ❌ | `pcbnew.InteractiveDrawing.circle` | 尚未實作 |
-| Place › Draw Polygons | `Ctrl+Shift+P` | ❌ | `pcbnew.InteractiveDrawing.graphicPolygon` | 尚未實作 |
+| Place › Draw Lines | `Ctrl+Shift+L` | 🔶 | `pcbnew.InteractiveDrawing.line` |  |
+| Place › Draw Arcs | `Ctrl+Shift+A` | 🔶 | `pcbnew.InteractiveDrawing.arc` |  |
+| Place › Draw Rectangles |  | 🔶 | `pcbnew.InteractiveDrawing.rectangle` |  |
+| Place › Draw Circles | `Ctrl+Shift+C` | 🔶 | `pcbnew.InteractiveDrawing.circle` |  |
+| Place › Draw Polygons | `Ctrl+Shift+P` | 🔶 | `pcbnew.InteractiveDrawing.graphicPolygon` |  |
 | Place › Draw Bezier Curve | `Ctrl+Shift+B` | ❌ |  | 尚未對應動作 |
 | Place › Place Reference Images |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Text | `Ctrl+Shift+T` | ❌ | `pcbnew.InteractiveDrawing.text` | 尚未實作 |
+| Place › Draw Text | `Ctrl+Shift+T` | 🔶 | `pcbnew.InteractiveDrawing.text` |  |
 | Place › Draw Text Boxes |  | ❌ |  | 尚未對應動作 |
 | Place › Draw Tables |  | ❌ |  | 尚未對應動作 |
 | Place › Place Point |  | ❌ |  | 尚未對應動作 |

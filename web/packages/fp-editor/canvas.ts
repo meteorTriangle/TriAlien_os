@@ -49,7 +49,19 @@ export interface DrawOptions {
   showAxes?: boolean;
   /** 封裝錨點（原點）的十字。 */
   showAnchor?: boolean;
+  /** 選取中的節點：選到的焊盤畫成較亮的原色，其他圖元畫成白色（KiCad 10.0.8 截圖實測）。 */
   selection?: ReadonlySet<SList>;
+  /** 畫在物件之上的暫時圖形（框選的矩形、繪圖工具的預覽、移動中的游標）。 */
+  overlay?: (ctx: CanvasRenderingContext2D, scale: number) => void;
+}
+
+/** 選取時的顏色：焊盤把原色往白色混 0.43（`#c83434` → `#df8b8b`）；其他圖元是純白（量測的畫面像素）。 */
+export const SELECT_PAD_MIX = 0.43;
+export const SELECT_COLOR = '#ffffff';
+export function brighten(hex: string, f: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number): string => Math.round(v + (255 - v) * f).toString(16).padStart(2, '0');
+  return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
 }
 
 /** 螢幕上小於這個間距（CSS px）的格點不畫（KiCad 同樣在太密時隱藏格點）。 */
@@ -88,8 +100,12 @@ export function drawFootprint(ctx: CanvasRenderingContext2D, scene: Scene, v: Vi
   // 世界座標（mm）
   ctx.setTransform(dpr * v.scale, 0, 0, dpr * v.scale, dpr * x0, dpr * y0);
   const hair = 1 / v.scale;
-  for (const p of scene.prims) drawPrim(ctx, p, hair, pal);
+  for (const p of scene.prims) {
+    const sel = !!p.node && !!o.selection?.has(p.node);
+    drawPrim(ctx, sel ? (p.kind === 'pad' ? { ...p, color: brighten(p.color, SELECT_PAD_MIX) } : p.kind === 'hole' || (p.kind === 'text' && p.layer === 'padnum') ? p : { ...p, color: SELECT_COLOR }) : p, hair, pal);
+  }
 
+  o.overlay?.(ctx, v.scale);
   if (o.showAnchor ?? true) {
     ctx.strokeStyle = pal.anchor.hex;
     ctx.lineWidth = hair;

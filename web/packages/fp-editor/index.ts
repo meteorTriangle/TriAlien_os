@@ -4,3 +4,8 @@ export * from './layers';
 export * from './scene';
 export * from './canvas';
 export * from './appearance';
+export * from './items';
+export * from './edit';
+export * from './text';
+export * from './measure';
+export * from './handles';

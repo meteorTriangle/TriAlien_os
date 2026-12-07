@@ -1,0 +1,120 @@
+(footprint "lib:T5"
+(layer "F.Cu")
+(uuid "c801062b-b0d0-4697-a5e7-d6663a2c3746")
+(at 100 100)
+(property "Reference" "REF**"
+	(at 0 -6 0)
+	(layer "F.SilkS")
+	(uuid "c1acc33f-2731-4701-a4ef-50d6f0e8571e")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Value" "T5"
+	(at 0 6 0)
+	(layer "F.Fab")
+	(uuid "afb28141-ef06-4858-ae15-67ef2e83c0f2")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Datasheet" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "49335954-6f92-425c-a7ce-7234540dcf0f")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(property "Description" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "512bb898-31db-4440-a8b0-328be485213c")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(duplicate_pad_numbers_are_jumpers no)
+(pad "" np_thru_hole circle
+	(at -6 3)
+	(size 1.2 1.2)
+	(drill 1.2)
+	(layers "*.Cu" "*.Mask")
+	(uuid "ce227a97-491f-4294-a172-cd286043aa90")
+)
+(pad "1" smd roundrect
+	(at -6 0)
+	(size 1.6 1.2)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(roundrect_rratio 0.25)
+	(uuid "6527c64d-020c-4681-9fe1-63d2f5c3618a")
+)
+(pad "3" smd rect
+	(at 0 4)
+	(size 1 1)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(uuid "c50ff9ba-f215-4737-85bd-b20e9b4f119f")
+)
+(pad "4" smd trapezoid
+	(at -3 -3)
+	(size 1.5 1)
+	(rect_delta 0.2 0)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(uuid "345a1aa7-9ff7-4a99-89a4-5f9d898f1d3c")
+)
+(pad "5" smd roundrect
+	(at 3 -3)
+	(size 1.5 1.5)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(roundrect_rratio 0.25)
+	(chamfer_ratio 0.2)
+	(chamfer top_left)
+	(uuid "6344421c-c92e-472f-8178-148aaf428505")
+)
+(pad "6" smd circle
+	(at 6 -3)
+	(size 1.2 1.2)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(uuid "cf643f3c-9dee-4335-8d4e-8159261c76fd")
+)
+(pad "8" thru_hole circle
+	(at 6 3)
+	(size 1.8 1.8)
+	(drill 1)
+	(layers "*.Cu" "*.Mask")
+	(remove_unused_layers no)
+	(uuid "ca19014f-6131-4b01-ab94-624c6c115588")
+)
+(pad "9" smd custom
+	(at 3 3)
+	(size 1 1)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(options
+		(clearance outline)
+		(anchor rect)
+	)
+	(primitives
+		(gr_poly
+			(pts
+				(xy 0 0) (xy 1 0) (xy 1 -1)
+			)
+			(width 0)
+			(fill yes)
+		)
+	)
+	(uuid "a1c81fc3-0334-4c45-9fe4-0f18e6d890dc")
+)
+(embedded_fonts no)
+)

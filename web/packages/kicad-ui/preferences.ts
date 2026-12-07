@@ -5,6 +5,7 @@
 //     Undo All Changes、Import Hotkeys...；底部 Reset Hotkeys to Defaults、Open Preferences Directory、Cancel、OK；
 //   - 雙擊指令列開 Set Hotkey；右鍵選單（HOTKEY_CONTEXT_MENU）；指定的鍵已有其他指令使用時問「Hotkey conflict」。
 // 修改按 OK 才生效（HotkeyEditor.apply），寫進與編輯器共用的 kicad.hotkeys 設定，原理圖與符號編輯器都會立即套用。
+import { FP_EDITING_SPEC, footprintDefaultsPageSpec, footprintDefaultsStore, fpEditingStore, graphicDefaultsStore, graphicsDefaultsPageSpec } from './fp-prefs';
 import { parseCombo, type Settings, type Shortcuts } from '@webos/settings';
 import type { ActionManager } from './actions';
 import { COMMON_SPEC, MAINTENANCE_SPEC, commonPrefsStore, maintenanceHandlers, watchCommonPrefs } from './common-spec';
@@ -159,6 +160,9 @@ export function sharedEditorPages(settings: Settings): Record<string, PrefsPageS
     'Schematic Editor/Colors': colorsPageSpec(colors),
     'Schematic Editor/Toolbars': toolbarsPageSpec(toolbarPrefsStore(settings, 'kicad.sch.toolbars', SCH_TOOLBAR_DEFAULTS), SCH_TOOLBAR_DEFAULTS),
     'Schematic Editor/Field Name Templates': fieldTemplatesPageSpec(fieldTemplatesStore(settings)),
+    'Footprint Editor/Editing Options': formPageSpec(fpEditingStore(settings), FP_EDITING_SPEC),
+    'Footprint Editor/Graphics Defaults': graphicsDefaultsPageSpec(graphicDefaultsStore(settings)),
+    'Footprint Editor/Footprint Defaults': footprintDefaultsPageSpec(footprintDefaultsStore(settings)),
   };
 }
 

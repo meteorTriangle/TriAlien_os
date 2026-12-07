@@ -1,0 +1,90 @@
+(footprint "lib:T3"
+(layer "F.Cu")
+(uuid "b74c1004-578a-48db-a5ed-22e7f6eccefa")
+(at 100 100)
+(property "Reference" "REF**"
+	(at 0 -6 0)
+	(layer "F.SilkS")
+	(uuid "6a74bfee-3488-480f-a1aa-e82384dc466a")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Value" "T3"
+	(at 0 6 0)
+	(layer "F.Fab")
+	(uuid "af41adb7-da7e-49ad-8c9f-d5e5dd8ae6ef")
+	(effects
+		(font
+			(size 1 1)
+			(thickness 0.15)
+		)
+	)
+)
+(property "Datasheet" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "826e5e68-7c77-4921-8734-cc34729cf816")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(property "Description" ""
+	(at 0 0 0)
+	(layer "F.Fab")
+	(hide yes)
+	(uuid "abbe9d95-eb26-4d84-8449-10b378d0eeb6")
+	(effects
+		(font
+			(size 1.27 1.27)
+		)
+	)
+)
+(duplicate_pad_numbers_are_jumpers no)
+(pad "1" smd rect
+	(at -6 0)
+	(size 1 1)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(uuid "064b0062-7229-4acf-a216-3e04e805dbf9")
+)
+(pad "2" thru_hole roundrect
+	(at 3 2)
+	(size 1.27 1.27)
+	(drill 0.8)
+	(layers "*.Cu" "*.Mask")
+	(remove_unused_layers no)
+	(roundrect_rratio 0.15)
+	(uuid "0ff2a000-693d-4e4d-8996-ae55048829ac")
+)
+(pad "3" smd rect
+	(at 0 4)
+	(size 1 1)
+	(layers "F.Cu" "F.Mask" "F.Paste")
+	(uuid "685cf167-22e7-4984-b060-03660c2345a6")
+)
+(pad "4" thru_hole roundrect
+	(at 4.5 2)
+	(size 1.27 1.27)
+	(drill 0.8)
+	(layers "*.Cu" "*.Mask")
+	(remove_unused_layers no)
+	(roundrect_rratio 0.15)
+	(uuid "eb5080c1-4416-4c47-accc-346082f6814e")
+)
+(pad "5" thru_hole roundrect
+	(at 6 2)
+	(size 1.27 1.27)
+	(drill 0.8)
+	(layers "*.Cu" "*.Mask")
+	(remove_unused_layers no)
+	(roundrect_rratio 0.15)
+	(uuid "77e42cb3-15f7-4ad8-bb39-107ae6cdf208")
+)
+(embedded_fonts no)
+)

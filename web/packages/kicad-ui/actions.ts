@@ -67,6 +67,8 @@ export class ActionManager {
   readonly shortcuts: Shortcuts;
   private impls = new Map<string, ActionImpl>();
   private listeners = new Set<() => void>();
+  /** 正在執行的動作是怎麼觸發的（快捷鍵＝`key`，選單與工具列＝`menu`）；繪圖工具靠它分辨「從游標開始」與「等第一次點擊」。 */
+  via: ActionEventDetail['via'] = 'menu';
 
   constructor(private opts: ActionManagerOptions) {
     this.shortcuts = new Shortcuts({ ctrlIsMod: true, reserved: BROWSER_RESERVED, settings: opts.settings, settingKey: 'kicad.hotkeys' });
@@ -166,6 +168,7 @@ export class ActionManager {
     let ran = false;
     if (!a) this.opts.onUnsupported?.(id);
     else if (!a.enabled || a.enabled()) {
+      this.via = via;
       a.run();
       this.emit();
       ran = true;

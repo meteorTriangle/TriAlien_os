@@ -1,0 +1,1 @@
+COMBO Preferences | 'KiCad Default (read-only)' @389,47 -> ['KiCad Classic (read-only)', 'KiCad Default (read-only)', '---', 'New Theme...']

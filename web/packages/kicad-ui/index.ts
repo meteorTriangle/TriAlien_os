@@ -7,7 +7,7 @@ export const KICAD10_HOTKEYS: string = hotkeys;
 export { ACTION_EVENT, ActionManager, FIXED_KEYS, parseHotkeys, type ActionEventDetail } from './actions';
 export type { ActionImpl, ActionManagerOptions } from './actions';
 export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, eeschemaIncludes } from './eeschema';
-export { FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, FPEDIT_SCOPES, FPEDIT_TOOLBAR, fpeditIncludes } from './fpedit';
+export { FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, FPEDIT_SCOPES, FPEDIT_TOOLBARS, fpeditIncludes } from './fpedit';
 export { PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, PCBNEW_SCOPES, PCBNEW_TOOLBAR, pcbnewIncludes } from './pcbnew';
 export {
   BUILTIN_COLOR_THEMES,
@@ -93,6 +93,20 @@ export { schematicColorsPage, symbolColorsPage } from './colors-page';
 export { defaultsOf, formPage, formStore, normalizeForm } from './form-page';
 export type { FieldSpec, FormSpec, FormStore, FormValues } from './form-page';
 export { SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
+export {
+  DEFAULT_FOOTPRINT_DEFAULTS,
+  DEFAULT_GRAPHIC_DEFAULTS,
+  FP_DEFAULT_LAYERS,
+  FP_EDITING_SPEC,
+  GRAPHIC_ROWS,
+  footprintDefaultsStore,
+  fpEditingStore,
+  graphicDefaultsStore,
+  normalizeFootprintDefaults,
+  normalizeGraphicDefaults,
+  parseMm,
+} from './fp-prefs';
+export type { DimensionDefaults, FootprintDefaults, FpFieldDefault, FpTextItem, GraphicDefaults, JsonStore, LayerClass, LayerClassDefaults } from './fp-prefs';
 export type { PrefsPageSpec } from './preferences';
 export { TOOLBAR_NAMES, defaultToolbarPrefs, deleteSel, effectiveToolbar, insertAfter, moveSel, normalizeToolbarPrefs, toolbarActionChoices, toolbarPrefsStore, toolbarsPage } from './toolbar-prefs';
 export type { ToolbarDefaults, ToolbarName, ToolbarPrefs, ToolbarPrefsStore } from './toolbar-prefs';

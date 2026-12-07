@@ -1,8 +1,8 @@
 // 封裝的繪製場景（D14-2）：把 `FootprintShape` 轉成依 KiCad 規則上色、排序的圖元，供 Canvas 畫面與 SVG 匯出共用，
 // 測試也用它與 `kicad-cli fp export svg` 比對幾何。座標為封裝本地座標（mm，Y 向下）。
 import { arcBBox, padBBox, padGeometry, type Arc3, type BBox, type BoardGraphic, type FootprintShape, type Pad, type PadGeometry, type SList, type Vec2 } from '@webos/eda-core';
-import { layoutText, parseMarkup } from '@webos/sch-tools';
 import { DRAW_ORDER, expandPadLayers, type BoardPalette } from './layers';
+import { textCorners } from './text';
 
 export interface PrimBase {
   layer: string;
@@ -189,13 +189,7 @@ export function buildScene(fp: FootprintShape, o: SceneOptions): Scene {
     growText(text, g.at.x, g.at.y, g.style.w, g.style.h, g.angle, g.style.justify);
   }
   function growText(text: string, x: number, y: number, w: number, h: number, angle = 0, just: readonly string[] = []): void {
-    const width = layoutText({ text: parseMarkup(text).text, size: w, h: 'center', v: 'center' }).width;
-    const hw = just.includes('left') ? [0, width] : just.includes('right') ? [-width, 0] : [-width / 2, width / 2];
-    const hh = just.includes('top') ? [0, h] : just.includes('bottom') ? [-h, 0] : [-h / 2, h / 2];
-    const r = (angle * Math.PI) / 180;
-    const cos = Math.cos(r);
-    const sin = Math.sin(r);
-    for (const px of hw) for (const py of hh) grow(x + px * cos + py * sin, y - px * sin + py * cos);
+    for (const q of textCorners(text, x, y, w, h, angle, just)) grow(q.x, q.y);
   }
   function pushGraphic(g: Exclude<BoardGraphic, { kind: 'text' }>, l: string): void {
     const base = { layer: l, ...col(l), node: g.node };

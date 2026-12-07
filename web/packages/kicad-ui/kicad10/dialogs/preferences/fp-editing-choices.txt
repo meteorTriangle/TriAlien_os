@@ -1,0 +1,1 @@
+COMBO Preferences | 'Keep center, adjust radius' @389,171 -> ['Keep center, adjust radius', 'Keep endpoints or direction of starting point', 'Keep center and radius, adjust endpoints']
