@@ -1,37 +1,33 @@
-import { buildSchConnectivity, connectivityToNetlist, type SchConnectivity } from '@webos/eda-core';
+import { connectivityToNetlist } from '@webos/eda-core';
 import type { Design } from './design';
 import { buildScene, type RenderOptions } from './render';
 import { sceneToSvg } from './svg';
 import { scenesToPdf } from './pdf';
 
-/** 連通性（eda-core，已與 kicad-cli 比對）；`includeOffBoard` 預設 false，與 kicad-cli 網表一致。 */
-export function designConnectivity(design: Design, opts: { includeOffBoard?: boolean } = {}): SchConnectivity {
-  return buildSchConnectivity(design.root, { loadSheet: design.loadSheet, projectName: design.projectName, includeOffBoard: opts.includeOffBoard });
+export { designConnectivity } from './design-connectivity';
+import { designConnectivity } from './design-connectivity';
+import { allegro, cadstar, orcadPcb2, pads } from './netlist-formats';
+
+export type NetlistFormat = 'kicadsexpr' | 'orcadpcb2' | 'cadstar' | 'pads' | 'allegro' | 'spice';
+
+export interface ExportNetlistOptions {
+  includeOffBoard?: boolean;
+  /** 檔頭的來源路徑；預設根原理圖檔名。 */
+  source?: string;
+  format?: NetlistFormat;
+  /** 檔頭的時間（`YYYY-MM-DDTHH:MM:SS`），OrcadPCB2、CADSTAR、Allegro 用；省略時用現在。 */
+  date?: string;
 }
 
-export type NetlistFormat = 'kicadsexpr' | 'orcadpcb2' | 'cadstar' | 'spice';
-
-/** KiCad S-expression 網表（`kicad-cli sch export netlist --format kicadsexpr` 的格式）。 */
-export function exportNetlist(design: Design, opts: { includeOffBoard?: boolean; source?: string; format?: NetlistFormat } = {}): string {
-  const c = designConnectivity(design, opts);
+/** 網表（`kicad-cli sch export netlist --format …`）：kicadsexpr 預設，另有 orcadpcb2、cadstar、pads、allegro、簡易 spice。 */
+export function exportNetlist(design: Design, opts: ExportNetlistOptions = {}): string {
   const fmt = opts.format ?? 'kicadsexpr';
+  if (fmt === 'orcadpcb2') return orcadPcb2(design, opts);
+  if (fmt === 'cadstar') return cadstar(design, opts);
+  if (fmt === 'pads') return pads(design, opts);
+  if (fmt === 'allegro') return allegro(design, { source: opts.source ?? design.rootFile, date: opts.date });
+  const c = designConnectivity(design, opts);
   if (fmt === 'kicadsexpr') return connectivityToNetlist(c, opts.source ?? design.rootFile).serialize();
-  if (fmt === 'orcadpcb2') {
-    const lines = ['( { OrCAD/PCB II Netlist }'];
-    for (const comp of c.components) lines.push(` ( ${comp.ref} ${comp.footprint || 'UNKNOWN'} ${comp.ref} ${comp.value}`);
-    lines.push(')');
-    return lines.join('\n') + '\n';
-  }
-  if (fmt === 'cadstar') {
-    const lines = ['.HEA', `.TIM ${new Date().toISOString()}`, '.APP "TriAlien_os"'];
-    for (const comp of c.components) lines.push(`.ADD_COM ${comp.ref} "${comp.value}"`);
-    for (const net of c.nets) {
-      if (!net.pins.length) continue;
-      lines.push(`.ADD_TER ${net.pins.map((n) => `${n.ref}.${n.number}`).join(' ')} "${net.name}"`);
-    }
-    lines.push('.END');
-    return lines.join('\n') + '\n';
-  }
   // spice
   const lines = [`* ${design.projectName} SPICE netlist`];
   for (const comp of c.components) {

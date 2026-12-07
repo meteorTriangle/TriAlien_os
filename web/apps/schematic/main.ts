@@ -21,6 +21,7 @@ import {
   navNetName,
   type NavItem,
   exportNetlist,
+  type NetlistFormat,
   exportPdf,
   findReferenceProblems,
   imageRect,
@@ -1331,12 +1332,27 @@ function exportDialog(): void {
     void fn().catch((e) => setMessage(errorText(e), true));
     return false;
   };
+  // 網表格式與副檔名（與 KiCad 的「Export Netlist」對話框相同）
+  const NETLIST_FORMATS: [NetlistFormat, string, string][] = [
+    ['kicadsexpr', 'KiCad', 'net'],
+    ['orcadpcb2', 'OrcadPCB2', 'net'],
+    ['allegro', 'Allegro', 'alg'],
+    ['pads', 'PADS', 'asc'],
+    ['cadstar', 'CADSTAR', 'frp'],
+  ];
+  const netlistFormat = h('select', { class: 'kui-tb-control' }, ...NETLIST_FORMATS.map(([id, label, ext]) => h('option', { value: id }, `${label}（.${ext}）`)));
   openModal(
     '匯出',
-    h('div', { class: 'sch-col' }, h('div', { class: 'sch-title' }, 'BOM'), grouped.el, dnp.el, field('欄位（逗號分隔）', fields), pre, h('div', { class: 'muted sch-small' }, '輸出檔案寫入專案資料夾。')),
+    h('div', { class: 'sch-col' }, h('div', { class: 'sch-title' }, 'BOM'), grouped.el, dnp.el, field('欄位（逗號分隔）', fields), pre, field('網表格式', netlistFormat), h('div', { class: 'muted sch-small' }, '輸出檔案寫入專案資料夾。')),
     [
       { label: '儲存 BOM（CSV）', onClick: run(() => writeOut(`${stem}-bom.csv`, bomToCsv(bom()))) },
-      { label: '網表（.net）', onClick: run(() => writeOut(`${stem}.net`, exportNetlist(state.design))) },
+      {
+        label: '匯出網表',
+        onClick: run(() => {
+          const [format, , ext] = NETLIST_FORMATS.find(([id]) => id === (netlistFormat as HTMLSelectElement).value) ?? NETLIST_FORMATS[0]!;
+          return writeOut(`${stem}.${ext}`, exportNetlist(state.design, { format, source: state.rootPath }));
+        }),
+      },
       { label: '目前圖紙 SVG', onClick: run(() => writeOut(`${stem}-${(state.current.namePath.split('/').filter(Boolean).pop() ?? 'root')}.svg`, sceneToSvg(buildScene(state.current.doc, sheetOptions(state.current))))) },
       { label: 'PDF（全部圖紙）', onClick: run(() => writeOut(`${stem}.pdf`, exportPdf(state.design))) },
       { label: '關閉' },

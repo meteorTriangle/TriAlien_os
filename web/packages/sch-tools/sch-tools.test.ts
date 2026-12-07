@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SchematicDoc, SymbolLibDoc, buildSchConnectivity, expandBusMembers, getAt, newUuid, readPts, readSymbolInstance } from '@webos/eda-core';
 import { demoSchematic, demoSymbolLib } from '@webos/eda-core/testing/fixtures';
 import {
@@ -536,6 +536,19 @@ describe('BOM、網表、SVG、PDF', () => {
     expect(text).toContain('(export');
     expect(text).toContain('(ref "R1")');
     expect(text.match(/\(net\s+\(code/g)!.length).toBeGreaterThan(3);
+  });
+
+  it('other netlist formats export without Node globals (they run in the browser)', () => {
+    const d = design(demoSchematic(lib()));
+    vi.stubGlobal('Buffer', undefined);
+    try {
+      expect(exportNetlist(d, { format: 'orcadpcb2', date: '2026-01-02T03:04:05' })).toMatch(/^\( \{ EESchema Netlist Version 1.1 created {2}2026-01-02T03:04:05 \}\n \( \/[^ ]* /);
+      expect(exportNetlist(d, { format: 'cadstar', date: 'D' })).toMatch(/^\.HEA\n\.TIM D\n\.APP "Eeschema 10\.0\.8"\n\.TYP FULL\n/);
+      expect(exportNetlist(d, { format: 'pads' })).toMatch(/^\*PADS-PCB\*\n\*PART\*\n/);
+      expect(exportNetlist(d, { format: 'allegro', source: 'x.kicad_sch', date: 'D' })).toMatch(/^\(NETLIST\)\n\(Source: x\.kicad_sch\)\n\(Date: D\)\n\$PACKAGES\n/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('SVG contains one path per wire/shape and a text element per visible text', () => {

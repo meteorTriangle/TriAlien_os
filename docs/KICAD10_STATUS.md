@@ -139,7 +139,8 @@
 | Colors › Hovered items 的畫法 | 12A | ❌ | D12A-77 | KiCad 10.0.8 四次錄製都看不到任何變化，沒有可重現的情境 |
 | Net Navigator 面板：網路／圖紙／物件三層樹、點選跳到物件（必要時換圖紙）、過濾（Wildcard／Regex）、右鍵 Expand／Collapse All、右鍵畫布 Find in Net Navigator | 12A | 🔶 | D12A-72，瀏覽器實測 | 網路順序不同（KiCad 的順序無規律，WebOS 依字母）；點選會選取物件（KiCad 只移動游標）；Find in Net Inspector 停用 |
 | 網路高亮（`` ` ``）、下一個網路項目（`Tab`）、選取連線、選取節點 | 13B | ❌ |  |  |
-| 網表輸出 | 13B | 🔶 |  | 全部格式與 kicad-cli 的比對未做 |
+| 網表輸出：OrcadPCB2、CADSTAR、PADS、Allegro | 13B | 🔶 | D12A-81；`netlist-formats.oracle.test.ts`：12 專案 × 4 格式與 kicad-cli 逐字比對 | 48 項中 45 項相同；Allegro `$PACKAGES` 在 3 個專案上 kicad-cli 少列幾個同名元件，規則未查明 |
+| 網表輸出：KiCad S-expr、KiCad XML、SPICE | 13B | 🔶 | `oracle.test.ts` 比對網路腳位集合 | S-expr 缺標題欄、欄位、屬性、libparts、libraries；XML 與 SPICE 尚未依 kicad-cli 重做 |
 | BOM | 13B | 🔶 | Phase 13：8 專案 × 4 選項與 kicad-cli 位元組相同 | 符號欄位表的 BOM 預設未做 |
 | 繪圖輸出 PDF／SVG | 13B | 🔶 | Phase 13 | 文字與 kicad-cli 不完全相同；DXF、PostScript 未做 |
 | 專案設定（Schematic Setup） | 13B | ❌ |  |  |
