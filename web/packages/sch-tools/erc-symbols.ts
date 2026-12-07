@@ -1,8 +1,9 @@
-import { getAt, readSheet, unitLetters, type SList } from '@webos/eda-core';
+import { getAt, readSheet, unitLetters, type SList, type SymPin } from '@webos/eda-core';
 import type { ErcEnv, Placed } from './erc-core';
 import { symItem } from './erc-core';
 import type { GItem } from './graph';
 import { ercItem } from './erc-types';
+import { designConnectivity } from './design-connectivity';
 import type { ErcItem } from './erc-types';
 
 const nick = (id: string): string | undefined => (id.includes(':') ? id.slice(0, id.indexOf(':')) : undefined);
@@ -86,6 +87,7 @@ export function checkSymbols(env: ErcEnv): void {
     }
   }
   multiUnit(env);
+  pinNotation(env);
   if (ctx.annotationChecks !== false) annotation(env);
   checkTextVars(env);
 }
@@ -137,7 +139,22 @@ function multiUnit(env: ErcEnv): void {
     const missing: string[] = [];
     for (let u = 1; u <= shape.unitCount; u++) if (!units.has(u)) missing.push(unitLetters(u));
     // 放了跟單元數一樣多（或更多）的符號就不報（kicad-cli 的行為：同一單元放兩次不會報缺單元）
-    if (missing.length > 0 && group.length < shape.unitCount) c.add('missing_unit', `Symbol ${ref} has unplaced units [ ${missing.join(', ')} ]`, [symItem(group[0]!)], group[0]!.inst);
+    if (missing.length > 0 && group.length < shape.unitCount) {
+      c.add('missing_unit', `Symbol ${ref} has unplaced units [ ${missing.join(', ')} ]`, [symItem(group[0]!)], group[0]!.inst);
+      // 沒放的單元裡有 input、雙向、電源輸入腳位時另外報（單元 0 的共用腳位算在每個單元；單元代號用字母）
+      const typeUnits = (type: string): string[] => {
+        const out: string[] = [];
+        for (let u = 1; u <= shape.unitCount; u++) {
+          if (units.has(u)) continue;
+          if (shape.pins.some((p) => p.type === type && (p.unit === u || p.unit === 0))) out.push(unitLetters(u));
+        }
+        return out;
+      };
+      for (const [rule, type, what] of [['missing_input_pin', 'input', 'input pins'], ['missing_bidi_pin', 'bidirectional', 'bidirectional pins'], ['missing_power_pin', 'power_in', 'input power pins']] as const) {
+        const list = typeUnits(type);
+        if (list.length > 0) c.add(rule, `Symbol ${ref} has ${what} in units [ ${list.join(', ')} ] that are not placed`, [symItem(group[0]!)], group[0]!.inst);
+      }
+    }
     differentUnitNet(env, ref, group);
     const sorted = [...group].sort((a, b) => a.unit - b.unit);
     const first = sorted[0]!;
@@ -208,6 +225,65 @@ export function checkSheets(env: ErcEnv): void {
       reportedLabels.add(l);
       const a = getAt(l);
       c.add('hier_label_mismatch', `Hierarchical label ${l.argText(0) ?? ''} has no matching sheet pin in the parent sheet`, [{ description: `Hierarchical Label '${l.argText(0) ?? ''}'`, pos: { x: a.x, y: a.y }, uuid: l.text('uuid') ?? '', node: l, sheet: child }], child);
+    }
+  }
+}
+
+/**
+ * KiCad 看腳號的堆疊記法 `[1,2,5-7]`：必須以 `[` 開頭、`]` 結尾，中間用逗號分開（空的項目略過、至少要有一項），
+ * 項目含剛好一個 `-` 時是範圍：兩邊都是「相同的英文字首＋數字」（`A1-A3`、`01-03`），起點不可大於終點；其他項目都是一般腳號。
+ * 沒有任何方括號的腳號不是堆疊記法；有方括號但不符合上面的就是格式錯誤（`stacked_pin_name`，kicad-cli 實測）。
+ */
+export function stackedPinNotationValid(number: string): boolean {
+  if (!number.includes('[') && !number.includes(']')) return true;
+  if (!number.startsWith('[') || !number.endsWith(']')) return false;
+  const parts = number.slice(1, -1).split(',').filter((x) => x !== '');
+  if (parts.length === 0) return false;
+  for (const part of parts) {
+    if (part.split('-').length !== 2) continue; // 沒有或多於一個 `-`：一般腳號
+    const [a, b] = part.split('-') as [string, string];
+    const ma = /^([A-Za-z]*)(\d+)$/.exec(a);
+    const mb = /^([A-Za-z]*)(\d+)$/.exec(b);
+    if (!ma || !mb || ma[1] !== mb[1] || Number(ma[2]) > Number(mb[2])) return false;
+  }
+  return true;
+}
+
+/** 接地的名稱：含 `GND`（不分大小寫），或剛好是 `VSS`、`VSSA`、`EARTH`（腳位名稱與網路名稱用同一個判斷，kicad-cli 實測）。 */
+export function isGroundName(name: string): boolean {
+  const u = name.toUpperCase();
+  return u.includes('GND') || u === 'VSS' || u === 'VSSA' || u === 'EARTH';
+}
+
+const isPowerPin = (p: SymPin): boolean => p.type === 'power_in' || p.type === 'power_out';
+
+/** 腳位的檢查：堆疊腳號格式錯誤（`stacked_pin_name`）、接地腳沒有接到接地網路（`ground_pin_not_ground`）。 */
+function pinNotation(env: ErcEnv): void {
+  const { graph, placed, c } = env;
+  const pinItems = new Map<unknown, GItem[]>();
+  for (const it of graph.items) {
+    if (it.kind !== 'pin' || !it.pin) continue;
+    const a = pinItems.get(it.pin.symbolNode);
+    if (a) a.push(it);
+    else pinItems.set(it.pin.symbolNode, [it]);
+  }
+  let netNames: ReadonlyMap<string, string> | undefined;
+  const netOf = (it: GItem): string => {
+    netNames ??= designConnectivity(graph.design, { includeOffBoard: true }).pinNet;
+    const full = netNames.get(`${it.pin!.ref}.${it.pin!.number}`) ?? '';
+    return full.slice(full.lastIndexOf('/') + 1);
+  };
+  for (const p of placed) {
+    if (p.isPower || p.ref.startsWith('#')) continue;
+    const items = (pinItems.get(p.node) ?? []).filter((i) => i.sheet === p.inst);
+    for (const it of items) {
+      if (!stackedPinNotationValid(it.pin!.number)) c.add('stacked_pin_name', 'Pin name resembles stacked pin', [ercItem(it)], p.inst);
+    }
+    // 同一個符號（單元）裡有電源腳接到接地網路時，其他名稱像接地的電源腳也必須接到接地網路
+    const power = items.filter((i) => isPowerPin(i.pin!.libPin));
+    if (!power.some((i) => isGroundName(netOf(i)))) continue;
+    for (const it of power) {
+      if (isGroundName(it.pin!.name) && !isGroundName(netOf(it))) c.add('ground_pin_not_ground', `Pin ${it.pin!.name} not connected to ground net`, [ercItem(it)], p.inst);
     }
   }
 }

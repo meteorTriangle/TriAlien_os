@@ -1,7 +1,7 @@
 // oracle 測試共用的輔助函式（複製專案、載入設計、12 個官方示範專案清單）。
 import { LibTable, ProjectDoc, SchematicDoc } from '@webos/eda-core';
 import { fs, path } from '@webos/eda-core/testing/env';
-import { loadDesign, type Design, type ErcContext } from './index';
+import { loadDesign, netclassNamesFromProject, type Design, type ErcContext } from './index';
 
 export const read = (f: string): string => fs.readFileSync(f, 'utf8');
 export const exists = (f: string): boolean => fs.existsSync(f);
@@ -27,7 +27,7 @@ export function loadFrom(dir: string, rootFile: string): { design: Design; proje
   return {
     design: loadDesign(load(rootFile)!, load, { rootFile, project }),
     project,
-    context: { symLibs: names('sym-lib-table'), fpLibs: names('fp-lib-table'), annotationChecks: false, textVariables: new Map(project?.textVariables() ?? []) },
+    context: { symLibs: names('sym-lib-table'), fpLibs: names('fp-lib-table'), annotationChecks: false, textVariables: new Map(project?.textVariables() ?? []), netclasses: netclassNamesFromProject(project) },
   };
 }
 

@@ -55,8 +55,10 @@ export function describeItem(it: GItem, value?: string): string {
       return `Global Label '${it.text ?? ''}'`;
     case 'hier':
       return `Hierarchical Label '${it.text ?? ''}'`;
-    case 'directive':
-      return `Directive Label '${it.text ?? ''}'`;
+    case 'directive': {
+      const cls = it.node.children('property').find((p) => p.argText(0) === 'Netclass')?.argText(1);
+      return cls ? `Directive Label [Net Class ${cls}]` : `Directive Label '${it.text ?? ''}'`;
+    }
     case 'sheetpin':
       return `Hierarchical Sheet Pin '${it.text ?? ''}'`;
     case 'junction':

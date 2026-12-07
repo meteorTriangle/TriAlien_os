@@ -96,6 +96,7 @@ export const DEFAULT_SEVERITIES: Readonly<Record<string, RuleSeverity>> = {
   stacked_pin_name: 'warning',
   unannotated: 'error',
   unconnected_wire_endpoint: 'warning',
+  undefined_netclass: 'error',
   unit_value_mismatch: 'error',
   unresolved_variable: 'error',
   wire_dangling: 'error',
@@ -129,4 +130,12 @@ export function ercSettingsFromProject(project: ProjectDoc | undefined): ErcSett
   const ex = erc.get('erc_exclusions');
   if (Array.isArray(ex)) s.exclusions = ex.filter((x): x is string => typeof x === 'string');
   return s;
+}
+
+/** 專案定義的網路類別名稱（`net_settings.classes`，含永遠存在的 Default）。 */
+export function netclassNamesFromProject(project: ProjectDoc | undefined): Set<string> {
+  const out = new Set<string>(['Default']);
+  const classes = project?.get('net_settings', 'classes');
+  if (Array.isArray(classes)) for (const cl of classes) if (cl instanceof Map && typeof cl.get('name') === 'string') out.add(cl.get('name') as string);
+  return out;
 }

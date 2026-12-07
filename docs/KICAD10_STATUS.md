@@ -126,7 +126,7 @@
 | 放置時的對話框：Label Properties（標籤、全域／階層標籤含 Shape、Directive Label、文字）、Choose Power Symbol、圖紙名稱與檔名 | 13B | 🔶 | D12A-37、43；瀏覽器實測 | 標籤與文字用完整的 KiCad 對話框，放置與對話框是一個復原步驟；Choose Power Symbol 是清單，沒有預覽與函式庫樹；圖紙仍是名稱與檔名兩欄 |
 | 標註 | 13B | 🔶 | Phase 13 |  |
 | 反向註解、從 PCB 反向註解 | 13B | ❌ |  |  |
-| ERC（數量與 kicad-cli 一致） | 13B | 🔶 | Phase 13：12 個專案 × 2 種設定 | bus 類規則、`lib_symbol_mismatch` 未做；`pin_to_pin` 型別一致率約 85%；腳位衝突矩陣編輯器、排除未做；結果在非強制回應的 Electrical Rules Checker 視窗（D12A-38），版面不是 KiCad 的分頁 |
+| ERC（數量與 kicad-cli 一致） | 13B | 🔶 | Phase 13：12 個專案 × 2 種設定 | 另有 31 個合成原理圖對 kicad-cli 逐一比對（D12A-84）：`missing_input/bidi/power_pin`、`stacked_pin_name`、`ground_pin_not_ground`、`undefined_netclass` 已做；bus 類規則、`conflicting_netclasses`、`extra_units`、`unit_value_mismatch`、`simulation_model_issue`、`lib_symbol_mismatch` 未做；`pin_to_pin` 型別一致率約 85%；腳位衝突矩陣編輯器、排除未做；結果在非強制回應的 Electrical Rules Checker 視窗（D12A-38），版面不是 KiCad 的分頁 |
 | 網路類別、匯流排別名、【v9】元件類別 | 13B | 🔶 | `sch-tools/groups.ts` (`matchNetClass`/`resolveBusAlias`) | 規則比對與別名展開完成；設定對話框待接 |
 | 【v10】變體 | 13B | 🔶 | `sch-tools/variants.ts` (`VariantManager`) | 變體覆寫與元件解析完成；UI 選擇器待接 |
 | 【v10】跳線 | 13B | 🔶 | `sch-tools/groups.ts` (`jumperPeers`) | 跳線腳位組解析完成 |

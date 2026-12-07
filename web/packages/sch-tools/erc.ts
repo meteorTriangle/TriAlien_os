@@ -75,10 +75,18 @@ function checkPins({ graph, settings, c }: ErcEnv): void {
     for (const p of pins) {
       const pin = p.pin!;
       if (pin.type === 'no_connect' || pin.type === 'free') continue;
-      if (pin.implicitNet !== undefined && !pin.isPowerSymbol) continue;
-      // 電源符號的腳位只有接到電源符號以外的東西才算連接
-      const otherPins = pins.filter((o) => o !== p && (!pin.isPowerSymbol || !o.pin!.isPowerSymbol));
-      if (otherPins.length > 0 || hasOther) continue;
+      if (pin.implicitNet !== undefined && !pin.isPowerSymbol) {
+        // 隱藏的電源腳位用隱含的網路名稱和同名網路相連（D12A-84，kicad-cli 實測）：整個網路上沒有別的腳位（電源符號的腳位不算）、
+        // 標籤或圖紙腳位時才算沒接。同名的隱藏腳位、可見腳位、全域標籤都算接上。
+        const net = graph.nets[sub.net];
+        if (!net || net.bus || net.labels.length > 0) continue;
+        if (net.pins.some((o) => o !== p && !o.pin!.isPowerSymbol)) continue;
+        if (net.subs.some((si) => graph.subs[si]!.items.some((i) => i.kind === 'sheetpin'))) continue;
+      } else {
+        // 電源符號的腳位只有接到電源符號以外的東西才算連接
+        const otherPins = pins.filter((o) => o !== p && (!pin.isPowerSymbol || !o.pin!.isPowerSymbol));
+        if (otherPins.length > 0 || hasOther) continue;
+      }
       const k = posKey(p);
       if (reportedNotConnected.has(k)) continue;
       reportedNotConnected.add(k);

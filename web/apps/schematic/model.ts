@@ -9,6 +9,7 @@ import {
   planAnnotation,
   buildScene,
   ercSettingsFromProject,
+  netclassNamesFromProject,
   loadDesign,
   runErc,
   cellAt,
@@ -362,7 +363,7 @@ export class ProjectState {
   }
 
   ercContext(): ErcContext {
-    return { symLibs: this.symLibNames.size > 0 ? this.symLibNames : undefined, fpLibs: this.fpLibNames.size > 0 ? this.fpLibNames : undefined, textVariables: new Map(this.project?.textVariables() ?? []) };
+    return { symLibs: this.symLibNames.size > 0 ? this.symLibNames : undefined, fpLibs: this.fpLibNames.size > 0 ? this.fpLibNames : undefined, textVariables: new Map(this.project?.textVariables() ?? []), netclasses: netclassNamesFromProject(this.project) };
   }
 
   runErc(): ErcResult {

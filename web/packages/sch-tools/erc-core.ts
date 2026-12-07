@@ -14,6 +14,8 @@ export interface ErcContext {
   connectionGrid?: number;
   /** 專案的文字變數（`unresolved_variable` 用）；省略時不檢查。 */
   textVariables?: ReadonlyMap<string, string>;
+  /** 專案定義的網路類別名稱（`net_settings.classes`）；省略時不檢查 `undefined_netclass`。 */
+  netclasses?: ReadonlySet<string>;
   /** 做「未註記／重複參考編號」檢查（kicad-cli 不做這兩項，只有 KiCad 的 GUI 會做），預設 true。 */
   annotationChecks?: boolean;
 }

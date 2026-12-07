@@ -16,7 +16,6 @@ function pointIndex(items: GItem[]): Map<string, GItem[]> {
     a.push(it);
   };
   for (const it of items) {
-    if (it.kind === 'directive') continue;
     add(it.at, it);
     if ((it.kind === 'wire' || it.kind === 'bus') && it.end) add(it.end, it);
   }
@@ -34,6 +33,7 @@ const onGrid = (v: number, grid: number): boolean => {
  */
 export function checkLabelsAndWires(env: ErcEnv): void {
   const { graph, c } = env;
+  undefinedNetclasses(env);
   const grid = env.ctx.connectionGrid ?? 1.27;
   const root = graph.design.sheets[0]!;
 
@@ -274,4 +274,20 @@ function busEntries(env: ErcEnv, items: GItem[]): void {
       break;
     }
   }
+}
+
+/** 標籤、指示標籤（netclass flag）的 `Netclass` 欄位指到專案裡沒有的網路類別（`undefined_netclass`；沒有給類別清單時不檢查）。 */
+function undefinedNetclasses({ graph, ctx, c }: ErcEnv): void {
+  const defined = ctx.netclasses;
+  if (!defined) return;
+  for (const it of graph.items) {
+    if (it.kind !== 'label' && it.kind !== 'global' && it.kind !== 'hier' && it.kind !== 'directive') continue;
+    const cls = netclassField(it);
+    if (cls !== undefined && cls !== '' && cls !== 'Default' && !defined.has(cls)) c.add('undefined_netclass', `Netclass ${cls} is not defined`, [ercItem(it)], it.sheet);
+  }
+}
+
+/** 標籤的 `Netclass` 欄位值。 */
+export function netclassField(it: GItem): string | undefined {
+  return it.node.children('property').find((p) => p.argText(0) === 'Netclass')?.argText(1);
 }
