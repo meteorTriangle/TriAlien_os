@@ -194,7 +194,7 @@
 | 選取與基本編輯（點選、框選、Selection Filter、移動、旋轉、翻面、刪除、復原、Properties、訊息面板、存檔順序） | 15 | 🔶 | D15-5、D15-6；`pcb-core/board-edit.oracle.test.ts`（67 個運算結果與 KiCad 逐位元組相同）、`board-select.test.ts`（錄製的點選、框選、旋轉中心與 11 個 GUI 操作的存檔）、`save-order.test.ts`；Chromium `pcb15c.cjs` | 拖曳走線是平移（KiCad 是佈線器的 45° 拖曳，Phase 16）；標註的旋轉與翻面在 15-D；Properties 的 Net 不能改；移動中不能旋轉；復原後 uuid 不換（KiCad 會換） |
 | 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | 🔶 | `pcb-core/setup.ts` + `setup.test.ts` + `apps/pcb-editor` | 疊層、設計規則約束、`.kicad_dru` 往返解析與 Board Setup 對話框完成 |
 | 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | `apps/pcb-editor/main.ts` | 手動走線與過孔放置已接上；其餘排列工具待補 |
-| 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | 🔶 | D15-7、D15-8、D15-9；`apps/pcb-editor/draw.gui.test.ts`（rec-pcb9／pcb10 的 46 個 KiCad 存檔）、`pcb-core/board-edit.oracle.test.ts`（dimlab 9 個運算）、`dimension.test.ts`；Chromium `pcb15d.cjs`（9 種物件在 App 裡畫完存檔與 KiCad 相同） | 線、弧、矩形（含圓角）、圓、多邊形、貝茲、文字、文字方塊、覆銅／規則區域／非銅區、五種標註、點與它們的屬性對話框；表格與條碼在 15-D2；匯入圖形、拖曳編輯點改形狀未做 |
+| 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | 🔶 | D15-7～D15-11；`apps/pcb-editor/draw.gui.test.ts` 59 項（rec-pcb9～pcb12 的 59 個 KiCad 存檔）、`pcb-core/board-edit.oracle.test.ts`（dimlab 9 個運算）、`dimension.test.ts`、`barcode/kicad.test.ts`（205 個 kicad-cli 條碼符號）、`barcode.oracle.test.ts`、`table.test.ts`；Chromium `pcb15d.cjs`、`pcb15d2.cjs`（App 裡畫完存檔與 KiCad 相同） | 線、弧、矩形（含圓角）、圓、多邊形、貝茲、文字、文字方塊、覆銅／規則區域／非銅區、五種標註、點、條碼（五種碼制）、表格與它們的屬性對話框；Data Matrix 4/62 個符號內容不同（大小相同）；表格加減欄列與合併格子、匯入圖形、拖曳編輯點改形狀未做 |
 | 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | 🔶 | `pcb-core/zone-fill.ts` + `zone-fill.test.ts` + `apps/pcb-editor` | Clipper2 覆銅填充（間距／挖空／優先權／孤島移除）與 `B`/`Ctrl+B` 已接上；熱釋放與合併待補 |
 | DRC（全部檢查、【v10】建議修正、排除） | 15 | 🔶 | `pcb-core/drc.ts` + `drc.test.ts` + `apps/pcb-editor` | 線寬、過孔、環寬、間距、Courtyard、建議修正與排除清單完成 |
 | 網路檢查器、約束解析、統計、測量、搜尋面板 | 15 | 🔶 | `pcb-core/zones.ts` (`inspectNets`) + `apps/pcb-editor` | Net Inspector 面板已接上 |
@@ -272,7 +272,7 @@
 | 2.7 封裝編輯器 | 14 | 130 | 47 | 83 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 50 | 155 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 52 | 153 |
 | 2.11 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.12 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.13 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1261,9 +1261,9 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Place › Place Reference Images |  | ❌ | `pcbnew.InteractiveDrawing.placeReferenceImage` | 尚未實作 |
 | Place › Draw Text | `Ctrl+Shift+T` | 🔶 | `pcbnew.InteractiveDrawing.text` |  |
 | Place › Draw Text Boxes |  | 🔶 | `pcbnew.InteractiveDrawing.textbox` |  |
-| Place › Draw Tables |  | ❌ | `pcbnew.InteractiveDrawing.drawTable` | 尚未實作 |
+| Place › Draw Tables |  | 🔶 | `pcbnew.InteractiveDrawing.drawTable` |  |
 | Place › Place Point |  | 🔶 | `pcbnew.InteractiveDrawing.placePoint` |  |
-| Place › Add Barcode |  | ❌ | `pcbnew.InteractiveDrawing.barcode` | 尚未實作 |
+| Place › Add Barcode |  | 🔶 | `pcbnew.InteractiveDrawing.barcode` |  |
 | Place › Draw Dimensions › Draw Orthogonal Dimensions | `Ctrl+Shift+H` | 🔶 | `pcbnew.InteractiveDrawing.orthogonalDimension` |  |
 | Place › Draw Dimensions › Draw Aligned Dimensions |  | 🔶 | `pcbnew.InteractiveDrawing.alignedDimension` |  |
 | Place › Draw Dimensions › Draw Center Dimensions |  | 🔶 | `pcbnew.InteractiveDrawing.centerDimension` |  |

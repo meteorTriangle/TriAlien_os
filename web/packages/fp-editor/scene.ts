@@ -16,7 +16,8 @@ export interface PrimBase {
 export type Prim =
   | (PrimBase & { kind: 'pad'; geom: PadGeometry; sketch: boolean; pad: Pad })
   | (PrimBase & { kind: 'hole'; at: Vec2; w: number; h: number; angle: number; ring: boolean; ringColor: string })
-  | (PrimBase & { kind: 'poly'; pts: Vec2[]; width: number; fill: boolean; closed: boolean })
+  /** `holes`：填色多邊形的洞（互不重疊；板上條碼的 knockout，15-D2）。 */
+  | (PrimBase & { kind: 'poly'; pts: Vec2[]; width: number; fill: boolean; closed: boolean; holes?: Vec2[][] })
   | (PrimBase & { kind: 'circle'; c: Vec2; r: number; width: number; fill: boolean })
   | (PrimBase & { kind: 'arc'; arc: Arc3; width: number })
   | (PrimBase & { kind: 'text'; text: string; at: Vec2; angle: number; w: number; h: number; thickness: number; bold: boolean; italic: boolean; mirror: boolean; justify: string[]; knockout: boolean });

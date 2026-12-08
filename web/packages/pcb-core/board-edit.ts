@@ -717,7 +717,7 @@ function flipVia(v: SList, L: BoardLayers): void {
 
 const SHAPES = new Set(['gr_line', 'gr_rect', 'gr_circle', 'gr_arc', 'gr_poly', 'gr_curve', 'gr_bbox']);
 /** 可以平移／旋轉／翻面的頂層物件。 */
-export const EDITABLE = new Set(['footprint', 'segment', 'arc', 'via', 'zone', 'gr_text', 'gr_text_box', 'dimension', 'target', 'image', ...SHAPES]);
+export const EDITABLE = new Set(['footprint', 'segment', 'arc', 'via', 'zone', 'gr_text', 'gr_text_box', 'dimension', 'target', 'image', 'barcode', 'table', ...SHAPES]);
 
 /** 對一個頂層物件做運算（就地修改；矩形可能改成多邊形）。 */
 export function transformItem(n: SList, op: BoardOp, ctx: EditCtx): void {
@@ -758,6 +758,12 @@ export function transformItem(n: SList, op: BoardOp, ctx: EditCtx): void {
         flipLayerNodes(n, L);
       }
       return;
+    case 'barcode':
+      transformBarcode(n, op, L);
+      return;
+    case 'table':
+      transformTable(n, op, L);
+      return;
     case 'dimension': {
       mapHolders(n, op);
       const t = n.child('gr_text');
@@ -793,6 +799,56 @@ export function transformItem(n: SList, op: BoardOp, ctx: EditCtx): void {
         if (op.k === 'flip') flipLayerNodes(n, L);
       }
   }
+}
+
+/**
+ * 條碼（15-D2）：中心跟著運算；旋轉加角度（rec-pcb11 bc-rot：0 轉 90° 存 90）；左右翻面只換層、角度不變
+ * （bc-flip：F.SilkS → B.SilkS、0 仍是 0；rec-pcb12 bc-rotflip：90 翻面後仍是 90）。背面的條碼畫成「本地先左右鏡射、
+ * 再轉」，所以文字仍在同一側。上下翻面沒有量過，當成左右翻面再轉 180°。
+ */
+function transformBarcode(n: SList, op: BoardOp, L: BoardLayers): void {
+  const at = n.child('at');
+  if (!at) return;
+  writePt(at, mapPoint(op, readPt(at)));
+  const a = atAngle(at);
+  if (op.k === 'rotate') setAngle(at, norm360(a + op.deg), true);
+  if (op.k === 'flip') {
+    if (op.dir === 'tb') setAngle(at, norm360(a + 180), true);
+    flipLayerNodes(n, L);
+  }
+}
+
+/**
+ * 表格（15-D2）：每一格的 start、end 跟著運算。旋轉：格子加 `(angle)`（rec-pcb11 table-rot：(91,91)–(96,94) 繞中心轉 90°
+ * 存成 start (92,95)、end (95,90)、angle 90，angle 在 span 之後）。翻面：表格與每一格換層、文字切換 mirror；
+ * 一格的表格 start／end 不變（table-flip），所以每一格翻面後把左右（或上下）兩端換回來，維持 start 在本地的左上。
+ */
+function transformTable(n: SList, op: BoardOp, L: BoardLayers): void {
+  for (const c of n.child('cells')?.children('table_cell') ?? []) {
+    const s = c.child('start');
+    const e = c.child('end');
+    if (!s || !e) continue;
+    let ps = mapPoint(op, readPt(s));
+    let pe = mapPoint(op, readPt(e));
+    if (op.k === 'flip') {
+      if (op.dir === 'lr') [ps, pe] = [{ x: pe.x, y: ps.y }, { x: ps.x, y: pe.y }];
+      else [ps, pe] = [{ x: ps.x, y: pe.y }, { x: pe.x, y: ps.y }];
+    }
+    writePt(s, ps);
+    writePt(e, pe);
+    if (op.k === 'rotate') {
+      const a = norm360((c.child('angle')?.argNum(0) ?? 0) + op.deg);
+      const ang = c.child('angle');
+      if (a === 0) {
+        if (ang) c.remove(ang);
+      } else c.set('angle', [a], ['end', 'margins', 'span']);
+    }
+    if (op.k === 'flip') {
+      if (changesSide(c, L)) toggleMirror(c);
+      flipLayerNodes(c, L);
+    }
+  }
+  if (op.k === 'flip') flipLayerNodes(n, L);
 }
 
 /**
@@ -860,7 +916,16 @@ export function itemPosition(n: SList, ctx?: EditCtx): Pt | undefined {
     case 'gr_text':
     case 'target':
     case 'image':
+    case 'barcode':
       return n.child('at') ? readPt(n.child('at')!) : undefined;
+    case 'table': {
+      // 格子外接矩形的中心（rec-pcb11 table-rot：游標在 (93,92)，表格繞 (93.5,92.5) 轉）
+      const pts = (n.child('cells')?.children('table_cell') ?? []).flatMap((c) => ['start', 'end'].map((k) => c.child(k)).filter((h): h is SList => !!h).map((h) => readPt(h)));
+      if (pts.length === 0) return undefined;
+      const xs = pts.map((p) => p.x);
+      const ys = pts.map((p) => p.y);
+      return { x: Math.trunc((Math.min(...xs) + Math.max(...xs)) / 2), y: Math.trunc((Math.min(...ys) + Math.max(...ys)) / 2) };
+    }
     case 'segment':
     case 'gr_line':
       return n.child('start') ? readPt(n.child('start')!) : undefined;

@@ -198,6 +198,13 @@ export function buildPickIndex(prims: readonly Prim[], root: SList): PickIndex {
   for (const p of prims) {
     const n = p.node;
     if (!n || p.layer === 'anchor' || p.layer === 'ratsnest' || p.layer === 'padnum') continue;
+    // 表格的框線點不到：點表格選到的是格子（格子的透明底色涵蓋框線，rec-pcb11 table-edge）。表格本身仍有一個
+    // 沒有幾何的項目（只有外框），旋轉、翻面時把選到的格子換成整張表格用（table-rot 之後 Properties 顯示 Table）。
+    if (n.head === 'table') {
+      const it = get(n, 'other', undefined);
+      if (p.kind === 'poly') for (const q of p.pts) grow(it.box, q, p.width / 2);
+      continue;
+    }
     const g = primGeom(p);
     if (!g) continue;
     const fp = parent.get(n);
@@ -282,7 +289,7 @@ function touches(it: Pickable, box: BBox): boolean {
  */
 export function pickBox(idx: PickIndex, box: BBox, crossing: boolean, accept: (it: Pickable) => boolean): Pickable[] {
   return idx.items.filter((it) => {
-    if (it.fp || !accept(it)) return false;
+    if (it.fp || it.node.head === 'table' || !accept(it)) return false;
     if (!crossing) return it.box.minX >= box.minX && it.box.maxX <= box.maxX && it.box.minY >= box.minY && it.box.maxY <= box.maxY;
     return touches(it, box);
   });

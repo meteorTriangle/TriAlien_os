@@ -26,6 +26,11 @@ import {
   normalizeLoaded,
   pickAt,
   pickBox,
+  readBarcode,
+  readTable,
+  tableCellNodes,
+  tableOfBoardCell,
+  tablePrims,
   rotatePivot,
   sortForSave,
   transformChild,
@@ -95,7 +100,9 @@ import { boardDefaults, type BoardDefaults } from './board-defaults';
 import { applyBoardText, applyBoardTextBox, boardTextBoxSpec, boardTextSpec, newTextBoxSpec, newTextSpec, textBoxNode, textNode } from './board-text';
 import { ShapeDrawTool, type LineMode, type ShapeTool } from './draw-tool';
 import { boardTextBoxDialog, boardTextDialog, type BoardTextSpec } from './text-dialogs';
-import { pointNode } from './board-items';
+import { barcodeNode, pointNode, tableNode, tableSizeFromDrag } from './board-items';
+import { barcodeDialog, type BarcodeSpec } from './barcode-dialog';
+import { applyCellSpec, applyTableSpec, readCellSpec, readTableSpec, tableCellDialog, tablePropsDialog } from './table-dialogs';
 import { dimensionDialog } from './dim-dialog';
 import { DimTool } from './dim-tool';
 import { boardEditHandles } from './edit-handles';
@@ -136,7 +143,7 @@ let layerAlpha = 1;
 let dialogOpen = false;
 let constraints = { ...DEFAULT_CONSTRAINTS };
 let filledCache: FilledZoneResult[] | null = null;
-let tool: 'select' | 'track' | 'diffpair' | 'via' | 'draw' | 'text' | 'tbox' | 'zone' | 'dim' | 'point' = 'select';
+let tool: 'select' | 'track' | 'diffpair' | 'via' | 'draw' | 'text' | 'tbox' | 'zone' | 'dim' | 'point' | 'barcode' | 'table' = 'select';
 /** Draw Filled Zones／Draw Rule Areas：哪一種，與對話框按 OK 之後正在畫外框的區域設定。 */
 let zoneKind: ZoneKind = 'copper';
 let pendingZone: ZoneSpec | null = null;
@@ -150,6 +157,16 @@ let drawPreview: CompiledBoard | null = null;
 let placingText: BoardTextSpec | null = null;
 /** Draw Text Boxes：第一個角。 */
 let tboxStart: { x: number; y: number } | null = null;
+/**
+ * 選取的表格格子的底色透明度：rec-pcb11 table-edge-sel 的格子是層色與背景各半（(139,141,109)，背景 (35,45,58)、
+ * F.Silkscreen (242,237,161)）。拉表格時的預覽（table-big-prev，(147,152,124)）稍亮，取 0.55。
+ */
+const CELL_SEL_ALPHA = 0.5;
+const TABLE_PREVIEW_ALPHA = 0.55;
+/** Properties 正顯示拉出中的表格（showDraftTable）。 */
+let draftTableShown = false;
+/** Draw Tables 的第一點（15-D2）。 */
+let tableStart: { x: number; y: number } | null = null;
 let postureAFirst = true;
 let trackStart: { x: number; y: number } | null = null;
 let actionsRef: ActionManager | undefined;
@@ -707,7 +724,11 @@ function brighten(hex: string, layer: string): string {
 function primsOf(items: readonly Pickable[]): Prim[] {
   const nodes = new Set<SList>();
   const fps = new Set<SList>();
-  for (const it of items) (it.kind === 'footprint' ? fps : nodes).add(it.node);
+  for (const it of items) {
+    (it.kind === 'footprint' ? fps : nodes).add(it.node);
+    // 整張表格：框線之外還有每一格的底色與文字
+    if (it.node.head === 'table') for (const c of tableCellNodes(it.node)) nodes.add(c);
+  }
   return scene.prims.filter((p) => {
     const n = p.node;
     if (!n) return false;
@@ -720,7 +741,11 @@ function primsOf(items: readonly Pickable[]): Prim[] {
 /** 高亮的批次：孔與焊盤編號保持原色（KiCad 選取的封裝仍看得到孔與編號，rec-pcb6 sel-fp）。 */
 const highlight = (ps: readonly Prim[]): CompiledBoard =>
   compileBoard(
-    ps.map((p) => (p.kind === 'hole' || p.layer === 'padnum' || p.layer === 'anchor' ? p : ({ ...p, color: brighten(p.color, p.layer) } as Prim))),
+    ps.map((p) =>
+      p.kind === 'poly' && p.fill && p.alpha === 0 && p.node?.head === 'table_cell'
+        ? { ...p, alpha: CELL_SEL_ALPHA }
+        : p.kind === 'hole' || p.layer === 'padnum' || p.layer === 'anchor' ? p : ({ ...p, color: brighten(p.color, p.layer) } as Prim),
+    ),
     () => new Path2D(),
   );
 
@@ -803,6 +828,20 @@ function accepts(it: Pickable): boolean {
   return f.allows(cat);
 }
 
+/**
+ * 選到的表格格子換成整張表格：KiCad 對格子按 R、F、M、Delete 作用在整張表格，之後選取變成表格
+ * （rec-pcb11 table-rot：點格子按 R，Properties 變成 Table）。刪除換成整張表格是推定。
+ */
+function promoteCells(items: readonly Pickable[]): Pickable[] {
+  const out: Pickable[] = [];
+  for (const it of items) {
+    const t = it.node.head === 'table_cell' ? tableOfBoardCell(doc.root, it.node) : undefined;
+    const p = t ? picks.byNode.get(t) : it;
+    if (p && !out.includes(p)) out.push(p);
+  }
+  return out;
+}
+
 /** 對選取的物件做運算；封裝的子物件不能翻面（回報）。 */
 function applyOp(name: string, items: readonly Pickable[], op: BoardOp): void {
   const tops = items.filter((it) => !it.fp);
@@ -823,6 +862,7 @@ function applyOp(name: string, items: readonly Pickable[], op: BoardOp): void {
 /** R／Shift+R：逆時針／順時針 90°（KiCad 預設的旋轉角度）。 */
 function rotateSelection(deg: number): void {
   if (!selected.length) return;
+  if (selected.some((it) => it.node.head === 'table_cell')) setSelection(promoteCells(selected));
   if (moving) return void setStatus('移動中旋轉尚未支援');
   const c = rotatePivot(selected, gridStep, ectx);
   if (!c) return;
@@ -832,6 +872,7 @@ function rotateSelection(deg: number): void {
 /** F：左右翻面（KiCad 預設，rec-pcb6 的 B1：30° → 150°）。 */
 function flipSelection(): void {
   if (!selected.length || moving) return;
+  if (selected.some((it) => it.node.head === 'table_cell')) setSelection(promoteCells(selected));
   const c = flipPivot(selected, ectx);
   if (!c) return;
   applyOp('flip', selected, { k: 'flip', c, dir: 'lr' });
@@ -840,6 +881,7 @@ function flipSelection(): void {
 /** Delete：頂層物件整個刪除；封裝的欄位與焊盤不能刪（KiCad 在板上也不讓刪）。 */
 function deleteSelection(): void {
   if (!selected.length || moving) return;
+  if (selected.some((it) => it.node.head === 'table_cell')) selected = promoteCells(selected);
   const tops = selected.filter((it) => !it.fp).map((it) => it.node);
   const kids = selected.filter((it) => it.fp && it.node.head === 'fp_text');
   if (!tops.length && !kids.length) return void setStatus('封裝的欄位與焊盤不能在板上刪除');
@@ -869,6 +911,7 @@ function moveAnchor(items: readonly Pickable[], cursor: { x: number; y: number }
  */
 function startMove(mode: 'key' | 'drag', cursorRaw: { x: number; y: number }): void {
   if (!selected.length) return;
+  if (selected.some((it) => it.node.head === 'table_cell')) setSelection(promoteCells(selected));
   const items = selected.filter((it) => !it.fp || !selected.some((t) => t.node === it.fp));
   const movedPrims = primsOf(items);
   const set = new Set(movedPrims);
@@ -1020,8 +1063,34 @@ function updatePreview(): void {
     const w = gdefaults.classes[layerClassOf(model.active)].lineWidth;
     nodes.push(list('gr_rect', list('start', tboxStart.x, tboxStart.y), list('end', hover.x, hover.y), list('stroke', list('width', w), list('type', sym('solid'))), list('fill', sym('no')), list('layer', model.active)));
   }
-  drawPreview = nodes.length ? compileBoard(graphicPrims(nodes, palette), () => new Path2D()) : null;
+  const extra: Prim[] = [];
+  // Draw Tables：第二點之前畫出拉出的表格（rec-pcb11 table-big-prev：半透明填滿，大小照存出的規則）
+  if (tool === 'table' && tableStart && hover) {
+    const { widths, heights } = tableSizeFromDrag(tableStart, hover);
+    const tn = tableNode(tableStart, widths, heights, model.active, false);
+    const t = readTable(tn);
+    showDraftTable(tn);
+    draftTableShown = true;
+    const c = palette.layers[model.active] ?? { hex: '#c2c2c2', alpha: 1 };
+    extra.push(...tablePrims(t, { color: c.hex, alpha: c.alpha }).map((p) => (p.kind === 'poly' && p.fill ? { ...p, alpha: TABLE_PREVIEW_ALPHA } : p)));
+  }
+  if (draftTableShown && !(tool === 'table' && tableStart && hover)) {
+    draftTableShown = false;
+    selectionChanged();
+  }
+  drawPreview = nodes.length || extra.length ? compileBoard([...graphicPrims(nodes, palette), ...extra], () => new Path2D()) : null;
   requestDraw();
+}
+
+/**
+ * 拉表格時 Properties 與訊息面板顯示還沒放下的表格（rec-pcb11 table-big-prev：Table、Position／Start 是第一點，
+ * 訊息「Table | 1 Columns」）。面板上的修改不作用（表格還不在板上）。
+ */
+function showDraftTable(tn: SList): void {
+  const it: Pickable = { node: tn, kind: 'other', strokes: [], fills: [], box: { minX: 0, minY: 0, maxX: 0, maxY: 0 }, locked: false };
+  const host = { ...propsHost(), edit: () => undefined };
+  propGrid.show(kindTitle(it), rowsFor(it, host));
+  msgPanel.set(messageFor(it, host));
 }
 
 /** 結束繪圖、文字、文字框與佈線工具，回到選取工具。 */
@@ -1030,6 +1099,7 @@ function endTools(): void {
   dimTool.stop();
   placingText = null;
   tboxStart = null;
+  tableStart = null;
   trackStart = null;
   pendingZone = null;
   tool = 'select';
@@ -1072,6 +1142,54 @@ async function openNewTextBox(a0: { x: number; y: number }, b0: { x: number; y: 
   try {
     const r = await boardTextBoxDialog(newTextBoxSpec(model.active, gdefaults), { units: () => (units === 'mils' ? 'mils' : units), layers: layerChoices(), layerColor: layerColorOf });
     if (r && r.text !== '') addNodes([textBoxNode(r, a0, b0)], 'Draw Text Box');
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
+/**
+ * Place › Add Barcode（15-D2）：點一下就在那裡開 Barcode Properties（rec-pcb9 barcode-new：Position 是點的位置、
+ * Size 40 × 40、Text size 1、QR Code、L、Show text、層是作用層），按 OK 加入；工具保持啟用。
+ */
+async function openNewBarcode(at: { x: number; y: number }): Promise<void> {
+  dialogOpen = true;
+  try {
+    const spec: BarcodeSpec = { text: '', locked: false, knockout: false, showText: true, layer: model.active, at, w: 40, h: 40, angle: 0, textHeight: 1, kind: 'qr', ecc: 'L' };
+    const r = await barcodeDialog(spec, barcodeCtx());
+    if (r) addNodes([barcodeNode(barcodeParams(r))], 'Add Barcode');
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
+const barcodeCtx = () => ({ units: () => (units === 'mils' ? 'mils' : units) as 'mm' | 'in' | 'mils', layers: layerChoices(), layerColor: layerColorOf, background: palette.background.hex });
+const barcodeParams = (r: BarcodeSpec) => ({ at: r.at, angle: r.angle, layer: r.layer, w: r.w, h: r.h, text: r.text, textHeight: r.textHeight, kind: r.kind, ecc: r.ecc, hide: !r.showText, knockout: r.knockout, locked: r.locked });
+const tableCtx = () => ({ units: () => (units === 'mils' ? 'mils' : units) as 'mm' | 'in' | 'mils', layers: layerChoices(), layerColor: layerColorOf });
+
+/** Draw Tables（15-D2）：兩點之後開 Table Properties，按 OK 才加入（rec-pcb11 table-*-new）。 */
+async function openNewTable(a: { x: number; y: number }, b: { x: number; y: number }): Promise<void> {
+  const { widths, heights } = tableSizeFromDrag(a, b);
+  const n = tableNode(a, widths, heights, model.active);
+  dialogOpen = true;
+  try {
+    const r = await tablePropsDialog(readTableSpec(n), tableCtx());
+    if (!r) return;
+    applyTableSpec(n, r);
+    addNodes([n], 'Draw Table');
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
+/** Table Properties（既有表格；Table Cell Properties 的 Edit Table... 也開這個）。 */
+async function editTableDialog(t: SList): Promise<void> {
+  dialogOpen = true;
+  try {
+    const r = await tablePropsDialog(readTableSpec(t), tableCtx());
+    if (r) editNodes('Table Properties', [t], () => applyTableSpec(t, r));
   } finally {
     dialogOpen = false;
     canvas.focus();
@@ -1154,6 +1272,34 @@ async function openItemDialog(it: Pickable): Promise<boolean> {
       const kind = zoneKindOf(n);
       const r = await zoneDialog(before, { units: unitsFn, layers: zoneLayerChoices(kind), layerColor: layerColorOf, nets: allNets(), existing: true });
       if (r) editNodes(kind === 'rule' ? 'Rule Area Properties' : 'Zone Properties', [n], () => applyZone(n, before, r));
+      return true;
+    }
+    if (n.head === 'barcode') {
+      const b = readBarcode(n);
+      const r = await barcodeDialog({ text: b.text, locked: b.locked, knockout: b.knockout, showText: !b.hide, layer: b.layer, at: b.at, w: b.w, h: b.h, angle: b.angle, textHeight: b.textHeight, kind: b.kind, ecc: b.ecc }, barcodeCtx());
+      if (r) {
+        const uuid = n.child('uuid');
+        editNodes('Barcode Properties', [n], () => {
+          const fresh = barcodeNode(barcodeParams(r), false);
+          if (uuid) fresh.push(uuid);
+          n.items.splice(1, n.items.length - 1, ...fresh.items.slice(1));
+        });
+      }
+      return true;
+    }
+    if (n.head === 'table_cell') {
+      const t = tableOfBoardCell(doc.root, n);
+      let toTable = false;
+      const r = await tableCellDialog(readCellSpec(n), tableCtx(), () => (toTable = true));
+      if (r && t) editNodes('Table Cell Properties', [t], () => applyCellSpec(n, r));
+      if (toTable && t) {
+        dialogOpen = false;
+        await editTableDialog(t);
+      }
+      return true;
+    }
+    if (n.head === 'table') {
+      await editTableDialog(n);
       return true;
     }
     if (it.kind === 'textbox') {
@@ -1310,6 +1456,9 @@ async function main(): Promise<void> {
     } else if (tool === 'tbox' && tboxStart) {
       tboxStart = null;
       updatePreview();
+    } else if (tool === 'table' && tableStart) {
+      tableStart = null;
+      updatePreview();
     } else if (tool === 'select') setSelection([]);
     else endTools();
     setStatus('');
@@ -1369,6 +1518,18 @@ async function main(): Promise<void> {
   dimAction('pcbnew.InteractiveDrawing.centerDimension', 'center');
   dimAction('pcbnew.InteractiveDrawing.radialDimension', 'radial');
   dimAction('pcbnew.InteractiveDrawing.leader', 'leader');
+  a('pcbnew.InteractiveDrawing.barcode', () => {
+    endTools();
+    setSelection([]);
+    tool = 'barcode';
+    actions.notify();
+  }, undefined, () => tool === 'barcode');
+  a('pcbnew.InteractiveDrawing.drawTable', () => {
+    endTools();
+    setSelection([]);
+    tool = 'table';
+    actions.notify();
+  }, undefined, () => tool === 'table');
   a('pcbnew.InteractiveDrawing.placePoint', () => {
     endTools();
     setSelection([]);
@@ -1524,6 +1685,21 @@ function attachMouse(): void {
       addNodes([pointNode(snap(world(pos(e))), model.active)], 'Place Point');
       return;
     }
+    if (tool === 'barcode') {
+      void openNewBarcode(snap(world(pos(e))));
+      return;
+    }
+    if (tool === 'table') {
+      const at = snap(world(pos(e)));
+      if (!tableStart) tableStart = at;
+      else {
+        const a0 = tableStart;
+        tableStart = null;
+        void openNewTable(a0, at);
+      }
+      updatePreview();
+      return;
+    }
     if (tool === 'text') {
       const at = snap(world(pos(e)));
       if (placingText) {
@@ -1603,7 +1779,7 @@ function attachMouse(): void {
     hover = snap(world(p));
     if (tool === 'draw' || tool === 'zone') drawTool.move(hoverRaw, { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
     else if (tool === 'dim') dimTool.move(hoverRaw);
-    else if (placingText || tboxStart) updatePreview();
+    else if (placingText || tboxStart || tableStart) updatePreview();
     syncStatus();
     if (trackStart) requestDraw();
   });

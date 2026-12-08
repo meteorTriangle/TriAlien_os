@@ -74,9 +74,10 @@ function signedArea(pts: readonly Vec2[]): number {
  * 多個填色形狀併在一條路徑時，方向相反的兩個形狀重疊處在 nonzero 規則下會變成洞：
  * 單一外框的形狀（焊盤、覆銅填充——KiCad 的填充多邊形是把孔用零寬的橋接起來的一條外框）一律轉成同一個方向。
  */
-function ring(path: PathSink, pts: readonly Vec2[], closed: boolean, orient: boolean): void {
+function ring(path: PathSink, pts: readonly Vec2[], closed: boolean, orient: boolean, hole = false): void {
   if (pts.length === 0) return;
-  const rev = orient && closed && signedArea(pts) < 0;
+  // 洞（`holes`）轉成反方向：nonzero 規則下外框 +1、洞 −1，洞裡就不填
+  const rev = orient && closed && (signedArea(pts) < 0) !== hole;
   const n = pts.length;
   const at = (i: number): Vec2 => pts[rev ? n - 1 - i : i]!;
   path.moveTo(at(0).x, at(0).y);
@@ -167,6 +168,7 @@ export function compileBoard(prims: readonly Prim[], newPath: () => PathSink, ti
         if (p.fill) {
           const b = batch(p.layer, p.color, p.alpha, true, 0, cx, cy);
           ring(b.path, p.pts, true, true);
+          for (const h of p.holes ?? []) ring(b.path, h, true, true, true);
           mergeBox(b.box, pb);
         }
         if (p.width > 0 || !p.fill) {

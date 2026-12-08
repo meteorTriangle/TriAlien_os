@@ -292,3 +292,70 @@ describe('板上的點（rec-pcb9 point）', () => {
   });
 });
 
+
+// 條碼與表格（15-D2）：rec-pcb9 barcode／table（預設值）、rec-pcb11 bc-*／table-*、rec-pcb12 bc-rotflip、table-dy5／wide。
+describe('條碼與表格存出的檔與 KiCad 相同（rec-pcb9／pcb11／pcb12）', () => {
+  const bc = async (over: Record<string, unknown>): Promise<SList> => {
+    const { barcodeNode } = await import('./board-items');
+    return barcodeNode({ at: { x: 93, y: 92 }, angle: 0, layer: 'F.SilkS', w: 10, h: 6, text: 'AB12', textHeight: 1, kind: 'qr', ecc: 'L', hide: false, knockout: false, ...over });
+  };
+  const ops: Record<string, ('rotate' | 'flip')[]> = { 'bc-rot': ['rotate'], 'bc-flip': ['flip'], 'bc-rotflip': ['rotate', 'flip'], 'table-rot': ['rotate'], 'table-flip': ['flip'] };
+  const apply = (root: SList, n: SList, name: string): void => {
+    for (const k of ops[name] ?? []) {
+      const ctx = editCtx(root);
+      const c = itemPosition(n, ctx)!;
+      const op: BoardOp = k === 'rotate' ? { k: 'rotate', c, deg: 90 } : { k: 'flip', c, dir: 'lr' };
+      transformItem(n, op, ctx);
+      normalizeAfterEdit(n);
+    }
+  };
+  const barcodes: [string, Record<string, unknown>][] = [
+    ['barcode', { w: 40, h: 40, text: '' }],
+    ['bc-rect', {}],
+    ['bc-128', { kind: 'code128', h: 4 }],
+    ['bc-rot', {}],
+    ['bc-flip', {}],
+    ['bc-rotflip', {}],
+  ];
+  for (const [name, over] of barcodes) {
+    it(name, async () => {
+      const { root, nets } = board();
+      const n = await bc(over);
+      root.push(n);
+      apply(root, n, name);
+      expectLike(name, root, nets);
+    });
+  }
+
+  // 兩點（照錄製的點擊、鎖 0.5 格點）→ tableSizeFromDrag → tableNode（Table Properties 直接按 OK）。
+  const tables: [string, Vec2, Vec2][] = [
+    ['table', { x: 91, y: 91 }, { x: 96, y: 93.5 }],
+    ['table-big', { x: 91, y: 91 }, { x: 97.3, y: 93.2 }],
+    ['table-small', { x: 91, y: 91 }, { x: 92, y: 91.5 }],
+    ['table-tall', { x: 91, y: 91 }, { x: 93, y: 94 }],
+    ['table-up', { x: 96, y: 93.5 }, { x: 91, y: 91 }],
+    ['table-dy5', { x: 91, y: 91 }, { x: 93, y: 96 }],
+    ['table-wide', { x: 91, y: 91 }, { x: 103, y: 97 }],
+    ['table-text', { x: 91, y: 91 }, { x: 96, y: 93.5 }],
+    ['table-rot', { x: 91, y: 91 }, { x: 96, y: 93.5 }],
+    ['table-flip', { x: 91, y: 91 }, { x: 96, y: 93.5 }],
+  ];
+  for (const [name, a, b] of tables) {
+    it(name, async () => {
+      const { tableNode, tableSizeFromDrag } = await import('./board-items');
+      const { applyTableSpec, readTableSpec, applyCellSpec, readCellSpec } = await import('./table-dialogs');
+      const { root, nets } = board();
+      const p = snap(a);
+      const { widths, heights } = tableSizeFromDrag(p, snap(b));
+      const n = tableNode(p, widths, heights, 'F.SilkS');
+      applyTableSpec(n, readTableSpec(n));
+      root.push(n);
+      if (name === 'table-text') {
+        const cell = n.child('cells')!.lists()[0]!;
+        applyCellSpec(cell, { ...readCellSpec(cell), text: 'T1' });
+      }
+      apply(root, n, name);
+      expectLike(name, root, nets);
+    });
+  }
+});

@@ -94,3 +94,55 @@
 .pcb-hatch-offsets.disabled { opacity: 0.55; }
 .pcb-hatch-offsets-head { display: grid; grid-template-columns: 1fr 1fr; height: 22px; align-items: center; border-bottom: 1px solid var(--kd-border, #b0b0b0); background: var(--kd-header-bg, #ececec); }
 .pcb-hatch-offsets-head > * { padding: 0 6px; font-size: 12px; }
+
+/* Barcode Properties（rec-pcb11 bc-rect-typed：對話框 820 px 寬；Text 欄拉滿；左欄標籤 96 px、輸入 153 px、列距 37 px；
+   Code／Error Correction 兩框 175 px 寬、拉到與左欄等高；右邊預覽 280 × 421 px） */
+.pcb-barcode-dialog .kd-body { gap: 12px; padding: 8px 10px 4px; }
+.pcb-barcode-dialog .pcb-barcode-textrow { gap: 10px; }
+.pcb-barcode-dialog .pcb-barcode-textrow > .kd-text { flex: 1; min-width: 0; }
+.pcb-barcode-dialog .pcb-barcode-main { align-items: stretch; gap: 25px; }
+.pcb-barcode-dialog .pcb-barcode-controls { gap: 14px; padding-left: 5px; padding-top: 6px; }
+.pcb-barcode-dialog .pcb-barcode-flags { display: grid; grid-template-columns: 175px 180px auto; gap: 0; }
+.pcb-barcode-dialog .pcb-barcode-fields { align-items: stretch; gap: 38px; }
+.pcb-barcode-dialog .pcb-barcode-left { grid-template-columns: 96px 153px auto; gap: 7px 0; align-content: start; }
+.pcb-barcode-dialog .pcb-barcode-left > .kd-text, .pcb-barcode-dialog .pcb-barcode-left > .kd-combo { width: 153px; box-sizing: border-box; }
+.pcb-barcode-dialog .pcb-barcode-left > .kd-units, .pcb-barcode-dialog .pcb-barcode-left > .pcb-barcode-unit { padding-left: 4px; }
+.pcb-barcode-dialog .pcb-barcode-left > :nth-child(2) { grid-column: span 2; width: 182px; box-sizing: border-box; }
+.pcb-barcode-dialog .pcb-barcode-left > :nth-child(3) { display: none; }
+.pcb-barcode-dialog .pcb-barcode-gap { grid-column: 1 / -1; height: 14px; }
+.pcb-barcode-dialog .pcb-barcode-mid { width: 175px; gap: 14px; }
+.pcb-barcode-dialog .pcb-barcode-mid > .kd-box { flex: 1; }
+.pcb-barcode-dialog .pcb-barcode-preview { flex: none; width: 280px; height: 421px; }
+
+/* Table Properties（rec-pcb11 table-small-new：935 px 寬）：左邊 Cell contents 格子 599 × 347、Syntax help 在格子下方；
+   右欄 284 px：Layer、Locked、兩組勾選框（第二欄從 152 px 起）與 Width（120 px）／Style（拉滿） */
+.pcb-table-dialog .pcb-table-main { align-items: stretch; gap: 31px; }
+.pcb-table-dialog .pcb-table-left { width: 599px; gap: 4px; }
+.pcb-table-dialog .pcb-table-left > .kd-link { align-self: flex-start; margin-top: 6px; }
+.pcb-table-dialog .pcb-table-cells { display: grid; width: 599px; height: 347px; box-sizing: border-box; background: var(--kd-field-bg, #fff); border-right: 1px solid #e2e2e2; border-bottom: 1px solid #e2e2e2; }
+.pcb-table-dialog .pcb-table-cells > .pcb-table-cell { width: 100%; height: 100%; min-height: 0; box-sizing: border-box; resize: none; border: 0; border-radius: 0; border-right: 1px solid #e2e2e2; border-bottom: 1px solid #e2e2e2; background: transparent; padding: 3px 4px; }
+.pcb-table-dialog .pcb-table-right { width: 284px; gap: 0; padding-top: 2px; }
+.pcb-table-dialog .pcb-table-layer { grid-template-columns: auto 1fr; gap: 6px; }
+.pcb-table-dialog .pcb-table-layer > :last-child { width: 100%; box-sizing: border-box; }
+.pcb-table-dialog .pcb-table-right > .kd-checkbox { margin-top: 12px; }
+.pcb-table-dialog .pcb-table-pair { display: grid; grid-template-columns: 152px auto; gap: 0; margin-top: 30px; }
+.pcb-table-dialog .pcb-table-line { grid-template-columns: 46px 120px auto; gap: 4px 0; margin-top: 10px; }
+.pcb-table-dialog .pcb-table-line > .kd-units { padding-left: 4px; }
+.pcb-table-dialog .pcb-table-line > :nth-child(5) { grid-column: span 2; width: 238px; box-sizing: border-box; }
+
+/* Table Cell Properties（rec-pcb11 table-text-dlg：780 px 寬）：左邊 Cell contents 377 × 315；右欄 367 px：Font 拉滿、
+   樣式與對齊鈕、Text width／height／Thickness（標籤 82 px、欄 120 px、Thickness 旁是自動線寬的連結鈕）、Cell margins */
+.pcb-cell-dialog .pcb-cell-main { align-items: stretch; gap: 18px; }
+.pcb-cell-dialog .pcb-cell-left { width: 377px; gap: 4px; }
+.pcb-cell-dialog .pcb-cell-left > .pcb-cell-text { width: 377px; height: 315px; box-sizing: border-box; resize: none; }
+.pcb-cell-dialog .pcb-cell-right { width: 367px; gap: 0; padding-top: 2px; }
+.pcb-cell-dialog .pcb-cell-font { gap: 6px; }
+.pcb-cell-dialog .pcb-cell-font > .kd-combo { flex: 1; min-width: 0; }
+.pcb-cell-dialog .pcb-cell-font > .kd-combo input { width: 100%; box-sizing: border-box; }
+.pcb-cell-dialog .pcb-cell-tools { margin: 8px 0 0 4px; }
+.pcb-cell-dialog .pcb-cell-sizes { grid-template-columns: 82px 120px auto auto; gap: 7px 0; margin-top: 10px; }
+.pcb-cell-dialog .pcb-cell-sizes > .kd-units { padding: 0 6px 0 6px; }
+.pcb-cell-dialog .pcb-cell-link .kd-toggle { width: 24px; height: 24px; padding: 0; font-size: 13px; }
+.pcb-cell-dialog .pcb-cell-margins { grid-template-columns: 120px 122px 120px; gap: 8px 2px; margin-top: 20px; }
+.pcb-cell-dialog .pcb-cell-margins > .kd-text { width: 100%; box-sizing: border-box; }
+.pcb-cell-dialog .pcb-cell-margins > .kd-units { padding-left: 4px; }

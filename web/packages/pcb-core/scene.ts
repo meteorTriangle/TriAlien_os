@@ -4,7 +4,9 @@
 // 間距外框只畫在作用層的焊盤與過孔；盲孔／微孔外圈用作用層（不在範圍內時用最上層）的顏色，裡面白圈隔開、上下半是兩端層的顏色；
 // 覆銅是半透明填充加 45° 的短斜線邊（hatch edge）；飛線是細的青色線，畫在所有東西上面。
 import { arcBBox, buildPcbConnectivity, list, readGraphic, unescapeLabel, padOutline, pointInPolygon, type BBox, type BoardShape, type FootprintShape, type PadGeometry, type PlacedFootprint, type SList, type Vec2, type Via } from '@webos/eda-core';
+import { barcodePrims, readBarcode } from './barcode';
 import { dimensionNodes } from './dimension';
+import { readTable, tablePrims } from './table';
 import { buildScene, boardPalette, copperBeyondHole, padNumberSize, parseBoardColor, type BoardPalette, type LayerColor, type Prim, type Scene } from '@webos/fp-editor';
 
 /** 電路板用的色盤：封裝編輯器的色盤加上內層銅、飛線、過孔孔、網路名稱。 */
@@ -281,6 +283,26 @@ export function buildBoardScene(board: BoardShape, o: BoardSceneOptions): BoardS
     push({ kind: 'poly', layer: 'point', ...a, pts: [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y + r }], width: 0, fill: false, closed: false, node: pt }, TOP + 1);
     push({ kind: 'poly', layer: 'point', ...a, pts: [{ x: c.x - r, y: c.y + r }, { x: c.x + r, y: c.y - r }], width: 0, fill: false, closed: false, node: pt }, TOP + 1);
     push({ kind: 'circle', layer: 'point', ...a, c, r: r / 2, width: 0, fill: false, node: pt }, TOP + 1);
+  }
+
+  // 條碼（15-D2）：和板上圖形同一層、同色
+  for (const n of o.root?.children('barcode') ?? []) {
+    const b = readBarcode(n);
+    if (!vis(b.layer)) continue;
+    for (const p of barcodePrims(b, paint(col(b.layer), obj.shapes), paint(pal.background))) {
+      push(p);
+      if (p.kind === 'poly') for (const q of p.pts) grow({ minX: q.x, minY: q.y, maxX: q.x, maxY: q.y });
+    }
+  }
+
+  // 表格（15-D2）
+  for (const n of o.root?.children('table') ?? []) {
+    const t = readTable(n);
+    if (!vis(t.layer)) continue;
+    for (const p of tablePrims(t, paint(col(t.layer)))) {
+      push(p);
+      if (p.kind === 'poly') for (const q of p.pts) grow({ minX: q.x, minY: q.y, maxX: q.x, maxY: q.y });
+    }
   }
 
   // 走線

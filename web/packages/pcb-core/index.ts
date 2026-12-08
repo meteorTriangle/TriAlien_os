@@ -11,3 +11,5 @@ export * from './board-edit';
 export * from './save-order';
 export * from './board-select';
 export * from './dimension';
+export * from './barcode';
+export * from './table';

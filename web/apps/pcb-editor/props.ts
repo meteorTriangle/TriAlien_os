@@ -4,11 +4,12 @@
 // 可編輯的列寫回檔案的方式：數值四捨五入到 nm；`(locked yes)` 的位置照語料庫（走線在 width 後、封裝在名稱後），
 // 過孔的位置沒看過，放在 layers 後（推定）。
 import { SList, sym, yesNo, type BoardShape } from '@webos/eda-core';
-import { childPosition, dimFormat, dimType, dimensionValue, formatDimension, itemPosition, mm, nm, opMm, polyPoints, transformChild, transformItem, updateDimensionText, type EditCtx, type Pickable, type Pt } from '@webos/pcb-core';
+import { childPosition, relayoutTable, dimFormat, dimType, dimensionValue, formatDimension, itemPosition, mm, nm, opMm, polyPoints, transformChild, transformItem, updateDimensionText, type EditCtx, type Pickable, type Pt } from '@webos/pcb-core';
 import type { FpItem } from '@webos/fp-editor';
 import { shapeGroups, shapeMessage } from '../footprint-editor/props';
-import { rowMaker, roRow, type Row, type RowGroup } from '../shared/kicad-props';
+import { LINE_STYLES, rowMaker, roRow, type Row, type RowGroup } from '../shared/kicad-props';
 import { ARROWS, PRECISION, UNITS } from './dim-dialog';
+import { applyCellSpec, readCellSpec, type CellSpec } from './table-dialogs';
 import { ISLANDS, PADS, applyZone, zoneKindOf, zoneSpecOf, type ZoneSpec } from './zone-dialogs';
 
 export interface PropsHost {
@@ -388,6 +389,211 @@ function pointRows(it: Pickable, host: PropsHost): RowGroup[] {
   ];
 }
 
+/** 條碼的 Barcode Type 與 Error Correction 在 Properties 面板顯示的名稱（rec-pcb11 pn-bc-rect／pn-bc-128）。 */
+const BARCODE_TYPE: Record<string, string> = { qr: 'QR_CODE', microqr: 'MICRO_QR_CODE', datamatrix: 'DATA_MATRIX', code128: 'CODE_128', code39: 'CODE_39' };
+const BARCODE_ECC: Record<string, string> = { L: 'L (Low)', M: 'M (Medium)', Q: 'Q (Quartile)', H: 'H (High)' };
+
+/**
+ * 條碼（rec-pcb11 pn-bc-rect）：Basic Properties（Position X／Y、Layer、Locked）與 Barcode Properties（Text、Show Text、
+ * Text Size、Width、Height、Orientation、Barcode Type、Error Correction、Knockout）。Error Correction 只有 QR 與
+ * Micro QR 有（pn-bc-128 沒有這一列）。MICRO_QR_CODE 等其他名稱是照 QR_CODE、CODE_128 推的。
+ */
+function barcodeRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const n = it.node;
+  const row = rowMaker(noop);
+  const set = (name: string, fn: () => void): void => host.edit(name, [n], fn);
+  const L = n.text('layer') ?? '';
+  const type = n.text('type') ?? 'qr';
+  const yesOf = (k: string): boolean => n.child(k)?.argText(0) === 'yes';
+  const flag = (k: string, v: boolean): void => set(`set ${k}`, () => void n.set(k, [yesNo(v)]));
+  const angle = n.child('at')?.argNum(2) || 0;
+  const typeNames = Object.values(BARCODE_TYPE);
+  const rows: Row[] = [
+    row('Text', 'text', n.text('text') ?? '', (v) => set('set Text', () => void n.set('text', [String(v)]))),
+    row('Show Text', 'bool', !yesOf('hide'), (v) => flag('hide', !v)),
+    row('Text Size', 'length', n.num('text_height', 1), (v) => (Number(v) > 0 ? set('set Text Size', () => void n.set('text_height', [r6(Number(v))])) : undefined)),
+    row('Width', 'length', num(n, 'size'), (v) => (Number(v) > 0 ? set('set Width', () => setNum(n, 'size', 0, Number(v))) : undefined)),
+    row('Height', 'length', num(n, 'size', 1), (v) => (Number(v) > 0 ? set('set Height', () => setNum(n, 'size', 1, Number(v))) : undefined)),
+    row('Orientation', 'text', deg(angle), (v) => Number.isFinite(Number(v)) && rotateTo(it, host, angle, Number(v))),
+    row('Barcode Type', 'choice', BARCODE_TYPE[type] ?? type.toUpperCase(), (v) => {
+      const k = Object.keys(BARCODE_TYPE).find((x) => BARCODE_TYPE[x] === v);
+      if (!k || k === type) return;
+      set('set Barcode Type', () => {
+        n.set('type', [sym(k)], ['text_height']);
+        if (k === 'qr' || k === 'microqr') {
+          if (!n.child('ecc_level')) n.set('ecc_level', [sym('L')], ['type']);
+        } else n.removeChild('ecc_level');
+      });
+    }, { choices: typeNames }),
+  ];
+  if (type === 'qr' || type === 'microqr') {
+    const e = n.text('ecc_level') ?? 'L';
+    rows.push(row('Error Correction', 'choice', BARCODE_ECC[e] ?? e, (v) => {
+      const k = Object.keys(BARCODE_ECC).find((x) => BARCODE_ECC[x] === v);
+      if (k && k !== e) set('set Error Correction', () => void n.set('ecc_level', [sym(k)], ['type']));
+    }, { choices: Object.values(BARCODE_ECC) }));
+  }
+  rows.push(row('Knockout', 'bool', yesOf('knockout'), (v) => flag('knockout', v === true)));
+  return [
+    {
+      name: 'Basic Properties',
+      rows: [
+        ...locationRows(it, host, row),
+        row('Layer', 'choice', host.layerName(L), (v) => {
+          const id = host.layers.find((l) => host.layerName(l) === v);
+          if (id && id !== L) set('set Layer', () => void n.set('layer', [id], ['at']));
+        }, { choices: host.layers.map((l) => host.layerName(l)) }),
+        roRow('Locked', 'bool', isLocked(n)),
+      ],
+    },
+    { name: 'Barcode Properties', rows },
+  ];
+}
+
+/**
+ * 表格（rec-pcb11 table-big-prev、table-rot-after）：Basic Properties（Position X／Y＝第一格的 start、Layer、Locked、
+ * Start X／Y）與 Table Properties（External Border、Header Border、Border Width／Style／Color、Row Separators、
+ * Cell Separators、Separators Width／Style／Color）。顏色列只顯示（電路板的表格線沒有顏色）。
+ */
+function tableRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const n = it.node;
+  const row = rowMaker(noop);
+  const first = n.child('cells')?.children('table_cell')[0];
+  const start = { x: first ? num(first, 'start') : 0, y: first ? num(first, 'start', 1) : 0 };
+  const L = n.text('layer') ?? '';
+  const border = n.child('border');
+  const sep = n.child('separators');
+  const yn = (p: SList | undefined, k: string): boolean => (p?.child(k)?.argText(0) ?? 'yes') !== 'no';
+  const sw = (p: SList | undefined): number => p?.child('stroke')?.child('width')?.argNum(0) ?? 0.1;
+  const st = (p: SList | undefined): string => LINE_STYLES.find(([, f]) => f === (p?.child('stroke')?.child('type')?.argText(0) ?? 'solid'))?.[0] ?? 'Solid';
+  const set = (name: string, fn: () => void): void => host.edit(name, [n], fn);
+  const setFlag = (p: 'border' | 'separators', k: string, v: boolean): void => set(`set ${k}`, () => void n.child(p)?.set(k, [yesNo(v)]));
+  const moveTo = (x: number, y: number): void => {
+    const d = opMm.move(r6(x - start.x), r6(y - start.y));
+    set('move', () => transformItem(n, d, host.ctx));
+  };
+  const styles = LINE_STYLES.filter(([, f]) => f !== 'default').map(([l]) => l);
+  const setStyle = (p: 'border' | 'separators', v: unknown): void => {
+    const f = LINE_STYLES.find(([l]) => l === v)?.[1];
+    if (f) set('set Style', () => void n.child(p)?.child('stroke')?.set('type', [sym(f)], ['width']));
+  };
+  const setWidth = (p: 'border' | 'separators', v: unknown): void => {
+    if (Number(v) >= 0) set('set Width', () => void n.child(p)?.child('stroke')?.set('width', [r6(Number(v))]));
+  };
+  return [
+    {
+      name: 'Basic Properties',
+      rows: [
+        row('Position X', 'length', start.x, (v) => moveTo(Number(v), start.y)),
+        row('Position Y', 'length', start.y, (v) => moveTo(start.x, Number(v))),
+        row('Layer', 'choice', host.layerName(L), (v) => {
+          const id = host.layers.find((l) => host.layerName(l) === v);
+          if (!id || id === L) return;
+          set('set Layer', () => {
+            n.set('layer', [id]);
+            for (const c of n.child('cells')?.children('table_cell') ?? []) if (c.child('layer')) c.set('layer', [id]);
+          });
+        }, { choices: host.layers.map((l) => host.layerName(l)) }),
+        roRow('Locked', 'bool', isLocked(n)),
+        row('Start X', 'length', start.x, (v) => moveTo(Number(v), start.y)),
+        row('Start Y', 'length', start.y, (v) => moveTo(start.x, Number(v))),
+      ],
+    },
+    {
+      name: 'Table Properties',
+      rows: [
+        row('External Border', 'bool', yn(border, 'external'), (v) => setFlag('border', 'external', v === true)),
+        row('Header Border', 'bool', yn(border, 'header'), (v) => setFlag('border', 'header', v === true)),
+        row('Border Width', 'length', sw(border), (v) => setWidth('border', v)),
+        row('Border Style', 'choice', st(border), (v) => setStyle('border', v), { choices: styles }),
+        roRow('Border Color', 'color', ''),
+        row('Row Separators', 'bool', yn(sep, 'rows'), (v) => setFlag('separators', 'rows', v === true)),
+        row('Cell Separators', 'bool', yn(sep, 'cols'), (v) => setFlag('separators', 'cols', v === true)),
+        row('Separators Width', 'length', sw(sep), (v) => setWidth('separators', v)),
+        row('Separators Style', 'choice', st(sep), (v) => setStyle('separators', v), { choices: styles }),
+        roRow('Separators Color', 'color', ''),
+      ],
+    },
+  ];
+}
+
+/**
+ * 表格的格子（rec-pcb11 pn-table-edge）：Basic Properties（Locked）、Table（Column Width、Row Height）、Text Properties
+ * （Text、Font、Auto Thickness、Thickness、Italic、Bold、Mirrored、Width、Height、Horizontal／Vertical Justification）、
+ * Margins（Left、Top、Right、Bottom）。欄寬列高改了之後重排整張表格還沒做，先唯讀。
+ */
+function tableCellRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const n = it.node;
+  const row = rowMaker(noop);
+  const t = host.root.children('table').find((x) => x.child('cells')?.children('table_cell').includes(n));
+  const set = (name: string, fn: () => void): void => host.edit(name, [t ?? n], fn);
+  const eff = n.child('effects');
+  const font = eff?.child('font');
+  const size = font?.child('size');
+  const just = (eff?.child('justify')?.atoms() ?? []).map(String);
+  const thick = font?.child('thickness')?.argNum(0);
+  const h = size?.argNum(0) ?? 1.27;
+  const m = n.child('margins');
+  const mg = (i: number): number => m?.argNum(i) ?? 1.0025;
+  const setMargin = (i: number, v: unknown): void => {
+    if (!(Number(v) >= 0)) return;
+    set('set Margin', () => {
+      const cur = [0, 1, 2, 3].map(mg);
+      cur[i] = r6(Number(v));
+      n.set('margins', cur, ['end']);
+    });
+  };
+  const s = { x: num(n, 'start'), y: num(n, 'start', 1) };
+  const e = { x: num(n, 'end'), y: num(n, 'end', 1) };
+  const a = (((n.child('angle')?.argNum(0) ?? 0) % 180) + 180) % 180;
+  const w = a === 90 ? Math.abs(e.y - s.y) : Math.abs(e.x - s.x);
+  const ht = a === 90 ? Math.abs(e.x - s.x) : Math.abs(e.y - s.y);
+  const H = ['Left', 'Center', 'Right'];
+  const V = ['Top', 'Center', 'Bottom'];
+  // 字的格式改動都走 Table Cell Properties 的寫回（applyCellSpec），存出的欄位順序與對話框相同
+  const spec = (patch: Partial<CellSpec>, name: string): void => set(name, () => applyCellSpec(n, { ...readCellSpec(n), ...patch }));
+  const cols = Math.max(1, t?.child('column_count')?.argNum(0) ?? 1);
+  const idx = t?.child('cells')?.children('table_cell').indexOf(n) ?? 0;
+  const resize = (which: 'column_widths' | 'row_heights', v: unknown): void => {
+    if (!t || !(Number(v) > 0)) return;
+    const ws = (t.child('column_widths')?.items.slice(1) ?? []).map(Number);
+    const hs = (t.child('row_heights')?.items.slice(1) ?? []).map(Number);
+    if (which === 'column_widths') ws[idx % cols] = Number(v);
+    else hs[Math.floor(idx / cols)] = Number(v);
+    set(which === 'column_widths' ? 'set Column Width' : 'set Row Height', () => relayoutTable(t, ws, hs));
+  };
+  const positive = (v: unknown, f: (x: number) => void): void => void (Number(v) > 0 && f(Number(v)));
+  return [
+    { name: 'Basic Properties', rows: [roRow('Locked', 'bool', isLocked(n))] },
+    { name: 'Table', rows: [row('Column Width', 'length', w, (v) => resize('column_widths', v)), row('Row Height', 'length', ht, (v) => resize('row_heights', v))] },
+    {
+      name: 'Text Properties',
+      rows: [
+        row('Text', 'text', n.argText(0) ?? '', (v) => set('set Text', () => void (n.items[1] = String(v)))),
+        roRow('Font', 'text', font?.child('face')?.argText(0) ?? 'KiCad Font'),
+        row('Auto Thickness', 'bool', thick === undefined, (v) => spec({ thickness: v === true ? null : h / 8 }, 'set Auto Thickness')),
+        row('Thickness', 'length', thick ?? h / 8, (v) => positive(v, (x) => spec({ thickness: x }, 'set Thickness'))),
+        row('Italic', 'bool', !!font?.child('italic'), (v) => spec({ italic: v === true }, 'set Italic')),
+        row('Bold', 'bool', !!font?.child('bold'), (v) => spec({ bold: v === true }, 'set Bold')),
+        roRow('Mirrored', 'bool', just.includes('mirror')),
+        row('Width', 'length', size?.argNum(1) ?? h, (v) => positive(v, (x) => spec({ width: x }, 'set Width'))),
+        row('Height', 'length', h, (v) => positive(v, (x) => spec({ height: x }, 'set Height'))),
+        row('Horizontal Justification', 'choice', just.includes('right') ? H[2]! : just.includes('center') ? H[1]! : H[0]!, (v) => spec({ halign: String(v).toLowerCase() as CellSpec['halign'] }, 'set Horizontal Justification'), { choices: H }),
+        row('Vertical Justification', 'choice', just.includes('top') ? V[0]! : just.includes('bottom') ? V[2]! : V[1]!, (v) => spec({ valign: String(v).toLowerCase() as CellSpec['valign'] }, 'set Vertical Justification'), { choices: V }),
+      ],
+    },
+    {
+      name: 'Margins',
+      rows: [
+        row('Margin Left', 'length', mg(0), (v) => setMargin(0, v)),
+        row('Margin Top', 'length', mg(1), (v) => setMargin(1, v)),
+        row('Margin Right', 'length', mg(2), (v) => setMargin(2, v)),
+        row('Margin Bottom', 'length', mg(3), (v) => setMargin(3, v)),
+      ],
+    },
+  ];
+}
+
 /** Properties 面板的 Units Format（實測 `1234.0`；另兩個照對話框的選項推定）。 */
 const DIM_UFMT = ['1234.0', '1234.0 mm', '1234.0 (mm)'];
 
@@ -619,7 +825,7 @@ export function kindTitle(it: Pickable): string {
     case 'dimension':
       return 'Dimension';
     case 'other':
-      return it.node.head === 'point' ? 'Point' : 'Item';
+      return it.node.head === 'point' ? 'Point' : it.node.head === 'barcode' ? 'Barcode' : it.node.head === 'table_cell' ? 'Table Cell' : it.node.head === 'table' ? 'Table' : 'Item';
     default:
       return 'Item';
   }
@@ -660,6 +866,9 @@ function baseRows(it: Pickable, host: PropsHost): RowGroup[] {
       return dimRows(it, host);
     case 'other':
       if (it.node.head === 'point') return pointRows(it, host);
+      if (it.node.head === 'barcode') return barcodeRows(it, host);
+      if (it.node.head === 'table_cell') return tableCellRows(it, host);
+      if (it.node.head === 'table') return tableRows(it, host);
       break;
   }
   return [{ name: 'Basic Properties', rows: [roRow('Layer', 'text', host.layerName(it.node.text('layer') ?? '')), roRow('Locked', 'bool', it.locked)] }];
@@ -757,6 +966,14 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
     case 'other':
       if (n.head === 'point')
         return [['PCB Point', ''], ['Position X', f4(num(n, 'at'))], ['Position Y', f4(num(n, 'at', 1))], ['Size', f4(n.num('size', 1))], ['Layer', host.layerName(n.text('layer') ?? '')]];
+      // rec-pcb11 bc-rect-sel：Barcode QR_CODE｜Text｜Layer｜Angle｜Text Height
+      if (n.head === 'barcode')
+        return [['Barcode', BARCODE_TYPE[n.text('type') ?? 'qr'] ?? ''], ['Text', n.text('text') ?? ''], ['Layer', host.layerName(n.text('layer') ?? '')], ['Angle', deg(n.child('at')?.argNum(2) || 0)], ['Text Height', f4(n.num('text_height', 1))]];
+      // rec-pcb11 table-big-prev／table-rot-after：Table｜1 Columns
+      if (n.head === 'table') return [['Table', `${Math.max(1, n.num('column_count', 1))} Columns`]];
+      // rec-pcb11 table-text-dlg：Table Cell A1｜Text｜Layer｜Mirror｜Cell Width｜Cell Height｜Font｜Text Thickness｜Text Width｜Text Height
+      if (n.head === 'table_cell') return tableCellMessage(n, host);
+      break;
       break;
     case 'zone': {
       if (zoneKindOf(n) !== 'copper') break;
@@ -790,6 +1007,31 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
     }
   }
   return [['Type', kindTitle(it)], ['Layer', host.layerName(n.text('layer') ?? '')]];
+}
+
+function tableCellMessage(n: SList, host: PropsHost): [string, string][] {
+  const t = host.root.children('table').find((x) => x.child('cells')?.children('table_cell').includes(n));
+  const cols = Math.max(1, t?.num('column_count', 1) ?? 1);
+  const i = t?.child('cells')?.children('table_cell').indexOf(n) ?? 0;
+  const eff = n.child('effects');
+  const font = eff?.child('font');
+  const size = font?.child('size');
+  const h = size?.argNum(0) ?? 1.27;
+  const s = { x: num(n, 'start'), y: num(n, 'start', 1) };
+  const e = { x: num(n, 'end'), y: num(n, 'end', 1) };
+  const thick = font?.child('thickness')?.argNum(0);
+  return [
+    ['Table Cell', `${String.fromCharCode(65 + (i % cols))}${Math.floor(i / cols) + 1}`],
+    ['Text', n.argText(0) ?? ''],
+    ['Layer', host.layerName(n.text('layer') ?? '')],
+    ['Mirror', (eff?.child('justify')?.atoms() ?? []).map(String).includes('mirror') ? 'Yes' : 'No'],
+    ['Cell Width', f4(Math.abs(e.x - s.x))],
+    ['Cell Height', f4(Math.abs(e.y - s.y))],
+    ['Font', 'Default'],
+    ['Text Thickness', thick === undefined ? 'Auto' : f4(thick)],
+    ['Text Width', f4(size?.argNum(1) ?? h)],
+    ['Text Height', f4(h)],
+  ];
 }
 
 /** 填滿多邊形的面積和（mm²，鞋帶公式；KiCad 扣掉的洞已經在 filled_polygon 的外框裡）。 */
