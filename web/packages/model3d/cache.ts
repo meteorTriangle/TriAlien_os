@@ -2,6 +2,7 @@
 import { looksLikeGlb } from './glb';
 import { converterVersion, type ConvertOptions, type ConvertResult, type SourceKind } from './convert-core';
 import type { Converter, ConvertCall } from './converter';
+import { sha256 } from './sha256';
 
 /** 快取儲存層。鍵只含 [0-9a-z.-]，可直接當檔名。 */
 export interface CacheStorage {
@@ -55,9 +56,11 @@ export class MemoryCacheStorage implements CacheStorage {
   }
 }
 
+/** SHA-256 的十六進位字串。非安全環境（http 的區網位址）沒有 `crypto.subtle`，改用 `sha256.ts`（結果相同）。 */
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const d = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const subtle = (globalThis as { crypto?: { subtle?: SubtleCrypto } }).crypto?.subtle;
+  const d = subtle ? new Uint8Array(await subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>)) : await sha256(bytes);
+  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** 與鍵順序無關的選項字串；undefined 的欄位忽略。 */
