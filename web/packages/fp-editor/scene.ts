@@ -1,7 +1,7 @@
 // 封裝的繪製場景（D14-2）：把 `FootprintShape` 轉成依 KiCad 規則上色、排序的圖元，供 Canvas 畫面與 SVG 匯出共用，
 // 測試也用它與 `kicad-cli fp export svg` 比對幾何。座標為封裝本地座標（mm，Y 向下）。
-import { arcBBox, padBBox, padGeometry, type Arc3, type BBox, type BoardGraphic, type FootprintShape, type Pad, type PadGeometry, type SList, type Vec2 } from '@webos/eda-core';
-import { DRAW_ORDER, expandPadLayers, type BoardPalette } from './layers';
+import { arcBBox, padBBox, padGeometry, vRotate, type Arc3, type BBox, type BoardGraphic, type FootprintShape, type Pad, type PadGeometry, type SList, type Vec2 } from '@webos/eda-core';
+import { DRAW_ORDER, expandPadLayers, isInnerCopper, type BoardPalette } from './layers';
 import { textCorners } from './text';
 
 export interface PrimBase {
@@ -39,10 +39,19 @@ export interface SceneOptions {
    * 繪圖輸出（SVG／PDF）才展開，所以這個預設是 false。
    */
   expandTextVars?: boolean;
-  /** 板子預設的阻焊開口擴張（mm）。 */
+  /** 封裝找不到的變數再查這裡（電路板的標題欄 `${REVISION}`、專案文字變數）。 */
+  textVars?: ReadonlyMap<string, string>;
+  /** 畫在內層銅（`In1.Cu`…）上的圖形與文字也畫（電路板；封裝編輯器只有 Inner layers 一列，不畫）。 */
+  innerCopper?: boolean;
+  /** 板子預設的阻焊開口擴張（mm，Board Setup 的 Solder mask expansion）；焊盤、封裝自己的值優先。 */
   maskMargin?: number;
-  /** 板子預設的錫膏縮減（mm，負值縮小）。 */
+  /** 板子預設的錫膏邊距（mm，負值縮小）；焊盤、封裝自己的值優先。 */
   pasteMargin?: number;
+  /**
+   * 放在電路板上的封裝（D15-1）：封裝的位置與角度。板檔中封裝內物件的座標是封裝本地座標（未旋轉），
+   * 焊盤、文字與欄位的角度則已含封裝角度（絕對角度），所以位置要旋轉、平移，角度照檔案。
+   */
+  place?: { at: Vec2; angle: number };
 }
 
 export interface Scene {
@@ -56,7 +65,7 @@ const orderIndex = new Map(DRAW_ORDER.map((l, i) => [l, i]));
 const TOP = DRAW_ORDER.length + 1;
 
 /** `${REFERENCE}`、`${VALUE}` 等封裝內變數展開。 */
-export function expandText(text: string, fp: FootprintShape): string {
+export function expandText(text: string, fp: FootprintShape, vars?: ReadonlyMap<string, string>): string {
   return text.replace(/\$\{([^}]*)\}/g, (m, name: string) => {
     switch (name.toUpperCase()) {
       case 'REFERENCE':
@@ -69,7 +78,7 @@ export function expandText(text: string, fp: FootprintShape): string {
       case 'LAYER':
         return fp.layer;
       default:
-        return fp.properties.get(name) ?? m;
+        return fp.properties.get(name) ?? vars?.get(name.toUpperCase()) ?? m;
     }
   });
 }
@@ -144,20 +153,24 @@ export function buildScene(fp: FootprintShape, o: SceneOptions): Scene {
     grow(b.minX, b.minY);
     grow(b.maxX, b.maxY);
   };
+  const P = o.place;
+  /** 封裝本地座標 → 畫面（板）座標。 */
+  const tp = (q: Vec2): Vec2 => (P ? ((r) => ({ x: r.x + P.at.x, y: r.y + P.at.y }))(vRotate(q, P.angle)) : q);
+  const pg = (pad: Pad): PadGeometry => (P ? padGeometry(pad, P.at, P.angle, true) : padGeometry(pad));
 
   // 焊盤
   if (o.showPads ?? true) {
     for (const pad of fp.pads) {
-      const geom = padGeometry(pad);
+      const geom = pg(pad);
       growBox(padBBox(geom));
       // Padstack（Front/Inner/Back、Custom）：B.Cu 與內層各有自己的形狀；背面的阻焊／錫膏跟 B.Cu 的形狀
       const stack = padstackPads(pad);
       const back = stack.get('B.Cu');
-      const backGeom = back ? padGeometry(back) : null;
+      const backGeom = back ? pg(back) : null;
       if (backGeom) growBox(padBBox(backGeom));
       for (const [name, sp] of stack) {
         if (name !== 'Inner' && !/^In\d+\.Cu$/.test(name)) continue;
-        const g = padGeometry(sp);
+        const g = pg(sp);
         growBox(padBBox(g));
         // Pad Properties 的預覽：內層（綠）疊在 B.Cu 之上、F.Cu 之下（rec-fpstack 的 st-fib-3 截圖）
         if (vis('Inner') && pad.layers.some((l) => l === '*.Cu' || /^In\d+\.Cu$/.test(l))) push({ kind: 'pad', layer: 'Inner', color: o.palette.innerCopper.hex, alpha: o.palette.innerCopper.alpha, geom: g, sketch: o.sketchPads ?? false, pad, node: pad.node }, (orderIndex.get('B.Cu') ?? 0) + 0.5);
@@ -169,13 +182,15 @@ export function buildScene(fp: FootprintShape, o: SceneOptions): Scene {
         let g = backGeom && l.startsWith('B.') ? backGeom : geom;
         // 沒有任何銅層的焊盤（例如只在 F.Paste 的開孔）不套用阻焊／錫膏邊距（`PAD::GetSolderMaskExpansion`、`GetSolderPasteMargin`）
         const onCopper = pad.layers.some((x) => x.endsWith('.Cu'));
-        if (onCopper && l.endsWith('.Mask')) { const m = o.maskMargin ?? maskMarginOf(pad, fp.node, 0); g = inflate(g, { x: m, y: m }); }
-        else if (onCopper && l.endsWith('.Paste')) g = inflate(g, o.pasteMargin !== undefined ? { x: o.pasteMargin, y: o.pasteMargin } : pasteMarginOf(pad, fp.node, 0));
+        if (onCopper && l.endsWith('.Mask')) { const m = maskMarginOf(pad, fp.node, o.maskMargin ?? 0); g = inflate(g, { x: m, y: m }); }
+        else if (onCopper && l.endsWith('.Paste')) g = inflate(g, pasteMarginOf(pad, fp.node, o.pasteMargin ?? 0));
+        // 邊距縮到沒有面積就不畫（vme-wren 的 1 mm 圓焊盤、錫膏邊距 −0.51：kicad-cli 的 B.Paste 沒有東西）
+        if (g.shape !== 'custom' && (g.size.x <= 0 || g.size.y <= 0)) continue;
         push({ kind: 'pad', layer: l, ...col(l), geom: g, sketch: o.sketchPads ?? false, pad, node: pad.node });
       }
       if (pad.drill && pad.drill.x > 0) {
         const plated = pad.type !== 'np_thru_hole';
-        push({ kind: 'hole', layer: 'hole', color: o.palette.background.hex, alpha: 1, ringColor: plated ? o.palette.holeRing.hex : o.palette.layers['F.Cu']?.hex ?? '#ffffff', at: pad.at, w: pad.drill.x, h: pad.drill.y, angle: pad.angle, ring: plated, node: pad.node }, TOP);
+        push({ kind: 'hole', layer: 'hole', color: plated ? o.palette.background.hex : (o.palette.npthHole ?? o.palette.background).hex, alpha: 1, ringColor: plated ? o.palette.holeRing.hex : o.palette.layers['F.Cu']?.hex ?? '#ffffff', at: tp(pad.at), w: pad.drill.x, h: pad.drill.y, angle: pad.angle, ring: plated, node: pad.node }, TOP);
       }
       if ((o.showPadNumbers ?? true) && pad.number !== '' && pad.type !== 'np_thru_hole') {
         const size = padNumberSize(pad);
@@ -185,7 +200,7 @@ export function buildScene(fp: FootprintShape, o: SceneOptions): Scene {
           const along = pad.size.y > pad.size.x * 1.0001;
           const rot = normalize(pad.angle + (along ? 90 : 0));
           const readable = rot > 90 && rot <= 270 ? normalize(rot - 180) : rot;
-          push({ kind: 'text', layer: 'padnum', color: o.palette.padNumber.hex, alpha: 1, text: pad.number, at: pad.at, angle: readable, w: size, h: size, thickness: size * 0.15, bold: false, italic: false, mirror: false, justify: [], knockout: false }, TOP + 1);
+          push({ kind: 'text', layer: 'padnum', color: o.palette.padNumber.hex, alpha: 1, text: pad.number, at: tp(pad.at), angle: readable, w: size, h: size, thickness: size * 0.15, bold: false, italic: false, mirror: false, justify: [], knockout: false }, TOP + 1);
         }
       }
     }
@@ -194,7 +209,7 @@ export function buildScene(fp: FootprintShape, o: SceneOptions): Scene {
   // 圖形與文字
   if (o.showGraphics ?? true) {
     for (const g of fp.graphics) {
-      const layers = g.layer === '' ? [] : expandPadLayers([g.layer]);
+      const layers = g.layer === '' ? [] : o.innerCopper && isInnerCopper(g.layer) ? [g.layer] : expandPadLayers([g.layer]);
       for (const l of layers) {
         if (!vis(l)) continue;
         if (g.kind === 'text') {
@@ -205,36 +220,62 @@ export function buildScene(fp: FootprintShape, o: SceneOptions): Scene {
       }
     }
   }
-  // KiCad 10 的 Reference／Value 欄位是 property（有層與位置）；舊檔是 fp_text reference／value
+  // KiCad 10 的欄位是 property（有層與位置）；舊檔是 fp_text reference／value。Reference、Value 以外沒隱藏的欄位
+  // （例如設成顯示的 Datasheet、Description）也畫，跟著 Footprint Text 的開關（kicad-cli 實測 jetson 範例板的 F.Fab）
   for (const c of fp.node.lists()) {
     if (c.head !== 'property') continue;
     const name = c.argText(0);
-    if (name !== 'Reference' && name !== 'Value') continue;
     if (c.flag('hide') || c.child('effects')?.flag('hide')) continue;
     if (name === 'Reference' && !(o.showReferences ?? true)) continue;
     if (name === 'Value' && !(o.showValues ?? true)) continue;
+    if (name !== 'Reference' && name !== 'Value' && !(o.showFootprintText ?? true)) continue;
+    if (name !== 'Reference' && name !== 'Value' && !c.child('layer')) continue;
     const l = c.text('layer') ?? (name === 'Reference' ? 'F.SilkS' : 'F.Fab');
     if (!vis(l)) continue;
     const at = c.child('at');
     const eff = c.child('effects');
     const size = eff?.child('font')?.child('size');
-    const w = size?.argNum(0) ?? 1;
-    const h = size?.argNum(1) ?? w;
+    // (size 高 寬)
+    const h = size?.argNum(0) ?? 1;
+    const w = size?.argNum(1) ?? h;
     const thick = eff?.child('font')?.child('thickness')?.argNum(0) ?? w * 0.15;
     const just = (eff?.child('justify')?.atoms() ?? []).map((a) => String(a));
-    push({ kind: 'text', layer: l, ...col(l), text: o.expandTextVars ? expandText(c.argText(1) ?? '', fp) : c.argText(1) ?? '', at: { x: at?.argNum(0) ?? 0, y: at?.argNum(1) ?? 0 }, angle: at?.argNum(2) ?? 0, w, h, thickness: thick, bold: eff?.child('font')?.flag('bold') ?? false, italic: eff?.child('font')?.flag('italic') ?? false, mirror: just.includes('mirror'), justify: just, knockout: false, node: c });
-    growText(c.argText(1) ?? '', at?.argNum(0) ?? 0, at?.argNum(1) ?? 0, w, h, at?.argNum(2) ?? 0, just);
+    const pos = tp({ x: at?.argNum(0) ?? 0, y: at?.argNum(1) ?? 0 });
+    push({ kind: 'text', layer: l, ...col(l), text: o.expandTextVars ? expandText(c.argText(1) ?? '', fp, o.textVars) : c.argText(1) ?? '', at: pos, angle: at?.argNum(2) ?? 0, w, h, thickness: thick, bold: eff?.child('font')?.flag('bold') ?? false, italic: eff?.child('font')?.flag('italic') ?? false, mirror: just.includes('mirror'), justify: just, knockout: c.child('layer')?.flag('knockout') ?? false, node: c });
+    growText(c.argText(1) ?? '', pos.x, pos.y, w, h, at?.argNum(2) ?? 0, just, just.includes('mirror'));
   }
 
   function pushText(g: Extract<BoardGraphic, { kind: 'text' }>, l: string): void {
-    const text = o.expandTextVars ? expandText(g.text, fp) : g.text;
-    push({ kind: 'text', layer: l, ...col(l), text, at: g.at, angle: g.angle, w: g.style.w, h: g.style.h, thickness: g.stroke.width || g.style.w * 0.15, bold: g.style.bold, italic: g.style.italic, mirror: g.mirrored, justify: g.style.justify, knockout: g.knockout, node: g.node });
-    growText(text, g.at.x, g.at.y, g.style.w, g.style.h, g.angle, g.style.justify);
+    const text = o.expandTextVars ? expandText(g.text, fp, o.textVars) : g.text;
+    const pos = tp(g.at);
+    push({ kind: 'text', layer: l, ...col(l), text, at: pos, angle: g.angle, w: g.style.w, h: g.style.h, thickness: g.style.thickness || g.stroke.width || g.style.w * 0.15, bold: g.style.bold, italic: g.style.italic, mirror: g.mirrored, justify: g.style.justify, knockout: g.knockout, node: g.node });
+    growText(text, pos.x, pos.y, g.style.w, g.style.h, g.angle, g.style.justify, g.mirrored);
   }
-  function growText(text: string, x: number, y: number, w: number, h: number, angle = 0, just: readonly string[] = []): void {
-    for (const q of textCorners(text, x, y, w, h, angle, just)) grow(q.x, q.y);
+  function growText(text: string, x: number, y: number, w: number, h: number, angle = 0, just: readonly string[] = [], mirror = false): void {
+    for (const q of textCorners(text, x, y, w, h, angle, just, mirror)) grow(q.x, q.y);
   }
-  function pushGraphic(g: Exclude<BoardGraphic, { kind: 'text' }>, l: string): void {
+  /** 封裝本地的圖形 → 板座標（矩形轉成四個角的多邊形，旋轉後仍正確）。 */
+  function placeGraphic(g: Exclude<BoardGraphic, { kind: 'text' }>): Exclude<BoardGraphic, { kind: 'text' }> {
+    if (!P) return g;
+    switch (g.kind) {
+      case 'line':
+        return { ...g, start: tp(g.start), end: tp(g.end) };
+      case 'rect': {
+        const { start: a, end: b } = g;
+        return { ...g, kind: 'poly', pts: [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }].map(tp) } as Exclude<BoardGraphic, { kind: 'text' }>;
+      }
+      case 'circle':
+        return { ...g, center: tp(g.center), end: tp(g.end) };
+      case 'arc':
+        return { ...g, start: tp(g.start), mid: tp(g.mid), end: tp(g.end) };
+      case 'poly':
+      case 'bezier':
+        return { ...g, pts: g.pts.map(tp) };
+    }
+    return g;
+  }
+  function pushGraphic(g0: Exclude<BoardGraphic, { kind: 'text' }>, l: string): void {
+    const g = placeGraphic(g0);
     const base = { layer: l, ...col(l), node: g.node };
     const width = g.stroke.width;
     const fill = g.fill === 'outline' || g.fill === 'color' || g.fill === 'background';
@@ -285,30 +326,34 @@ export function buildScene(fp: FootprintShape, o: SceneOptions): Scene {
 
   // 文字方塊（`fp_text_box`）：外框（`border yes`）加上依 justify 擺在框內（扣掉 margins）的文字
   if ((o.showGraphics ?? true) && (o.showFootprintText ?? true)) {
-    for (const c of fp.node.children('fp_text_box')) {
+    // 板上的 gr_text_box 結構相同（電路板場景把它們放進虛擬封裝）
+    for (const c of [...fp.node.children('fp_text_box'), ...fp.node.children('gr_text_box')]) {
       const l = c.text('layer') ?? 'F.SilkS';
-      for (const layer of expandPadLayers([l])) {
+      for (const layer of o.innerCopper && isInnerCopper(l) ? [l] : expandPadLayers([l])) {
         if (!vis(layer)) continue;
-        const corners = textBoxCorners(c);
-        if (!corners) continue;
-        const [x0, y0] = [Math.min(...corners.map((q) => q.x)), Math.min(...corners.map((q) => q.y))];
-        const [x1, y1] = [Math.max(...corners.map((q) => q.x)), Math.max(...corners.map((q) => q.y))];
+        const local = textBoxCorners(c);
+        if (!local) continue;
+        const corners = local.map(tp);
+        const [x0, y0] = [Math.min(...local.map((q) => q.x)), Math.min(...local.map((q) => q.y))];
+        const [x1, y1] = [Math.max(...local.map((q) => q.x)), Math.max(...local.map((q) => q.y))];
         const border = c.child('border')?.argText(0) === 'yes';
         const sw = c.child('stroke')?.child('width')?.argNum(0) ?? 0.1;
         if (border) push({ kind: 'poly', layer, ...col(layer), pts: corners, width: sw, fill: false, closed: true, node: c });
         const eff = c.child('effects');
         const size = eff?.child('font')?.child('size');
-        const w = size?.argNum(0) ?? 1;
-        const hgt = size?.argNum(1) ?? w;
+        const hgt = size?.argNum(0) ?? 1;
+        const w = size?.argNum(1) ?? hgt;
         const just = (eff?.child('justify')?.atoms() ?? []).map((a) => String(a));
         const m = c.child('margins');
         const [ml, mt, mr, mb] = [m?.argNum(0) ?? 0, m?.argNum(1) ?? 0, m?.argNum(2) ?? 0, m?.argNum(3) ?? 0];
         const ax = just.includes('left') ? x0 + ml : just.includes('right') ? x1 - mr : (x0 + ml + x1 - mr) / 2;
         const ay = just.includes('top') ? y0 + mt : just.includes('bottom') ? y1 - mb : (y0 + mt + y1 - mb) / 2;
-        const text = c.argText(0) ?? '';
-        push({ kind: 'text', layer, ...col(layer), text, at: { x: ax, y: ay }, angle: 0, w, h: hgt, thickness: eff?.child('font')?.child('thickness')?.argNum(0) ?? w * 0.15, bold: eff?.child('font')?.flag('bold') ?? false, italic: eff?.child('font')?.flag('italic') ?? false, mirror: just.includes('mirror'), justify: just, knockout: false, node: c });
-        grow(x0 - sw / 2, y0 - sw / 2);
-        grow(x1 + sw / 2, y1 + sw / 2);
+        const text = o.expandTextVars ? expandText(c.argText(0) ?? '', fp, o.textVars) : c.argText(0) ?? '';
+        push({ kind: 'text', layer, ...col(layer), text, at: tp({ x: ax, y: ay }), angle: c.child('angle')?.argNum(0) ?? (P ? P.angle : 0), w, h: hgt, thickness: eff?.child('font')?.child('thickness')?.argNum(0) ?? w * 0.15, bold: eff?.child('font')?.flag('bold') ?? false, italic: eff?.child('font')?.flag('italic') ?? false, mirror: just.includes('mirror'), justify: just, knockout: false, node: c });
+        for (const q of corners) {
+          grow(q.x - sw / 2, q.y - sw / 2);
+          grow(q.x + sw / 2, q.y + sw / 2);
+        }
       }
     }
   }

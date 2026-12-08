@@ -115,16 +115,17 @@ export function itemShape(it: FpItem): Shape {
     }
     case 'text': {
       const g = it.gfx as Extract<BoardGraphic, { kind: 'text' }>;
-      return { strokes: [], fills: [textCorners(g.text, g.at.x, g.at.y, g.style.w, g.style.h, g.angle, g.style.justify)] };
+      return { strokes: [], fills: [textCorners(g.text, g.at.x, g.at.y, g.style.w, g.style.h, g.angle, g.style.justify, g.mirrored)] };
     }
     case 'field': {
       const eff = it.node.child('effects');
       const size = eff?.child('font')?.child('size');
-      const w = size?.argNum(0) ?? 1;
-      const h = size?.argNum(1) ?? w;
+      // (size 高 寬)
+      const h = size?.argNum(0) ?? 1;
+      const w = size?.argNum(1) ?? h;
       const at = it.node.child('at');
       const just = (eff?.child('justify')?.atoms() ?? []).map((a) => String(a));
-      return { strokes: [], fills: [textCorners(it.node.argText(1) ?? '', at?.argNum(0) ?? 0, at?.argNum(1) ?? 0, w, h, at?.argNum(2) ?? 0, just)] };
+      return { strokes: [], fills: [textCorners(it.node.argText(1) ?? '', at?.argNum(0) ?? 0, at?.argNum(1) ?? 0, w, h, at?.argNum(2) ?? 0, just, just.includes('mirror'))] };
     }
     case 'textbox': {
       const s = it.node.child('start');

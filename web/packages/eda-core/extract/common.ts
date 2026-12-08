@@ -19,6 +19,8 @@ export interface TextStyle {
   justify: string[];
   hidden: boolean;
   mirror: boolean;
+  /** 筆畫粗細（`(font (thickness …))`）；沒寫是 undefined。 */
+  thickness?: number;
 }
 
 export const pt = (n: SList | undefined, name: string): Vec2 => {
@@ -57,6 +59,7 @@ export function readTextStyle(effects: SList | undefined): TextStyle {
     justify: j.filter((x) => x !== 'mirror'),
     hidden: effects ? isHidden(effects) : false,
     mirror: j.includes('mirror'),
+    thickness: font?.child('thickness')?.argNum(0),
   };
 }
 

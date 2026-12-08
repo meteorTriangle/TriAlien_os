@@ -295,7 +295,7 @@ restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
 
 ### Phase 15：PCB 編輯器核心
 - 範圍：PARITY §4.6（電路板設定全部分頁含調校設定檔與圖形化規則編輯器、放置與排列、PCB 設計區塊、多通道、繪圖含條碼與網紋填充、覆銅與覆銅管理器、DRC 全部檢查與建議修正、網路檢查器、外觀面板、teardrop）；手動佈線的基本功能（單線、過孔、即時飛線）在本 Phase，進階路由在 Phase 16。
-- WebGL2 渲染沿用 `@webos/gl2d`；DRC 在 Worker 且增量。
+- WebGL2 渲染沿用 `@webos/gl2d`；DRC 在 Worker 且增量。（15-B 改用 Canvas 2D 分批繪製，原因與量測見 DECISIONS D15-4。）
 - **驗收**：原（2 層、200 元件、1000 pad 測試板「載入→編輯→存檔」真 KiCad 開啟正確；平移縮放 ≥ 30 fps）＋ DRC 在 KiCad demo 全部電路板上與 `kicad-cli pcb drc` 的違規類型、數量、位置一致（差異逐條說明）；覆銅填充結果與 KiCad 10.0.8 的填充多邊形面積誤差 < 0.1%。
 
 ### Phase 16：PCB 進階佈線與調校

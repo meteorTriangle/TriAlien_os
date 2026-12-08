@@ -89,10 +89,10 @@ export function strokeNode(width: number, type = 'default', color?: [number, num
   return s;
 }
 
-/** `(effects (font (size w h) …) (justify …) (hide yes))` */
+/** `(effects (font (size 高 寬) …) (justify …) (hide yes))`；`size` 是陣列時照 KiCad 的順序 [高, 寬] 寫出。 */
 export function effectsNode(opts: { size?: number | [number, number]; thickness?: number; bold?: boolean; italic?: boolean; justify?: string[]; hide?: boolean } = {}): SList {
-  const [w, h] = Array.isArray(opts.size) ? opts.size : [opts.size ?? 1.27, opts.size ?? 1.27];
-  const font = list('font', list('size', w, h));
+  const [h, w] = Array.isArray(opts.size) ? opts.size : [opts.size ?? 1.27, opts.size ?? 1.27];
+  const font = list('font', list('size', h, w));
   if (opts.thickness !== undefined) font.push(list('thickness', opts.thickness));
   if (opts.bold) font.push(list('bold', sym('yes')));
   if (opts.italic) font.push(list('italic', sym('yes')));
@@ -110,10 +110,10 @@ export function getJustify(effects: SList | undefined): string[] {
   return j ? j.atoms().map((a) => atomText(a as Node) ?? '') : [];
 }
 
-/** 讀 effects 中的字體大小。 */
+/** 讀 effects 中的字體大小。KiCad 寫 `(size 高 寬)`（kicad-cli 10.0.8 實測：`(size 2 1)` 的字高 2 mm）。 */
 export function getFontSize(effects: SList | undefined): { w: number; h: number } {
   const s = effects?.child('font')?.child('size');
-  return s ? { w: s.argNum(0), h: s.argNum(1) } : { w: 1.27, h: 1.27 };
+  return s ? { w: s.argNum(1) || s.argNum(0), h: s.argNum(0) } : { w: 1.27, h: 1.27 };
 }
 
 /** 讀 `(hide yes)` / 舊版 `hide` 旗標。 */

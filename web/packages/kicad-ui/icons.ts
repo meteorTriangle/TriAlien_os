@@ -189,6 +189,31 @@ export const ICONS: Readonly<Record<string, Svg>> = {
   'pcbnew.FootprintWizard.exportFootprint': page() + rect(8, 13, 8, 5, O, '#ffd27a', 1.5) + path('M12 11 V3 M9 6 L12 3 L15 6', R, 2),
   'pcbnew.ModuleEditor.loadFootprintFromBoard': rect(8, 3, 14, 11, G, '#d8efd9', 2, 2) + path('M2 16 H14 M10 12 L14 16 L10 20', B, 2) + rect(3, 6, 4, 3, O, '#ffd27a', 1.2),
   'pcbnew.ModuleEditor.saveFootprintToBoard': rect(8, 3, 14, 11, G, '#d8efd9', 2, 2) + path('M14 18 H2 M6 14 L2 18 L6 22', B, 2) + rect(11, 6, 4, 3, O, '#ffd27a', 1.2),
+
+  // ─── PCB 編輯器（15-B：kicad10/toolbars/pcbnew-toolbars.json 裡還沒有圖示的工具） ───
+  'pcbnew.EditorControl.lock': rect(5, 11, 14, 10, K, '#cfd8e6', 2, 2) + path('M8 11 V7 A4 4 0 0 1 16 7 V11', K, 2),
+  'pcbnew.EditorControl.unlock': rect(5, 11, 14, 10, K, 'none', 2, 2) + path('M8 11 V7 A4 4 0 0 1 16 7 V5', K, 2),
+  'common.Control.showFootprintBrowser': rect(3, 4, 5, 4, O, '#ffd27a', 1.5) + rect(3, 12, 5, 4, O, '#ffd27a', 1.5) + circ(16, 14, 4.5, B) + line(19.5, 17.5, 22.5, 20.5, B, 2.5),
+  'pcbnew.EditorControl.importNetlist': page() + text(12.5, 17, 'N', B, 9) + path('M12 23 V19', R, 1.5),
+  'pcbnew.EditorControl.showEeschema': opamp(G),
+  'pcbnew.EditorControl.autoTrackWidth': path('M3 17 H10 L14 9 H21', R, 3.5) + text(18, 22, 'A', B, 8),
+  'pcbnew.InteractiveRouter.SelectLayerPair': rect(3, 4, 12, 9, R, '#f7baba', 1.5) + rect(9, 11, 12, 9, B, '#cfdcf5', 1.5),
+  'pcbnew.Control.showRatsnest': dot(4, 18, 2.5, R) + dot(20, 6, 2.5, R) + dot(19, 19, 2.5, R) + line(4, 18, 20, 6, '#1aa0c8', 1.2) + line(20, 6, 19, 19, '#1aa0c8', 1.2),
+  'pcbnew.Control.ratsnestLineMode': dot(4, 18, 2.5, R) + dot(20, 6, 2.5, R) + path('M4 18 Q6 6 20 6', '#1aa0c8', 1.2),
+  'pcbnew.EditorControl.toggleNetHighlight': path('M3 18 H10 L15 9 H21', '#f2d33a', 5) + path('M3 18 H10 L15 9 H21', R, 2),
+  'pcbnew.Control.zoneDisplayEnable': rect(3, 4, 18, 16, R, '#e88') + path('M3 4 L21 20', '#fff', 1),
+  'pcbnew.Control.zoneDisplayDisable': `<rect x="3" y="4" width="18" height="16" fill="none" stroke="${R}" stroke-width="2" stroke-dasharray="3 2"/>`,
+  'pcbnew.Control.viaDisplayMode': circ(12, 12, 7, O, 'none', 2) + circ(12, 12, 3, K, 'none', 1.5),
+  'pcbnew.Control.trackDisplayMode': path('M3 16 H10 L15 8 H21', R, 1.2) + path('M3 20 H11 L16 12 H21', R, 1.2),
+  'pcbnew.Control.localRatsnestTool': rect(3, 3, 6, 5, R, '#f7baba', 1.5) + rect(15, 16, 6, 5, R, '#f7baba', 1.5) + line(6, 8, 18, 16, '#1aa0c8', 1.2) + path('M14 4 L20 10', B, 2),
+  'pcbnew.EditorControl.placeFootprint': rect(5, 6, 14, 12, K, 'none', 1.5, 1) + rect(2, 8, 4, 3, O, '#ffd27a', 1.2) + rect(2, 13, 4, 3, O, '#ffd27a', 1.2) + rect(18, 8, 4, 3, O, '#ffd27a', 1.2) + rect(18, 13, 4, 3, O, '#ffd27a', 1.2),
+  'pcbnew.InteractiveRouter.DiffPair': path('M3 15 H10 L14 8 H21', R, 2) + path('M3 20 H12 L16 13 H21', R, 2),
+  'pcbnew.LengthTuner.TuneSingleTrack': path('M2 18 H5 V8 H9 V18 H13 V8 H17 V18 H22', R, 2),
+  'pcbnew.LengthTuner.TuneDiffPair': path('M2 14 H5 V6 H9 V14 H13 V6 H17 V14 H22', R, 1.6) + path('M2 19 H5 V11 H9 V19 H13 V11 H17 V19 H22', R, 1.6),
+  'pcbnew.LengthTuner.TuneDiffPairSkew': path('M2 9 H22', R, 1.6) + path('M2 18 H6 V12 H10 V18 H22', R, 1.6),
+  'pcbnew.InteractiveDrawing.zone': path('M4 6 L14 3 L21 10 L16 20 L5 17 Z', R, 2, '#f2a5a5'),
+  'pcbnew.InteractiveDrawing.barcode': [3, 5, 8, 9, 12, 15, 16, 19, 21].map((x, i) => line(x, 4, x, 20, K, i % 3 === 0 ? 2 : 1)).join(''),
+  'pcbnew.EditorControl.drillOrigin': circ(12, 12, 6, K, 'none', 1.5) + line(12, 2, 12, 22, B, 1.5) + line(2, 12, 22, 12, B, 1.5) + circ(12, 12, 2, R, '#fff', 1.5),
 };
 
 /** 沒有自繪圖示的動作：以名稱的前兩個字母產生。 */

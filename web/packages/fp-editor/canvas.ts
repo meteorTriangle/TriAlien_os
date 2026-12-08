@@ -3,6 +3,7 @@ import { arcToPolyline, padOutline, type SList, type Vec2 } from '@webos/eda-cor
 import { layoutText, parseMarkup } from '@webos/sch-tools';
 import type { BoardPalette } from './layers';
 import type { Prim, Scene } from './scene';
+import { lineOffset, textLines } from './text';
 
 /** KiCad 的 Zoom 數字與每 mm 像素數的換算：1 個縮放單位＝90 dpi（實測：Zoom 10.14 時 2.54 mm 腳距＝91.3 px）。 */
 export const PX_PER_MM_PER_ZOOM = 90 / 25.4;
@@ -66,8 +67,36 @@ export function brighten(hex: string, f: number): string {
   return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
 }
 
-/** 螢幕上小於這個間距（CSS px）的格點不畫（KiCad 同樣在太密時隱藏格點）。 */
-const MIN_GRID_PX = 10;
+/** Preferences › Display Options 的 Minimum grid spacing 預設值（CSS px）。 */
+export const MIN_GRID_PX = 10;
+
+/**
+ * KiCad 10.0.8 PCB／封裝畫布的格點（點）。實測（rec-pcb：pic_programmer Z 1.24、video Z 0.63、microwave Z 0.68、
+ * closeup Z 7.91，格點都是 0.5 mm）：間距小於最小間距時一次乘 10（0.5 mm 畫成每 5 mm 一點），不是加倍；
+ * 從格點原點起每第 10 條線的點加粗成 3 px（直線上的點橫向 3 px、橫線上的點縱向 3 px，交點是小十字）。
+ * `x0`、`y0` 是格點原點的螢幕座標，`step` 是格點的螢幕間距（CSS px）。
+ */
+export function drawGalGrid(ctx: CanvasRenderingContext2D, w: number, h: number, x0: number, y0: number, step: number, color: string, minSpacing = MIN_GRID_PX): void {
+  if (!(step > 0)) return;
+  let eff = step;
+  while (eff < minSpacing) eff *= 10;
+  ctx.fillStyle = color;
+  const i0 = Math.ceil(-x0 / eff);
+  const i1 = Math.floor((w - x0) / eff);
+  const j0 = Math.ceil(-y0 / eff);
+  const j1 = Math.floor((h - y0) / eff);
+  if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400000) return;
+  for (let i = i0; i <= i1; i++) {
+    const x = Math.round(x0 + i * eff);
+    const tx = i % 10 === 0;
+    for (let j = j0; j <= j1; j++) {
+      const y = Math.round(y0 + j * eff);
+      if (tx) ctx.fillRect(x - 1, y, 3, 1);
+      else ctx.fillRect(x, y, 1, 1);
+      if (j % 10 === 0) ctx.fillRect(x, y - 1, 1, 3);
+    }
+  }
+}
 
 export function drawFootprint(ctx: CanvasRenderingContext2D, scene: Scene, v: View, w: number, h: number, dpr: number, o: DrawOptions): void {
   const pal = o.palette;
@@ -82,13 +111,7 @@ export function drawFootprint(ctx: CanvasRenderingContext2D, scene: Scene, v: Vi
   const go = o.gridOrigin ?? { x: 0, y: 0 };
   const gx0 = x0 + go.x * v.scale;
   const gy0 = y0 + go.y * v.scale;
-  if (o.grid && o.grid * v.scale >= MIN_GRID_PX) {
-    ctx.fillStyle = pal.grid.hex;
-    const step = o.grid * v.scale;
-    const startX = gx0 + Math.ceil((0 - gx0) / step) * step;
-    const startY = gy0 + Math.ceil((0 - gy0) / step) * step;
-    for (let x = startX; x < w; x += step) for (let y = startY; y < h; y += step) ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
-  }
+  if (o.grid) drawGalGrid(ctx, w, h, gx0, gy0, o.grid * v.scale, pal.grid.hex);
   if (go.x !== 0 || go.y !== 0) {
     // 格點原點的標記：圓加十字
     ctx.strokeStyle = pal.gridAxes.hex;
@@ -184,7 +207,7 @@ export function padPath(ctx: CanvasRenderingContext2D, geom: Extract<Prim, { kin
   }
 }
 
-function drawPrim(ctx: CanvasRenderingContext2D, p: Prim, hair: number, pal: BoardPalette): void {
+export function drawPrim(ctx: CanvasRenderingContext2D, p: Prim, hair: number, pal: BoardPalette): void {
   switch (p.kind) {
     case 'pad':
       withAlpha(ctx, p, () => {
@@ -273,33 +296,42 @@ export function arcPoints(a: Vec2, m: Vec2, b: Vec2, deviation = 0.003): Vec2[] 
   return arcToPolyline({ start: a, mid: m, end: b }, deviation);
 }
 
-function drawText(ctx: CanvasRenderingContext2D, p: Extract<Prim, { kind: 'text' }>): void {
-  const mk = parseMarkup(p.text);
-  const text = mk.text;
-  if (text === '') return;
+export function drawText(ctx: CanvasRenderingContext2D, p: Extract<Prim, { kind: 'text' }>): void {
   const hj = p.justify.includes('left') ? 'left' : p.justify.includes('right') ? 'right' : 'center';
   const vj = p.justify.includes('top') ? 'top' : p.justify.includes('bottom') ? 'bottom' : 'center';
-  const lay = layoutText({ text, size: p.h, h: hj, v: vj, overbars: mk.overbars });
+  const lines = textLines(p.text);
   ctx.save();
   ctx.translate(p.at.x, p.at.y);
   ctx.rotate((-p.angle * Math.PI) / 180);
   if (p.mirror) ctx.scale(-1, 1);
   ctx.fillStyle = p.color;
   ctx.strokeStyle = p.color;
-  ctx.font = `${p.bold ? 'bold ' : ''}${p.italic ? 'italic ' : ''}${lay.em}px Helvetica, Arial, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.save();
-  ctx.translate(lay.x, lay.baseline);
-  ctx.scale(lay.scaleX * (p.w / p.h), 1);
-  ctx.fillText(text, 0, 0);
-  ctx.restore();
   ctx.lineWidth = Math.max(p.thickness, 0.02);
-  for (const [x0, x1, y] of lay.overbars) {
-    ctx.beginPath();
-    ctx.moveTo(x0, y);
-    ctx.lineTo(x1, y);
-    ctx.stroke();
-  }
+  // 多行文字：每行依垂直對齊錯開 LINE_PITCH 倍字高（kicad-cli 實測）
+  lines.forEach((line, i) => {
+    const mk = parseMarkup(line);
+    if (mk.text === '') return;
+    const lay = layoutText({ text: mk.text, size: p.h, h: hj, v: vj, overbars: mk.overbars });
+    const dy = lineOffset(i, lines.length, p.h, p.justify);
+    ctx.font = `${p.bold ? 'bold ' : ''}${p.italic ? 'italic ' : ''}${lay.em}px Helvetica, Arial, sans-serif`;
+    // 字寬與字高不同（例如 (size 2.032 1.27)）：整行（含對齊的位移與上橫線）依字寬／字高水平縮放，
+    // 否則置中或靠右的文字會以字高的寬度位移（pic_programmer 的 SUPP40 偏 2.4 mm）
+    ctx.save();
+    ctx.scale(p.w / p.h, 1);
+    ctx.save();
+    ctx.translate(lay.x, lay.baseline + dy);
+    ctx.scale(lay.scaleX, 1);
+    ctx.fillText(mk.text, 0, 0);
+    ctx.restore();
+    for (const [x0, x1, y] of lay.overbars) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y + dy);
+      ctx.lineTo(x1, y + dy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
   ctx.restore();
 }

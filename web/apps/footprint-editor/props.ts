@@ -552,8 +552,9 @@ function textGroups(it: FpItem, row: Maker, edit: Edit): RowGroup[] {
   };
   const font = n.child('effects')?.child('font');
   const size = font?.child('size');
-  const w = size?.argNum(0) ?? 1;
-  const h = size?.argNum(1) ?? 1;
+  // (size 高 寬)
+  const h = size?.argNum(0) ?? 1;
+  const w = size?.argNum(1) ?? 1;
   const thickness = font?.num('thickness', 0) ?? 0;
   const justify = (n.child('effects')?.child('justify')?.atoms() ?? []).map((a) => (a instanceof Sym ? a.text : String(a)));
   const hasHide = n.flag('hide') || n.child('effects')?.flag('hide');
@@ -591,7 +592,7 @@ function textGroups(it: FpItem, row: Maker, edit: Edit): RowGroup[] {
   const setSize = (axis: 'w' | 'h', v: number): void =>
     edit('set text size', () => {
       const { f } = effects();
-      f.set('size', [round6(axis === 'w' ? v : w), round6(axis === 'h' ? v : h)], []);
+      f.set('size', [round6(axis === 'h' ? v : h), round6(axis === 'w' ? v : w)], []);
     });
   const hJ = justify.includes('left') ? 'Left' : justify.includes('right') ? 'Right' : 'Center';
   const vJ = justify.includes('top') ? 'Top' : justify.includes('bottom') ? 'Bottom' : 'Center';
@@ -738,8 +739,8 @@ function itemMessage(it: FpItem): MsgRow[] {
         ['Angle', fmtAngle(at.angle)],
         ['Font', font?.text('face') ?? 'Default'],
         ['Text Thickness', mm4(font?.num('thickness', 0) || Math.min(size?.argNum(0) ?? 1, size?.argNum(1) ?? 1) / 8)],
-        ['Width', mm4(size?.argNum(0) ?? 1)],
-        ['Height', mm4(size?.argNum(1) ?? 1)],
+        ['Width', mm4(size?.argNum(1) ?? 1)],
+        ['Height', mm4(size?.argNum(0) ?? 1)],
       ];
     }
   }

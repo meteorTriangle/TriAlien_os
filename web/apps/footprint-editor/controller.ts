@@ -779,8 +779,9 @@ export class FpController {
     const node = fpText({ text: r.text, at: r.at, angle: r.angle, layer: r.layer, size: r.width, thickness: r.thickness, mirror: r.mirror, justify: [r.halign === 'center' ? '' : r.halign, r.valign === 'center' ? '' : r.valign].filter(Boolean) });
     const font = node.child('effects')?.child('font');
     if (font) {
+      // (size 高 寬)
       const size = font.child('size');
-      if (size) size.items[2] = r.height;
+      if (size) size.items[1] = r.height;
       if (r.bold) font.push(new SList([sym('bold'), sym('yes')]));
       if (r.italic) font.push(new SList([sym('italic'), sym('yes')]));
     }

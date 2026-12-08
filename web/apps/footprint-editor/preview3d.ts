@@ -22,6 +22,7 @@ function previewPalette(base: BoardPalette): BoardPalette {
     background: c(COLORS.mask),
     layers: { ...base.layers, 'F.Cu': c(COLORS.copper), 'B.Cu': c(COLORS.copper), 'F.SilkS': c(COLORS.silk), 'F.Paste': c(COLORS.copper), 'F.Mask': c(COLORS.copper) },
     holeRing: c(COLORS.copper),
+    npthHole: c(COLORS.mask),
     padNumber: c(COLORS.copper),
   };
 }

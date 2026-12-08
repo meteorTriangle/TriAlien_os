@@ -2321,12 +2321,28 @@
 .kui-app-eye { width: 18px; height: 16px; padding: 0; border: 0; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
 .kui-app-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .kui-app-slider { width: 34px; flex: none; }
+/* 有透明度滑桿的列：KiCad 10.0.8 每列 34 px 高、滑桿 92 px 寬（rec-pcb：pic_programmer 的 Objects 分頁） */
+.kui-app-row.slider { min-height: 34px; }
+.kui-app-row.slider .kui-app-slider { width: 92px; }
 .kui-app-options { flex: none; border-top: 1px solid var(--line); margin-top: 4px; }
 .kui-app-optshead { display: block; width: 100%; padding: 3px 4px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
 .kui-app-optsbody { display: flex; flex-direction: column; gap: 2px; padding: 2px 8px 6px; }
 .kui-app-radio { display: flex; align-items: center; gap: 5px; }
 .kui-app-label { padding: 8px 6px 2px; }
 .kui-app-select { margin: 0 6px 4px; padding: 5px 4px; font: inherit; }
+/* 電路板的 Objects 分隔線、沒有眼睛的列（Filled Shapes）與 Nets 分頁（KiCad 10.0.8 pcbnew 錄影） */
+.kui-app-sep { flex: none; height: 8px; }
+.kui-app-radios { display: flex; justify-content: space-between; gap: 6px; }
+.kui-app-swatch.checker { border-color: transparent; background: repeating-conic-gradient(#d9d9d9 0 25%, #f4f4f4 0 50%) 0 0 / 8px 8px; }
+.kui-app-eye.none { visibility: hidden; }
+.kui-app-nets { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* Nets 清單佔大部分高度，Net Classes 依內容（rec-pcb：pic_programmer 的 Nets 10 列、Net Classes 2 列） */
+.kui-app-netsec { display: flex; flex-direction: column; min-height: 60px; border-bottom: 1px solid var(--line); }
+.kui-app-netsec.nets { flex: 1 1 0; }
+.kui-app-netsec.classes { flex: 0 1 auto; max-height: 40%; }
+.kui-app-netsec .kui-app-row { min-height: 20px; }
+.kui-app-nethead { flex: none; display: flex; align-items: center; padding: 4px 4px 2px 6px; }
+.kui-app-netbtn { flex: none; width: 20px; height: 18px; padding: 0; border: 0; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
 
 /* 封裝編輯器偏好頁：Graphics Defaults／Footprint Defaults */
 .kui-form.kui-fpgfx, .kui-form.kui-fpdef { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; padding: 8px 12px; overflow: auto; }

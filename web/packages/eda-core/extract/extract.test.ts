@@ -19,7 +19,8 @@ describe('common readers', () => {
     expect(pt(undefined, 'a')).toEqual({ x: 0, y: 0 });
     expect(ptsOf(n)).toEqual([{ x: 0, y: 0 }, { x: 1, y: 1 }]);
     const ts = readTextStyle(parse('(effects (font (size 2 3) (bold yes) (italic yes)) (justify left mirror) (hide yes))'));
-    expect(ts).toMatchObject({ w: 2, h: 3, bold: true, italic: true, justify: ['left'], hidden: true, mirror: true });
+    // (size 高 寬)（kicad-cli 實測）
+    expect(ts).toMatchObject({ w: 3, h: 2, bold: true, italic: true, justify: ['left'], hidden: true, mirror: true });
     expect(readTextStyle(undefined).hidden).toBe(false);
   });
 });

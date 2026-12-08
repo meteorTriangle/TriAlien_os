@@ -46,3 +46,27 @@
   background: #1a1e26;
   border: 1px solid var(--line);
 }
+
+/* ── 工具列的下拉選單（KiCad 10.0.8，1400×900：Track 204、Via 194、層 200、格點 221、縮放 127 px 寬） ── */
+.pcb-combo { height: 28px; margin-left: 6px; padding: 0 6px; font: inherit; }
+.pcb-combo-variant { min-width: 119px; }
+.pcb-combo-track { width: 204px; margin-left: 4px; }
+.pcb-combo-via { width: 194px; }
+.pcb-combo-grid { width: 221px; }
+.pcb-combo-zoom { width: 127px; }
+/* 層選單：色塊在選單裡面的左邊 */
+.pcb-layer-wrap { display: inline-flex; align-items: center; width: 200px; height: 28px; margin-left: 6px; border: 1px solid var(--line); background: var(--bg, #fff); box-sizing: border-box; }
+.pcb-layer-wrap .pcb-combo { flex: 1; min-width: 0; height: 26px; margin-left: 0; border: 0; padding-left: 2px; }
+.pcb-layer-chip { flex: none; width: 14px; height: 14px; margin: 0 2px 0 6px; border: 1px solid rgba(0, 0, 0, 0.3); }
+.pcb-override-wrap { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; white-space: nowrap; }
+
+/* ── 狀態列：KiCad 的欄位（訊息、Z、X Y、dx dy dist、grid、單位），寬度照 1400 px 視窗的錄製畫面 ── */
+.pcb-statusbar { gap: 0; padding: 3px 0; }
+.pcb-statusbar > span { flex: none; padding: 0 6px; white-space: pre; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.pcb-statusbar .pcb-st-lead { width: 170px; }
+.pcb-statusbar .pcb-st-zoom { width: 70px; }
+.pcb-statusbar .pcb-st-xy { width: 200px; }
+.pcb-statusbar .pcb-st-delta { width: 325px; }
+.pcb-statusbar .pcb-st-grid { width: 190px; }
+.pcb-statusbar .pcb-st-units { width: 120px; }
+.pcb-statusbar .pcb-st-msg { flex: 1; min-width: 0; }

@@ -48,7 +48,9 @@ describe('base helpers', () => {
   it('node builders and text readers', () => {
     expect(serializeInline(strokeNode(0.2, 'solid', [1, 2, 3, 4]))).toBe('(stroke (width 0.2) (type solid) (color 1 2 3 4))');
     const e = effectsNode({ size: [1, 2], thickness: 0.1, bold: true, italic: true, justify: ['left', 'mirror'], hide: true });
-    expect(getFontSize(e)).toEqual({ w: 1, h: 2 });
+    // KiCad 的順序是 (size 高 寬)：size [1, 2] 是高 1、寬 2
+    expect(serializeInline(e.child('font')!.child('size')!)).toBe('(size 1 2)');
+    expect(getFontSize(e)).toEqual({ w: 2, h: 1 });
     expect(getJustify(e)).toEqual(['left', 'mirror']);
     expect(isHidden(e)).toBe(true);
     expect(isHidden(undefined)).toBe(false);

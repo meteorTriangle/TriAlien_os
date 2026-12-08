@@ -190,14 +190,14 @@
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
 | 資料模型與連通性（eda-core） | 12 | ✅ | Phase 12：18 塊板的飛線數與 kicad-cli 相同 |  |
-| 電路板檢視 | 10 | 🔶 | Phase 10 | 只有 KiCanvas 檢視 |
+| 電路板檢視 | 10、15 | 🔶 | D15-1、D15-4；`pcb-core/scene.oracle.test.ts`（closeup 與 6 個變化、14 塊示範板、vme-wren、jetson 與 `kicad-cli pcb export svg` 逐層比對）、`board-canvas.test.ts`；Chromium 對照 rec-pcb 截圖 | `apps/pcb-editor` 的畫布（Canvas 2D 分批）；字型是 Helvetica 不是 Newstroke；小於 1.5 px 的文字不畫 |
 | 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | 🔶 | `pcb-core/setup.ts` + `setup.test.ts` + `apps/pcb-editor` | 疊層、設計規則約束、`.kicad_dru` 往返解析與 Board Setup 對話框完成 |
 | 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | `apps/pcb-editor/main.ts` | 手動走線與過孔放置已接上；其餘排列工具待補 |
 | 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | ❌ |  |  |
 | 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | 🔶 | `pcb-core/zone-fill.ts` + `zone-fill.test.ts` + `apps/pcb-editor` | Clipper2 覆銅填充（間距／挖空／優先權／孤島移除）與 `B`/`Ctrl+B` 已接上；熱釋放與合併待補 |
 | DRC（全部檢查、【v10】建議修正、排除） | 15 | 🔶 | `pcb-core/drc.ts` + `drc.test.ts` + `apps/pcb-editor` | 線寬、過孔、環寬、間距、Courtyard、建議修正與排除清單完成 |
 | 網路檢查器、約束解析、統計、測量、搜尋面板 | 15 | 🔶 | `pcb-core/zones.ts` (`inspectNets`) + `apps/pcb-editor` | Net Inspector 面板已接上 |
-| 外觀面板、層透明度、高對比、非作用層模式、網路著色、飛線模式、翻轉視角、草圖走線 | 15 | 🔶 | `apps/pcb-editor/main.ts` | Appearance 面板、層開關、透明度調整、高對比與翻轉視角完成 |
+| 外觀面板、層透明度、高對比、非作用層模式、網路著色、飛線模式、翻轉視角、草圖走線 | 15 | 🔶 | D15-3；`apps/pcb-editor/frame.test.ts`；Chromium 對照 rec-pcb、rec-pcb4、rec-pcb5 | Layers／Objects／Nets 三個分頁、物件透明度、Inactive layers（Normal／Dim／Hide）、翻面、網路與網路類別的眼睛、Ratsnest display 已照錄製；Dim 的比例是推定；網路著色（Net colors）與草圖走線尚未畫 |
 | Teardrop | 15 | 🔶 | `pcb-core/zones.ts` (`computeTeardropDims`) | 淚滴尺寸計算模型完成；編輯器 UI 待接 |
 
 ### 1.10 互動式佈線與調校（16，PARITY §4.7）
@@ -271,7 +271,7 @@
 | 2.7 封裝編輯器 | 14 | 130 | 47 | 83 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 25 | 180 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 29 | 176 |
 | 2.11 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.12 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.13 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1164,80 +1164,80 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 
 | 選單項目 | 鍵 | 狀態 | 動作名稱 | 備註 |
 |---|---|---|---|---|
-| File › New... | `Ctrl+N` | ❌ | `common.Control.new` | 尚未實作 |
-| File › Open... | `Ctrl+O` | ❌ | `common.Control.open` | 尚未實作 |
-| File › Append Board... |  | ❌ |  | 尚未對應動作 |
+| File › New... | `Ctrl+N` | 🔶 | `common.Control.new` |  |
+| File › Open... | `Ctrl+O` | 🔶 | `common.Control.open` |  |
+| File › Append Board... |  | ❌ | `pcbnew.EditorControl.appendBoard` | 尚未實作 |
 | File › Save | `Ctrl+S` | 🔶 | `common.Control.save` |  |
 | File › Save As… | `Ctrl+Shift+S` | 🔶 | `common.Control.saveAs` |  |
 | File › Revert |  | ❌ | `common.Control.revert` | 尚未實作 |
-| File › Rescue |  | ❌ |  | 尚未對應動作 |
-| File › Import › Netlist... |  | ❌ |  | 尚未對應動作 |
-| File › Import › Specctra Session... |  | ❌ |  | 尚未對應動作 |
-| File › Import › Graphics... |  | ❌ |  | 尚未對應動作 |
-| File › Import › Import Non-KiCad Board File… |  | ❌ |  | 尚未對應動作 |
-| File › Export › Specctra DSN... |  | ❌ |  | 尚未對應動作 |
-| File › Export › GenCAD... |  | ❌ |  | 尚未對應動作 |
-| File › Export › VRML... |  | ❌ |  | 尚未對應動作 |
-| File › Export › IDFv3... |  | ❌ |  | 尚未對應動作 |
-| File › Export › STEP/GLB/BREP/XAO/PLY/STL... |  | ❌ |  | 尚未對應動作 |
-| File › Export › Footprint Association (.cmp) File... |  | ❌ |  | 尚未對應動作 |
-| File › Export › Hyperlynx... |  | ❌ |  | 尚未對應動作 |
-| File › Export › Footprints... |  | ❌ |  | 尚未對應動作 |
-| File › Fabrication Outputs › Gerbers (.gbr)... |  | ❌ |  | 尚未對應動作 |
-| File › Fabrication Outputs › Drill Files (.drl)... |  | ❌ |  | 尚未對應動作 |
-| File › Fabrication Outputs › IPC-2581 File (.xml)... |  | ❌ |  | 尚未對應動作 |
-| File › Fabrication Outputs › ODB++ Output File... |  | ❌ |  | 尚未對應動作 |
-| File › Fabrication Outputs › Component Placement (.pos, .gbr)... |  | ❌ |  | 尚未對應動作 |
-| File › Fabrication Outputs › Footprint Report (.rpt)... |  | ❌ |  | 尚未對應動作 |
-| File › Fabrication Outputs › IPC-D-356 Netlist File… |  | ❌ |  | 尚未對應動作 |
-| File › Fabrication Outputs › Bill of Materials... |  | ❌ |  | 尚未對應動作 |
+| File › Rescue |  | ❌ | `pcbnew.EditorControl.rescueAutosave` | 尚未實作 |
+| File › Import › Netlist... |  | ❌ | `pcbnew.EditorControl.importNetlist` | 尚未實作 |
+| File › Import › Specctra Session... |  | ❌ | `pcbnew.EditorControl.importSpecctraSession` | 尚未實作 |
+| File › Import › Graphics... |  | ❌ | `pcbnew.InteractiveDrawing.placeImportedGraphics` | 尚未實作 |
+| File › Import › Import Non-KiCad Board File… |  | ❌ | `pcbnew.EditorControl.openNonKicadBoard` | 尚未實作 |
+| File › Export › Specctra DSN... |  | ❌ | `pcbnew.EditorControl.exportSpecctraDSN` | 尚未實作 |
+| File › Export › GenCAD... |  | ❌ | `pcbnew.EditorControl.exportGenCAD` | 尚未實作 |
+| File › Export › VRML... |  | ❌ | `pcbnew.EditorControl.exportVRML` | 尚未實作 |
+| File › Export › IDFv3... |  | ❌ | `pcbnew.EditorControl.exportIDF` | 尚未實作 |
+| File › Export › STEP/GLB/BREP/XAO/PLY/STL... |  | ❌ | `pcbnew.EditorControl.exportSTEP` | 尚未實作 |
+| File › Export › Footprint Association (.cmp) File... |  | ❌ | `pcbnew.EditorControl.exportFootprintAssociations` | 尚未實作 |
+| File › Export › Hyperlynx... |  | ❌ | `pcbnew.EditorControl.exportHyperlynx` | 尚未實作 |
+| File › Export › Footprints... |  | ❌ | `pcbnew.EditorControl.exportFootprints` | 尚未實作 |
+| File › Fabrication Outputs › Gerbers (.gbr)... |  | ❌ | `pcbnew.EditorControl.generateGerbers` | 尚未實作 |
+| File › Fabrication Outputs › Drill Files (.drl)... |  | ❌ | `pcbnew.EditorControl.generateDrillFiles` | 尚未實作 |
+| File › Fabrication Outputs › IPC-2581 File (.xml)... |  | ❌ | `pcbnew.EditorControl.generateIPC2581File` | 尚未實作 |
+| File › Fabrication Outputs › ODB++ Output File... |  | ❌ | `pcbnew.EditorControl.generateODBPPFile` | 尚未實作 |
+| File › Fabrication Outputs › Component Placement (.pos, .gbr)... |  | ❌ | `pcbnew.EditorControl.generatePosFile` | 尚未實作 |
+| File › Fabrication Outputs › Footprint Report (.rpt)... |  | ❌ | `pcbnew.EditorControl.generateReportFile` | 尚未實作 |
+| File › Fabrication Outputs › IPC-D-356 Netlist File… |  | ❌ | `pcbnew.EditorControl.generateD356File` | 尚未實作 |
+| File › Fabrication Outputs › Bill of Materials... |  | ❌ | `pcbnew.EditorControl.generateBOM` | 尚未實作 |
 | File › Board Setup... |  | 🔶 | `pcbnew.EditorControl.boardSetup` |  |
-| File › Page Settings... |  | ❌ |  | 尚未對應動作 |
-| File › Print... | `Ctrl+P` | ❌ |  | 尚未對應動作 |
-| File › Plot... |  | ❌ |  | 尚未對應動作 |
+| File › Page Settings... |  | ❌ | `common.Control.pageSettings` | 尚未實作 |
+| File › Print... | `Ctrl+P` | ❌ | `common.Control.print` | 尚未實作 |
+| File › Plot... |  | ❌ | `common.Control.plot` | 尚未實作 |
 | File › Quit | `Ctrl+Q` | 🔶 | `common.Control.quit` |  |
 | Edit › Undo | `Ctrl+Z` | ❌ | `common.Interactive.undo` | 尚未實作 |
 | Edit › Redo | `Ctrl+Y` | ❌ | `common.Interactive.redo` | 尚未實作 |
 | Edit › Cut | `Ctrl+X` | ❌ | `common.Interactive.cut` | 尚未實作 |
 | Edit › Copy | `Ctrl+C` | ❌ | `common.Interactive.copy` | 尚未實作 |
 | Edit › Paste | `Ctrl+V` | ❌ | `common.Interactive.paste` | 尚未實作 |
-| Edit › Paste Special... | `Ctrl+Shift+V` | ❌ |  | 尚未對應動作 |
+| Edit › Paste Special... | `Ctrl+Shift+V` | ❌ | `common.Interactive.pasteSpecial` | 尚未實作 |
 | Edit › Delete | `Del` | ❌ | `common.Interactive.delete` | 尚未實作 |
 | Edit › Select › Select All | `Ctrl+A` | ❌ | `common.Interactive.selectAll` | 尚未實作 |
 | Edit › Select › Unselect All | `Ctrl+Shift+A` | ❌ | `common.Interactive.unselectAll` | 尚未實作 |
 | Edit › Find | `Ctrl+F` | ❌ | `common.Interactive.find` | 尚未實作 |
-| Edit › Edit Track & Via Properties... |  | ❌ |  | 尚未對應動作 |
-| Edit › Edit Text & Graphics Properties... |  | ❌ |  | 尚未對應動作 |
-| Edit › Edit Teardrops... |  | ❌ |  | 尚未對應動作 |
-| Edit › Change Footprints... |  | ❌ |  | 尚未對應動作 |
-| Edit › Swap Layers... |  | ❌ |  | 尚未對應動作 |
-| Edit › Grid Origin... |  | ❌ |  | 尚未對應動作 |
+| Edit › Edit Track & Via Properties... |  | ❌ | `pcbnew.GlobalEdit.editTracksAndVias` | 尚未實作 |
+| Edit › Edit Text & Graphics Properties... |  | ❌ | `pcbnew.GlobalEdit.editTextAndGraphics` | 尚未實作 |
+| Edit › Edit Teardrops... |  | ❌ | `pcbnew.GlobalEdit.editTeardrops` | 尚未實作 |
+| Edit › Change Footprints... |  | ❌ | `pcbnew.GlobalEdit.changeFootprints` | 尚未實作 |
+| Edit › Swap Layers... |  | ❌ | `pcbnew.GlobalEdit.swapLayers` | 尚未實作 |
+| Edit › Grid Origin... |  | ❌ | `common.Control.editGridOrigin` | 尚未實作 |
 | Edit › Fill All Zones | `B` | 🔶 | `pcbnew.ZoneFiller.zoneFillAll` |  |
 | Edit › Unfill All Zones | `Ctrl+B` | 🔶 | `pcbnew.ZoneFiller.zoneUnfillAll` |  |
-| Edit › Update All Tuning Patterns |  | ❌ |  | 尚未對應動作 |
-| Edit › Interactive Delete Tool |  | ❌ |  | 尚未對應動作 |
-| Edit › Global Deletions... |  | ❌ |  | 尚未對應動作 |
+| Edit › Update All Tuning Patterns |  | ❌ | `pcbnew.Generator.regenerateAllTuning` | 尚未實作 |
+| Edit › Interactive Delete Tool |  | ❌ | `common.Interactive.deleteTool` | 尚未實作 |
+| Edit › Global Deletions... |  | ❌ | `pcbnew.GlobalEdit.globalDeletions` | 尚未實作 |
 | View › Panels › Properties |  | 🔶 | `common.Control.showProperties` |  |
 | View › Panels › Search | `Ctrl+G` | ❌ | `common.Interactive.search` | 尚未實作 |
 | View › Panels › Appearance |  | 🔶 | `pcbnew.Control.showLayersManager` |  |
 | View › Panels › Net Inspector |  | 🔶 | `pcbnew.Control.showNetInspector` |  |
-| View › Panels › Design Blocks |  | ❌ |  | 尚未對應動作 |
-| View › Footprint Library Browser |  | ❌ |  | 尚未對應動作 |
+| View › Panels › Design Blocks |  | ❌ | `pcbnew.PcbDesignBlockControl.showDesignBlockPanel` | 尚未實作 |
+| View › Footprint Library Browser |  | ❌ | `common.Control.showFootprintBrowser` | 尚未實作 |
 | View › 3D Viewer | `Alt+3` | 🔶 | `common.Control.show3DViewer` |  |
 | View › Zoom In |  | 🔶 | `common.Control.zoomInCenter` |  |
 | View › Zoom Out |  | 🔶 | `common.Control.zoomOutCenter` |  |
 | View › Zoom to Fit | `Home` | 🔶 | `common.Control.zoomFitScreen` |  |
 | View › Zoom to All Objects | `Ctrl+Home` | 🔶 | `common.Control.zoomFitObjects` |  |
-| View › Zoom to Selected Objects |  | ❌ |  | 尚未對應動作 |
-| View › Zoom to Selection Area | `Ctrl+F5` | ❌ |  | 尚未對應動作 |
+| View › Zoom to Selected Objects |  | ❌ | `common.Control.zoomFitSelection` | 尚未實作 |
+| View › Zoom to Selection Area | `Ctrl+F5` | ❌ | `common.Control.zoomTool` | 尚未實作 |
 | View › Refresh | `F5` | 🔶 | `common.Control.zoomRedraw` |  |
-| View › Drawing Mode › Draw Zone Fills |  | ❌ |  | 尚未對應動作 |
-| View › Drawing Mode › Draw Zone Outlines |  | ❌ |  | 尚未對應動作 |
-| View › Drawing Mode › Sketch Pads |  | ❌ |  | 尚未對應動作 |
-| View › Drawing Mode › Sketch Vias |  | ❌ |  | 尚未對應動作 |
-| View › Drawing Mode › Sketch Tracks | `K` | ❌ |  | 尚未對應動作 |
-| View › Drawing Mode › Sketch Graphic Items |  | ❌ |  | 尚未對應動作 |
-| View › Drawing Mode › Sketch Text Items |  | ❌ |  | 尚未對應動作 |
+| View › Drawing Mode › Draw Zone Fills |  | 🔶 | `pcbnew.Control.zoneDisplayEnable` |  |
+| View › Drawing Mode › Draw Zone Outlines |  | 🔶 | `pcbnew.Control.zoneDisplayDisable` |  |
+| View › Drawing Mode › Sketch Pads |  | ❌ | `pcbnew.Control.padDisplayMode` | 尚未實作 |
+| View › Drawing Mode › Sketch Vias |  | ❌ | `pcbnew.Control.viaDisplayMode` | 尚未實作 |
+| View › Drawing Mode › Sketch Tracks | `K` | ❌ | `pcbnew.Control.trackDisplayMode` | 尚未實作 |
+| View › Drawing Mode › Sketch Graphic Items |  | ❌ | `pcbnew.Control.graphicOutlines` | 尚未實作 |
+| View › Drawing Mode › Sketch Text Items |  | ❌ | `pcbnew.Control.textOutlines` | 尚未實作 |
 | View › Contrast Mode › Inactive Layer View Mode |  | 🔶 | `common.Control.highContrastMode` |  |
 | View › Contrast Mode › Decrease Layer Opacity | `{` | 🔶 | `pcbnew.Control.layerAlphaDec` |  |
 | View › Contrast Mode › Increase Layer Opacity | `}` | 🔶 | `pcbnew.Control.layerAlphaInc` |  |
@@ -1246,76 +1246,76 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Place › Place Vias | `Ctrl+Shift+X` | 🔶 | `pcbnew.InteractiveDrawing.via` |  |
 | Place › Draw Filled Zones | `Ctrl+Shift+Z` | ❌ | `pcbnew.InteractiveDrawing.zone` | 尚未實作 |
 | Place › Draw Rule Areas | `Ctrl+Shift+K` | ❌ | `pcbnew.InteractiveDrawing.ruleArea` | 尚未實作 |
-| Place › Draw Microwave Shapes › Draw Microwave Lines |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Microwave Shapes › Draw Microwave Gaps |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Microwave Shapes › Draw Microwave Stubs |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Microwave Shapes › Draw Microwave Arc Stubs |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Microwave Shapes › Draw Microwave Polygonal Shapes |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Microwave Shapes › Draw Microwave Lines |  | ❌ | `pcbnew.MicrowaveTool.createLine` | 尚未實作 |
+| Place › Draw Microwave Shapes › Draw Microwave Gaps |  | ❌ | `pcbnew.MicrowaveTool.createGap` | 尚未實作 |
+| Place › Draw Microwave Shapes › Draw Microwave Stubs |  | ❌ | `pcbnew.MicrowaveTool.createStub` | 尚未實作 |
+| Place › Draw Microwave Shapes › Draw Microwave Arc Stubs |  | ❌ | `pcbnew.MicrowaveTool.createStubArc` | 尚未實作 |
+| Place › Draw Microwave Shapes › Draw Microwave Polygonal Shapes |  | ❌ | `pcbnew.MicrowaveTool.createFunctionShape` | 尚未實作 |
 | Place › Draw Lines | `Ctrl+Shift+L` | ❌ | `pcbnew.InteractiveDrawing.line` | 尚未實作 |
-| Place › Draw Arcs | `Ctrl+Shift+A` | ❌ |  | 尚未對應動作 |
+| Place › Draw Arcs | `Ctrl+Shift+A` | ❌ | `pcbnew.InteractiveDrawing.arc` | 尚未實作 |
 | Place › Draw Rectangles |  | ❌ | `pcbnew.InteractiveDrawing.rectangle` | 尚未實作 |
 | Place › Draw Circles | `Ctrl+Shift+C` | ❌ | `pcbnew.InteractiveDrawing.circle` | 尚未實作 |
-| Place › Draw Polygons | `Ctrl+Shift+P` | ❌ |  | 尚未對應動作 |
-| Place › Draw Bezier Curve | `Ctrl+Shift+B` | ❌ |  | 尚未對應動作 |
-| Place › Place Reference Images |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Text | `Ctrl+Shift+T` | ❌ |  | 尚未對應動作 |
-| Place › Draw Text Boxes |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Tables |  | ❌ |  | 尚未對應動作 |
-| Place › Place Point |  | ❌ |  | 尚未對應動作 |
-| Place › Add Barcode |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Dimensions › Draw Orthogonal Dimensions | `Ctrl+Shift+H` | ❌ |  | 尚未對應動作 |
-| Place › Draw Dimensions › Draw Aligned Dimensions |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Dimensions › Draw Center Dimensions |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Dimensions › Draw Radial Dimensions |  | ❌ |  | 尚未對應動作 |
-| Place › Draw Dimensions › Draw Leaders |  | ❌ |  | 尚未對應動作 |
-| Place › Add Board Characteristics |  | ❌ |  | 尚未對應動作 |
-| Place › Add Stackup Table |  | ❌ |  | 尚未對應動作 |
-| Place › Drill/Place File Origin |  | ❌ |  | 尚未對應動作 |
-| Place › Reset Drill Origin |  | ❌ |  | 尚未對應動作 |
-| Place › Grid Origin |  | ❌ |  | 尚未對應動作 |
-| Place › Reset Grid Origin |  | ❌ |  | 尚未對應動作 |
-| Place › Auto-Place Footprints › Place Off-Board Footprints |  | ❌ |  | 尚未對應動作 |
-| Place › Auto-Place Footprints › Place Selected Footprints |  | ❌ |  | 尚未對應動作 |
-| Route › Set Layer Pair... |  | ❌ |  | 尚未對應動作 |
+| Place › Draw Polygons | `Ctrl+Shift+P` | ❌ | `pcbnew.InteractiveDrawing.graphicPolygon` | 尚未實作 |
+| Place › Draw Bezier Curve | `Ctrl+Shift+B` | ❌ | `pcbnew.InteractiveDrawing.bezier` | 尚未實作 |
+| Place › Place Reference Images |  | ❌ | `pcbnew.InteractiveDrawing.placeReferenceImage` | 尚未實作 |
+| Place › Draw Text | `Ctrl+Shift+T` | ❌ | `pcbnew.InteractiveDrawing.text` | 尚未實作 |
+| Place › Draw Text Boxes |  | ❌ | `pcbnew.InteractiveDrawing.textbox` | 尚未實作 |
+| Place › Draw Tables |  | ❌ | `pcbnew.InteractiveDrawing.drawTable` | 尚未實作 |
+| Place › Place Point |  | ❌ | `pcbnew.InteractiveDrawing.placePoint` | 尚未實作 |
+| Place › Add Barcode |  | ❌ | `pcbnew.InteractiveDrawing.barcode` | 尚未實作 |
+| Place › Draw Dimensions › Draw Orthogonal Dimensions | `Ctrl+Shift+H` | ❌ | `pcbnew.InteractiveDrawing.orthogonalDimension` | 尚未實作 |
+| Place › Draw Dimensions › Draw Aligned Dimensions |  | ❌ | `pcbnew.InteractiveDrawing.alignedDimension` | 尚未實作 |
+| Place › Draw Dimensions › Draw Center Dimensions |  | ❌ | `pcbnew.InteractiveDrawing.centerDimension` | 尚未實作 |
+| Place › Draw Dimensions › Draw Radial Dimensions |  | ❌ | `pcbnew.InteractiveDrawing.radialDimension` | 尚未實作 |
+| Place › Draw Dimensions › Draw Leaders |  | ❌ | `pcbnew.InteractiveDrawing.leader` | 尚未實作 |
+| Place › Add Board Characteristics |  | ❌ | `pcbnew.InteractiveDrawing.placeCharacteristics` | 尚未實作 |
+| Place › Add Stackup Table |  | ❌ | `pcbnew.InteractiveDrawing.placeStackup` | 尚未實作 |
+| Place › Drill/Place File Origin |  | ❌ | `pcbnew.EditorControl.drillOrigin` | 尚未實作 |
+| Place › Reset Drill Origin |  | ❌ | `pcbnew.EditorControl.drillResetOrigin` | 尚未實作 |
+| Place › Grid Origin |  | ❌ | `common.Control.gridSetOrigin` | 尚未實作 |
+| Place › Reset Grid Origin |  | ❌ | `common.Control.gridResetOrigin` | 尚未實作 |
+| Place › Auto-Place Footprints › Place Off-Board Footprints |  | ❌ | `pcbnew.Autoplacer.autoplaceOffboard` | 尚未實作 |
+| Place › Auto-Place Footprints › Place Selected Footprints |  | ❌ | `pcbnew.Autoplacer.autoplaceSelected` | 尚未實作 |
+| Route › Set Layer Pair... |  | ❌ | `pcbnew.InteractiveRouter.SelectLayerPair` | 尚未實作 |
 | Route › Route Single Track | `X` | 🔶 | `pcbnew.InteractiveRouter.SingleTrack` |  |
 | Route › Route Differential Pair | `6` | 🔶 | `pcbnew.InteractiveRouter.DiffPair` |  |
-| Route › Tune Length of a Single Track | `7` | ❌ |  | 尚未對應動作 |
-| Route › Tune Length of a Differential Pair | `8` | ❌ |  | 尚未對應動作 |
-| Route › Tune Skew of a Differential Pair | `9` | ❌ |  | 尚未對應動作 |
-| Route › Interactive Router Settings… | `Ctrl+<` | ❌ |  | 尚未對應動作 |
-| Inspect › Show Board Statistics |  | ❌ |  | 尚未對應動作 |
+| Route › Tune Length of a Single Track | `7` | ❌ | `pcbnew.LengthTuner.TuneSingleTrack` | 尚未實作 |
+| Route › Tune Length of a Differential Pair | `8` | ❌ | `pcbnew.LengthTuner.TuneDiffPair` | 尚未實作 |
+| Route › Tune Skew of a Differential Pair | `9` | ❌ | `pcbnew.LengthTuner.TuneDiffPairSkew` | 尚未實作 |
+| Route › Interactive Router Settings… | `Ctrl+<` | ❌ | `pcbnew.InteractiveRouter.SettingsDialog` | 尚未實作 |
+| Inspect › Show Board Statistics |  | ❌ | `pcbnew.InspectionTool.ShowBoardStatistics` | 尚未實作 |
 | Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ | `common.Interactive.measureTool` | 尚未實作 |
 | Inspect › Design Rules Checker |  | 🔶 | `pcbnew.DRCTool.runDRC` |  |
-| Inspect › Previous Marker |  | ❌ |  | 尚未對應動作 |
-| Inspect › Next Marker |  | ❌ |  | 尚未對應動作 |
-| Inspect › Exclude Marker |  | ❌ |  | 尚未對應動作 |
-| Inspect › Clearance Resolution |  | ❌ |  | 尚未對應動作 |
-| Inspect › Constraints Resolution |  | ❌ |  | 尚未對應動作 |
-| Inspect › Show Footprint Associations |  | ❌ |  | 尚未對應動作 |
-| Inspect › Compare Footprint with Library |  | ❌ |  | 尚未對應動作 |
-| Tools › Update PCB from Schematic… |  | ❌ |  | 尚未對應動作 |
-| Tools › Switch to Schematic Editor |  | ❌ |  | 尚未對應動作 |
-| Tools › Calculator Tools |  | ❌ |  | 尚未對應動作 |
-| Tools › DRC Rule Editor |  | ❌ |  | 尚未對應動作 |
-| Tools › Footprint Editor |  | ❌ |  | 尚未對應動作 |
-| Tools › Update Footprints from Library... |  | ❌ |  | 尚未對應動作 |
-| Tools › Migrate 3D Models... |  | ❌ |  | 尚未對應動作 |
-| Tools › Zone Manager... |  | ❌ |  | 尚未對應動作 |
-| Tools › Cleanup Tracks & Vias... |  | ❌ |  | 尚未對應動作 |
-| Tools › Remove Unused Pads... |  | ❌ |  | 尚未對應動作 |
-| Tools › Cleanup Graphics... |  | ❌ |  | 尚未對應動作 |
-| Tools › Repair Board |  | ❌ |  | 尚未對應動作 |
-| Tools › Collect And Embed 3D Models |  | ❌ |  | 尚未對應動作 |
-| Tools › Geographical Reannotate... |  | ❌ |  | 尚未對應動作 |
-| Tools › Update Schematic from PCB... |  | ❌ |  | 尚未對應動作 |
-| Tools › Scripting Console |  | ❌ |  | 尚未對應動作 |
-| Tools › Multi-Channel › Generate Placement Rule Areas... |  | ❌ |  | 尚未對應動作 |
-| Tools › Multi-Channel › Repeat Layout... |  | ❌ |  | 尚未對應動作 |
-| Tools › External Plugins › Refresh Plugins |  | ❌ |  | 尚未對應動作 |
-| Tools › External Plugins › Open Plugin Directory |  | ❌ |  | 尚未對應動作 |
-| Preferences › Configure Paths… |  | ❌ |  | 尚未對應動作 |
-| Preferences › Manage Footprint Libraries... |  | ❌ |  | 尚未對應動作 |
-| Preferences › Manage Design Block Libraries... |  | ❌ |  | 尚未對應動作 |
+| Inspect › Previous Marker |  | ❌ | `common.Checker.prevMarker` | 尚未實作 |
+| Inspect › Next Marker |  | ❌ | `common.Checker.nextMarker` | 尚未實作 |
+| Inspect › Exclude Marker |  | ❌ | `common.Checker.excludeMarker` | 尚未實作 |
+| Inspect › Clearance Resolution |  | ❌ | `pcbnew.InspectionTool.InspectClearance` | 尚未實作 |
+| Inspect › Constraints Resolution |  | ❌ | `pcbnew.InspectionTool.InspectConstraints` | 尚未實作 |
+| Inspect › Show Footprint Associations |  | ❌ | `pcbnew.InspectionTool.ShowFootprintAssociations` | 尚未實作 |
+| Inspect › Compare Footprint with Library |  | ❌ | `pcbnew.InspectionTool.DiffFootprint` | 尚未實作 |
+| Tools › Update PCB from Schematic… |  | ❌ | `common.Control.updatePcbFromSchematic` | 尚未實作 |
+| Tools › Switch to Schematic Editor |  | ❌ | `pcbnew.EditorControl.showEeschema` | 尚未實作 |
+| Tools › Calculator Tools |  | ❌ | `common.Control.showCalculatorTools` | 尚未實作 |
+| Tools › DRC Rule Editor |  | ❌ | `pcbnew.DRETool.drcRuleEditor` | 尚未實作 |
+| Tools › Footprint Editor |  | ❌ | `common.Control.showFootprintEditor` | 尚未實作 |
+| Tools › Update Footprints from Library... |  | ❌ | `pcbnew.GlobalEdit.updateFootprints` | 尚未實作 |
+| Tools › Migrate 3D Models... |  | ❌ | `pcbnew.GlobalEdit.migrate3DModels` | 尚未實作 |
+| Tools › Zone Manager... |  | ❌ | `pcbnew.Control.zonesManager` | 尚未實作 |
+| Tools › Cleanup Tracks & Vias... |  | ❌ | `pcbnew.GlobalEdit.cleanupTracksAndVias` | 尚未實作 |
+| Tools › Remove Unused Pads... |  | ❌ | `pcbnew.GlobalEdit.removeUnusedPads` | 尚未實作 |
+| Tools › Cleanup Graphics... |  | ❌ | `pcbnew.GlobalEdit.cleanupGraphics` | 尚未實作 |
+| Tools › Repair Board |  | ❌ | `pcbnew.Control.repairBoard` | 尚未實作 |
+| Tools › Collect And Embed 3D Models |  | ❌ | `pcbnew.EditorControl.collect3DModels` | 尚未實作 |
+| Tools › Geographical Reannotate... |  | ❌ | `pcbnew.ReannotateTool.ShowReannotateDialog` | 尚未實作 |
+| Tools › Update Schematic from PCB... |  | ❌ | `common.Control.updateSchematicFromPCB` | 尚未實作 |
+| Tools › Scripting Console |  | ❌ | `pcbnew.Control.showPythonConsole` | 尚未實作 |
+| Tools › Multi-Channel › Generate Placement Rule Areas... |  | ❌ | `pcbnew.Multichannel.generatePlacementRuleAreas` | 尚未實作 |
+| Tools › Multi-Channel › Repeat Layout... |  | ❌ | `pcbnew.Multichannel.repeatLayout` | 尚未實作 |
+| Tools › External Plugins › Refresh Plugins |  | ❌ | `common.API.pluginsReload` | 尚未實作 |
+| Tools › External Plugins › Open Plugin Directory |  | ❌ | `pcbnew.ScriptingTool.pluginsShowFolder` | 尚未實作 |
+| Preferences › Configure Paths… |  | ❌ | `common.SuiteControl.configurePaths` | 尚未實作 |
+| Preferences › Manage Footprint Libraries... |  | ❌ | `common.SuiteControl.showFootprintLibTable` | 尚未實作 |
+| Preferences › Manage Design Block Libraries... |  | ❌ | `common.SuiteControl.showDesignBLockLibTable` | 尚未實作 |
 | Preferences › Preferences... | `Ctrl+,` | 🔶 | `common.SuiteControl.openPreferences` |  |
 | Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › العربية |  | ❌ |  | 尚未對應動作 |
@@ -1362,13 +1362,13 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Preferences › Set Language › Українська |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › 简体中文 |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › 繁體中文 |  | ❌ |  | 尚未對應動作 |
-| Help › Help |  | ❌ |  | 尚未對應動作 |
-| Help › Getting Started with KiCad |  | ❌ |  | 尚未對應動作 |
+| Help › Help |  | ❌ | `common.SuiteControl.help` | 尚未實作 |
+| Help › Getting Started with KiCad |  | ❌ | `common.SuiteControl.gettingStarted` | 尚未實作 |
 | Help › List Hotkeys... | `Ctrl+F1` | 🔶 | `common.SuiteControl.listHotKeys` |  |
-| Help › Get Involved |  | ❌ |  | 尚未對應動作 |
-| Help › Donate |  | ❌ |  | 尚未對應動作 |
-| Help › Report Bug |  | ❌ |  | 尚未對應動作 |
-| Help › About KiCad |  | ❌ |  | 尚未對應動作 |
+| Help › Get Involved |  | ❌ | `common.SuiteControl.getInvolved` | 尚未實作 |
+| Help › Donate |  | ❌ | `common.SuiteControl.donate` | 尚未實作 |
+| Help › Report Bug |  | ❌ | `common.SuiteControl.reportBug` | 尚未實作 |
+| Help › About KiCad |  | ❌ | `common.SuiteControl.about` | 尚未實作 |
 
 ### 2.11 Gerber 檢視器
 

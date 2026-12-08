@@ -126,6 +126,8 @@ export interface BoardPalette {
   points: LayerColor;
   /** 通孔焊盤孔邊的圈（KiCad 10.0.8 實測是 `via_hole`）。 */
   holeRing: LayerColor;
+  /** 非鍍通孔的孔（KiCad 10.0.8 實測：pic_programmer 的 P101–P106、U3 的固定孔填滿 `plated_hole` 的青色）。 */
+  npthHole: LayerColor;
   /** 內層銅（Appearance 的 `Inner layers` 列的色票，取 `copper.in1`）。 */
   innerCopper: LayerColor;
   /** 焊盤編號文字（實測 `rgb(178, 183, 189)`，主題檔沒有這一項）。 */
@@ -152,6 +154,7 @@ export function boardPalette(board: Record<string, unknown> | undefined): BoardP
     anchor: get('anchor', '#ff26e2'),
     points: get('points', '#ff26e2'),
     holeRing: get('via_hole', '#e3b72e'),
+    npthHole: get('plated_hole', '#1ac4d2'),
     innerCopper: get('copper.in1', '#7fc87f'),
     padNumber: { hex: '#b2b7bd', alpha: 1 },
   };

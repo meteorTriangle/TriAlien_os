@@ -8,7 +8,7 @@ export { ACTION_EVENT, ActionManager, FIXED_KEYS, parseHotkeys, type ActionEvent
 export type { ActionImpl, ActionManagerOptions } from './actions';
 export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, eeschemaIncludes } from './eeschema';
 export { FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, FPEDIT_SCOPES, FPEDIT_TOOLBARS, FPEDIT_TREE_ACTIONS, FPEDIT_TREE_MENUS, fpeditIncludes } from './fpedit';
-export { PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, PCBNEW_SCOPES, PCBNEW_TOOLBAR, pcbnewIncludes } from './pcbnew';
+export { PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, PCBNEW_SCOPES, PCBNEW_TOOLBARS, pcbnewIncludes } from './pcbnew';
 export {
   BUILTIN_COLOR_THEMES,
   BUILTIN_THEME_NAMES,
@@ -71,7 +71,7 @@ export { KICAD_MENUS, KICAD_MENU_ACTIONS, KICAD_SCOPES, KICAD_TOOLBAR, kicadIncl
 export { FP_FILTER_LAYOUT, FilterState, SCH_FILTER_LAYOUT, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection } from './selection-filter';
 export type { FilterKey, SelectionFilterOptions } from './selection-filter';
 export { BoardAppearance } from './board-appearance';
-export type { AppearanceLayerRow, AppearanceModel, AppearanceObjectRow, BoardAppearanceOptions, PresetEntry } from './board-appearance';
+export type { AppearanceLayerRow, AppearanceModel, AppearanceNetRow, AppearanceNets, AppearanceObjectRow, BoardAppearanceOptions, PresetEntry } from './board-appearance';
 export { Dock, DOCK_MAX_WIDTH, DOCK_MIN_WIDTH, clampWidth, parseDockLayout } from './dock';
 export type { DockPanelSpec, DockSide } from './dock';
 export { SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, symeditIncludes } from './symedit';

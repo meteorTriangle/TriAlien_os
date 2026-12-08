@@ -14,6 +14,13 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-08**：**15-B 繪製與框架**（D15-1～D15-4）。
+  - **繪製**：`pcb-core/scene.ts` 把板子展開成圖元（封裝沿用封裝編輯器的場景，再加上走線、過孔、覆銅、板上圖形、焊盤編號與網路名稱、飛線），逐層和 `kicad-cli pcb export svg` 比對：closeup 與 6 個變化、10 MB 以下的 14 塊示範板、vme-wren、jetson 全部通過。比對中找到並照做的 KiCad 行為：標題欄文字變數、Keep upright、多行行距 1.61、`remove_unused_layers`（含覆銅蓋到中心、同網路過孔重疊）、縮到沒有面積的錫膏焊盤不畫。
+  - **字體大小的順序**：`(size 高 寬)`，先前讀反了；封裝編輯器的 Properties 與寫回一起修正。寬高不同的置中文字原本會偏移（SUPP40 偏 2.4 mm），也修正了。
+  - **畫布**：`pcb-core/board-canvas.ts` 用 Canvas 2D 分批畫、只畫看得到的批次；video 板整板重畫 44–58 ms，拖曳與滾輪時先用上一張圖，平移 60 fps、縮放 39–40 fps，pic_programmer 約 58 fps（headless Chromium、軟體繪圖）。
+  - **框架**：`apps/pcb-editor` 改寫成 KiCad 的版面：選單、四條工具列（KiCad 寫出的 JSON）、Track／Via／作用層／格點／縮放下拉、Override locks、左邊 Properties、右邊 Appearance（Layers／Objects／Nets）與 Selection Filter、訊息面板、狀態列。和錄製逐項對照後修正：半透明色塊的棋盤格、Objects 滑桿列的高度與預設 60%、網路依跳脫過的名稱排序、Default 類別沒有色塊、格點太密時乘 10 並每 10 條加粗、紙張邊界與圖框、Board Area Shadow、非鍍通孔的青色、原點十字大小、過孔不畫間距外框。原型的存檔、Board Setup、DRC、覆銅填充、手動單線／差分對／過孔、Net Inspector、3D 視窗保留（之後的批次重做）。
+  - **錄製**：`rec-pcb3.sh`（closeup 板的近照、存回的檔）、`rec-pcb4.sh`（選取走線、過孔、焊盤時的 Properties 與訊息面板，給 15-C）、`rec-pcb5.sh`（Net／Layer Display Options 展開）。
+  - **檢查**：`tsc` 通過；vitest 1697 通過、149 略過；`WEBOS_TEST_KICAD_CLI` 下電路板與封裝的 oracle 24 項通過；Chromium 截圖對照 pic_programmer、video、closeup。測試用的 headless Chromium 裝了 Noto Sans CJK（使用者字型目錄，不需 sudo），之後的截圖中文不再是方塊。**推定、未實測**：Dim 的淡化比例、縮放階層與格點清單、文字小於 1.5 px 不畫、Helvetica 字型、游標十字未做。
 - **2026-12-08**：**15-A 盤點與錄製（尚未實作）**。
   - **現況**：`apps/pcb-editor` 是 599 行的原型。它用 Canvas 2D 自己選顏色，沒有 KiCad 的配色、圖層順序與 Appearance 面板。`@webos/pcb-core` 只有 908 行，包含疊層與 `.kicad_dru`、簡化的 DRC、Clipper2 覆銅填充、走線幾何與 DSN／SES。這些都沒有和 KiCad 的輸出比對過，所以 `KICAD10_STATUS.md` §1.9、§1.10 的 🔶 只能當成「有原型」，之後每個批次重新核對。工具列原本是手寫的 15 個按鈕。
   - **可以直接沿用**：封裝編輯器的場景（`fp-editor/scene.ts`）、繪製與選取（已和 15,468 個官方封裝比對）、Properties 面板、Selection Filter、Dock 與 Libraries 面板，以及 eda-core 的 `BoardDoc`、`extract/board.ts`、連通性（Phase 12：18 塊板的飛線數與 kicad-cli 相同）。
