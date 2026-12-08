@@ -376,8 +376,8 @@ function readZone(z: SList, index: number, copper: readonly string[], e: number,
 
 // ───────────── 物件外形 ─────────────
 
-/** 焊盤銅箔外形外擴 d（d = 0 就是焊盤本身）。 */
-function padShapeOut(pp: PlacedPad, d: number, e: number, geom: Geom): Path[] {
+/** 焊盤銅箔外形外擴 d（d = 0 就是焊盤本身；DRC 也用）。 */
+export function padShapeOut(pp: PlacedPad, d: number, e: number, geom: Geom): Path[] {
   const g = pp.geometry;
   const n = pp.pad.node;
   const rot = g.rotation;
@@ -409,7 +409,8 @@ function padShapeOut(pp: PlacedPad, d: number, e: number, geom: Geom): Path[] {
     }
     default: {
       // trapezoid、custom：用一般外形再以 Clipper 圓角外擴
-      const polys = padOutline(g, circleSegs(Math.max(sx, sy) / 2, e));
+      // 各片的方向統一成正面積再聯集（自訂焊盤的錨點與圖形方向相反時，nonzero 會把錨點變成洞：pic_programmer JP1）
+      const polys = padOutline(g, circleSegs(Math.max(sx, sy) / 2, e)).map((q) => (ringArea(q) < 0 ? q.slice().reverse() : q));
       // 自訂焊盤 (options (clearance convexhull))：間距以外形的凸包計（lab6 cell10）
       const hull = g.shape === 'custom' && d > 0 && atomText(pp.pad.node.child('options')?.child('clearance')?.atoms()[0]) === 'convexhull';
       const u = hull ? [convexHull(polys.flat())] : geom.union(polys, [], 'nonzero');

@@ -1,5 +1,4 @@
 export * from './setup';
-export * from './drc';
 export * from './zones';
 export * from './zone-fill';
 export * from './router';
@@ -13,3 +12,4 @@ export * from './board-select';
 export * from './dimension';
 export * from './barcode';
 export * from './table';
+export * from './drc/index';

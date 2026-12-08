@@ -1,7 +1,7 @@
 import type { Vec2 } from '../geom/vec';
 import { arcToPolyline } from '../geom/arc';
 import { padOutline } from '../geom/pad';
-import { circlePolygon, pointPolygonDistance, segmentPolygonDistance, segmentSegmentDistance } from '../geom/polygon';
+import { EdgeIndex, circlePolygon, pointPolygonDistance, segmentPolygonDistance, segmentSegmentDistance } from '../geom/polygon';
 import type { BoardShape } from '../extract/board';
 import { copperish } from '../extract/footprint';
 import { UnionFind } from './union-find';
@@ -122,6 +122,26 @@ function polyPoly(p: readonly Vec2[], q: readonly Vec2[], eps: number): boolean 
   return false;
 }
 
+/** 大物件 b（有邊索引）與 s 是否接觸。 */
+function touchesBig(b: Shape, idx: EdgeIndex, s: Shape, eps: number): boolean {
+  if (s.minX > b.maxX + eps || b.minX > s.maxX + eps || s.minY > b.maxY + eps || b.minY > s.maxY + eps) return false;
+  if (s.pts) {
+    if (idx.contains(s.pts[0]!)) return true;
+    if (pointPolygonDistance(b.pts![0]!, s.pts) <= eps) return true;
+    // 逐邊只看附近的邊（兩個大多邊形互比時不會變成「邊數 × 邊數」）
+    const n = s.pts.length;
+    for (let i = 0; i < n; i++) {
+      const p = s.pts[i]!;
+      const q = s.pts[(i + 1) % n]!;
+      for (const [c, d] of idx.near(Math.min(p.x, q.x) - eps, Math.min(p.y, q.y) - eps, Math.max(p.x, q.x) + eps, Math.max(p.y, q.y) + eps)) if (segmentSegmentDistance(p, q, c, d) <= eps) return true;
+    }
+    return false;
+  }
+  if (idx.contains(s.a!)) return true;
+  for (const [c, d] of idx.near(s.minX - eps, s.minY - eps, s.maxX + eps, s.maxY + eps)) if (segmentSegmentDistance(s.a!, s.b!, c, d) - s.r! <= eps) return true;
+  return false;
+}
+
 const polyShape = (item: number, layer: string, pts: Vec2[], zone = false): Shape => {
   let minX = Infinity;
   let minY = Infinity;
@@ -171,6 +191,8 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
     uuid?: string;
     /** 飛線的候選端點。 */
     anchors: Vec2[];
+    /** 走線、過孔在檔案中的順序。 */
+    seq?: number;
   }
   const items: Item[] = [];
   const shapesByNet = new Map<string, Shape[]>();
@@ -195,7 +217,7 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
   board.tracks.forEach((t, index) => {
     if (!t.net) return;
     const id = items.length;
-    items.push({ kind: 'track', index, id: t.uuid ?? `track${index}`, net: t.net, layers: new Set([t.layer]), at: t.start, isPad: false, uuid: t.uuid, anchors: [t.start, t.end] });
+    items.push({ kind: 'track', index, id: t.uuid ?? `track${index}`, net: t.net, layers: new Set([t.layer]), at: t.start, isPad: false, uuid: t.uuid, anchors: [t.start, t.end], seq: t.seq });
     const r = t.width / 2;
     if (t.kind === 'arc' && t.mid) {
       const pl = arcToPolyline({ start: t.start, mid: t.mid, end: t.end }, arcDev);
@@ -210,7 +232,7 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
     const span = i0 < 0 || i1 < 0 ? stack : stack.slice(Math.min(i0, i1), Math.max(i0, i1) + 1);
     // 通孔涵蓋全部銅層
     const layers = v.type === 'through' ? stack : span;
-    items.push({ kind: 'via', index, id: v.uuid ?? `via${index}`, net: v.net, layers: new Set(layers), at: v.at, isPad: false, uuid: v.uuid, anchors: [v.at] });
+    items.push({ kind: 'via', index, id: v.uuid ?? `via${index}`, net: v.net, layers: new Set(layers), at: v.at, isPad: false, uuid: v.uuid, anchors: [v.at], seq: v.seq });
     for (const l of layers) add(v.net, segShape(id, l, v.at, v.at, v.size / 2));
   });
   // 板上帶 net 的銅層圖形（KiCad 7+）：與走線一樣是導體。填滿的圖形是多邊形，外框以線寬加粗。
@@ -276,8 +298,8 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
       const x1 = Math.floor(s.maxX / cell);
       const y0 = Math.floor(s.minY / cell);
       const y1 = Math.floor(s.maxY / cell);
-      // 巨大物件（銅區）不進格網，改放「大物件清單」
-      if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) {
+      // 巨大物件（銅區）或頂點很多的多邊形不進格網，改放「大物件清單」（用邊索引比對）
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400 || (s.pts && s.pts.length > 64)) {
         const k = `big|${s.layer}`;
         let a = grid.get(k);
         if (!a) grid.set(k, (a = []));
@@ -296,6 +318,9 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
     const tested = new Set<number>();
     const idx = new Map<Shape, number>();
     shapes.forEach((s, i) => idx.set(s, i));
+    // 同一對物件可能共用很多格：每對只比一次
+    const pairDone = new Set<number>();
+    const ns = shapes.length;
     for (const [k, list] of grid) {
       if (k.startsWith('big|')) continue;
       for (let i = 0; i < list.length; i++) {
@@ -303,6 +328,11 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
           const s = list[i]!;
           const t = list[j]!;
           if (s.item === t.item || uf.same(s.item, t.item)) continue;
+          const a = idx.get(s)!;
+          const b = idx.get(t)!;
+          const key = a < b ? a * ns + b : b * ns + a;
+          if (pairDone.has(key)) continue;
+          pairDone.add(key);
           if (touches(s, t, eps)) uf.union(s.item, t.item);
         }
       }
@@ -311,9 +341,10 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
     // 大物件與同層所有物件比
     for (const [layer, bl] of bigs) {
       for (const b of bl) {
+        const idx = b.pts ? new EdgeIndex(b.pts, 1) : undefined;
         for (const s of shapes) {
           if (s === b || s.layer !== layer || s.item === b.item || uf.same(s.item, b.item)) continue;
-          if (touches(b, s, eps)) uf.union(s.item, b.item);
+          if (idx ? touchesBig(b, idx, s, eps) : touches(b, s, eps)) uf.union(s.item, b.item);
         }
       }
     }
@@ -349,14 +380,19 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
   items.forEach((it, i) => itemsOfIsland[rootToIsland.get(uf.find(i))!]!.push(it));
   // KiCad 不把「刻意保留的銅區孤島」（沒有焊盤、只由單一塊填充構成的島）放進飛線（connectivity_data.cpp）。
   const isKeptZoneIsland = (isl: CopperIsland): boolean => isl.pads.length === 0 && isl.items.length === 1 && isl.items[0]!.kind === 'zone';
+  const rank = (it: Item): number => (it.kind === 'pad' ? 0 : it.kind === 'track' || it.kind === 'via' ? 1 + (it.seq ?? 0) : it.kind === 'shape' ? 1e9 : 2e9);
   for (const [net, all] of byNet) {
     const list = all.filter((isl) => !isKeptZoneIsland(isl));
     if (list.length < 2) continue;
     // 節點很多時降低每個島的候選錨點數（飛線數量永遠是「島數 − 1」，只影響端點的精確度）
     const cap = list.length <= 40 ? 48 : list.length <= 150 ? 16 : 6;
     const reps = list.map((isl) => {
-      const anchors: RatsnestEnd[] = [];
-      for (const it of itemsOfIsland[islands.indexOf(isl)]!) for (const at of it.anchors) anchors.push({ at, id: it.id, uuid: it.uuid });
+      // 同一點有好幾個物件時，端點取走線／過孔清單（檔案順序）中較後的那個；焊盤排在走線之前
+      // （kicad-cli：multichannel_mixer-unrouted 過孔優先於同點的走線起點、後寫的走線優先；tinytapeout 走線優先於焊盤中心）
+      const its = itemsOfIsland[islands.indexOf(isl)]!.slice().sort((a, b) => rank(a) - rank(b));
+      const at = new Map<string, RatsnestEnd>();
+      for (const it of its) for (const p of it.anchors) at.set(`${Math.round(p.x * 1e6)},${Math.round(p.y * 1e6)}`, { at: p, id: it.id, uuid: it.uuid });
+      const anchors = [...at.values()];
       if (anchors.length <= cap) return anchors;
       const step = anchors.length / cap;
       return Array.from({ length: cap }, (_, k) => anchors[Math.floor(k * step)]!);

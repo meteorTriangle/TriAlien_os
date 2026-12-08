@@ -1,0 +1,302 @@
+{
+ "project": {
+  "classes": [
+   {
+    "name": "Default",
+    "clearance": 0.2
+   },
+   {
+    "name": "X",
+    "clearance": 0.35
+   }
+  ],
+  "patterns": [
+   {
+    "netclass": "X",
+    "pattern": "X"
+   }
+  ],
+  "rules": {
+   "min_track_width": 0.1
+  }
+ },
+ "cells": [
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10.75
+      ],
+      "b": [
+       18,
+       10.75
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "B",
+        "extra": " (clearance 0.3)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10.75
+      ],
+      "b": [
+       18,
+       10.75
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "extra": " (clearance 0.3)",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "B"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10.75
+      ],
+      "b": [
+       18,
+       10.75
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "B",
+        "extra": " (clearance 0.1)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10.75
+      ],
+      "b": [
+       18,
+       10.75
+      ],
+      "width": 0.25,
+      "net": "X"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "B",
+        "extra": " (clearance 0.1)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10.75
+      ],
+      "b": [
+       18,
+       10.75
+      ],
+      "width": 0.25,
+      "net": "X"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "extra": " (clearance 0.1)",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "B"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10.75
+      ],
+      "b": [
+       18,
+       10.75
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "extra": " (clearance 0.4)",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "B",
+        "extra": " (clearance 0.3)"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

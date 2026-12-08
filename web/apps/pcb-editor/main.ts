@@ -50,7 +50,7 @@ import {
   pcbPalette,
   routeCorner,
   routeDiffPair,
-  runBoardDrc,
+  runDrc,
   type BoardScene,
   type CompiledBoard,
   type PcbPalette,
@@ -1424,8 +1424,10 @@ async function main(): Promise<void> {
   }, undefined, () => tool === 'via');
   a('common.Interactive.selectSetRect', () => endTools(), undefined, () => tool === 'select');
   a('pcbnew.DRCTool.runDRC', () => {
-    const v = runBoardDrc(board, constraints);
-    setStatus(v.length === 0 ? 'DRC：0 個違規' : `DRC：${v.length} 個違規（${v[0]!.message}）`, v.length > 0);
+    void runDrc(doc.root, { project }).then((r) => {
+      const v = r.violations.filter((x) => !x.excluded);
+      setStatus(v.length === 0 ? 'DRC：0 個違規' : `DRC：${v.length} 個違規（${v[0]!.description}）`, v.length > 0);
+    });
   });
   // Fill All Zones（B）：依 KiCad 10.0.8 的規則重新填充（15-E），寫進文件的 filled_polygon，可復原
   a('pcbnew.ZoneFiller.zoneFillAll', () => {

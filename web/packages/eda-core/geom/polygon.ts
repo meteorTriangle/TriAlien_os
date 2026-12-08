@@ -210,3 +210,62 @@ export function roundRectPolygon(center: Vec2, w: number, h: number, radius: num
 export function ovalPolygon(center: Vec2, w: number, h: number, rotDeg = 0, arcSegments = 8): Vec2[] {
   return roundRectPolygon(center, w, h, Math.min(w, h) / 2, rotDeg, arcSegments);
 }
+
+/**
+ * 大多邊形（銅區填充）的邊索引：依格子分桶，點是否在內只掃同一列的邊、距離只看附近的邊
+ * （RoyalBlue54L-Feather 的大片填充逐邊比對要 100 秒，索引後不到 1 秒）。
+ */
+export class EdgeIndex {
+  private readonly rows = new Map<number, number[]>();
+  private readonly cells = new Map<string, number[]>();
+  constructor(
+    readonly pts: readonly Vec2[],
+    private readonly cell: number,
+  ) {
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i]!;
+      const b = pts[(i + 1) % n]!;
+      const y0 = Math.floor(Math.min(a.y, b.y) / cell);
+      const y1 = Math.floor(Math.max(a.y, b.y) / cell);
+      const x0 = Math.floor(Math.min(a.x, b.x) / cell);
+      const x1 = Math.floor(Math.max(a.x, b.x) / cell);
+      for (let y = y0; y <= y1; y++) {
+        let r = this.rows.get(y);
+        if (!r) this.rows.set(y, (r = []));
+        r.push(i);
+        for (let x = x0; x <= x1; x++) {
+          const k = `${x}|${y}`;
+          let c = this.cells.get(k);
+          if (!c) this.cells.set(k, (c = []));
+          c.push(i);
+        }
+      }
+    }
+  }
+  /** 偶奇規則（與 pointInPolygon 相同）。 */
+  contains(p: Vec2): boolean {
+    const r = this.rows.get(Math.floor(p.y / this.cell));
+    if (!r) return false;
+    let inside = false;
+    const n = this.pts.length;
+    for (const i of r) {
+      const a = this.pts[i]!;
+      const b = this.pts[(i + 1) % n]!;
+      if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+  /** 範圍內的邊（a、b 端點）。 */
+  *near(minX: number, minY: number, maxX: number, maxY: number): Generator<[Vec2, Vec2]> {
+    const seen = new Set<number>();
+    const n = this.pts.length;
+    for (let x = Math.floor(minX / this.cell); x <= Math.floor(maxX / this.cell); x++)
+      for (let y = Math.floor(minY / this.cell); y <= Math.floor(maxY / this.cell); y++)
+        for (const i of this.cells.get(`${x}|${y}`) ?? []) {
+          if (seen.has(i)) continue;
+          seen.add(i);
+          yield [this.pts[i]!, this.pts[(i + 1) % n]!];
+        }
+  }
+}

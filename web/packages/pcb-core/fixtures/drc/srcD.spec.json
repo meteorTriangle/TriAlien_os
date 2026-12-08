@@ -1,0 +1,226 @@
+{
+ "project": {
+  "classes": [
+   {
+    "name": "Default",
+    "clearance": 0.2
+   },
+   {
+    "name": "X",
+    "clearance": 0.3
+   }
+  ],
+  "rules": {
+   "min_track_width": 0.1
+  },
+  "patterns": [
+   {
+    "netclass": "X",
+    "pattern": "ZZZ"
+   }
+  ]
+ },
+ "cells": [
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.35
+      ],
+      "b": [
+       18,
+       10.35
+      ],
+      "width": 0.25,
+      "net": "B"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10.75
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "1"
+       },
+       {
+        "at": [
+         1.1,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "2"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.25,
+      "net": "X"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.35
+      ],
+      "b": [
+       18,
+       10.35
+      ],
+      "width": 0.25,
+      "net": "B"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10.75
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "C"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

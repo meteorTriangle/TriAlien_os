@@ -1,0 +1,362 @@
+{
+ "project": {
+  "classes": [
+   {
+    "name": "Default",
+    "clearance": 0.2
+   }
+  ],
+  "rules": {
+   "min_track_width": 0.1
+  }
+ },
+ "cells": [
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu",
+    "clearance": 0.3,
+    "outline": [
+     [
+      2,
+      2
+     ],
+     [
+      18,
+      2
+     ],
+     [
+      18,
+      18
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "extra": " (filled_polygon (layer \"F.Cu\") (pts (xy 22 22) (xy 38 22) (xy 38 38) (xy 22 38)))"
+   },
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "A",
+        "number": "1"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu",
+    "clearance": 0.3,
+    "outline": [
+     [
+      2,
+      2
+     ],
+     [
+      18,
+      2
+     ],
+     [
+      18,
+      18
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "extra": " (filled_polygon (layer \"F.Cu\") (pts (xy 62 22) (xy 78 22) (xy 78 38) (xy 62 38)))"
+   },
+   "items": [
+    {
+     "track": {
+      "a": [
+       5,
+       10
+      ],
+      "b": [
+       15,
+       10
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu",
+    "clearance": 0.3,
+    "outline": [
+     [
+      2,
+      2
+     ],
+     [
+      18,
+      2
+     ],
+     [
+      18,
+      18
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "extra": " (filled_polygon (layer \"F.Cu\") (pts (xy 102 22) (xy 118 22) (xy 118 38) (xy 102 38)))"
+   },
+   "items": [
+    {
+     "via": {
+      "at": [
+       10,
+       10
+      ],
+      "size": 0.6,
+      "drill": 0.3,
+      "net": "A"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu",
+    "clearance": 0.3,
+    "outline": [
+     [
+      2,
+      2
+     ],
+     [
+      18,
+      2
+     ],
+     [
+      18,
+      18
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "extra": " (filled_polygon (layer \"F.Cu\") (pts (xy 142 22) (xy 158 22) (xy 158 38) (xy 142 38)))"
+   },
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "unconnected-(U9-Pad1)",
+        "number": "1"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu",
+    "clearance": 0.3,
+    "outline": [
+     [
+      2,
+      2
+     ],
+     [
+      18,
+      2
+     ],
+     [
+      18,
+      18
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "extra": " (filled_polygon (layer \"F.Cu\") (pts (xy 182 22) (xy 190.2 22) (xy 190.2 38) (xy 182 38)))"
+   },
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10.5,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "A",
+        "number": "1"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "",
+    "layer": "F.Cu",
+    "clearance": 0.3,
+    "outline": [
+     [
+      2,
+      2
+     ],
+     [
+      18,
+      2
+     ],
+     [
+      18,
+      18
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "extra": " (filled_polygon (layer \"F.Cu\") (pts (xy 222 22) (xy 238 22) (xy 238 38) (xy 222 38)))"
+   },
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "A",
+        "number": "1"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu",
+    "clearance": 0.3,
+    "outline": [
+     [
+      2,
+      2
+     ],
+     [
+      18,
+      2
+     ],
+     [
+      18,
+      18
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "extra": " (filled_polygon (layer \"F.Cu\") (pts (xy 262 22) (xy 270.05 22) (xy 270.05 38) (xy 262 38)))"
+   },
+   "items": [
+    {
+     "track": {
+      "a": [
+       10,
+       10
+      ],
+      "b": [
+       15,
+       10
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    }
+   ]
+  }
+ ]
+}

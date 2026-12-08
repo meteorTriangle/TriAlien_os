@@ -14,6 +14,18 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-08**：**15-F1 DRC 引擎（第一段）**（D15-16～D15-18）。
+  - **引擎**：`pcb-core/drc/` 取代舊的 `drc.ts`：檢查清單與嚴重度、排除清單、網路類別、`.kicad_dru` 自訂規則（條件式、規則優先序）、Board Setup 約束，報告與 `kicad-cli pcb drc --format json` 同格式（描述、位置、每種類型 199 筆上限）。
+  - **已實作的 18 種檢查**：shorting_items、tracks_crossing、clearance、zones_intersect、unconnected_items、track_dangling、via_dangling、annular_width、drill_out_of_range、microvia_drill_out_of_range、holes_co_located、padstack、padstack_invalid、text_height、text_thickness、兩種鏡像文字、footprint_type_mismatch。
+  - **規則來源**：只看 KiCad 的輸出。19 塊範例板的 kicad-cli 結果，加上 17 塊實驗板（`zonelab.cjs` 由規格產生，每格一個情境：間距容差、差動對、類別同值、覆寫優先序、無網路的短路、net tie、覆銅重疊、懸空、環寬），必要時用 pcbnew 模組探測載入後的網路。
+  - **檢查**：`drc/drc.test.ts` 把 17 塊實驗板與 19 塊範例板在這 18 種類型上逐筆比對（筆數、配對、描述、項目描述、位置），結果與已知差異表完全一致（36/36，含 jetson、vme、CM5 大板）；答案打包在 `fixtures/drc/kicad-drc.json.gz`（`scripts/kicad-oracle/drcoracle.cjs`）。速度（Node、這台 2 核主機）：jetson 約 50 秒、vme-wren 26 秒、CM5 5 秒，其他範例板 1 秒左右；同一台跑 kicad-cli（含容器啟動）是 58、142、6 秒。
+  - **與 KiCad 不同、沒驗證的**（細節見 D15-18）：
+    - KiCad 載入時的網路傳播沒做（實驗板 short、zsh 多報 3 筆；範例板沒有這種情況）。
+    - 走線要配哪個焊盤、unconnected 兩個項目的先後、等長飛線的選擇：KiCad 依它的空間索引與三角化，筆數相同但對象或先後不同（multichannel 5 筆、未佈線版 4 筆）。
+    - 圓弧走線的位置、長度偶爾差 0.1 µm；圓弧對覆銅的 actual KiCad 寫得比最近距離大（jetson 46 筆）。
+    - TrueType 字的筆畫粗細（tinytapeout 1 筆）。
+    - 編輯器的 Inspect › Design Rules Checker 目前只在狀態列顯示違規數，而且在主執行緒跑（jetson 這種大板畫面會停住近一分鐘），之後的 DRC 對話框要改到 worker。
+    - **還沒做的類型**：絲印（silk_*）、courtyard、函式庫比對（lib_footprint_*）、板邊間距、阻焊橋、連線寬度、熱焊盤不足、孤立覆銅、長度與差動對調校、孔距。DRC 對話框、畫布上的標記與建議修正也還沒做（下一段）。
 - **2026-12-08**：**15-E 覆銅填充**（D15-12～D15-15）。
   - **填充引擎**：`pcb-core/zone-fill.ts` 重寫成照 KiCad 10.0.8 的規則填充：範圍與板框、各種挖空與間距、多邊形化的段數、最小寬度處理、熱焊盤輻條的保留條件、覆銅之間的優先權（同優先權時檔案裡後面的優先）、孤島移除、網格（hatch）、外框修角。結果以 KiCad 的格式寫回 filled_polygon（洞接到外框成一條輪廓）。
   - **規則來源**：只看 KiCad 的輸出。`scripts/kicad-oracle/zonelab.cjs` 由規格產生實驗板，`zonefill.py` 用 pcbnew 模組重新填充，`textbox.py` 量文字外框；17 塊實驗板、298 個覆銅逐格比對歸納。文字挖空用量得的筆畫字型外框（`eda-core/geom/stroke-font.ts`，只有字寬與墨跡範圍，沒有字形資料）。

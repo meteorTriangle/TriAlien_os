@@ -1,0 +1,4 @@
+(version 1)
+(rule "ci"
+  (condition "A.NetName == '/pcie-z'")
+  (constraint clearance (min 0.5mm)))

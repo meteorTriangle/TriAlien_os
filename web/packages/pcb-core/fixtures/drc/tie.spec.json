@@ -1,0 +1,172 @@
+{
+ "project": {
+  "classes": [
+   {
+    "name": "Default",
+    "clearance": 0.1,
+    "diff_pair_gap": 0.25
+   },
+   {
+    "name": "X",
+    "clearance": 0.3,
+    "diff_pair_gap": 0.15
+   },
+   {
+    "name": "Y",
+    "clearance": 0.3,
+    "diff_pair_gap": 0.4
+   },
+   {
+    "name": "W",
+    "clearance": 0.3
+   }
+  ],
+  "patterns": [
+   {
+    "netclass": "X",
+    "pattern": "/*PCIE*"
+   },
+   {
+    "netclass": "Y",
+    "pattern": "/Y*"
+   },
+   {
+    "netclass": "W",
+    "pattern": "/W*"
+   }
+  ],
+  "rules": {
+   "min_track_width": 0.1
+  }
+ },
+ "cells": [
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.2,
+      "net": "/Y_A"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.4
+      ],
+      "b": [
+       18,
+       10.4
+      ],
+      "width": 0.2,
+      "net": "/PCIE_A"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.2,
+      "net": "/PCIE_B"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.4
+      ],
+      "b": [
+       18,
+       10.4
+      ],
+      "width": 0.2,
+      "net": "/Y_B"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.2,
+      "net": "/W_C"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.4
+      ],
+      "b": [
+       18,
+       10.4
+      ],
+      "width": 0.2,
+      "net": "/PCIE_C"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.2,
+      "net": "/PCIE_D"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.4
+      ],
+      "b": [
+       18,
+       10.4
+      ],
+      "width": 0.2,
+      "net": "/W_D"
+     }
+    }
+   ]
+  }
+ ]
+}

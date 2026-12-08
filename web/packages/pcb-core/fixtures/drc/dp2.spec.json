@@ -1,0 +1,164 @@
+{
+ "project": {
+  "classes": [
+   {
+    "name": "Default",
+    "clearance": 0.1,
+    "diff_pair_gap": 0.25
+   },
+   {
+    "name": "X",
+    "clearance": 0.3,
+    "diff_pair_gap": 0.15
+   },
+   {
+    "name": "Y",
+    "clearance": 0.3,
+    "diff_pair_gap": 0.4
+   }
+  ],
+  "patterns": [
+   {
+    "netclass": "X",
+    "pattern": "/*PCIE*"
+   },
+   {
+    "netclass": "Y",
+    "pattern": "/Y*"
+   }
+  ],
+  "rules": {
+   "min_track_width": 0.1
+  }
+ },
+ "cells": [
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.2,
+      "net": "/PCIE_D_P"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.3
+      ],
+      "b": [
+       18,
+       10.3
+      ],
+      "width": 0.2,
+      "net": "/PCIE_D_N"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.2,
+      "net": "/Y_P"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.45
+      ],
+      "b": [
+       18,
+       10.45
+      ],
+      "width": 0.2,
+      "net": "/Y_N"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.2,
+      "net": "/PCIE_K_P"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.34
+      ],
+      "b": [
+       18,
+       10.34
+      ],
+      "width": 0.2,
+      "net": "/PCIE_K_N"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.2,
+      "net": "/Z_P"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10.25
+      ],
+      "b": [
+       18,
+       10.25
+      ],
+      "width": 0.2,
+      "net": "/Z_N"
+     }
+    }
+   ]
+  }
+ ]
+}

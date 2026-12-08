@@ -1,0 +1,558 @@
+{
+ "project": {
+  "classes": [
+   {
+    "name": "Default",
+    "clearance": 0.2
+   }
+  ],
+  "rules": {
+   "min_track_width": 0.1
+  }
+ },
+ "cells": [
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       10,
+       2
+      ],
+      "b": [
+       10,
+       18
+      ],
+      "width": 0.25,
+      "net": "B"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       10,
+       10
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "B"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10.625
+      ],
+      "b": [
+       18,
+       10.625
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "B"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "1",
+        "net": "A"
+       },
+       {
+        "at": [
+         0.8,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "2",
+        "net": "B"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "1",
+        "net": "A"
+       },
+       {
+        "at": [
+         0.8,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "2"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "1"
+       },
+       {
+        "at": [
+         0.8,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "2"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "via": {
+      "at": [
+       10,
+       10
+      ],
+      "size": 0.6,
+      "drill": 0.3,
+      "net": "A"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       18,
+       10
+      ],
+      "width": 0.25,
+      "net": "B"
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "1",
+        "net": "A"
+       },
+       {
+        "at": [
+         1,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "2",
+        "net": "B"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "A"
+       }
+      ]
+     }
+    },
+    {
+     "gr": "(gr_poly (pts (xy 30.3 69) (xy 33 69) (xy 33 71) (xy 30.3 71)) (stroke (width 0) (type solid)) (fill yes) (layer \"F.Cu\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "net": "A"
+       }
+      ]
+     }
+    },
+    {
+     "gr": "(gr_poly (pts (xy 70.5 69) (xy 73 69) (xy 73 71) (xy 70.5 71)) (stroke (width 0) (type solid)) (fill yes) (layer \"F.Cu\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "gr": "(gr_poly (pts (xy 110.3 69) (xy 113 69) (xy 113 71) (xy 110.3 71)) (stroke (width 0) (type solid)) (fill yes) (layer \"F.Cu\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "1",
+        "net": "A"
+       },
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ],
+        "number": "2",
+        "net": "B"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "track": {
+      "a": [
+       2,
+       10
+      ],
+      "b": [
+       10,
+       10
+      ],
+      "width": 0.25,
+      "net": "A"
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "smd",
+        "shape": "rect",
+        "size": [
+         1,
+         1
+        ],
+        "layers": [
+         "F.Cu",
+         "F.Mask"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

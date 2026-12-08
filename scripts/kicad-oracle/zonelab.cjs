@@ -4,8 +4,10 @@
 // 從輸出歸納 KiCad 的規則（不讀 KiCad 的原始碼）。
 // 用法：zonelab.cjs <spec.json> <輸出目錄>：寫出 <輸出目錄>/in.kicad_pcb 與 in.kicad_pro。
 // spec：{ "project": { "max_error", "min_clearance", "edge_clearance", "hole_clearance", "classes": [{name, clearance}],
-//         "patterns": [{netclass, pattern}] }, "cells": [cell, …] }
-// cell（座標都是格子內的本地座標，格子原點在 (20 + 欄 × 40, 20 + 列 × 40)，每列 8 格）：
+//         "rules": {其他 design_settings.rules 欄位}, "severities": {rule_severities}（15-F 的 DRC 實驗）,
+//         "patterns": [{netclass, pattern}], "assignments": {net: [netclass]} }（classes 也可給 track_width、diff_pair_gap、diff_pair_width）,
+//       "dru": "in.kicad_dru 的內容（可省略）", "cells": [cell, …] }
+// cell（zone 可省略；座標都是格子內的本地座標，格子原點在 (20 + 欄 × 40, 20 + 列 × 40)，每列 8 格）：
 //   zone: { net, layer, clearance, min_thickness, thermal_gap, thermal_bridge_width, connect: "yes"|"no"|"thru_hole_only"
 //           （省略＝thermal）, island_removal_mode, island_area_min, smoothing: "chamfer"|"fillet", radius, priority,
 //           outline: [[x,y]…]（省略＝0..20 的正方形）, keepout: true（禁止覆銅的規則區）, hatch: {thickness, gap, orientation, smoothing_level?, smoothing_value?, border?: "hatch_thickness"|"min_thickness", min_hole_area?}（配 mode: "hatch"）, extra: "…" }
@@ -15,7 +17,7 @@
 //            | { pad: {at, angle?, type: smd|thru_hole|np_thru_hole, shape, size, drill?, net?, rratio?, layers?, extra?} }
 //            | { text: {at, text, size?（數字或 [w,h]）, thickness?, layer?, angle?, justify?（如 "left bottom mirror"）, font?（字型名，TrueType）, bold?, italic?} } | { gr: "原始 S 運算式（本地座標用 {x},{y} 不支援，直接寫絕對）" }
 //            | { edge: [[x,y]…]（板框內的挖空，Edge.Cuts 多邊形） }
-//            | { fp: { at, attr?, pads: [pad（at 相對封裝原點，可給 number）…] } }（多個焊盤同一個封裝） ]
+//            | { fp: { at, attr?, extra?（封裝層級的 S 運算式，例如 " (clearance 0.3)"）, pads: [pad（at 相對封裝原點，可給 number）…] } }（多個焊盤同一個封裝） ]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -31,7 +33,9 @@ const base = fs.readFileSync(BASE, 'utf8').split('\n');
 const head = base.slice(0, base.findIndex((l) => l.startsWith('\t(footprint'))).join('\n');
 
 let uid = 0;
-const u = (kind) => `(uuid "${kind}0000000-0000-4000-8000-${String(++uid).padStart(12, '0')}")`;
+// UUID 要是合法十六進位，否則 KiCad 載入時重新產生（比對就配不上）：非 a–f 的種類字母換成數字
+const hexKind = (k) => (/^[0-9a-f]$/.test(k) ? k : String('ghijklmnopqrstuvwxyz'.indexOf(k) % 10));
+const u = (kind) => `(uuid "${hexKind(kind)}0000000-0000-4000-8000-${String(++uid).padStart(12, '0')}")`;
 const n = (v) => Number(v.toFixed(6)).toString();
 const out = [];
 const nets = new Set();
@@ -101,7 +105,7 @@ function fpText(F, ox, oy) {
   return `\t(footprint "LAB:F${fp}" (layer "F.Cu") ${u('f')} (at ${n(ox + F.at[0])} ${n(oy + F.at[1])})
 \t\t(property "Reference" "U${fp}" (at 0 -3) (layer "F.SilkS") ${u('r')} (effects (font (size 1 1) (thickness 0.15))))
 \t\t(property "Value" "V" (at 0 3) (layer "F.Fab") ${u('v')} (effects (font (size 1 1) (thickness 0.15))))
-\t\t(attr ${F.attr ?? 'through_hole'})
+\t\t(attr ${F.attr ?? 'through_hole'})${F.extra ?? ''}
 ${pads.join('\n')}
 \t)`;
 }
@@ -109,7 +113,7 @@ ${pads.join('\n')}
 spec.cells.forEach((cell, i) => {
   const ox = 20 + (i % cols) * pitch;
   const oy = 20 + Math.floor(i / cols) * pitch;
-  out.push(zoneText(cell.zone, ox, oy, i));
+  if (cell.zone) out.push(zoneText(cell.zone, ox, oy, i));
   (cell.zones ?? []).forEach((z, k) => out.push(zoneText(z, ox, oy, 1000 + i * 10 + k)));
   for (const it of cell.items ?? []) {
     if (it.via) {
@@ -155,7 +159,9 @@ const pro = {
         min_hole_clearance: p.hole_clearance ?? 0,
         min_connection: 0,
         min_resolved_spokes: p.min_resolved_spokes ?? 2,
+        ...(p.rules ?? {}),
       },
+      ...(p.severities ? { rule_severities: p.severities } : {}),
     },
   },
   meta: { filename: 'in.kicad_pro', version: 3 },
@@ -172,15 +178,17 @@ const pro = {
       wire_width: 6,
       bus_width: 12,
       line_style: 0,
-      diff_pair_gap: 0.25,
+      diff_pair_gap: c.diff_pair_gap ?? 0.25,
       diff_pair_via_gap: 0.25,
-      diff_pair_width: 0.2,
+      diff_pair_width: c.diff_pair_width ?? 0.2,
       microvia_diameter: 0.3,
       microvia_drill: 0.1,
     })),
     meta: { version: 4 },
     netclass_patterns: p.patterns ?? [],
+    ...(p.assignments ? { netclass_assignments: p.assignments } : {}),
   },
 };
 fs.writeFileSync(path.join(outDir, 'in.kicad_pro'), JSON.stringify(pro, null, 2));
+if (spec.dru) fs.writeFileSync(path.join(outDir, 'in.kicad_dru'), spec.dru);
 console.log(`${spec.cells.length} cells, nets ${[...nets].join(' ')}`);

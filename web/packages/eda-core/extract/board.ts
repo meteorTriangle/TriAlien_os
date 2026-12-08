@@ -32,6 +32,8 @@ export interface Track {
   net?: string;
   uuid?: string;
   node: SList;
+  /** 在檔案中走線與過孔的共同順序（KiCad 的走線清單把兩者依檔案順序放在一起）。 */
+  seq: number;
 }
 
 export interface Via {
@@ -45,6 +47,8 @@ export interface Via {
   net?: string;
   uuid?: string;
   node: SList;
+  /** 見 {@link Track.seq}。 */
+  seq: number;
 }
 
 export interface ZoneShape {
@@ -201,11 +205,13 @@ export function outlineFromGraphics(graphics: readonly BoardGraphic[], layer = '
   return [...closed, ...chainLoops(open)];
 }
 
-function readZone(z: SList, netTable: Map<number, string>): ZoneShape {
-  const layers: string[] = [];
+function readZone(z: SList, netTable: Map<number, string>, copperLayers: readonly string[]): ZoneShape {
+  const raw: string[] = [];
   const l1 = z.text('layer');
-  if (l1) layers.push(l1);
-  for (const a of z.child('layers')?.atoms() ?? []) layers.push(atomText(a as never) ?? '');
+  if (l1) raw.push(l1);
+  for (const a of z.child('layers')?.atoms() ?? []) raw.push(atomText(a as never) ?? '');
+  // 「F&B.Cu」「*.Cu」展開成實際的銅層（DRC 描述寫「F.Cu and B.Cu」：multichannel_mixer-unrouted）
+  const layers = [...new Set(raw.flatMap((l) => (l === 'F&B.Cu' ? ['F.Cu', 'B.Cu'] : l === '*.Cu' ? [...copperLayers] : [l])))];
   const filled: ZoneShape['filled'] = [];
   for (const f of z.children('filled_polygon')) filled.push({ layer: f.text('layer') ?? layers[0] ?? '', pts: readPts(f.child('pts')) });
   const kp = z.child('keepout');
@@ -238,6 +244,7 @@ export function extractBoard(root: SList): BoardShape {
   const bbox = bboxEmpty();
   let bb = bbox;
 
+  let seq = 0;
   for (const c of root.lists()) {
     switch (c.head) {
       case 'footprint':
@@ -263,19 +270,19 @@ export function extractBoard(root: SList): BoardShape {
         break;
       }
       case 'segment':
-        tracks.push({ kind: 'segment', start: pt(c, 'start'), end: pt(c, 'end'), width: c.num('width', 0), layer: c.text('layer') ?? '', net: readNetName(c, netTable), uuid: uuidOf(c), node: c });
+        tracks.push({ kind: 'segment', start: pt(c, 'start'), end: pt(c, 'end'), width: c.num('width', 0), layer: c.text('layer') ?? '', net: readNetName(c, netTable), uuid: uuidOf(c), node: c, seq: seq++ });
         break;
       case 'arc':
-        tracks.push({ kind: 'arc', start: pt(c, 'start'), mid: pt(c, 'mid'), end: pt(c, 'end'), width: c.num('width', 0), layer: c.text('layer') ?? '', net: readNetName(c, netTable), uuid: uuidOf(c), node: c });
+        tracks.push({ kind: 'arc', start: pt(c, 'start'), mid: pt(c, 'mid'), end: pt(c, 'end'), width: c.num('width', 0), layer: c.text('layer') ?? '', net: readNetName(c, netTable), uuid: uuidOf(c), node: c, seq: seq++ });
         break;
       case 'via': {
         const ls = (c.child('layers')?.atoms() ?? []).map((a) => atomText(a as never) ?? '');
         const type = c.flag('micro') ? 'micro' : c.flag('blind') ? 'blind' : c.flag('buried') ? 'buried' : 'through';
-        vias.push({ at: pt(c, 'at'), size: c.num('size', 0), drill: c.num('drill', 0), layers: [ls[0] ?? 'F.Cu', ls[1] ?? 'B.Cu'], type, net: readNetName(c, netTable), uuid: uuidOf(c), node: c });
+        vias.push({ at: pt(c, 'at'), size: c.num('size', 0), drill: c.num('drill', 0), layers: [ls[0] ?? 'F.Cu', ls[1] ?? 'B.Cu'], type, net: readNetName(c, netTable), uuid: uuidOf(c), node: c, seq: seq++ });
         break;
       }
       case 'zone':
-        zones.push(readZone(c, netTable));
+        zones.push(readZone(c, netTable, copperLayers));
         break;
       default:
         if (c.head.startsWith('gr_')) {

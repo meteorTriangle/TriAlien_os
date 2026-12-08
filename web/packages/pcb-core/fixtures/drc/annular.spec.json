@@ -1,0 +1,494 @@
+{
+ "project": {
+  "rules": {
+   "min_via_annular_width": 0.5,
+   "min_through_hole_diameter": 0.2
+  }
+ },
+ "cells": [
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.25) (chamfer top_left top_right bottom_left bottom_right)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.25) (chamfer top_left top_right bottom_left bottom_right)"
+       },
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.25) (chamfer top_left top_right bottom_left bottom_right)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.25) (chamfer top_left top_right bottom_left bottom_right)"
+       },
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "number": "2",
+        "extra": " (chamfer_ratio 0.25) (chamfer top_left top_right bottom_left bottom_right)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.25) (chamfer top_left)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.1) (chamfer top_left top_right bottom_left bottom_right)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0.25,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.2,
+         1.2
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.25) (chamfer top_left top_right bottom_left bottom_right)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.4) (chamfer top_left top_right bottom_left bottom_right)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0.1,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.25) (chamfer top_left top_right bottom_left bottom_right)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "roundrect",
+        "size": [
+         2.4,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ],
+        "extra": " (chamfer_ratio 0.25) (chamfer top_left top_right bottom_left bottom_right)"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "rect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ]
+       },
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "rect",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       10
+      ],
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "circle",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ]
+       },
+       {
+        "at": [
+         0.2,
+         0
+        ],
+        "type": "thru_hole",
+        "shape": "circle",
+        "size": [
+         1.7,
+         1.7
+        ],
+        "drill": 1,
+        "rratio": 0,
+        "net": "A",
+        "layers": [
+         "*.Cu",
+         "*.Mask"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
