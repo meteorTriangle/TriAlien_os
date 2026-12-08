@@ -6,3 +6,7 @@ export * from './router';
 export * from './freerouting';
 export * from './scene';
 export * from './board-canvas';
+export * from './kicad-num';
+export * from './board-edit';
+export * from './save-order';
+export * from './board-select';

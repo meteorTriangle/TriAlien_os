@@ -247,39 +247,34 @@ export function visibleBox(v: View, w: number, h: number): BBox {
   return { minX: v.cx - w / 2 / v.scale, maxX: v.cx + w / 2 / v.scale, minY: v.cy - h / 2 / v.scale, maxY: v.cy + h / 2 / v.scale };
 }
 
-export function drawBoard(ctx: CanvasRenderingContext2D, board: CompiledBoard, v: View, w: number, h: number, dpr: number, o: BoardDrawOptions): DrawStats {
-  const t0 = performance.now();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = o.background;
-  ctx.fillRect(0, 0, Math.round(w * dpr), Math.round(h * dpr));
-  const flip = o.flip ? -1 : 1;
-  // 世界 → 裝置像素：x' = dpr·(w/2 + flip·(x − cx)·s)
-  ctx.setTransform(dpr * v.scale * flip, 0, 0, dpr * v.scale, dpr * (w / 2 - flip * v.cx * v.scale), dpr * (h / 2 - v.cy * v.scale));
-  const hair = 1 / v.scale;
-  const vis = visibleBox(v, w, h);
-  const minText = o.minTextPx ?? 1.5;
-  const stats: DrawStats = { batches: 0, texts: 0, ms: 0 };
+/**
+ * 畫編好的批次（目前的變換已是世界座標）。選取高亮與移動中的物件也用這個畫在 overlay 裡。
+ * `stats` 給了就累計畫了幾個批次與文字。
+ */
+export function drawItems(
+  ctx: CanvasRenderingContext2D,
+  items: readonly DrawItem[],
+  scale: number,
+  vis?: BBox,
+  layerAlpha?: (layer: string) => number,
+  minTextPx = 1.5,
+  stats?: DrawStats,
+): void {
+  const hair = 1 / scale;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  if (o.boardArea) {
-    ctx.globalAlpha = o.boardArea.alpha;
-    ctx.fillStyle = o.boardArea.color;
-    ctx.fill(o.boardArea.path, 'evenodd');
-    ctx.globalAlpha = 1;
-  }
-  for (const it of board.items) {
-    if (!boxesIntersect(it.box, vis)) continue;
-    const la = o.layerAlpha ? o.layerAlpha(it.layer) : 1;
+  for (const it of items) {
+    if (vis && !boxesIntersect(it.box, vis)) continue;
+    const la = layerAlpha ? layerAlpha(it.layer) : 1;
     if (la <= 0) continue;
     if (it.kind === 'text') {
-      if (it.prim.h * v.scale < minText) continue;
+      if (it.prim.h * scale < minTextPx) continue;
       ctx.globalAlpha = it.prim.alpha * la;
       // 翻面檢視時整個畫面左右鏡射，文字也跟著成反字（和 KiCad 的 Flip Board View 相同）
       drawText(ctx, it.prim);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      stats.texts++;
+      if (stats) stats.texts++;
       continue;
     }
     ctx.globalAlpha = it.alpha * la;
@@ -292,8 +287,32 @@ export function drawBoard(ctx: CanvasRenderingContext2D, board: CompiledBoard, v
       ctx.lineWidth = Math.max(it.width, hair);
       ctx.stroke(path);
     }
-    stats.batches++;
+    if (stats) stats.batches++;
   }
+  ctx.globalAlpha = 1;
+}
+
+export function drawBoard(ctx: CanvasRenderingContext2D, board: CompiledBoard, v: View, w: number, h: number, dpr: number, o: BoardDrawOptions): DrawStats {
+  const t0 = performance.now();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = o.background;
+  ctx.fillRect(0, 0, Math.round(w * dpr), Math.round(h * dpr));
+  const flip = o.flip ? -1 : 1;
+  // 世界 → 裝置像素：x' = dpr·(w/2 + flip·(x − cx)·s)
+  ctx.setTransform(dpr * v.scale * flip, 0, 0, dpr * v.scale, dpr * (w / 2 - flip * v.cx * v.scale), dpr * (h / 2 - v.cy * v.scale));
+  const vis = visibleBox(v, w, h);
+  const minText = o.minTextPx ?? 1.5;
+  const stats: DrawStats = { batches: 0, texts: 0, ms: 0 };
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (o.boardArea) {
+    ctx.globalAlpha = o.boardArea.alpha;
+    ctx.fillStyle = o.boardArea.color;
+    ctx.fill(o.boardArea.path, 'evenodd');
+    ctx.globalAlpha = 1;
+  }
+  drawItems(ctx, board.items, v.scale, vis, o.layerAlpha, minText, stats);
   ctx.globalAlpha = 1;
   if (o.grid) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

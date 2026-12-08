@@ -209,8 +209,8 @@ export function buildBoardScene(board: BoardShape, o: BoardSceneOptions): BoardS
       // 錨點十字 0.4 mm 寬（rec-pcb3 close-fit：Z 7.91 時 11 px）
       const s = 0.2;
       const a = paint(pal.anchor);
-      push({ kind: 'poly', layer: 'anchor', ...a, pts: [{ x: fp.at.x - s, y: fp.at.y }, { x: fp.at.x + s, y: fp.at.y }], width: 0, fill: false, closed: false }, TOP + 1);
-      push({ kind: 'poly', layer: 'anchor', ...a, pts: [{ x: fp.at.x, y: fp.at.y - s }, { x: fp.at.x, y: fp.at.y + s }], width: 0, fill: false, closed: false }, TOP + 1);
+      push({ kind: 'poly', layer: 'anchor', ...a, pts: [{ x: fp.at.x - s, y: fp.at.y }, { x: fp.at.x + s, y: fp.at.y }], width: 0, fill: false, closed: false, node: fp.shape.node }, TOP + 1);
+      push({ kind: 'poly', layer: 'anchor', ...a, pts: [{ x: fp.at.x, y: fp.at.y - s }, { x: fp.at.x, y: fp.at.y + s }], width: 0, fill: false, closed: false, node: fp.shape.node }, TOP + 1);
     }
   }
 
@@ -236,7 +236,7 @@ export function buildBoardScene(board: BoardShape, o: BoardSceneOptions): BoardS
       const angle = upright(geom.rotation + (along ? 90 : 0));
       const long = Math.max(pad.size.x, pad.size.y);
       const text = (t: string, at: Vec2, h: number, c: LayerColor): void =>
-        push({ kind: 'text', layer: 'padnum', ...paint(c), text: t, at, angle, w: h, h, thickness: h * 0.15, bold: false, italic: false, mirror: false, justify: [], knockout: false }, TOP + 1);
+        push({ kind: 'text', layer: 'padnum', ...paint(c), text: t, at, angle, w: h, h, thickness: h * 0.15, bold: false, italic: false, mirror: false, justify: [], knockout: false, node: pad.node }, TOP + 1);
       const c = geom.at;
       if (showNum && net) {
         const h = size * 0.45;

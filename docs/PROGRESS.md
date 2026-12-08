@@ -14,6 +14,12 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-08**：**15-C 編輯核心**（D15-5、D15-6）。
+  - **編輯運算**：`pcb-core/board-edit.ts` 做平移、旋轉、翻面，規則全部從 KiCad 的 pcbnew 模組（當黑箱）存出的檔歸納：座標用整數 nm 與 KiCad 的捨入；封裝子物件用絕對座標快取，連續運算不重複捨入；各類物件的角度範圍、Keep Upright（隨封裝旋轉才折，單獨旋轉文字不折）、翻面時的層、弧、焊盤（鑽孔偏移、倒角、padstack）與鏡射規則；非 90° 倍數的旋轉把矩形改成多邊形。`save-order.ts` 照 KiCad 的存檔順序排序（10 塊亂數板歸納）。closeup、editlab、padlab 三塊板 67 個運算結果全部與 KiCad 逐位元組相同（含焊盤與文字單獨旋轉、平移）。
+  - **選取與操作**：`pcb-core/board-select.ts`（點選優先序、封裝凸包、框選的兩種方向、旋轉與翻面中心）與 `apps/pcb-editor`：點選、Shift／Ctrl、框選、Selection Filter、R／Shift+R、F、Delete、M、拖曳移動、Ctrl+Z／Ctrl+Y、Ctrl+A，有修改時標題加 `*`；選取的物件依錄到的比例提亮。Properties（`props.ts`）照錄製排列封裝、文字、焊盤、過孔、走線的欄位，可以就地修改；訊息面板的格式照錄製。
+  - **錄製**：`rec-pcb6.sh`、`rec-pcb7.sh`、`rec-pcb8.sh`（closeup 板：點選、框選、旋轉、翻面、刪除、M、改線寬、復原，各步驟存檔）。快速的 xdotool 拖曳 KiCad 不認，改成 20 步的慢拖曳後框選才錄到。
+  - **檢查**：`board-select.test.ts` 14 項（11 個 GUI 操作的存檔與 KiCad 除 uuid 外相同）；Chromium `pcb15c.cjs` 在 App 裡做同樣的操作後存檔，12 個與 KiCad 相同，沒改就存逐位元組相同，全部復原後與原檔相同。
+  - **與 KiCad 不同、沒驗證的**：拖曳走線在 KiCad 是佈線器的 45° 拖曳（Phase 16），我們是平移；滑鼠拖曳封裝沒有錄到；KiCad 復原後會換封裝欄位的 uuid，我們不換；訊息面板沒有 Routed Length、Copper Area；過孔 `(locked yes)` 的位置、單選走線的翻面軸、Clarify Selection 的時機、提亮比例是推定；Properties 的 Net 不能改；移動中不能旋轉；標註的旋轉、翻面在 15-D。
 - **2026-12-08**：**15-B 繪製與框架**（D15-1～D15-4）。
   - **繪製**：`pcb-core/scene.ts` 把板子展開成圖元（封裝沿用封裝編輯器的場景，再加上走線、過孔、覆銅、板上圖形、焊盤編號與網路名稱、飛線），逐層和 `kicad-cli pcb export svg` 比對：closeup 與 6 個變化、10 MB 以下的 14 塊示範板、vme-wren、jetson 全部通過。比對中找到並照做的 KiCad 行為：標題欄文字變數、Keep upright、多行行距 1.61、`remove_unused_layers`（含覆銅蓋到中心、同網路過孔重疊）、縮到沒有面積的錫膏焊盤不畫。
   - **字體大小的順序**：`(size 高 寬)`，先前讀反了；封裝編輯器的 Properties 與寫回一起修正。寬高不同的置中文字原本會偏移（SUPP40 偏 2.4 mm），也修正了。

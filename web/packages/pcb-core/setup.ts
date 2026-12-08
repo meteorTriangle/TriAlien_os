@@ -37,7 +37,8 @@ export const DEFAULT_CONSTRAINTS: DesignConstraints = {
   minTrackWidthMm: 0.2,
   minViaDiaMm: 0.6,
   minViaDrillMm: 0.3,
-  minAnnularRingMm: 0.15,
+  // KiCad 10.0.8 沒設定時的值（rec-pcb6：過孔的訊息面板 `Min Annular Width: 0.1000 mm (from board setup constraints)`）
+  minAnnularRingMm: 0.1,
   minHoleToHoleMm: 0.25,
   minSilkClearanceMm: 0.1,
   minCreepageMm: 0.5,

@@ -191,6 +191,7 @@
 |---|---|---|---|---|
 | 資料模型與連通性（eda-core） | 12 | ✅ | Phase 12：18 塊板的飛線數與 kicad-cli 相同 |  |
 | 電路板檢視 | 10、15 | 🔶 | D15-1、D15-4；`pcb-core/scene.oracle.test.ts`（closeup 與 6 個變化、14 塊示範板、vme-wren、jetson 與 `kicad-cli pcb export svg` 逐層比對）、`board-canvas.test.ts`；Chromium 對照 rec-pcb 截圖 | `apps/pcb-editor` 的畫布（Canvas 2D 分批）；字型是 Helvetica 不是 Newstroke；小於 1.5 px 的文字不畫 |
+| 選取與基本編輯（點選、框選、Selection Filter、移動、旋轉、翻面、刪除、復原、Properties、訊息面板、存檔順序） | 15 | 🔶 | D15-5、D15-6；`pcb-core/board-edit.oracle.test.ts`（67 個運算結果與 KiCad 逐位元組相同）、`board-select.test.ts`（錄製的點選、框選、旋轉中心與 11 個 GUI 操作的存檔）、`save-order.test.ts`；Chromium `pcb15c.cjs` | 拖曳走線是平移（KiCad 是佈線器的 45° 拖曳，Phase 16）；標註的旋轉與翻面在 15-D；Properties 的 Net 不能改；移動中不能旋轉；復原後 uuid 不換（KiCad 會換） |
 | 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | 🔶 | `pcb-core/setup.ts` + `setup.test.ts` + `apps/pcb-editor` | 疊層、設計規則約束、`.kicad_dru` 往返解析與 Board Setup 對話框完成 |
 | 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | `apps/pcb-editor/main.ts` | 手動走線與過孔放置已接上；其餘排列工具待補 |
 | 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | ❌ |  |  |
@@ -271,7 +272,7 @@
 | 2.7 封裝編輯器 | 14 | 130 | 47 | 83 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 29 | 176 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 34 | 171 |
 | 2.11 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.12 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.13 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1196,15 +1197,15 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | File › Print... | `Ctrl+P` | ❌ | `common.Control.print` | 尚未實作 |
 | File › Plot... |  | ❌ | `common.Control.plot` | 尚未實作 |
 | File › Quit | `Ctrl+Q` | 🔶 | `common.Control.quit` |  |
-| Edit › Undo | `Ctrl+Z` | ❌ | `common.Interactive.undo` | 尚未實作 |
-| Edit › Redo | `Ctrl+Y` | ❌ | `common.Interactive.redo` | 尚未實作 |
+| Edit › Undo | `Ctrl+Z` | 🔶 | `common.Interactive.undo` |  |
+| Edit › Redo | `Ctrl+Y` | 🔶 | `common.Interactive.redo` |  |
 | Edit › Cut | `Ctrl+X` | ❌ | `common.Interactive.cut` | 尚未實作 |
 | Edit › Copy | `Ctrl+C` | ❌ | `common.Interactive.copy` | 尚未實作 |
 | Edit › Paste | `Ctrl+V` | ❌ | `common.Interactive.paste` | 尚未實作 |
 | Edit › Paste Special... | `Ctrl+Shift+V` | ❌ | `common.Interactive.pasteSpecial` | 尚未實作 |
-| Edit › Delete | `Del` | ❌ | `common.Interactive.delete` | 尚未實作 |
-| Edit › Select › Select All | `Ctrl+A` | ❌ | `common.Interactive.selectAll` | 尚未實作 |
-| Edit › Select › Unselect All | `Ctrl+Shift+A` | ❌ | `common.Interactive.unselectAll` | 尚未實作 |
+| Edit › Delete | `Del` | 🔶 | `common.Interactive.delete` |  |
+| Edit › Select › Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` |  |
+| Edit › Select › Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` |  |
 | Edit › Find | `Ctrl+F` | ❌ | `common.Interactive.find` | 尚未實作 |
 | Edit › Edit Track & Via Properties... |  | ❌ | `pcbnew.GlobalEdit.editTracksAndVias` | 尚未實作 |
 | Edit › Edit Text & Graphics Properties... |  | ❌ | `pcbnew.GlobalEdit.editTextAndGraphics` | 尚未實作 |
