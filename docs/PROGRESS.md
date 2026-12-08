@@ -14,6 +14,27 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-08**：**15-A 盤點與錄製（尚未實作）**。
+  - **現況**：`apps/pcb-editor` 是 599 行的原型。它用 Canvas 2D 自己選顏色，沒有 KiCad 的配色、圖層順序與 Appearance 面板。`@webos/pcb-core` 只有 908 行，包含疊層與 `.kicad_dru`、簡化的 DRC、Clipper2 覆銅填充、走線幾何與 DSN／SES。這些都沒有和 KiCad 的輸出比對過，所以 `KICAD10_STATUS.md` §1.9、§1.10 的 🔶 只能當成「有原型」，之後每個批次重新核對。工具列原本是手寫的 15 個按鈕。
+  - **可以直接沿用**：封裝編輯器的場景（`fp-editor/scene.ts`）、繪製與選取（已和 15,468 個官方封裝比對）、Properties 面板、Selection Filter、Dock 與 Libraries 面板，以及 eda-core 的 `BoardDoc`、`extract/board.ts`、連通性（Phase 12：18 塊板的飛線數與 kicad-cli 相同）。
+  - **錄製**：`rec-pcb.sh` 用 KiCad 10.0.8 開 pic_programmer、video、microwave 三塊示範板，記下主視窗與 Appearance 的 Layers／Objects／Nets 分頁。`rec-pcb2.sh` 記下 Preferences › PCB Editor 的六頁，並讓 KiCad 寫出預設工具列 `kicad10/toolbars/pcbnew-toolbars.json`：TOP_MAIN 41 項、TOP_AUX 13 項、LEFT 23 項、RIGHT 27 項。
+  - **錄到的版面**：
+    - 上方兩列工具列。第二列有 Track 寬度下拉（`Track: use netclass width`）、自動線寬切換、Via 下拉（`Via: use netclass sizes`）、作用層下拉（`top_layer (PgUp)`）、層對、格點（`0.5000 mm (19.69 mils)`）、縮放（`Zoom 1.24`）、`Override locks` 勾選。
+    - 左側：Properties 面板和顯示工具列。
+    - 右側：繪圖工具列、Appearance 和 Selection Filter。Selection Filter 有 All items、Locked items、Footprints、Text、Tracks、Vias、Pads、Graphics、Zones、Rule Areas、Dimensions、Other items、Points。
+    - Appearance 的 Objects 分頁：Tracks、Vias、Pads、Zones、Filled Shapes、Images 有不透明度滑桿（Zones、Images 預設 60，其餘 100）；另有 Footprints Front／Back、Values、References、Footprint Text、Ratsnest、DRC Warnings／Errors／Exclusions、Anchors、Points、Locked Item Shadow、Colliding Courtyards、Board Area Shadow、Drawing Sheet、Grid。
+    - Appearance 的 Nets 分頁：Nets 清單和 Net Classes（Default、POWER）。
+    - 下方訊息面板：Pads 247、Vias 6、Track Segments 370、Nets 111、Unrouted 0。
+    - 狀態列：Z、X Y、dx dy dist、grid、單位。
+  - **批次規劃**（每批 commit 後重新佈署）：
+    - **15-B** 繪製與框架：用封裝場景加上走線、過孔、覆銅填充、板框和飛線，畫面和 `kicad-cli pcb export svg` 比對。選單、工具列照錄製的 JSON；Appearance 三個分頁、Selection Filter、Properties、訊息面板、狀態列；平移縮放 ≥ 30 fps。
+    - **15-C** 編輯核心：選取、移動、旋轉、翻面、刪除、復原、Properties 可編輯、存檔往返與 KiCad 逐字相同。
+    - **15-D** 繪圖工具與覆銅、規則區域的繪製和屬性對話框。
+    - **15-E** 覆銅填充：與 KiCad 的填充面積誤差 < 0.1%。
+    - **15-F** DRC：示範板與 `kicad-cli pcb drc` 比對。
+    - **15-G** Board Setup、Net Inspector、teardrop。
+    - **15-H** 放置與排列、設計區塊、多通道。
+    - **15-I** 手動佈線基本功能：單線、過孔、即時飛線。
 - **2026-12-05**：新增 `@webos/pcb-core`（`setup.ts`：實體疊層、設計規則約束、`.kicad_dru` 自訂規則往返；`drc.ts`：線寬／過孔／環寬／間距／Courtyard DRC 與建議修正／排除；`zones.ts`：覆銅統計、Teardrop 尺寸與 Net Inspector）、`kicad-ui/pcbnew.ts`（PCB 編輯器選單與工具列對照）、以及 `apps/pcb-editor`（2D 板面渲染、Appearance 層與透明度／高對比／翻面、Net Inspector、Board Setup、手動單線／過孔放置、DRC 與 3D 檢視視窗）。
 
 ## Phase 14：封裝編輯器與 3D 模型管理／預覽 — 進行中
