@@ -14,6 +14,21 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-08**：**15-E 覆銅填充**（D15-12～D15-15）。
+  - **填充引擎**：`pcb-core/zone-fill.ts` 重寫成照 KiCad 10.0.8 的規則填充：範圍與板框、各種挖空與間距、多邊形化的段數、最小寬度處理、熱焊盤輻條的保留條件、覆銅之間的優先權（同優先權時檔案裡後面的優先）、孤島移除、網格（hatch）、外框修角。結果以 KiCad 的格式寫回 filled_polygon（洞接到外框成一條輪廓）。
+  - **規則來源**：只看 KiCad 的輸出。`scripts/kicad-oracle/zonelab.cjs` 由規格產生實驗板，`zonefill.py` 用 pcbnew 模組重新填充，`textbox.py` 量文字外框；17 塊實驗板、298 個覆銅逐格比對歸納。文字挖空用量得的筆畫字型外框（`eda-core/geom/stroke-font.ts`，只有字寬與墨跡範圍，沒有字形資料）。
+  - **編輯器**：Edit › Fill All Zones（B）把填充寫進文件、一步可復原；Unfill All Zones（Ctrl+B）刪掉填充。原本只畫在畫面上的舊填充拿掉。
+  - **順手修的**：梯形焊盤 rect_delta 的方向（之前左右／上下相反）；斜體文字錯切的軸在基線上方；`barcode.oracle.test.ts` 沒設 kicad-cli 時在收集階段就呼叫它而整檔失敗，改成第一個測試才跑；Clipper2 加 `booleanTree`（外框與各自的洞）。
+  - **檢查**：
+    - `zone-fill.test.ts`：17 塊實驗板逐 zone 逐層對 KiCad 的面積（整塊 < 0.01%，每格 < 0.1% 且塊數相同；實測整塊最大 0.0016%）；closeup 與 14 塊 KiCad 範例板整塊 < 0.1%（最大 royalblue 0.033%、cm5 0.022%）；寫回的 filled_polygon 與 KiCad 的 XOR < 0.01%。
+    - `stroke-font.test.ts`：570 個文字外框量測；`geom.test.ts`：booleanTree。
+    - Chromium `pcb15e.cjs`：closeup 按 Ctrl+B 存檔沒有填充、復原後與原檔相同；按 B 後填充面積 115.3828（KiCad 115.3822），填充以外與原檔相同，再復原回到未填充；video 範例板按 B 約 5.7 秒，面積差 0.0012%。
+    - 全套 vitest（含範例板）通過；kicad-cli 對照（板子與封裝的 SVG、條碼）24＋15 項通過；`tsc` 通過。
+  - **與 KiCad 不同、沒驗證的**：
+    - 很小的 zone 殘差較大：royalblue 一個 0.007 mm² 的淚滴 −19%，openair #13／#14（0.13、0.16 mm²）+2.4%／+1.8%。
+    - 填充在主執行緒算，大板時畫面停住幾秒；KiCad 有進度對話框。
+    - Draft Fill／Unfill Selected Zone(s)（要等右鍵選單）、編輯後自動重新填充、覆銅管理器、合併覆銅還沒做。
+    - 網格的 value＝1 上限與 thickness < min_thickness 的規則各只有 2～3 格樣本；輻條保留條件 b、c 由實例歸納，沒有窮舉。
 - **2026-12-08**：**15-D2 條碼與表格**（D15-10、D15-11）。
   - **條碼**：新套件 `@webos/barcode`，依標準自行實作 QR、Micro QR、Data Matrix ECC 200、Code 128、Code 39 的編碼器。模式切分、遮罩、尺寸的選法照 kicad-cli 的輸出歸納。`pcb-core/barcode.ts` 算符號、文字與 Knockout 的位置（撐滿 Size、文字在符號下 1 mm、背面先鏡射再旋轉）。Place › Add Barcode 點一下開 Barcode Properties，有即時預覽；E 鍵或雙擊可編輯；旋轉、翻面、Properties 與訊息面板都照錄製。
   - **表格**：`pcb-core/table.ts` 從每一格的四角畫框線、分隔線與文字，旋轉過的格子也一樣。Draw Tables 兩點拉出；欄寬與列數的規則由 7 個錄製樣本歸納，拉的時候面板顯示表格。Table Properties 有依比例排列的格子，Table Cell Properties 有文字、字型、對齊、內距、自動線寬鈕。點格子選到 Table Cell，R、F、Delete、M 作用在整張表格。Properties 的格子欄位可直接修改，包括欄寬與列高（其他格跟著重排）。
@@ -71,7 +86,7 @@
     - **15-B** 繪製與框架：用封裝場景加上走線、過孔、覆銅填充、板框和飛線，畫面和 `kicad-cli pcb export svg` 比對。選單、工具列照錄製的 JSON；Appearance 三個分頁、Selection Filter、Properties、訊息面板、狀態列；平移縮放 ≥ 30 fps。
     - **15-C** 編輯核心：選取、移動、旋轉、翻面、刪除、復原、Properties 可編輯、存檔往返與 KiCad 逐字相同。
     - **15-D** 繪圖工具與覆銅、規則區域的繪製和屬性對話框（完成，見上）；**15-D2** 表格與條碼（完成，見上）。
-    - **15-E** 覆銅填充：與 KiCad 的填充面積誤差 < 0.1%。
+    - **15-E** 覆銅填充：與 KiCad 的填充面積誤差 < 0.1%（完成，見上）。
     - **15-F** DRC：示範板與 `kicad-cli pcb drc` 比對。
     - **15-G** Board Setup、Net Inspector、teardrop。
     - **15-H** 放置與排列、設計區塊、多通道。

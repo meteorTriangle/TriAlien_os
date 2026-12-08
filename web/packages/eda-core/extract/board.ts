@@ -1,6 +1,6 @@
 import { SList, atomText } from '../sexpr/types';
 import type { Vec2 } from '../geom/vec';
-import { vDist } from '../geom/vec';
+import { vDist, vRotate } from '../geom/vec';
 import { bboxEmpty, bboxIsEmpty, bboxUnion, type BBox } from '../geom/bbox';
 import { arcToPolyline } from '../geom/arc';
 import { circlePolygon } from '../geom/polygon';
@@ -158,6 +158,29 @@ function graphicPolyline(g: BoardGraphic): Vec2[] | undefined {
   }
 }
 
+/** 封裝本地座標的圖形轉成板座標（矩形轉成多邊形，因為旋轉後不一定與軸平行）。 */
+export function placeGraphic(g: BoardGraphic, at: Vec2, angle: number): BoardGraphic {
+  const t = (p: Vec2): Vec2 => {
+    const r = vRotate(p, angle);
+    return { x: r.x + at.x, y: r.y + at.y };
+  };
+  switch (g.kind) {
+    case 'line':
+      return { ...g, start: t(g.start), end: t(g.end) };
+    case 'rect':
+      return { ...g, kind: 'poly', pts: [g.start, { x: g.end.x, y: g.start.y }, g.end, { x: g.start.x, y: g.end.y }].map(t) } as BoardGraphic;
+    case 'circle':
+      return { ...g, center: t(g.center), end: t(g.end) };
+    case 'arc':
+      return { ...g, start: t(g.start), mid: t(g.mid), end: t(g.end) };
+    case 'poly':
+    case 'bezier':
+      return { ...g, pts: g.pts.map(t) };
+    case 'text':
+      return { ...g, at: t(g.at) };
+  }
+}
+
 /** 由圖形清單（板上 gr_* 或已轉成板座標的圖形）取得指定層的輪廓；沒有閉合的線段鏈（開放輪廓）也會原樣回傳。 */
 export function outlineFromGraphics(graphics: readonly BoardGraphic[], layer = 'Edge.Cuts'): Vec2[][] {
   const open: Vec2[][] = [];
@@ -210,6 +233,8 @@ export function extractBoard(root: SList): BoardShape {
   const vias: Via[] = [];
   const zones: ZoneShape[] = [];
   const graphics: BoardGraphic[] = [];
+  /** 封裝內的 Edge.Cuts 圖形（已轉成板座標）：也是板框的一部分（例如 USB 接頭的板邊缺口）。 */
+  const fpEdges: BoardGraphic[] = [];
   const bbox = bboxEmpty();
   let bb = bbox;
 
@@ -219,6 +244,7 @@ export function extractBoard(root: SList): BoardShape {
       case 'module': {
         const shape = extractFootprint(c, netTable);
         const placed: PlacedFootprint = { shape, reference: shape.reference, at: shape.at, angle: shape.angle, flipped: shape.layer.startsWith('B.'), pads: [] };
+        for (const g of shape.graphics) if (g.layer === 'Edge.Cuts') fpEdges.push(placeGraphic(g, shape.at, shape.angle));
         for (const p of shape.pads) {
           const geometry = padGeometry(p, shape.at, shape.angle, true);
           let cl: string[] = [];
@@ -267,7 +293,7 @@ export function extractBoard(root: SList): BoardShape {
     bb = bboxUnion(bb, { minX: Math.min(t.start.x, t.end.x) - h, maxX: Math.max(t.start.x, t.end.x) + h, minY: Math.min(t.start.y, t.end.y) - h, maxY: Math.max(t.start.y, t.end.y) + h });
   }
   for (const v of vias) bb = bboxUnion(bb, { minX: v.at.x - v.size / 2, maxX: v.at.x + v.size / 2, minY: v.at.y - v.size / 2, maxY: v.at.y + v.size / 2 });
-  const outline = outlineFromGraphics(graphics);
+  const outline = outlineFromGraphics([...graphics, ...fpEdges]);
   for (const g of graphics) bb = bboxUnion(bb, graphicBBox(g));
   return {
     version: root.num('version', 0),

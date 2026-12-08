@@ -1,0 +1,6 @@
+{ "cells": [
+  { "zone": { "net": "GND" }, "items": [{ "track": { "a": [-1, 10], "b": [21, 10], "width": 1, "net": "VCC" } }, { "pad": { "at": [10, 15], "type": "thru_hole", "shape": "circle", "size": [1.6, 1.6], "drill": 0.8, "net": "GND" } }, { "via": { "at": [10, 5], "size": 0.8, "drill": 0.4, "net": "GND" } }] },
+  { "zone": { "net": "GND" }, "items": [{ "track": { "a": [-1, 10], "b": [21, 10], "width": 1, "net": "VCC" } }, { "pad": { "at": [10, 15], "type": "thru_hole", "shape": "circle", "size": [1.6, 1.6], "drill": 0.8, "net": "GND" } }, { "track": { "a": [8, 5], "b": [12, 5], "width": 0.25, "net": "GND" } }] },
+  { "zone": { "net": "GND" }, "items": [{ "track": { "a": [-1, 10], "b": [21, 10], "width": 1, "net": "VCC" } }, { "pad": { "at": [10, 15], "type": "thru_hole", "shape": "circle", "size": [1.6, 1.6], "drill": 0.8, "net": "GND" } }, { "via": { "at": [10, 5], "size": 0.8, "drill": 0.4, "net": "GND", "layers": ["B.Cu", "F.Cu"] } }, { "track": { "a": [10, 5], "b": [10, 30], "width": 0.25, "net": "GND", "layer": "B.Cu" } }] },
+  { "zone": { "net": "GND" }, "items": [{ "track": { "a": [-1, 10], "b": [21, 10], "width": 1, "net": "VCC" } }] }
+] }

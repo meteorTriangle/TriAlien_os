@@ -1,0 +1,517 @@
+{
+ "cells": [
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       11.675500000000001
+      ],
+      "b": [
+       18,
+       11.675500000000001
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       11.775500000000001
+      ],
+      "b": [
+       18,
+       11.775500000000001
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       11.8755
+      ],
+      "b": [
+       18,
+       11.8755
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       11.9755
+      ],
+      "b": [
+       18,
+       11.9755
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       12.1255
+      ],
+      "b": [
+       18,
+       12.1255
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       12.3255
+      ],
+      "b": [
+       18,
+       12.3255
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8.73,
+       10
+      ],
+      "type": "thru_hole",
+      "shape": "circle",
+      "size": [
+       1.6,
+       1.6
+      ],
+      "drill": 0.8,
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       11.27,
+       10
+      ],
+      "type": "thru_hole",
+      "shape": "circle",
+      "size": [
+       1.6,
+       1.6
+      ],
+      "drill": 0.8,
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8.73,
+       10
+      ],
+      "type": "thru_hole",
+      "shape": "rect",
+      "size": [
+       1.6,
+       1.6
+      ],
+      "drill": 0.8,
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       11.27,
+       10
+      ],
+      "type": "thru_hole",
+      "shape": "rect",
+      "size": [
+       1.6,
+       1.6
+      ],
+      "drill": 0.8,
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       13.2,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "shape": "trapezoid",
+      "size": [
+       3,
+       1.5
+      ],
+      "net": "VCC",
+      "extra": " (rect_delta 0.6 0)"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "shape": "custom",
+      "size": [
+       0.5,
+       0.5
+      ],
+      "net": "VCC",
+      "extra": " (options (clearance convexhull) (anchor rect)) (primitives (gr_poly (pts (xy -1.5 -1) (xy 1.5 0) (xy -1.5 1) (xy -0.5 0)) (width 0) (fill yes)))"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "shape": "custom",
+      "size": [
+       0.5,
+       0.5
+      ],
+      "net": "VCC",
+      "extra": " (options (clearance outline) (anchor rect)) (primitives (gr_poly (pts (xy -1.5 -1) (xy 1.5 0) (xy -1.5 1) (xy -0.5 0)) (width 0) (fill yes)))"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "type": "thru_hole",
+      "shape": "oval",
+      "size": [
+       2.4,
+       1.6
+      ],
+      "drill": [
+       1.6,
+       0.8
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       11.6255
+      ],
+      "b": [
+       18,
+       11.6255
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND"
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "type": "thru_hole",
+      "shape": "circle",
+      "size": [
+       1.6,
+       1.6
+      ],
+      "drill": 0.8,
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       8.2
+      ],
+      "b": [
+       18,
+       8.2
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "min_thickness": 0.1
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       2,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       2,
+       11.7255
+      ],
+      "b": [
+       18,
+       11.7255
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,308 @@
+{
+ "cells": [
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3,
+    "min_thickness": 0.1
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "shape": "circle",
+      "size": [
+       1.6,
+       1.6
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       7.932066218419942,
+       4.996865969714582
+      ],
+      "b": [
+       15.003134030285418,
+       12.067933781580058
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3,
+    "min_thickness": 0.1
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "shape": "circle",
+      "size": [
+       1.6,
+       1.6
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       8.038132235597924,
+       4.8907999525366
+      ],
+      "b": [
+       15.1092000474634,
+       11.961867764402076
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3,
+    "min_thickness": 0.1
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "shape": "circle",
+      "size": [
+       1.6,
+       1.6
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       8.144198252775906,
+       4.784733935358618
+      ],
+      "b": [
+       15.215266064641382,
+       11.855801747224094
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3,
+    "min_thickness": 0.1
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "shape": "circle",
+      "size": [
+       1.6,
+       1.6
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       8.462396304309852,
+       4.4665358838246725
+      ],
+      "b": [
+       15.533464116175328,
+       11.537603695690148
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3,
+    "min_thickness": 0.1
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "extra": " (thermal_bridge_angle 45)"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       7.8260002012419605,
+       5.102931986892564
+      ],
+      "b": [
+       14.897068013107436,
+       12.17399979875804
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3,
+    "min_thickness": 0.1
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "extra": " (thermal_bridge_angle 45)"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       7.861355540301286,
+       5.0675766478332385
+      ],
+      "b": [
+       14.932423352166762,
+       12.138644459698714
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3,
+    "min_thickness": 0.1
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "extra": " (thermal_bridge_angle 45)"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       7.896710879360615,
+       5.032221308773909
+      ],
+      "b": [
+       14.96777869122609,
+       12.103289120639385
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3,
+    "min_thickness": 0.1
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       10,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "extra": " (thermal_bridge_angle 45)"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       8.179553591835234,
+       4.749378596299291
+      ],
+      "b": [
+       15.250621403700709,
+       11.820446408164766
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  }
+ ]
+}

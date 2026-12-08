@@ -92,19 +92,26 @@ describe.skipIf(!cli)('kicad-cli oracle: board barcodes vs pcb export svg', () =
   const nodes = CASES.map((c, i) => barcodeNodeOf(c, i));
   const ef = doc.root.child('embedded_fonts');
   doc.root.items.splice(ef ? doc.root.items.indexOf(ef) : doc.root.items.length, 0, ...nodes);
-  fs.writeFileSync(path.join(dir, 'b.kicad_pcb'), serialize(doc.root));
-  runKicadCli(dir, ['pcb', 'export', 'svg', '--mode-multi', '-o', 'out', '--exclude-drawing-sheet', '--layers', 'F.SilkS,B.SilkS', 'b.kicad_pcb']);
   const svgOf = (layer: string): Ring[] => {
     const f = walk(path.join(dir, 'out'), (x) => x.endsWith(`-${layer === 'F.SilkS' ? 'F_Silkscreen' : 'B_Silkscreen'}.svg`))[0];
     return f ? rings(fs.readFileSync(f, 'utf8')) : [];
   };
-  const all = { 'F.SilkS': svgOf('F.SilkS'), 'B.SilkS': svgOf('B.SilkS') };
+  // kicad-cli 在第一個測試才跑（skipIf 的 describe 仍會執行這個函式來收集測試；沒設定 kicad-cli 時不能在這裡呼叫）
+  let cache: Record<'F.SilkS' | 'B.SilkS', Ring[]> | undefined;
+  const svgs = (): Record<'F.SilkS' | 'B.SilkS', Ring[]> => {
+    if (!cache) {
+      fs.writeFileSync(path.join(dir, 'b.kicad_pcb'), serialize(doc.root));
+      runKicadCli(dir, ['pcb', 'export', 'svg', '--mode-multi', '-o', 'out', '--exclude-drawing-sheet', '--layers', 'F.SilkS,B.SilkS', 'b.kicad_pcb']);
+      cache = { 'F.SilkS': svgOf('F.SilkS'), 'B.SilkS': svgOf('B.SilkS') };
+    }
+    return cache;
+  };
 
   CASES.forEach((c, i) => {
     it(`${c.kind} ${JSON.stringify(c.text)} ${c.w}×${c.h}${c.a ? ` @${c.a}` : ''}${c.layer === 'B.SilkS' ? ' back' : ''}${c.ko ? ' knockout' : ''}${c.hide ? ' hidden' : ''}`, () => {
       const b = readBarcode(nodes[i]!);
       const p = at(i);
-      const mine = all[b.layer as 'F.SilkS'].filter((r) => r.every(([x, y]) => Math.hypot(x - p.x, y - p.y) < 18));
+      const mine = svgs()[b.layer as 'F.SilkS'].filter((r) => r.every(([x, y]) => Math.hypot(x - p.x, y - p.y) < 18));
       expect(mine.length).toBeGreaterThan(0);
       const g = barcodeGeometry(b);
       const t = barcodeToBoard(b);

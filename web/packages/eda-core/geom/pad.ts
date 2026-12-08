@@ -55,13 +55,15 @@ export function padOutline(p: PadGeometry, circleSegments = 24): Vec2[][] {
     case 'trapezoid': {
       const hw = p.size.x / 2;
       const hh = p.size.y / 2;
+      // KiCad 10.0.8 實測（15-E lab5 cell16、lab6 cell9 的覆銅挖空）：rect_delta x 為正時左邊（−x）較高，
+      // y 為正時下邊（+y）較寬
       const dx = (p.rectDelta?.x ?? 0) / 2;
       const dy = (p.rectDelta?.y ?? 0) / 2;
       return [place([
-        { x: -hw - dy, y: -hh + dx },
-        { x: hw + dy, y: -hh - dx },
-        { x: hw - dy, y: hh + dx },
-        { x: -hw + dy, y: hh - dx },
+        { x: -hw + dy, y: -hh - dx },
+        { x: hw - dy, y: -hh + dx },
+        { x: hw + dy, y: hh - dx },
+        { x: -hw - dy, y: hh + dx },
       ])];
     }
     case 'custom': {

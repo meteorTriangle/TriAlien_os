@@ -64,6 +64,24 @@ describe('Clipper2 (real WASM)', () => {
     expect(g.intersect(a, [square(50, 50, 1)])).toEqual([]);
   });
 
+  it('booleanTree pairs each outer with its own holes and lists islands inside holes as outers', () => {
+    // 20×20 外框挖掉兩個 6×6 洞，其中一個洞裡有 2×2 的島；另一塊不相連的 4×4
+    const tree = g.booleanTree('difference', [square(0, 0, 20), square(30, 0, 4)], [square(2, 2, 6), square(12, 12, 6)]);
+    const withIsland = g.booleanTree('union', tree.flatMap((t) => [t.outer, ...t.holes]), [square(14, 14, 2)], 'nonzero');
+    expect(tree).toHaveLength(2);
+    const big = tree.find((t) => Math.abs(area(t.outer)) > 100)!;
+    expect(Math.abs(area(big.outer))).toBeCloseTo(400, 6);
+    expect(big.holes).toHaveLength(2);
+    expect(big.holes.map((h) => Math.abs(area(h)))).toEqual([36, 36].map((v) => expect.closeTo(v, 6)));
+    // 外框與洞的方向相反
+    for (const h of big.holes) expect(isPositive(h)).toBe(!isPositive(big.outer));
+    expect(withIsland).toHaveLength(3);
+    const island = withIsland.find((t) => Math.abs(area(t.outer)) < 5)!;
+    expect(Math.abs(area(island.outer))).toBeCloseTo(4, 6);
+    expect(island.holes).toEqual([]);
+    expect(g.booleanTree('intersect', [square(0, 0, 1)], [square(5, 5, 1)])).toEqual([]);
+  });
+
   it('fill rules: even-odd makes the overlap a hole', () => {
     const r = g.union([square(0, 0, 10), square(5, 5, 10)], [], 'evenodd');
     expect(r.length).toBeGreaterThan(1);

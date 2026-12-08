@@ -105,6 +105,38 @@ export class Geom {
     }
   }
 
+  /**
+   * 布林運算的多邊形樹（Clipper2 的 PolyTree）：每個外框與其直屬的洞；洞裡的島另列為外框（順序依樹的前序）。
+   * 覆銅填充要知道哪些洞屬於哪個外框（孤島判斷、把洞接到外框寫成 KiCad 的 filled_polygon）。
+   */
+  booleanTree(op: 'union' | 'intersect' | 'difference' | 'xor', subject: Path[], clip: Path[] = [], fillRule: FillRule = 'nonzero'): { outer: Path; holes: Path[] }[] {
+    const m = this.m;
+    const s = this.toPaths(subject);
+    const c = this.toPaths(clip);
+    const tree = new m.PolyPath64();
+    const CT = { union: 'Union', intersect: 'Intersection', difference: 'Difference', xor: 'Xor' } as const;
+    try {
+      m.BooleanOpOut64(m.ClipType[CT[op]], m.FillRule[FILL[fillRule]], s, c, tree);
+      const out: { outer: Path; holes: Path[] }[] = [];
+      const walkOuter = (node: ReturnType<typeof tree.child>): void => {
+        const holes: Path[] = [];
+        const entry = { outer: this.pathOut(node.polygon()), holes };
+        out.push(entry);
+        for (let i = 0, n = node.count(); i < n; i++) {
+          const hole = node.child(i);
+          holes.push(this.pathOut(hole.polygon()));
+          for (let k = 0, nk = hole.count(); k < nk; k++) walkOuter(hole.child(k));
+        }
+      };
+      for (let i = 0, n = tree.count(); i < n; i++) walkOuter(tree.child(i));
+      return out;
+    } finally {
+      s.delete();
+      c.delete();
+      tree.delete();
+    }
+  }
+
   /** 以 Clipper2 計算有號面積（逆時針為正；與純 JS 的 `pathsArea` 一致）。 */
   area(paths: Path[]): number {
     const input = this.toPaths(paths);
@@ -173,6 +205,15 @@ export class Geom {
       throw e;
     }
     return out;
+  }
+
+  /** 取出一條 Path64 後釋放它。 */
+  private pathOut(p: Path64): Path {
+    const v = p.view();
+    const path: Path = [];
+    for (let k = 0; k + 2 < v.length; k += 3) path.push({ x: Number(v[k]) / this.scale, y: Number(v[k + 1]) / this.scale });
+    p.delete();
+    return path;
   }
 
   private fromPaths(paths: Paths64): Path[] {

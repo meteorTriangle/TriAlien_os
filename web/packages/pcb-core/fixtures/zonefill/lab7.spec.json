@@ -1,0 +1,584 @@
+{
+ "cells": [
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.7,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.75,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.85,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.9,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       10.05,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       10.3,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.9,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "extra": " (zone_connect 0)"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.9,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "extra": " (zone_connect 2)"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.7,
+       10.6
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.7,
+       10.9
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       7,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       8.9,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       10.8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       8
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "shape": "circle"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.131,
+       9.131
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "shape": "circle"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       10.2,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.9,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "extra": " (thermal_gap 0.2)"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.9,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "type": "thru_hole",
+      "drill": 0.4
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.9,
+       10
+      ],
+      "size": [
+       1,
+       0.2
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  }
+ ]
+}

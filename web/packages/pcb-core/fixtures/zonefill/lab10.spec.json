@@ -1,0 +1,329 @@
+{
+ "cells": [
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.4,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       8
+      ],
+      "size": [
+       0.8,
+       0.8
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       8.7,
+       8.9
+      ],
+      "size": [
+       0.8,
+       0.8
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       8
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.5,
+       8
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "extra": " (zone_connect 0)"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       8
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.5,
+       8
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "extra": " (thermal_bridge_angle 45)"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND",
+      "number": "2"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       9.6255,
+       4
+      ],
+      "b": [
+       9.6255,
+       16
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       9.6255,
+       4
+      ],
+      "b": [
+       9.6255,
+       16
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "pad": {
+      "at": [
+       9.9,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       9.6255,
+       4
+      ],
+      "b": [
+       9.6255,
+       16
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    },
+    {
+     "via": {
+      "at": [
+       9.05,
+       10
+      ],
+      "size": 0.4,
+      "drill": 0.2,
+      "net": "GND"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "thermal_gap": 0.5,
+    "thermal_bridge_width": 0.3
+   },
+   "items": [
+    {
+     "pad": {
+      "at": [
+       8,
+       10
+      ],
+      "size": [
+       1,
+       1
+      ],
+      "net": "GND"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       9.925500000000001,
+       4
+      ],
+      "b": [
+       9.925500000000001,
+       16
+      ],
+      "width": 0.25,
+      "net": "VCC"
+     }
+    },
+    {
+     "track": {
+      "a": [
+       8,
+       10
+      ],
+      "b": [
+       9.2,
+       10
+      ],
+      "width": 0.2,
+      "net": "GND"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -6,7 +6,7 @@
 // 原型保留的：Board Setup、DRC、覆銅填充、手動單線／過孔與 3D 視窗。
 import '@webos/kicad-ui/style.css';
 import './style.css';
-import { BoardDoc, EdaEditor, SList, list, serialize, sym, unescapeLabel, uuidOf, type BoardShape } from '@webos/eda-core';
+import { BoardDoc, EdaEditor, SList, atomText, list, serialize, sym, unescapeLabel, uuidOf, type BoardShape } from '@webos/eda-core';
 import { drawEditHandles, fitView, kicadZoom, parseBoardColor, scaleFromKicadZoom, screenToWorld, zoomAt, type View } from '@webos/fp-editor';
 import {
   DEFAULT_CONSTRAINTS,
@@ -40,7 +40,11 @@ import {
   type EditCtx,
   type Pickable,
   type PickIndex,
-  fillAllZones,
+  applyZoneFills,
+  fillZones,
+  unfillZone,
+  zoneFillProject,
+  zoneNodes,
   graphicPrims,
   inspectNets,
   pcbPalette,
@@ -49,7 +53,6 @@ import {
   runBoardDrc,
   type BoardScene,
   type CompiledBoard,
-  type FilledZoneResult,
   type PcbPalette,
 } from '@webos/pcb-core';
 import {
@@ -142,7 +145,8 @@ let localOrigin = { x: 0, y: 0 };
 let layerAlpha = 1;
 let dialogOpen = false;
 let constraints = { ...DEFAULT_CONSTRAINTS };
-let filledCache: FilledZoneResult[] | null = null;
+/** Fill All Zones 正在算（不重複觸發）。 */
+let filling = false;
 let tool: 'select' | 'track' | 'diffpair' | 'via' | 'draw' | 'text' | 'tbox' | 'zone' | 'dim' | 'point' | 'barcode' | 'table' = 'select';
 /** Draw Filled Zones／Draw Rule Areas：哪一種，與對話框按 OK 之後正在畫外框的區域設定。 */
 let zoneKind: ZoneKind = 'copper';
@@ -268,9 +272,7 @@ function layerAlphaOf(layer: string): number {
 }
 
 function sceneBoard(): BoardShape {
-  if (filledCache === null) return board;
-  const fills = filledCache;
-  return { ...board, zones: board.zones.map((z, i) => ({ ...z, filled: fills.filter((f) => f.zoneIndex === i).flatMap((f) => f.polygons.map((pts) => ({ layer: f.layer, pts }))) })) };
+  return board;
 }
 
 /** 重建場景與批次（換作用層、開關物件、換檔時）。 */
@@ -577,7 +579,6 @@ function setBoard(d: BoardDoc, path: string, proj: unknown): void {
   project = proj;
   gdefaults = boardDefaults(proj);
   sizes = predefinedSizes(proj);
-  filledCache = null;
   layerRows = pcbLayerRows(board);
   if (!isBoardLayer(model.active)) model.active = board.copperLayers[0] ?? 'F.Cu';
   fitted = false;
@@ -1426,18 +1427,34 @@ async function main(): Promise<void> {
     const v = runBoardDrc(board, constraints);
     setStatus(v.length === 0 ? 'DRC：0 個違規' : `DRC：${v.length} 個違規（${v[0]!.message}）`, v.length > 0);
   });
+  // Fill All Zones（B）：依 KiCad 10.0.8 的規則重新填充（15-E），寫進文件的 filled_polygon，可復原
   a('pcbnew.ZoneFiller.zoneFillAll', () => {
-    setStatus('Filling zones…');
-    void fillAllZones(board, { clearanceMm: constraints.minClearanceMm }).then((res) => {
-      filledCache = res;
-      rebuildScene();
-      setStatus(`已填充 ${res.length} 個覆銅區`);
-    });
+    if (filling || moving) return;
+    const target = doc;
+    filling = true;
+    setStatus('Fill All Zones：填充中…');
+    void fillZones(target.root, zoneFillProject(project))
+      .then((fills) => {
+        if (target !== doc) return;
+        if (!fills.length) return void setStatus('');
+        editor.edit('Fill All Zones', fills.map((f) => f.zone), () => applyZoneFills(fills));
+        docChanged();
+        const polys = fills.reduce((n, f) => n + f.layers.reduce((m, l) => m + l.polys.length, 0), 0);
+        setStatus(`已填充 ${fills.length} 個覆銅區（${polys} 塊）`);
+      })
+      .catch((err: unknown) => setStatus(`Fill All Zones 失敗：${err instanceof Error ? err.message : String(err)}`, true))
+      .finally(() => {
+        filling = false;
+      });
   });
+  // Unfill All Zones（Ctrl+B）：拿掉所有填充（filled_polygon 與 fill 的 yes）
   a('pcbnew.ZoneFiller.zoneUnfillAll', () => {
-    filledCache = [];
-    rebuildScene();
-    setStatus('已清除所有覆銅填充');
+    if (filling || moving) return;
+    const zs = zoneNodes(doc.root).filter((z) => z.child('filled_polygon') || z.child('fill')?.items.some((x, k) => k > 0 && atomText(x as never) === 'yes'));
+    if (!zs.length) return;
+    editor.edit('Unfill All Zones', zs, () => zs.forEach(unfillZone));
+    docChanged();
+    setStatus('');
   });
   a('common.Interactive.cancel', () => {
     // 畫到一半：Esc 先取消這一筆，再按一次才結束工具（rec-pcb9 每個實驗都是 Esc Esc）

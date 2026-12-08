@@ -1,0 +1,23 @@
+{ "project": { "classes": [{ "name": "Default", "clearance": 0.2 }] },
+  "cells": [
+    { "zone": { "net": "GND" } },
+    { "zone": { "net": "GND" }, "items": [{ "via": { "at": [10, 10], "size": 0.8, "drill": 0.4, "net": "VCC" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "via": { "at": [10, 10], "size": 0.8, "drill": 0.4, "net": "GND" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "track": { "a": [5, 10], "b": [15, 10], "width": 0.25, "net": "VCC" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "pad": { "at": [10, 10], "size": [2, 1], "net": "VCC" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "pad": { "at": [10, 10], "size": [2, 1], "net": "GND" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "pad": { "at": [10, 10], "size": [2, 1], "net": "GND", "angle": 30 } }] },
+    { "zone": { "net": "GND" }, "items": [{ "pad": { "at": [10, 10], "type": "thru_hole", "shape": "circle", "size": [1.6, 1.6], "drill": 0.8, "net": "GND" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "pad": { "at": [10, 10], "type": "thru_hole", "shape": "oval", "size": [2, 1.4], "drill": 0.8, "net": "GND" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "pad": { "at": [10, 10], "shape": "roundrect", "size": [2, 1], "rratio": 0.25, "net": "GND" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "pad": { "at": [10, 10], "type": "np_thru_hole", "shape": "circle", "size": [1, 1], "drill": 1 } }] },
+    { "zone": { "net": "GND" }, "items": [{ "text": { "at": [10, 10], "text": "AB" } }] },
+    { "zone": { "net": "GND", "smoothing": "chamfer", "radius": 2 } },
+    { "zone": { "net": "GND", "smoothing": "fillet", "radius": 2 } },
+    { "zone": { "net": "GND", "clearance": 0.1 }, "items": [{ "via": { "at": [10, 10], "size": 0.8, "drill": 0.4, "net": "VCC" } }] },
+    { "zone": { "net": "GND", "connect": "yes" }, "items": [{ "pad": { "at": [10, 10], "size": [2, 1], "net": "GND" } }] },
+    { "zone": { "net": "GND", "connect": "no" }, "items": [{ "pad": { "at": [10, 10], "size": [2, 1], "net": "GND" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "track": { "a": [-1, 10], "b": [21, 10], "width": 1, "net": "VCC" } }, { "via": { "at": [10, 5], "size": 0.8, "drill": 0.4, "net": "GND" } }] },
+    { "zone": { "net": "GND", "island_removal_mode": 1 }, "items": [{ "track": { "a": [-1, 10], "b": [21, 10], "width": 1, "net": "VCC" } }, { "via": { "at": [10, 5], "size": 0.8, "drill": 0.4, "net": "GND" } }] },
+    { "zone": { "net": "GND" }, "items": [{ "arc": { "a": [5, 10], "m": [10, 5], "b": [15, 10], "width": 0.25, "net": "VCC" } }] }
+  ] }

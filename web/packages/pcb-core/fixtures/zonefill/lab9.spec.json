@@ -1,0 +1,573 @@
+{
+ "cells": [
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "H"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "HH"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "I"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "i"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": " H"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "H "
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "x"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "p"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hp"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "_"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "'"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "^"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "H",
+      "size": 2,
+      "thickness": 0.3
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "H",
+      "thickness": 0.1
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "H",
+      "size": [
+       2,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hp",
+      "justify": "left"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hp",
+      "justify": "right"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hp",
+      "justify": "top"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hp",
+      "justify": "bottom"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "B.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hp",
+      "justify": "mirror",
+      "layer": "B.Cu"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "B.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Copper layer",
+      "size": 1.524,
+      "thickness": 0.3048,
+      "justify": "mirror",
+      "layer": "B.Cu"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "H\\nH"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hp",
+      "angle": 90
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hp",
+      "angle": 30
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "W"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "M"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "1"
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "."
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "gy",
+      "size": 2,
+      "thickness": 0.2
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hello",
+      "size": 1,
+      "thickness": 0.15
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "AB",
+      "angle": 90
+     }
+    }
+   ]
+  },
+  {
+   "zone": {
+    "net": "GND",
+    "layer": "F.Cu"
+   },
+   "items": [
+    {
+     "text": {
+      "at": [
+       10,
+       10
+      ],
+      "text": "Hp",
+      "italic": true
+     }
+    }
+   ]
+  }
+ ]
+}
