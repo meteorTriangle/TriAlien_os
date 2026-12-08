@@ -23,7 +23,7 @@ import { unescapeLabel, type SList, type Vec2 } from '@webos/eda-core';
 import { copperModel } from './check-connect';
 import { mmText } from './rules';
 import type { DrcCheck, DrcContext } from './run';
-import { fineDist, shapeDist, type DShape } from './spatial';
+import { collisionPoint, fineDist, shapeDist, type CollideInfo, type DShape } from './spatial';
 
 const EPS = 5e-7;
 /** KiCad 的 DRC 容差：實際間距要小於「規定值 − 0.0005 mm」才算違規（實驗 eps：差 500 nm 不報、501 nm 報）。 */
@@ -223,7 +223,12 @@ const copperClearance: DrcCheck = (ctx) => {
       else of.set(x.owner, [p]);
     }
   }
-  const used = new Set<SList>();
+  // Report All Errors for Each Track：不挑，每一對都報
+  if (ctx.allTrackErrors) {
+    const seen = new Set(out);
+    for (const ps of of.values()) for (const p of ps) if (!seen.has(p)) (seen.add(p), out.push(p));
+  }
+  const used = new Set<SList>(ctx.allTrackErrors ? of.keys() : []);
   const other = (p: P, me: SList): DShape => (p.a.owner === me ? p.b : p.a);
   const free = (p: P, me: SList): boolean => {
     const o = other(p, me);
@@ -249,34 +254,54 @@ const copperClearance: DrcCheck = (ctx) => {
     out.push(best);
   }
   const wantCross = ctx.enabled('tracks_crossing');
+  const info = (s: DShape): CollideInfo => {
+    if (s.kind === 'via') return { center: b.item(s.owner).pos };
+    if (s.kind !== 'pad') return {};
+    const g = b.padOf.get(s.owner)?.geometry;
+    return { center: b.item(s.owner).pos, rectPad: g?.shape === 'rect' && Math.abs(Math.round(g.rotation / 90) * 90 - g.rotation) < 1e-9 };
+  };
+  const at = (x: DShape, y: DShape): Vec2 => collisionPoint(x, y, info(x), info(y));
   for (const p of out) {
     const [x, y] = p.a.kind === 'zone' && p.b.kind !== 'zone' ? [p.b, p.a] : [p.a, p.b];
     // 兩條不同網路的走線中心線相交（含 T 型端點落在另一條中心線上）報 tracks_crossing，取代 shorting（實驗 dangle c14）
-    if (p.d <= EPS && x.kind === 'track' && y.kind === 'track' && centerlinesCross(x.pts, y.pts)) {
-      if (wantCross) ctx.report('tracks_crossing', [x.owner, y.owner]);
+    // 標記在交點（rec-pcb17 dangle：KiCad 排除鍵的位置是兩條中心線的交點）
+    const cross = p.d <= EPS && x.kind === 'track' && y.kind === 'track' ? centerlinesCross(x.pts, y.pts) : null;
+    if (cross) {
+      if (wantCross) ctx.report('tracks_crossing', [x.owner, y.owner], { marker: cross, layer: x.layer });
     } else if (p.d <= EPS && shorting(x, y)) {
-      if (wantShort) ctx.report('shorting_items', [x.owner, y.owner], { detail: `nets ${netText(x)} and ${netText(y)}` });
+      if (wantShort) ctx.report('shorting_items', [x.owner, y.owner], { detail: `nets ${netText(x)} and ${netText(y)}`, marker: at(x, y), layer: x.layer });
     } else if (wantClr) {
-      ctx.report('clearance', [x.owner, y.owner], { detail: `${p.need.source} clearance ${mmText(p.need.value)}; actual ${mmText(Math.max(0, p.d))}` });
+      ctx.report('clearance', [x.owner, y.owner], { detail: `${p.need.source} clearance ${mmText(p.need.value)}; actual ${mmText(Math.max(0, p.d))}`, marker: at(x, y), layer: x.layer });
     }
   }
 };
 
-/** 兩條折線（走線中心線）是否相交或相碰。 */
-function centerlinesCross(a: readonly Vec2[], b: readonly Vec2[]): boolean {
+/** 兩條折線（走線中心線）的第一個交點或碰觸點；不相交時 null。 */
+function centerlinesCross(a: readonly Vec2[], b: readonly Vec2[]): Vec2 | null {
   const E = 1e-9;
   const cr = (o: Vec2, p: Vec2, q: Vec2): number => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
   const on = (o: Vec2, p: Vec2, q: Vec2): boolean => Math.min(o.x, p.x) - E <= q.x && q.x <= Math.max(o.x, p.x) + E && Math.min(o.y, p.y) - E <= q.y && q.y <= Math.max(o.y, p.y) + E;
-  const seg = (p1: Vec2, p2: Vec2, p3: Vec2, p4: Vec2): boolean => {
+  const seg = (p1: Vec2, p2: Vec2, p3: Vec2, p4: Vec2): Vec2 | null => {
     const d1 = cr(p3, p4, p1);
     const d2 = cr(p3, p4, p2);
     const d3 = cr(p1, p2, p3);
     const d4 = cr(p1, p2, p4);
-    if (((d1 > E && d2 < -E) || (d1 < -E && d2 > E)) && ((d3 > E && d4 < -E) || (d3 < -E && d4 > E))) return true;
-    return (Math.abs(d1) <= E && on(p3, p4, p1)) || (Math.abs(d2) <= E && on(p3, p4, p2)) || (Math.abs(d3) <= E && on(p1, p2, p3)) || (Math.abs(d4) <= E && on(p1, p2, p4));
+    if (((d1 > E && d2 < -E) || (d1 < -E && d2 > E)) && ((d3 > E && d4 < -E) || (d3 < -E && d4 > E))) {
+      const k = d1 / (d1 - d2);
+      return { x: p1.x + (p2.x - p1.x) * k, y: p1.y + (p2.y - p1.y) * k };
+    }
+    if (Math.abs(d1) <= E && on(p3, p4, p1)) return p1;
+    if (Math.abs(d2) <= E && on(p3, p4, p2)) return p2;
+    if (Math.abs(d3) <= E && on(p1, p2, p3)) return p3;
+    if (Math.abs(d4) <= E && on(p1, p2, p4)) return p4;
+    return null;
   };
-  for (let i = 0; i + 1 < a.length; i++) for (let j = 0; j + 1 < b.length; j++) if (seg(a[i], a[i + 1], b[j], b[j + 1])) return true;
-  return false;
+  for (let i = 0; i + 1 < a.length; i++)
+    for (let j = 0; j + 1 < b.length; j++) {
+      const c = seg(a[i]!, a[i + 1]!, b[j]!, b[j + 1]!);
+      if (c) return c;
+    }
+  return null;
 }
 
 export const clearanceChecks: DrcCheck[] = [copperClearance];

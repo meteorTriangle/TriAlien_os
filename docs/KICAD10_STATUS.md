@@ -196,7 +196,7 @@
 | 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | `apps/pcb-editor/main.ts` | 手動走線與過孔放置已接上；其餘排列工具待補 |
 | 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | 🔶 | D15-7～D15-11；`apps/pcb-editor/draw.gui.test.ts` 59 項（rec-pcb9～pcb12 的 59 個 KiCad 存檔）、`pcb-core/board-edit.oracle.test.ts`（dimlab 9 個運算）、`dimension.test.ts`、`barcode/kicad.test.ts`（205 個 kicad-cli 條碼符號）、`barcode.oracle.test.ts`、`table.test.ts`；Chromium `pcb15d.cjs`、`pcb15d2.cjs`（App 裡畫完存檔與 KiCad 相同） | 線、弧、矩形（含圓角）、圓、多邊形、貝茲、文字、文字方塊、覆銅／規則區域／非銅區、五種標註、點、條碼（五種碼制）、表格與它們的屬性對話框；Data Matrix 4/62 個符號內容不同（大小相同）；表格加減欄列與合併格子、匯入圖形、拖曳編輯點改形狀未做 |
 | 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | 🔶 | D15-12～D15-15；`pcb-core/zone-fill.test.ts`（17 塊實驗板 298 個覆銅逐層對 pcbnew 重新填充的面積：每格 < 0.1%；closeup 與 14 塊範例板整塊 < 0.1%，最大 0.033%）、`eda-core/geom/stroke-font.test.ts`（570 個文字外框量測） | 填充（實心與網格、熱焊盤輻條、優先權、孤島、修角）與 Fill All／Unfill All（B／Ctrl+B，可復原、寫進檔案）完成；覆銅管理器、合併、Draft Fill／Unfill Selected、自動重新填充未做；很小的 zone（< 0.2 mm²）殘差到 2%，0.007 mm² 的淚滴 −19% |
-| DRC（全部檢查、【v10】建議修正、排除） | 15 | 🔶 | `pcb-core/drc/` + `drc/drc.test.ts` + `apps/pcb-editor`（狀態列） | 15-F1／F2a：23 種檢查（短路、走線交叉、間距、覆銅相交、未連接、懸空、環寬、孔徑、孔重疊、padstack、文字、封裝類型、銅與絲印對板邊、封裝外框重疊、孔在外框內）與排除清單，42 塊板逐筆對 kicad-cli（已知差異見 D15-18、D15-19）；絲印重疊、絲印壓銅、阻焊橋、連線寬度、長度與差動對、函式庫比對等類型，以及 DRC 對話框、畫布標記、建議修正還沒做 |
+| DRC（全部檢查、【v10】建議修正、排除） | 15 | 🔶 | `pcb-core/drc/` + `drc/drc.test.ts` + `apps/pcb-editor/drc-dialog.ts` | 15-F2b：DRC 對話框、畫布標記（位置與 KiCad 的排除鍵到 nm 相同，D15-21）、排除與嚴重度讀寫 .kicad_pro、報告的規則行；15-F1／F2a：23 種檢查（短路、走線交叉、間距、覆銅相交、未連接、懸空、環寬、孔徑、孔重疊、padstack、文字、封裝類型、銅與絲印對板邊、封裝外框重疊、孔在外框內）與排除清單，42 塊板逐筆對 kicad-cli（已知差異見 D15-18、D15-19）；絲印重疊、絲印壓銅、阻焊橋、連線寬度、長度與差動對、函式庫比對等類型，以及建議修正、Schematic Parity 還沒做 |
 | 網路檢查器、約束解析、統計、測量、搜尋面板 | 15 | 🔶 | `pcb-core/zones.ts` (`inspectNets`) + `apps/pcb-editor` | Net Inspector 面板已接上 |
 | 外觀面板、層透明度、高對比、非作用層模式、網路著色、飛線模式、翻轉視角、草圖走線 | 15 | 🔶 | D15-3；`apps/pcb-editor/frame.test.ts`；Chromium 對照 rec-pcb、rec-pcb4、rec-pcb5 | Layers／Objects／Nets 三個分頁、物件透明度、Inactive layers（Normal／Dim／Hide）、翻面、網路與網路類別的眼睛、Ratsnest display 已照錄製；Dim 的比例是推定；網路著色（Net colors）與草圖走線尚未畫 |
 | Teardrop | 15 | 🔶 | `pcb-core/zones.ts` (`computeTeardropDims`) | 淚滴尺寸計算模型完成；編輯器 UI 待接 |
@@ -1286,10 +1286,10 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Route › Interactive Router Settings… | `Ctrl+<` | ❌ | `pcbnew.InteractiveRouter.SettingsDialog` | 尚未實作 |
 | Inspect › Show Board Statistics |  | ❌ | `pcbnew.InspectionTool.ShowBoardStatistics` | 尚未實作 |
 | Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ | `common.Interactive.measureTool` | 尚未實作 |
-| Inspect › Design Rules Checker |  | 🔶 | `pcbnew.DRCTool.runDRC` |  |
-| Inspect › Previous Marker |  | ❌ | `common.Checker.prevMarker` | 尚未實作 |
-| Inspect › Next Marker |  | ❌ | `common.Checker.nextMarker` | 尚未實作 |
-| Inspect › Exclude Marker |  | ❌ | `common.Checker.excludeMarker` | 尚未實作 |
+| Inspect › Design Rules Checker |  | 🔶 | `pcbnew.DRCTool.runDRC` | 15-F2b：KiCad 的對話框（分頁、Show 篩選與徽章、右鍵排除與嚴重度、Save… 的 .rpt／.json、Delete Marker、Worker 執行與進度），D15-21 |
+| Inspect › Previous Marker |  | 🔶 | `common.Checker.prevMarker` | 15-F2b：在 DRC 結果裡往前選一筆並置中 |
+| Inspect › Next Marker |  | 🔶 | `common.Checker.nextMarker` | 15-F2b：往後選一筆並置中 |
+| Inspect › Exclude Marker |  | 🔶 | `common.Checker.excludeMarker` | 15-F2b：排除目前選取的違規，寫進 .kicad_pro 的 drc_exclusions |
 | Inspect › Clearance Resolution |  | ❌ | `pcbnew.InspectionTool.InspectClearance` | 尚未實作 |
 | Inspect › Constraints Resolution |  | ❌ | `pcbnew.InspectionTool.InspectConstraints` | 尚未實作 |
 | Inspect › Show Footprint Associations |  | ❌ | `pcbnew.InspectionTool.ShowFootprintAssociations` | 尚未實作 |

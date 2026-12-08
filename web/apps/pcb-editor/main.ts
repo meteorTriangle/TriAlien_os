@@ -16,7 +16,6 @@ import {
   buildPickIndex,
   categoryOf,
   compileBoard,
-  defaultStackup,
   drawBoard,
   drawItems,
   editCtx,
@@ -50,7 +49,17 @@ import {
   pcbPalette,
   routeCorner,
   routeDiffPair,
-  runDrc,
+  DrcRunner,
+  drcReportText,
+  druCompileError,
+  drcSeverities,
+  drcToKicadJson,
+  exclusionsJson,
+  readExclusions,
+  withExclusion,
+  type DrcItem,
+  type DrcInclude,
+  type DrcViolation,
   type BoardScene,
   type CompiledBoard,
   type PcbPalette,
@@ -73,12 +82,9 @@ import {
   SelectionFilter,
   Toolbar,
   clarifySelection,
-  UnitCtrl,
   colorThemeStore,
   fileDialog,
-  formGrid,
   implementHotkeyDialogs,
-  kdLabel,
   kicadLengthFormat,
   setLengthDigits,
   pcbnewIncludes,
@@ -111,6 +117,9 @@ import { DimTool } from './dim-tool';
 import { boardEditHandles } from './edit-handles';
 import type { DimType } from '@webos/pcb-core';
 import { applyZone, newZoneSpec, zoneDialog, zoneKindOf, zoneNode, zoneSpecOf, type ZoneKind, type ZoneSpec } from './zone-dialogs';
+import { DrcDialog, type DrcHost, type DrcResults } from './drc-dialog';
+import { boardSetupDialog } from './board-setup';
+import { designSettings, projectText } from './project-file';
 
 const PCB_FILTER: FileFilter = { label: 'KiCad PCB (*.kicad_pcb)', patterns: ['*.kicad_pcb'] };
 /** 和封裝編輯器相同的格點清單（KiCad 預設）。 */
@@ -129,6 +138,17 @@ let doc: BoardDoc = BoardDoc.create({ copperLayers: 2 });
 let board: BoardShape = doc.shape();
 let filePath = '';
 let project: unknown = undefined;
+/** 讀進來時的 .kicad_pro 文字（寫回時只換改過的鍵，其他位元組不動）與 .kicad_dru。 */
+let projectRaw: string | null = null;
+let druText: string | undefined;
+/** 改過的 design_settings 鍵（DRC 的排除、嚴重度）；存檔時寫回 .kicad_pro。 */
+const projectChanged = new Set<string>();
+/** DRC 的結果（畫布上的標記；Delete All Markers 之後是 null）。 */
+let drcResults: DrcResults | null = null;
+let drcDialog: DrcDialog | null = null;
+const drcRunner = new DrcRunner();
+/** uuid → 節點（DRC 交叉探測用；文件改了就重建）。 */
+let uuidCache: Map<string, SList> | null = null;
 let sizes: PredefinedSizes = { trackWidths: [], vias: [] };
 let palette: PcbPalette = pcbPalette(KICAD_DEFAULT_THEME.board as Record<string, unknown>);
 let themeBoard: Record<string, unknown> = KICAD_DEFAULT_THEME.board as Record<string, unknown>;
@@ -437,6 +457,7 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
     c.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
   }
   if (drawPreview) drawItems(c, drawPreview.items, scale, undefined, la);
+  drawDrcMarkers(c, scale);
   if (trackStart && hover) {
     c.strokeStyle = palette.layers[model.active]?.hex ?? '#c83434';
     c.globalAlpha = 0.7;
@@ -555,12 +576,18 @@ function refreshNetInspector(): void {
 
 function updateTitle(): void {
   // KiCad：有未存的修改時標題前加 *（rec-pcb6 的 rot-multi：`*closeup — PCB Editor`）
-  document.title = `${editor.history.dirty ? '*' : ''}${filePath ? baseName(filePath).replace(/\.kicad_pcb$/, '') : 'untitled'} — PCB Editor`;
+  document.title = `${editor.history.dirty || projectChanged.size ? '*' : ''}${filePath ? baseName(filePath).replace(/\.kicad_pcb$/, '') : 'untitled'} — PCB Editor`;
 }
 
 /** 換成另一塊板（開檔、新檔）。 */
-function setBoard(d: BoardDoc, path: string, proj: unknown): void {
+function setBoard(d: BoardDoc, path: string, proj: unknown, files: { text: string | null; dru?: string } = { text: null }): void {
   doc = d;
+  projectRaw = files.text;
+  druText = files.dru;
+  projectChanged.clear();
+  drcResults = null;
+  uuidCache = null;
+  drcDialog?.close();
   // KiCad 讀檔後的狀態（矩形整理、非 90° 封裝的局部座標走一次）；不改就存也是這樣（D15-5）
   netsAtLoad = netCodes(d.root);
   ectx = editCtx(d.root);
@@ -591,14 +618,17 @@ function setBoard(d: BoardDoc, path: string, proj: unknown): void {
 }
 
 /** 板子旁邊的 `.kicad_pro`（預先定義的線寬、過孔、網路類別、文字變數）；先列目錄，沒有就不讀（不留 404）。 */
-async function readProject(path: string): Promise<unknown> {
+async function readProject(path: string): Promise<{ json: unknown; text: string | null; dru?: string }> {
   const pro = path.replace(/\.kicad_pcb$/, '.kicad_pro');
+  const dru = path.replace(/\.kicad_pcb$/, '.kicad_dru');
   try {
     const names = (await webos.fs.list(parentOf(path))).map((f) => f.name);
-    if (!names.includes(baseName(pro))) return undefined;
-    return JSON.parse(await webos.fs.readText(pro));
+    const druText = names.includes(baseName(dru)) ? await webos.fs.readText(dru).catch(() => undefined) : undefined;
+    if (!names.includes(baseName(pro))) return { json: undefined, text: null, dru: druText };
+    const text = await webos.fs.readText(pro);
+    return { json: JSON.parse(text), text, dru: druText };
   } catch {
-    return undefined;
+    return { json: undefined, text: null };
   }
 }
 
@@ -607,7 +637,8 @@ async function openPath(path: string): Promise<void> {
     setStatus(`Loading ${baseName(path)}…`);
     const text = await webos.fs.readText(path);
     const d = BoardDoc.parse(text);
-    setBoard(d, path, await readProject(path));
+    const p = await readProject(path);
+    setBoard(d, path, p.json, p);
     setStatus('');
   } catch (e) {
     setStatus(`無法開啟：${errorText(e)}`, true);
@@ -624,36 +655,25 @@ async function openBoardDialog(): Promise<void> {
   }
 }
 
-async function openBoardSetup(): Promise<void> {
+async function openBoardSetup(page?: string): Promise<void> {
   dialogOpen = true;
   try {
-    const d = new KiDialog({ title: 'Board Setup', ok: 'OK', cancel: 'Cancel' });
-    const clr = new UnitCtrl(d, constraints.minClearanceMm);
-    const trk = new UnitCtrl(d, constraints.minTrackWidthMm);
-    const via = new UnitCtrl(d, constraints.minViaDiaMm);
-    const drl = new UnitCtrl(d, constraints.minViaDrillMm);
-    const stack = defaultStackup(board.copperLayers.length, board.thickness || 1.6);
-    d.body.append(
-      formGrid(
-        'auto 1fr',
-        kdLabel('Min Clearance:'), clr.el,
-        kdLabel('Min Track Width:'), trk.el,
-        kdLabel('Min Via Diameter:'), via.el,
-        kdLabel('Min Via Drill:'), drl.el,
-        kdLabel('Stackup Layers:'), h('span', { class: 'muted' }, `${stack.length} layers (${board.copperLayers.join(', ')})`),
-      ),
-    );
-    if (!(await d.show())) return;
-    constraints = {
-      ...constraints,
-      minClearanceMm: clr.value ?? constraints.minClearanceMm,
-      minTrackWidthMm: trk.value ?? constraints.minTrackWidthMm,
-      minViaDiaMm: via.value ?? constraints.minViaDiaMm,
-      minViaDrillMm: drl.value ?? constraints.minViaDrillMm,
-    };
-    setStatus('已更新 Board Setup 設計規則');
+    const r = await boardSetupDialog(project, constraints, page);
+    if (!r) return;
+    constraints = { ...constraints, ...r.constraints };
+    // 嚴重度：只寫改過的鍵（KiCad 存檔時寫全部的鍵；我們不動其他的）
+    const cur = drcSeverities(project);
+    const changed = Object.entries(r.severities).filter(([k, v]) => cur.of(k) !== v);
+    if (changed.length) {
+      const ds = designSettings((project ??= {}));
+      ds.rule_severities = { ...((ds.rule_severities as Record<string, string> | undefined) ?? {}), ...Object.fromEntries(changed) };
+      projectChanged.add('rule_severities');
+      applyDrcSeverities();
+      updateTitle();
+    }
   } finally {
     dialogOpen = false;
+    canvas.focus();
   }
 }
 
@@ -690,6 +710,13 @@ async function saveBoard(saveAs = false): Promise<void> {
   const out = doc.root.clone();
   sortForSave(out, netsAtLoad);
   await webos.fs.write(target, serialize(out), true);
+  // DRC 的排除與嚴重度在 .kicad_pro（KiCad 存板子時一起存專案檔）
+  if (projectChanged.size || (target !== filePath && projectRaw)) {
+    const proText = projectText(projectRaw, project, [...projectChanged]);
+    await webos.fs.write(target.replace(/\.kicad_pcb$/, '.kicad_pro'), proText, true);
+    projectRaw = proText;
+    projectChanged.clear();
+  }
   filePath = target;
   editor.history.markSaved();
   updateTitle();
@@ -699,6 +726,7 @@ async function saveBoard(saveAs = false): Promise<void> {
 /** 文件改了：重新取形狀並重建（選取跟著節點走，見 resolveSelection）。 */
 function docChanged(): void {
   board = doc.shape();
+  uuidCache = null;
   refreshNetInspector();
   rebuildScene();
   selectionChanged();
@@ -950,6 +978,14 @@ function finishMove(commit: boolean): void {
 
 /** 點選：Shift 加選，Ctrl 切換；多個同級候選時跳 Clarify Selection（KiCad 的行為）。 */
 async function clickSelect(p: { x: number; y: number }, ev: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; clientX: number; clientY: number }): Promise<void> {
+  // 點到 DRC 標記：打開 DRC 對話框並選到那一筆（KiCad 選取標記時對話框也跟著選）
+  const mk = !ev.shiftKey && !ev.ctrlKey && !ev.metaKey ? markerAt(p) : undefined;
+  if (mk && drcDialog) {
+    drcDialog.open();
+    drcDialog.selectViolation(mk, false);
+    requestDraw();
+    return;
+  }
   const tol = 4 / view.scale;
   const hits = pickAt(picks, p, tol, accepts);
   let hit = hits[0];
@@ -1316,6 +1352,225 @@ async function openItemDialog(it: Pickable): Promise<boolean> {
   }
 }
 
+// ─── DRC（15-F2b） ───
+
+/** uuid → 節點（封裝裡的焊盤、欄位也算）；文件改了才重建。 */
+function nodeOfUuid(u: string): SList | undefined {
+  if (!uuidCache) {
+    const m = new Map<string, SList>();
+    const walk = (n: SList): void => {
+      for (const c of n.items) {
+        if (!(c instanceof SList) || c.head === 'filled_polygon' || c.head === 'pts' || c.head === 'polygon') continue;
+        const id = uuidOf(c);
+        if (id && !m.has(id)) m.set(id, c);
+        walk(c);
+      }
+    };
+    walk(doc.root);
+    uuidCache = m;
+  }
+  return uuidCache.get(u);
+}
+
+/** 排除或取消排除（comment 為 null）：寫進專案的 drc_exclusions（存檔時寫回 .kicad_pro），標題加 *。 */
+function drcExclude(v: DrcViolation, comment: string | null): void {
+  const ds = designSettings((project ??= {}));
+  ds.drc_exclusions = exclusionsJson(withExclusion(readExclusions(project), v, comment !== null, comment ?? ''));
+  v.excluded = comment !== null;
+  if (comment) v.comment = comment;
+  else delete v.comment;
+  if (comment === null) delete v.excludedBy;
+  projectChanged.add('drc_exclusions');
+  updateTitle();
+  drcDialog?.refresh();
+  requestDraw();
+}
+
+/** 嚴重度改了：現有的標記照新的設定改成 error／warning，設成 ignore 的拿掉並列進 Ignored Tests。 */
+function applyDrcSeverities(): void {
+  if (!drcResults) return;
+  const sev = drcSeverities(project);
+  const keep = (list: DrcViolation[]): DrcViolation[] =>
+    list.filter((v) => {
+      const s = sev.of(v.type);
+      if (s === 'ignore') return false;
+      v.severity = s;
+      return true;
+    });
+  // Ignored Tests：原本的順序不動，新忽略的接在最後（rec-pcb17 ign：Ignore all 'Items shorting two nets' 後它排在第 8 個）
+  const now = sev.ignored();
+  const prev = drcResults.ignored.filter((i) => now.some((n) => n.key === i.key));
+  const ignored = [...prev, ...now.filter((n) => !prev.some((p) => p.key === n.key))];
+  drcResults = { ...drcResults, violations: keep(drcResults.violations), unconnected: keep(drcResults.unconnected), ignored };
+  drcDialog?.refresh();
+  requestDraw();
+}
+
+function drcHost(actions: ActionManager): DrcHost {
+  return {
+    actions,
+    results: () => drcResults,
+    run: async (o, progress, signal) => {
+      const target = doc;
+      const out = await drcRunner.run(target.root, { project, dru: druText, refill: o.refill, allTrackErrors: o.allTrackErrors, source: filePath ? baseName(filePath) : 'untitled.kicad_pcb', signal, onProgress: progress });
+      if (target !== doc) return;
+      if (out.fills.length) {
+        // 重新填充的結果寫進文件（一步復原，KiCad 的 DRC 也會改到覆銅）
+        const zs = zoneNodes(doc.root);
+        const fills = out.fills.flatMap((f) => (zs[f.index] ? [{ zone: zs[f.index]!, index: f.index, layers: f.layers }] : []));
+        editor.edit('Fill All Zones', fills.map((f) => f.zone), () => applyZoneFills(fills));
+        docChanged();
+      }
+      drcResults = { violations: out.report.violations, unconnected: out.report.unconnected, ignored: out.report.ignored, ms: out.ms };
+      requestDraw();
+    },
+    crossProbe: (v, item, center) => {
+      const its = (item ? [item] : v.items).flatMap((i: DrcItem) => {
+        const n = nodeOfUuid(i.uuid);
+        const p = n ? picks.byNode.get(n) : undefined;
+        return p ? [p] : [];
+      });
+      setSelection(its);
+      if (center) {
+        const p = item ? item.pos : v.marker;
+        view = { ...view, cx: p.x, cy: p.y };
+        requestDraw();
+      }
+    },
+    exclude: drcExclude,
+    setSeverity: (type, sev) => {
+      const ds = designSettings((project ??= {}));
+      ds.rule_severities = { ...((ds.rule_severities as Record<string, string> | undefined) ?? {}), [type]: sev };
+      projectChanged.add('rule_severities');
+      updateTitle();
+      applyDrcSeverities();
+    },
+    editSeverities: () => void openBoardSetup('Violation Severity'),
+    deleteMarkers: (vs) => {
+      if (!vs) drcResults = null;
+      else if (drcResults) {
+        const gone = new Set(vs);
+        drcResults = { ...drcResults, violations: drcResults.violations.filter((v) => !gone.has(v)), unconnected: drcResults.unconnected.filter((v) => !gone.has(v)) };
+      }
+      requestDraw();
+    },
+    saveReport: (inc) => void saveDrcReport(inc),
+    ruleError: () => (druText ? druCompileError(druText) : null),
+    // Board Setup 的 Custom Rules 頁在 15-G；先打開 Board Setup
+    showRules: () => void openBoardSetup(),
+    closed: () => {
+      requestDraw();
+      canvas.focus();
+    },
+  };
+}
+
+/** Save…：KiCad 的「Save Report File」，預設 DRC.rpt；副檔名 .json 時寫 kicad-cli 的 JSON。 */
+async function saveDrcReport(include: DrcInclude): Promise<void> {
+  const r = drcResults;
+  if (!r) return void setStatus('先執行 DRC');
+  const picked = await fileDialog({
+    title: 'Save Report File',
+    mode: 'save',
+    fs: webos.fs,
+    dir: filePath ? parentOf(filePath) : 'user:/',
+    name: 'DRC.rpt',
+    filters: [
+      { label: 'Report files (*.rpt)', patterns: ['*.rpt'] },
+      { label: 'JSON files (*.json)', patterns: ['*.json'] },
+    ],
+    places: [{ label: 'Home', path: 'user:/' }],
+  });
+  if (!picked) return;
+  const report = { source: filePath ? baseName(filePath) : 'untitled.kicad_pcb', date: localIsoTime(), violations: r.violations, unconnected: r.unconnected, ignored: r.ignored };
+  const text = /\.json$/i.test(picked) ? `${JSON.stringify(drcToKicadJson(report, include), null, 4)}\n` : drcReportText(report, include);
+  await webos.fs.write(picked, text, true);
+  setStatus(`已儲存 ${baseName(picked)}`);
+}
+
+/** 本地時間的 ISO 字串到秒（KiCad 報告的「Created on 2026-12-08T22:08:27」）。 */
+function localIsoTime(): string {
+  const d = new Date();
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+const markerList = (): DrcViolation[] => (drcResults ? [...drcResults.violations, ...drcResults.unconnected] : []);
+
+function markerVisible(v: DrcViolation): boolean {
+  if (v.excluded) return model.objects.drcExclusions !== false;
+  return v.severity === 'error' ? model.objects.drcErrors !== false : model.objects.drcWarnings !== false;
+}
+
+/** 標記的顏色：配色主題的 drc_error／drc_warning／drc_exclusion。 */
+function markerColor(v: DrcViolation): string {
+  const key = v.excluded ? 'drc_exclusion' : v.severity === 'error' ? 'drc_error' : 'drc_warning';
+  const c = parseBoardColor(themeBoard[key]) ?? { hex: v.excluded ? '#ffffff' : v.severity === 'error' ? '#d75b6b' : '#ffd042', alpha: 0.8 };
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(c.hex);
+  return m ? `rgba(${parseInt(m[1]!, 16)}, ${parseInt(m[2]!, 16)}, ${parseInt(m[3]!, 16)}, ${c.alpha})` : c.hex;
+}
+
+/**
+ * 標記的圖形（我們自己的設計，不是 KiCad 的箭頭）：尖端在違規的位置、往右上的「圖釘」——圓頭（半徑 5 px，中間挖一個小孔）
+ * 接一段收尖的身體；大小固定在螢幕像素。排除的只畫外框。選取的加白色外框。
+ */
+const MARKER = { len: 13, r: 5, hole: 1.6, dx: 0.54, dy: -0.84 };
+
+function markerHead(p: { x: number; y: number }, k: number): { x: number; y: number } {
+  return { x: p.x + MARKER.dx * MARKER.len * k, y: p.y + MARKER.dy * MARKER.len * k };
+}
+
+function drawDrcMarkers(c: CanvasRenderingContext2D, scale: number): void {
+  const list = markerList();
+  if (!list.length) return;
+  const k = 1 / scale;
+  const sel = drcDialog?.selected;
+  c.save();
+  c.globalAlpha = 1;
+  for (const v of list) {
+    if (!markerVisible(v)) continue;
+    const p = v.marker;
+    const hd = markerHead(p, k);
+    const ang = Math.atan2(MARKER.dy, MARKER.dx);
+    const r = MARKER.r * k;
+    c.beginPath();
+    c.moveTo(p.x, p.y);
+    c.arc(hd.x, hd.y, r, ang + Math.PI / 2 + 0.35, ang - Math.PI / 2 - 0.35 + 2 * Math.PI);
+    c.closePath();
+    c.moveTo(hd.x + MARKER.hole * k, hd.y);
+    c.arc(hd.x, hd.y, MARKER.hole * k, 0, 2 * Math.PI, true);
+    const col = markerColor(v);
+    if (v.excluded) {
+      c.lineWidth = 1.5 * k;
+      c.strokeStyle = col;
+      c.stroke();
+    } else {
+      c.fillStyle = col;
+      c.fill('evenodd');
+      c.lineWidth = k;
+      c.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+      c.stroke();
+    }
+    if (v === sel) {
+      c.lineWidth = 2 * k;
+      c.strokeStyle = '#ffffff';
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
+/** 游標下的標記（圓頭或尖端附近）。 */
+function markerAt(p: { x: number; y: number }): DrcViolation | undefined {
+  const k = 1 / view.scale;
+  for (const v of markerList().reverse()) {
+    if (!markerVisible(v)) continue;
+    const hd = markerHead(v.marker, k);
+    if (Math.hypot(p.x - hd.x, p.y - hd.y) <= (MARKER.r + 2) * k || Math.hypot(p.x - v.marker.x, p.y - v.marker.y) <= 3 * k) return v;
+  }
+  return undefined;
+}
+
 async function main(): Promise<void> {
   const settings = await openUserSettings(webos);
   const colors = colorThemeStore(settings);
@@ -1423,12 +1678,16 @@ async function main(): Promise<void> {
     setStatus(tool === 'via' ? 'Place Via：點選放置過孔（Esc 取消）' : '');
   }, undefined, () => tool === 'via');
   a('common.Interactive.selectSetRect', () => endTools(), undefined, () => tool === 'select');
-  a('pcbnew.DRCTool.runDRC', () => {
-    void runDrc(doc.root, { project }).then((r) => {
-      const v = r.violations.filter((x) => !x.excluded);
-      setStatus(v.length === 0 ? 'DRC：0 個違規' : `DRC：${v.length} 個違規（${v[0]!.description}）`, v.length > 0);
-    });
-  });
+  drcDialog = new DrcDialog(drcHost(actions));
+  // Inspect › Design Rules Checker：開 DRC 對話框（KiCad 不會自動執行，按 Run DRC 才跑）
+  a('pcbnew.DRCTool.runDRC', () => drcDialog!.open());
+  // Inspect › Previous／Next Marker：KiCad 會把 DRC 對話框叫出來並選到那一筆（rec-pcb15 excl-next）
+  a('common.Checker.nextMarker', () => (drcDialog!.open(), drcDialog!.step(1)));
+  a('common.Checker.prevMarker', () => (drcDialog!.open(), drcDialog!.step(-1)));
+  a('common.Checker.excludeMarker', () => {
+    const v = drcDialog!.selected;
+    if (v && !v.excluded) drcExclude(v, '');
+  }, () => !!drcResults);
   // Fill All Zones（B）：依 KiCad 10.0.8 的規則重新填充（15-E），寫進文件的 filled_polygon，可復原
   a('pcbnew.ZoneFiller.zoneFillAll', () => {
     if (filling || moving) return;

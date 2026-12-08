@@ -10,6 +10,7 @@ import { outlineFromGraphics, ovalPolygon, placeGraphic, type SList } from '@web
 import type { Path } from '@webos/geom';
 import { boardHoles } from './check-items';
 import type { DrcCheck } from './run';
+import { collisionPoint, isAxisRect } from './spatial';
 
 /** 外框內縮量（mm）。 */
 const SHRINK = 0.005;
@@ -42,6 +43,17 @@ const bbox = (paths: Path[]): [number, number, number, number] => {
 };
 const apart = (a: readonly number[], b: readonly number[]): boolean => a[0]! > b[2]! || b[0]! > a[2]! || a[1]! > b[3]! || b[1]! > a[3]!;
 
+/**
+ * 外框重疊的標記：兩邊各內縮 0.005 後，用焊盤碰撞的規則（spatial.ts collisionPoint）取點。rec-pcb17 實驗板 court 的 17 筆
+ * 矩形外框：第二個的左上角嚴格在第一個裡 → 那個角；否則重疊範圍上緣的中點（同一橫排相疊時 x 取重疊中點、y 是上緣 + 0.005）。
+ */
+function courtMarker(a: Path[], b: Path[]): { x: number; y: number } {
+  const pa = { pts: a.find((p) => p.length >= 3) ?? a[0] ?? [], r: 0 };
+  const pb = { pts: b.find((p) => p.length >= 3) ?? b[0] ?? [], r: 0 };
+  if (!pa.pts.length || !pb.pts.length) return pa.pts[0] ?? pb.pts[0] ?? { x: 0, y: 0 };
+  return collisionPoint(pa, pb, { rectPad: isAxisRect(pa) }, { rectPad: isAxisRect(pb) });
+}
+
 const courtyards: DrcCheck = (ctx) => {
   const wantOv = ctx.enabled('courtyards_overlap');
   const wantPth = ctx.enabled('pth_inside_courtyard');
@@ -68,7 +80,7 @@ const courtyards: DrcCheck = (ctx) => {
         const a = courts[i]!;
         const b = courts[j]!;
         if (a.side !== b.side || a.fp === b.fp || apart(a.bb, b.bb)) continue;
-        if (overlaps(a.pair, b.pair)) ctx.report('courtyards_overlap', [a.fp, b.fp]);
+        if (overlaps(a.pair, b.pair)) ctx.report('courtyards_overlap', [a.fp, b.fp], { marker: courtMarker(a.hole, b.hole), layer: `${a.side}.CrtYd` });
       }
 
   if (wantPth || wantNpth)

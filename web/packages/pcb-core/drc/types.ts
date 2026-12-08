@@ -23,6 +23,10 @@ export interface DrcViolation {
   excluded: boolean;
   /** 排除時的註解（.kicad_pro 的 drc_exclusions 第二欄）。 */
   comment?: string;
+  /** 對上這筆違規的排除在 .kicad_pro 裡的鍵（與自己算的鍵不同時，取消排除、改註解要用它）。 */
+  excludedBy?: string;
+  /** 違規來源的規則名稱（報告的「Rule: …」那一行；沒有時是 Local override）。 */
+  rule?: string;
 }
 
 export interface DrcReport {
@@ -45,6 +49,8 @@ export interface KicadDrcViolation {
   severity: string;
   type: string;
   excluded?: boolean;
+  /** 報告的規則行（「Rule: netclass 'Default'」、「Local override」）：KiCad 的 JSON 沒有這一欄，只有 .rpt 有；比對測試用。 */
+  rule?: string;
 }
 
 export interface KicadDrcJson {
@@ -63,8 +69,19 @@ export interface KicadDrcJson {
 /** 座標取到 nm（kicad-cli 輸出的精度）。 */
 const r6 = (n: number): number => Math.round(n * 1e6) / 1e6;
 
-/** 轉成 kicad-cli 的 JSON（`--severity-all`）。 */
-export function drcToKicadJson(r: DrcReport): KicadDrcJson {
+/** 報告要包含的嚴重度（DRC 對話框存報告時是 Show 的勾選；kicad-cli `--severity-all` 是全部）。 */
+export interface DrcInclude {
+  errors: boolean;
+  warnings: boolean;
+  exclusions: boolean;
+}
+export const DRC_INCLUDE_ALL: DrcInclude = { errors: true, warnings: true, exclusions: true };
+
+/** 這筆違規在不在報告裡。 */
+export const drcIncluded = (v: DrcViolation, inc: DrcInclude): boolean => (v.excluded ? inc.exclusions : v.severity === 'error' ? inc.errors : inc.warnings);
+
+/** 轉成 kicad-cli 的 JSON（預設同 `--severity-all`；對話框的 Save… 依 Show 的勾選，rec-pcb17 的 pcb17-report.json）。 */
+export function drcToKicadJson(r: DrcReport, inc: DrcInclude = DRC_INCLUDE_ALL): KicadDrcJson {
   const v = (x: DrcViolation): KicadDrcViolation => {
     const o: KicadDrcViolation = {
       description: x.description,
@@ -80,11 +97,11 @@ export function drcToKicadJson(r: DrcReport): KicadDrcJson {
     coordinate_units: 'mm',
     date: r.date,
     ignored_checks: r.ignored.map((c) => ({ description: c.description, key: c.key })),
-    included_severities: ['error', 'warning', 'exclusion'],
+    included_severities: [inc.errors && 'error', inc.warnings && 'warning', inc.exclusions && 'exclusion'].filter((s): s is string => !!s),
     kicad_version: '10.0.8',
     schematic_parity: [],
     source: r.source,
-    unconnected_items: r.unconnected.map(v),
-    violations: r.violations.map(v),
+    unconnected_items: r.unconnected.filter((x) => drcIncluded(x, inc)).map(v),
+    violations: r.violations.filter((x) => drcIncluded(x, inc)).map(v),
   };
 }

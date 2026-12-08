@@ -12,6 +12,7 @@ import { clearanceChecks } from './check-clearance';
 import { edgeCheckList } from './check-edge';
 import { courtyardChecks } from './check-courtyard';
 import { KICAD_TYPE_CAP } from './compare';
+import { applyExclusions, readExclusions } from './exclusions';
 
 export interface DrcOptions {
   /** `.kicad_pro` 的 JSON。 */
@@ -20,6 +21,12 @@ export interface DrcOptions {
   dru?: string;
   source?: string;
   date?: string;
+  /** 每做完一項檢查呼叫一次（DRC 對話框的進度條）。 */
+  progress?: (done: number, total: number) => void;
+  /** 取消（對話框關閉或重新執行）。 */
+  signal?: AbortSignal;
+  /** Report All Errors for Each Track（kicad-cli --all-track-errors）：每條走線的每個間距違規都報。 */
+  allTrackErrors?: boolean;
 }
 
 export interface DrcContext {
@@ -31,8 +38,10 @@ export interface DrcContext {
   rules: BoardRules;
   severities: DrcSeverities;
   project: unknown;
+  /** Report All Errors for Each Track。 */
+  allTrackErrors: boolean;
   /** 回報一筆違規；`detail` 是標題後面括號裡的說明（沒有就只有標題）。 */
-  report(type: string, items: (SList | DrcItem)[], opts?: { detail?: string; suffix?: string; marker?: Vec2; layer?: string }): void;
+  report(type: string, items: (SList | DrcItem)[], opts?: { detail?: string; suffix?: string; marker?: Vec2; layer?: string; rule?: string }): void;
   /** 這種類型是否要檢查（ignore 的不跑）。 */
   enabled(type: string): boolean;
   /** 一次 DRC 內共用的資料（例如銅層的幾何索引），第一次用到才建立。 */
@@ -44,25 +53,28 @@ export type DrcCheck = (ctx: DrcContext) => void;
 /** 不受上限的類型（推定：KiCad 的銅箔間距測試不在每筆之間檢查上限；其他的只看過停在 199 或沒超過的）。 */
 const UNLIMITED = new Set(['clearance', 'shorting_items', 'unconnected_items']);
 
-interface Exclusion {
-  type: string;
-  uuids: string[];
-  pos: Vec2;
-  comment: string;
-}
-
-function readExclusions(project: unknown): Exclusion[] {
-  const ex = (project as { board?: { design_settings?: { drc_exclusions?: unknown[] } } } | undefined)?.board?.design_settings?.drc_exclusions ?? [];
-  const out: Exclusion[] = [];
-  for (const e of ex) {
-    const [key, comment] = Array.isArray(e) ? (e as [string, string]) : [String(e), ''];
-    const f = String(key).split('|');
-    if (f.length < 4) continue;
-    const uuids = f.slice(3).filter((u) => u && !/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(u));
-    out.push({ type: f[0]!, pos: { x: Number(f[1]) / 1e6, y: Number(f[2]) / 1e6 }, uuids, comment: comment ?? '' });
-  }
-  return out;
-}
+// 違規在報告裡的先後：KiCad 10 的各項檢查有一部分並行執行，分組的先後在大板子上不完全固定；這裡用 42 份 kicad-cli
+// 報告裡最常見的順序（DECISIONS D15-21）：外框 → 環寬 → 銅箔間距（clearance／shorting／交叉，同組交錯）→ 庭院 → 板邊 →
+// 防焊橋接 → 連線（懸空、孤島）→ 長度與寬度 → 區域與焊盤堆疊 → 鑽孔 → 絲印板邊 → 孔位 → 文字 → 封裝庫 → 絲印重疊
+const TYPE_ORDER: string[][] = [
+  ['invalid_outline'],
+  ['annular_width'],
+  ['clearance', 'shorting_items', 'tracks_crossing'],
+  ['courtyards_overlap', 'pth_inside_courtyard', 'npth_inside_courtyard', 'missing_courtyard', 'malformed_courtyard', 'footprint_type_mismatch'],
+  ['copper_edge_clearance'],
+  ['solder_mask_bridge'],
+  ['track_dangling', 'via_dangling', 'isolated_copper', 'starved_thermal'],
+  ['length_out_of_range', 'connection_width', 'track_width', 'via_diameter'],
+  ['zones_intersect', 'padstack', 'padstack_invalid'],
+  ['drill_out_of_range', 'microvia_drill_out_of_range'],
+  ['silk_edge_clearance'],
+  ['holes_co_located', 'hole_to_hole'],
+  ['text_thickness', 'text_height'],
+  ['lib_footprint_issues', 'lib_footprint_mismatch'],
+  ['silk_overlap', 'silk_over_copper', 'nonmirrored_text_on_back_layer', 'mirrored_text_on_front_layer'],
+];
+const TYPE_RANK = new Map(TYPE_ORDER.flatMap((g, i) => g.map((t) => [t, i] as const)));
+const TYPE_RANK_LAST = TYPE_ORDER.length;
 
 export async function runDrc(root: SList, opts: DrcOptions = {}): Promise<DrcReport> {
   const board = new DrcBoard(root);
@@ -83,6 +95,7 @@ export async function runDrc(root: SList, opts: DrcOptions = {}): Promise<DrcRep
     rules,
     severities,
     project: opts.project,
+    allTrackErrors: !!opts.allTrackErrors,
     enabled: (t) => severities.of(t) !== 'ignore',
     memo<T>(key: string, make: () => T): T {
       if (!memo.has(key)) memo.set(key, make());
@@ -101,18 +114,29 @@ export async function runDrc(root: SList, opts: DrcOptions = {}): Promise<DrcRep
       if (o.detail !== undefined) description += ` (${o.detail})`;
       if (o.suffix) description += o.suffix;
       const marker = o.marker ?? its[0]?.pos ?? { x: 0, y: 0 };
-      const uu = its.map((i) => i.uuid).sort();
-      const ex = exclusions.find((e) => e.type === type && e.uuids.length === uu.length && e.uuids.slice().sort().every((u, k) => u === uu[k]));
-      const v: DrcViolation = { type, severity: sev, description, items: its, marker, layer: o.layer, excluded: !!ex };
-      if (ex) v.comment = ex.comment;
+      const v: DrcViolation = { type, severity: sev, description, items: its, marker, layer: o.layer, excluded: false };
+      if (o.rule) v.rule = o.rule;
       (type === 'unconnected_items' ? unconnected : violations).push(v);
     },
   };
   const timing = typeof process !== 'undefined' && process.env?.WEBOS_DRC_TIMING;
-  for (const check of [...itemChecks, ...connectionChecks, ...clearanceChecks, ...edgeCheckList, ...courtyardChecks]) {
+  const checks = [...itemChecks, ...connectionChecks, ...clearanceChecks, ...edgeCheckList, ...courtyardChecks];
+  for (const [i, check] of checks.entries()) {
+    opts.signal?.throwIfAborted();
+    opts.progress?.(i, checks.length);
     const t0 = Date.now();
     check(ctx);
     if (timing) console.log(`${check.name} ${Date.now() - t0} ms`);
   }
-  return { source: opts.source ?? '', date: opts.date ?? new Date().toISOString().slice(0, 19), violations, unconnected, ignored: severities.ignored() };
+  applyExclusions(exclusions, [...violations, ...unconnected]);
+  // 報告與對話框的順序照 KiCad 的檢查項目分組（同組內保持發現順序）
+  const ranked = violations.map((v, i) => ({ v, i, r: TYPE_RANK.get(v.type) ?? TYPE_RANK_LAST }));
+  ranked.sort((a, b) => a.r - b.r || a.i - b.i);
+  return {
+    source: opts.source ?? '',
+    date: opts.date ?? new Date().toISOString().slice(0, 19),
+    violations: ranked.map((x) => x.v),
+    unconnected,
+    ignored: severities.ignored(),
+  };
 }

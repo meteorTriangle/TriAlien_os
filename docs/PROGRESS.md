@@ -14,6 +14,16 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-08**：**15-F2b DRC 對話框、排除與畫布標記**（D15-21）。
+  - **對話框**：Inspect › Design Rules Checker 改成 KiCad 的非強制回應對話框：Refill 勾選、齒輪選單（Report All Errors for Each Track、Cross-probe Selected Items、Center on Cross-probe）、四個分頁、Show 篩選與徽章、Save…、Delete Marker／Delete All Markers、執行中的「Tests Running...」進度。點一列選取並置中畫布上的物件，雙擊關閉；方向鍵、Delete；Inspect › Previous／Next Marker、Exclude Marker 也接上。All 勾選、排除後選下一筆等細節照 KiCad 錄影。
+  - **排除與嚴重度**：右鍵選單（排除、附註解排除、取消排除、改註解、整類改成警告／錯誤、整類忽略、Edit violation severities...）寫進 `.kicad_pro` 的 drc_exclusions／rule_severities，存檔只換掉改過的鍵。KiCad 存的排除我們讀得到，我們存的 KiCad 也認得（同一筆違規的鍵到 nm 相同）。
+  - **畫布標記**：每筆違規在標記位置畫一個標記（錯誤／警告／排除用配色主題的顏色，選取時加框），Appearance › Objects 可開關；點標記會打開對話框並選到那一筆。圖形是自己畫的。
+  - **標記位置**：從 KiCad 存出的排除鍵量出每種違規的標記規則（rec-pcb17／18）。間距 45/46、短路 23/23、封裝外框重疊 22/23、懸空 87/87、文字與單一物件類型全部到 nm 相同；絲印板邊 6/11（圓弧）；未連接 38/105（物件先後是 KiCad 的飛線方向）。對不上的排除改用「同類型、同物件」配對並保留原鍵。
+  - **報告**：Save… 的 .rpt 與 kicad-cli 同格式（第 3 行依 Show 勾選），每筆的「Rule: …」行照 42 份 kicad-cli 報告歸納，2,800 多筆加進測試答案逐筆比對；違規的先後照 KiCad 最常見的分組順序。.json 同 kicad-cli。
+  - **自訂規則編譯失敗**：和 KiCad 一樣不執行，顯示「DRC incomplete: could not compile custom design rules.」與「Show design rules.」連結。
+  - **修正**：DRC 的 Web Worker 在瀏覽器的 CSP 下會失敗（Worker 建置沒有套用 clipper 去 eval 的外掛），Chromium 驗證時發現並修好，建置時也加了檢查；對話框選取一列時整個內容會被水平捲走（分頁被長文字撐寬）。
+  - **檢查**：tsc 通過；`KICAD_CORPUS_FULL=1` 的 DRC 與 PCB 編輯器測試 117 項通過（42 塊板，加上規則行）；新增 `exclusions.test.ts`、`dru.test.ts`；Chromium 在 microwave 上操作對話框（分頁 24／0／not run／7、徽章 8／16 與 KiCad 相同）、排除兩筆、改嚴重度、刪標記、存檔，console 沒有錯誤。
+  - **與 KiCad 不同／還沒做**：同一組（銅箔間距）裡的先後與 KiCad 不同（KiCad 並行檢查，順序非檔案順序）；KiCad 開舊版檔案時的「This file was created by an older version of KiCad…」提示列沒有加——我們存檔不做格式升級，加了會誤導；KiCad 存檔時會補上專案檔的所有預設值，我們不補；齒輪選單的勾選項目我們用 ✓（KiCad 這個主題畫成核取方塊）；Schematic Parity 分頁只有標題；絲印重疊、絲印壓銅、阻焊橋、孤島銅、連線寬度、長度、差動對、函式庫比對還沒做。
 - **2026-12-08**：**15-F2a DRC：板邊與封裝外框（第二段的前半）**（D15-19、D15-20）。
   - **新增 5 種檢查**：copper_edge_clearance、silk_edge_clearance、courtyards_overlap、pth_inside_courtyard、npth_inside_courtyard。共 23 種。
   - **規則來源**：範例板的 kicad-cli 結果，加上 6 塊新實驗板（edge 24 格、silk 13 格、silkarc／silkarc2 用 CM5 的實際座標做平移實驗、court／courtd 找重疊門檻）。量到的規則：銅物件對板邊用中心線、要求是 Board Setup 的值、容差 0.0005；絲印的筆畫要真的壓進板邊才報（相切不報）；封裝外框重疊深度 ≥ 0.01 mm 才報、孔落進外框 > 0.005 mm 才報；絲印圓弧對板邊圓弧照 KiCad 的圓弧碰撞方式（端點靠近板邊圓弧中段不報）。

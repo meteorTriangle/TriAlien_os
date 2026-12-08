@@ -66,6 +66,7 @@ export function compareDrc(oracle: KicadDrcJson, mine: KicadDrcJson, opts: DrcCo
     if (y.severity !== x.severity) what.push(`severity ${y.severity} vs ${x.severity}`);
     if (y.description !== x.description) what.push(`description "${y.description}" vs "${x.description}"`);
     if (!!y.excluded !== !!x.excluded) what.push(`excluded ${!!y.excluded} vs ${!!x.excluded}`);
+    if (y.rule !== undefined && x.rule !== undefined && y.rule !== x.rule) what.push(`rule "${y.rule}" vs "${x.rule}"`);
     for (const yi of y.items) {
       const xi = x.items.find((q) => q.uuid === yi.uuid);
       if (!xi) continue;

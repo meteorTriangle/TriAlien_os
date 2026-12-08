@@ -59,5 +59,11 @@ export function clipperNoEval(): Plugin {
       if (!/clipper2-wasm[\\/]dist[\\/]es[\\/]clipper2z\.js(\?|$)/.test(id)) return null;
       return { code: patchClipperGlue(code), map: null };
     },
+    // 輸出裡若還有 clipper2z 的 Function(…)（例如 Worker 的建置沒套用這個外掛：worker.plugins 不會沿用主要外掛），建置直接失敗。
+    renderChunk(code, chunk) {
+      if (!chunk.moduleIds.some((id) => /clipper2z\.js(\?|$)/.test(id))) return null;
+      if (/[^\w.$]Function\(/.test(code)) throw new Error(`clipper2-wasm eval site survived in ${chunk.fileName}; clipperNoEval() must also run in the worker build (worker.plugins)`);
+      return null;
+    },
   };
 }

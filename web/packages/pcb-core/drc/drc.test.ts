@@ -7,14 +7,15 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from '@webos/eda-core';
 import { CORPUS_FULL, corpusRoot, fs, path } from '@webos/eda-core/testing/env';
-import { compareDrc, drcToKicadJson, DRC_IMPLEMENTED, runDrc, type KicadDrcJson, type KicadDrcViolation } from './index';
+import { compareDrc, drcRuleLine, drcToKicadJson, DRC_IMPLEMENTED, runDrc, type KicadDrcJson, type KicadDrcViolation } from './index';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const FIX = path.join(HERE, '../fixtures/drc');
 const zlib = (globalThis as unknown as { process: { getBuiltinModule(n: string): unknown } }).process.getBuiltinModule('node:zlib') as {
   gunzipSync(b: Uint8Array): { toString(enc: 'utf8'): string };
 };
-type Packed = [string, string, string, [string, number, number, string][], 1?];
+// [類型, 嚴重度, 描述, 項目, 是否排除（1／0）, .rpt 的規則行]
+type Packed = [string, string, string, [string, number, number, string][], (0 | 1)?, string?];
 interface Answer {
   ignored: string[];
   violations: Packed[];
@@ -28,6 +29,7 @@ const unpack = (v: Packed): KicadDrcViolation => ({
   description: v[2],
   items: v[3].map(([uuid, x, y, description]) => ({ uuid, pos: { x, y }, description })),
   ...(v[4] ? { excluded: true } : {}),
+  ...(v[5] !== undefined ? { rule: v[5] } : {}),
 });
 
 // 已知差異（DECISIONS D15-18）。字串格式：`類型 KiCad/我們/配對` 是筆數不同；`類型: N× 種類` 是配對成功但欄位不同。
@@ -66,6 +68,9 @@ const KNOWN: Record<string, string[]> = {
 async function diffs(root: ReturnType<typeof parse>, project: unknown, dru: string | undefined, answer: Answer): Promise<string[]> {
   const r = await runDrc(root, { project, dru });
   const mine = drcToKicadJson(r);
+  // 規則行（.rpt）：drcToKicadJson 不輸出，這裡照順序補上
+  mine.violations.forEach((v, i) => (v.rule = drcRuleLine(r.violations[i]!)));
+  mine.unconnected_items.forEach((v, i) => (v.rule = drcRuleLine(r.unconnected[i]!)));
   const keep = (vs: KicadDrcViolation[]): KicadDrcViolation[] => vs.filter((v) => DRC_IMPLEMENTED.has(v.type));
   const oracle: KicadDrcJson = { ...mine, violations: keep(answer.violations.map(unpack)), unconnected_items: keep(answer.unconnected.map(unpack)) };
   const ours: KicadDrcJson = { ...mine, violations: keep(mine.violations), unconnected_items: keep(mine.unconnected_items) };

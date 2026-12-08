@@ -16,7 +16,7 @@ import { copperModel } from './check-connect';
 import { DRC_EPSILON } from './check-clearance';
 import { mmText } from './rules';
 import type { DrcCheck } from './run';
-import { ShapeGrid, graphicPieces, makeShape, shapeDist, type DShape, type Piece } from './spatial';
+import { ShapeGrid, edgeMarker, graphicPieces, makeShape, shapeDist, type DShape, type Piece } from './spatial';
 
 const EDGE = 'Edge.Cuts';
 const TOUCH = 1e-9;
@@ -130,12 +130,12 @@ const edgeChecks: DrcCheck = (ctx) => {
   if (order.size === 0) return;
   // 一個物件（多個片段）離板邊最近的圖形
   // override：某些板邊改用別的距離（絲印圓弧對板邊圓弧）
-  const nearest = (shapes: readonly DShape[], reach: number, override?: (edge: SList) => number | undefined): { edge: SList; d: number } | undefined => {
-    let best: { edge: SList; d: number } | undefined;
+  const nearest = (shapes: readonly DShape[], reach: number, override?: (edge: SList) => number | undefined): { edge: SList; d: number; s: DShape; e: DShape } | undefined => {
+    let best: { edge: SList; d: number; s: DShape; e: DShape } | undefined;
     for (const s of shapes)
       for (const e of edges.near(EDGE, s.minX - reach, s.minY - reach, s.maxX + reach, s.maxY + reach)) {
         const d = override?.(e.owner) ?? shapeDist(s, e, best ? best.d : reach + 1e-6);
-        if (!best || d < best.d - 1e-12 || (Math.abs(d - best.d) <= 1e-12 && order.get(e.owner)! < order.get(best.edge)!)) best = { edge: e.owner, d };
+        if (!best || d < best.d - 1e-12 || (Math.abs(d - best.d) <= 1e-12 && order.get(e.owner)! < order.get(best.edge)!)) best = { edge: e.owner, d, s, e };
       }
     return best;
   };
@@ -149,6 +149,8 @@ const edgeChecks: DrcCheck = (ctx) => {
       if (!hit) continue;
       if (need > 0 ? hit.d >= need - DRC_EPSILON : hit.d > TOUCH) continue;
       ctx.report('copper_edge_clearance', [hit.edge, owner], {
+        marker: edgeMarker(hit.s, hit.e),
+        layer: hit.s.layer,
         // 實際值是整數 nm（RoyalBlue NFC 的覆銅貼著板邊：0.0000，不是浮點誤差的 1.7e-15）
         detail: need > 0 ? `board setup constraints edge clearance ${mmText(need)}; actual ${mmText(Math.max(0, Math.round(hit.d * 1e6) / 1e6))}` : undefined,
       });
@@ -168,7 +170,7 @@ const edgeChecks: DrcCheck = (ctx) => {
         : undefined;
       const hit = nearest(shapes, 0, override);
       // 文字是外框矩形（r = 0，已含筆畫粗細）：跨過板邊時距離是 0，碰到就算
-      if (hit && (g.kind === 'text' ? hit.d <= TOUCH : hit.d < -TOUCH)) ctx.report('silk_edge_clearance', [hit.edge, g.node]);
+      if (hit && (g.kind === 'text' ? hit.d <= TOUCH : hit.d < -TOUCH)) ctx.report('silk_edge_clearance', [hit.edge, g.node], { marker: edgeMarker(hit.s, hit.e), layer: g.layer });
     }
   }
 };

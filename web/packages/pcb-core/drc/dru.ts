@@ -42,8 +42,46 @@ export function druValue(s: string | undefined): number | undefined {
   }
 }
 
-/** 解析規則檔；`#` 開頭的行是註解。 */
+/** 長度類的約束（值要帶單位）。 */
+const LENGTH_CONSTRAINTS = new Set([
+  'clearance', 'courtyard_clearance', 'creepage', 'diff_pair_gap', 'diff_pair_uncoupled', 'edge_clearance', 'hole_clearance', 'hole_size',
+  'hole_to_hole', 'length', 'physical_clearance', 'physical_hole_clearance', 'silk_clearance', 'skew', 'text_height', 'text_thickness',
+  'thermal_relief_gap', 'thermal_spoke_width', 'track_width', 'annular_width', 'via_diameter', 'zone_connection', 'connection_width',
+  'bridged_mask', 'solder_mask_expansion', 'solder_paste_abs_margin', 'min_resolved_spokes_width',
+]);
+
+/**
+ * 規則檔能不能編譯；不能時回傳原因。KiCad 編譯失敗時 GUI 的 DRC 只顯示「DRC incomplete: could not compile custom design
+ * rules.」（rec-pcb18 實驗板 edge），kicad-cli 則整個規則檔都不用（同一塊板的答案全是 Board Setup 的約束）。
+ * 那塊板的規則是 `(constraint edge_clearance (min 1))`：長度沒有單位；其他實驗板（dp：`0.5mm`）正常。
+ * 這裡只認得兩種失敗：括號不成對、長度約束的值沒有單位（KiCad 其他的編譯錯誤沒有量過）。
+ */
+export function druCompileError(text: string): string | null {
+  const body = text
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*#/.test(l))
+    .join('\n');
+  let root: SList;
+  try {
+    root = parse(`(dru ${body})`);
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+  for (const r of root.children('rule'))
+    for (const c of r.children('constraint')) {
+      const type = atomText(c.arg(0) as never) ?? '';
+      if (!LENGTH_CONSTRAINTS.has(type)) continue;
+      for (const k of ['min', 'opt', 'max']) {
+        const v = c.child(k)?.argText(0);
+        if (v !== undefined && /^\s*-?[0-9]*\.?[0-9]+(?:e-?[0-9]+)?\s*$/i.test(v)) return `Missing units for '${k}' in rule '${r.argText(0) ?? ''}'.`;
+      }
+    }
+  return null;
+}
+
+/** 解析規則檔；`#` 開頭的行是註解。編譯不過（druCompileError）時整個檔案都不用，同 kicad-cli。 */
 export function parseDru(text: string): DruRule[] {
+  if (druCompileError(text)) return [];
   const body = text
     .split(/\r?\n/)
     .filter((l) => !/^\s*#/.test(l))

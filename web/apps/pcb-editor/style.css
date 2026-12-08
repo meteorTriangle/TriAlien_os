@@ -146,3 +146,70 @@
 .pcb-cell-dialog .pcb-cell-margins { grid-template-columns: 120px 122px 120px; gap: 8px 2px; margin-top: 20px; }
 .pcb-cell-dialog .pcb-cell-margins > .kd-text { width: 100%; box-sizing: border-box; }
 .pcb-cell-dialog .pcb-cell-margins > .kd-units { padding-left: 4px; }
+
+/* Design Rules Checker（rec-pcb13～17：712×540，非強制回應）：上排 Refill 勾選與齒輪鈕；分頁裡是白底的樹
+   （列高 23 px，違規列粗體、左邊是展開鈕，物件列縮排）；Show: 一排勾選與數量徽章（紅、黃、灰）與 Save…；
+   按鈕列 Delete Marker／Delete All Markers … Close／Run DRC；最下面一行狀態「Completed in 0.51 s」。 */
+.drc-dialog { width: 712px; height: 540px; min-width: 560px; min-height: 380px; resize: both; }
+.drc-dialog .kd-body { gap: 6px; overflow: hidden; padding: 6px 10px 2px; }
+.drc-dialog .kd-buttons { padding: 4px 10px 6px; }
+.drc-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 0 6px; }
+.drc-gear { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--k-b8b8b8, #b8b8b8); border-radius: 4px; background: linear-gradient(var(--k-fbfbfb, #fbfbfb), var(--k-ececec, #ececec)); color: #3c3c3c; cursor: pointer; }
+.drc-notebook { flex: 1; min-height: 0; border: 1px solid var(--k-cdcdcd, #cdcdcd); }
+.drc-notebook[hidden] { display: none; }
+.drc-notebook > .kd-tabs { flex: none; }
+.drc-pages { flex: 1; min-height: 0; min-width: 0; display: flex; padding: 5px; }
+.drc-page { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.drc-page[hidden] { display: none; }
+.drc-tree, .drc-ignored, .drc-progress-msg { flex: 1; min-height: 0; overflow: auto; background: var(--kd-field-bg, #fff); border: 1px solid var(--k-cdcdcd, #cdcdcd); outline: none; }
+.drc-tree:focus-visible { border-color: #3584e4; }
+.drc-row { display: flex; align-items: center; height: 23px; padding-left: 4px; white-space: nowrap; cursor: default; user-select: none; }
+.drc-group { font-weight: 700; }
+.drc-child { padding-left: 40px; }
+.drc-row.selected { background: #3584e4; color: #fff; }
+/* 排除的違規：標題與物件都是灰色斜體（rec-pcb17 exm-only／exm-item），選取時白字 */
+.drc-row.excluded { color: #9a9a9a; font-style: italic; }
+.drc-row.excluded.selected { color: #fff; }
+.drc-chev { position: relative; flex: none; width: 16px; height: 16px; margin-right: 2px; }
+.drc-chev::before { content: ''; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg); }
+.drc-chev.open::before { top: 2px; transform: rotate(45deg); }
+.drc-ignored { padding: 2px 6px; }
+.drc-ignored-row { display: flex; align-items: center; height: 23px; white-space: nowrap; }
+.drc-edit-ignored { align-self: flex-start; margin-top: 6px; }
+.drc-run-page { gap: 8px; }
+.drc-progress-msg { padding: 4px 6px; }
+.drc-progress { flex: none; height: 4px; background: #d8d8d8; }
+.drc-progress-bar { width: 0; height: 100%; background: #3584e4; }
+.drc-show { display: flex; align-items: center; padding: 2px 0 0 6px; }
+.drc-show-label { margin-right: 14px; }
+.drc-show > .kd-checkbox { margin-right: 45px; }
+.drc-sev { display: inline-flex; align-items: center; gap: 6px; margin-right: 32px; }
+.drc-show > .grow { flex: 1; }
+.drc-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 11px; height: 17px; padding: 0 6px; border-radius: 9px; font-size: 12px; font-weight: 700; line-height: 1; }
+.drc-badge[hidden] { display: none; }
+.drc-badge-error { background: #f00; color: #fff; }
+.drc-badge-warning { background: #ff0; color: #000; }
+.drc-badge-excl { background: #c8c8c8; color: #000; }
+.drc-status { flex: none; min-height: 18px; padding: 2px 16px 3px; border-top: 1px solid var(--k-e0e0e0, #e0e0e0); font-size: 13px; }
+/* Exclusion Comment（rec-pcb15：722×123，文字欄 700×34） */
+.drc-comment-dialog { width: 722px; }
+.drc-comment-dialog .kd-body { padding: 10px 10px 4px; }
+.drc-comment-dialog .kd-text { width: 100%; height: 34px; box-sizing: border-box; }
+
+/* Board Setup（rec-pcb16 edit-sev：980×600；左邊頁面樹 220 px 白底；Violation Severity：分組標題粗體，
+   每列標題在左、三個單選鈕從 616 px 起，間距 89／111 px） */
+.pcb-board-setup { width: 980px; height: 600px; }
+.pcb-board-setup .kd-body { padding: 0; overflow: hidden; }
+.bs-layout { flex: 1; min-height: 0; display: flex; }
+.bs-tree { flex: none; width: 220px; overflow: auto; padding: 4px 0; background: var(--kd-field-bg, #fff); border-right: 1px solid var(--k-dddddd, #ddd); }
+.bs-tree-group { display: flex; align-items: center; gap: 6px; height: 21px; padding-left: 10px; white-space: nowrap; }
+.bs-chev { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid #444; }
+.bs-tree-item { display: flex; align-items: center; height: 21px; padding-left: 48px; white-space: nowrap; cursor: default; }
+.bs-tree-item.selected { background: #3584e4; color: #fff; }
+.bs-tree-item.disabled { color: var(--muted, #888); }
+.bs-host { flex: 1; min-width: 0; overflow: auto; padding: 8px 9px 12px; }
+.bs-page { display: flex; flex-direction: column; }
+.bs-group { margin: 2px 0 7px; font-weight: 700; }
+.bs-group:not(:first-child) { margin-top: 17px; }
+.bs-sev-row { display: grid; grid-template-columns: 370px auto; align-items: center; height: 26px; padding-left: 11px; }
+.bs-severity .kd-radios { display: grid; grid-template-columns: 89px 111px 69px; }

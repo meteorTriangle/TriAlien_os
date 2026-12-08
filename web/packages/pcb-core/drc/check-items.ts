@@ -104,6 +104,9 @@ const drill: DrcCheck = (ctx) => {
     if (size < min - 1e-9)
       ctx.report('drill_out_of_range', [h.node], {
         detail: `${lo ? `rule '${lo.rule.name}'` : 'board setup constraints'} min hole ${mmText(min)}; actual ${mmText(size)}`,
+        // 過孔：報告的規則行是過孔網路提供 via_drill 的網路類別（kicad-cli：One-Air-Max「Rule: netclass 'Default'」、
+        // RoyalBlue54L 的 USB 差動對「Rule: netclass 'USB_DIFF'」），描述仍寫 board setup constraints
+        rule: !lo && h.kind === 'via' ? `netclass '${ctx.engine.netclasses.field(ctx.board.netOf(h.node) || undefined, 'viaDrill')?.cls.name ?? 'Default'}'` : undefined,
       });
     const hi = ctx.engine.resolve('hole_size', 'max', h.node);
     if (hi && Math.max(h.w, h.h) > hi.value + 1e-9)
@@ -227,10 +230,7 @@ const texts: DrcCheck = (ctx) => {
   const r = ctx.rules;
   for (const t of boardTexts(ctx)) {
     if (SILK.has(t.layer)) {
-      if (ctx.enabled('text_height') && t.height < r.textHeight - 1e-9)
-        ctx.report('text_height', [t.node], {
-          detail: `board setup constraints silk text height min height ${mmText(r.textHeight)}; actual ${mmText(t.height)}`,
-        });
+      // 同一段文字先報 thickness 再報 height（kicad-cli 報告：microwave、tinytapeout、CM5 都是這個順序）
       if (
         ctx.enabled('text_thickness') &&
         !t.truetype &&
@@ -238,6 +238,10 @@ const texts: DrcCheck = (ctx) => {
       )
         ctx.report('text_thickness', [t.node], {
           detail: `board setup constraints silk text thickness min thickness ${mmText(r.textThickness)}; actual ${mmText(t.thickness)}`,
+        });
+      if (ctx.enabled('text_height') && t.height < r.textHeight - 1e-9)
+        ctx.report('text_height', [t.node], {
+          detail: `board setup constraints silk text height min height ${mmText(r.textHeight)}; actual ${mmText(t.height)}`,
         });
     }
     if (BACK.has(t.layer) && !t.mirrored)

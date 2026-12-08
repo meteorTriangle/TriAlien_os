@@ -13,6 +13,8 @@ export default defineConfig({
   // clipper2-wasm 的 embind 用 new Function；Gateway 的 CSP 不允許 unsafe-eval，建置時改成閉包版本。
   // model3d()：STEP 轉檔（occt-import-js）同樣去掉 eval、Worker 用 ES 格式、附 LGPL 授權檔（D14M-1～3，14-F 啟用）。
   plugins: [clipperNoEval(), model3d()],
+  // Worker 的建置不會沿用上面的外掛（DRC、鋪銅的 Worker 也用 clipper2-wasm）；model3d() 另外加上自己的 Worker 外掛（Vite 會串接）。
+  worker: { plugins: () => [clipperNoEval()] },
   resolve: {
     // 共用套件：web/packages/<名稱>/index.ts → @webos/<名稱>
     alias: { '@webos': new URL('./packages', import.meta.url).pathname },
