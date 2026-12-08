@@ -3,7 +3,8 @@
 // 外觀依 KiCad 10.0.8 的 rec-pcb3 近照（closeup 板）：作用中的銅層畫在最上面；換到 B.Cu 時通孔焊盤、通孔過孔改成 B.Cu 的顏色；
 // 間距外框只畫在作用層的焊盤與過孔；盲孔／微孔外圈用作用層（不在範圍內時用最上層）的顏色，裡面白圈隔開、上下半是兩端層的顏色；
 // 覆銅是半透明填充加 45° 的短斜線邊（hatch edge）；飛線是細的青色線，畫在所有東西上面。
-import { arcBBox, buildPcbConnectivity, list, unescapeLabel, padOutline, pointInPolygon, type BBox, type BoardShape, type FootprintShape, type PadGeometry, type PlacedFootprint, type SList, type Vec2, type Via } from '@webos/eda-core';
+import { arcBBox, buildPcbConnectivity, list, readGraphic, unescapeLabel, padOutline, pointInPolygon, type BBox, type BoardShape, type FootprintShape, type PadGeometry, type PlacedFootprint, type SList, type Vec2, type Via } from '@webos/eda-core';
+import { dimensionNodes } from './dimension';
 import { buildScene, boardPalette, copperBeyondHole, padNumberSize, parseBoardColor, type BoardPalette, type LayerColor, type Prim, type Scene } from '@webos/fp-editor';
 
 /** 電路板用的色盤：封裝編輯器的色盤加上內層銅、飛線、過孔孔、網路名稱。 */
@@ -12,6 +13,8 @@ export interface PcbPalette extends BoardPalette {
   viaHole: LayerColor;
   padNetNames: LayerColor;
   trackNetNames: LayerColor;
+  /** 板上的點（`(point …)`，15-D）。 */
+  points: LayerColor;
 }
 
 export function pcbPalette(board: Record<string, unknown> | undefined): PcbPalette {
@@ -28,6 +31,7 @@ export function pcbPalette(board: Record<string, unknown> | undefined): PcbPalet
     viaHole: get('via_hole', { hex: '#e3b72e', alpha: 1 }),
     padNetNames: get('pad_net_names', { hex: '#ffffff', alpha: 0.9 }),
     trackNetNames: get('track_net_names', { hex: '#ffffff', alpha: 0.7 }),
+    points: get('points', { hex: '#ff26e2', alpha: 1 }),
   };
 }
 
@@ -249,10 +253,35 @@ export function buildBoardScene(board: BoardShape, o: BoardSceneOptions): BoardS
   }
 
   // 板上圖形與文字（`gr_*`）：借用封裝場景（虛擬封裝在原點、角度 0）
-  const pseudo: FootprintShape = { name: '', layer: 'F.Cu', at: { x: 0, y: 0 }, angle: 0, reference: '', value: '', descr: '', tags: '', attr: [], properties: new Map(), graphics: board.graphics, pads: [], models: [], node: list('board', ...(o.root?.children('gr_text_box') ?? [])) };
+  // 標註（15-D）：線段與文字照 dimension.ts 的規則展開成 gr_line／gr_text
+  // 展開出來的節點對回標註本身（選取、高亮以標註為單位）
+  const dimOwner = new Map<SList, SList>();
+  const dimGraphics = (o.root?.children('dimension') ?? [])
+    .flatMap((d) => dimensionNodes(d).map((n) => (dimOwner.set(n, d), n)))
+    .map((n) => readGraphic(n))
+    .filter((g): g is NonNullable<typeof g> => !!g);
+  const pseudo: FootprintShape = { name: '', layer: 'F.Cu', at: { x: 0, y: 0 }, angle: 0, reference: '', value: '', descr: '', tags: '', attr: [], properties: new Map(), graphics: [...board.graphics, ...dimGraphics], pads: [], models: [], node: list('board', ...(o.root?.children('gr_text_box') ?? [])) };
   const gs = buildScene(pseudo, { palette: pal, layerVisible: (l) => l !== 'Inner' && vis(l), showPadNumbers: false, innerCopper: true, expandTextVars: o.expandTextVars ?? true, textVars });
-  for (const p of gs.prims) push(p.kind === 'poly' && p.fill ? { ...p, alpha: p.alpha * obj.shapes } : p);
+  for (const p0 of gs.prims) {
+    const owner = p0.node ? dimOwner.get(p0.node) : undefined;
+    const p = owner ? { ...p0, node: owner } : p0;
+    push(p.kind === 'poly' && p.fill ? { ...p, alpha: p.alpha * obj.shapes } : p);
+  }
   grow(gs.bbox);
+
+  // 點（`(point (at) (size) (layer))`）：細線的 × 加上直徑 size/2 的圓（rec-pcb9 point：size 1 時 × 的臂到 ±0.5）
+  for (const pt of o.root?.children('point') ?? []) {
+    const layer = pt.text('layer') ?? 'F.SilkS';
+    if (!vis(layer)) continue;
+    const at = pt.child('at');
+    if (!at) continue;
+    const c = { x: at.argNum(0), y: at.argNum(1) };
+    const r = (pt.child('size')?.argNum(0) ?? 1) / 2;
+    const a = paint(pal.points);
+    push({ kind: 'poly', layer: 'point', ...a, pts: [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y + r }], width: 0, fill: false, closed: false, node: pt }, TOP + 1);
+    push({ kind: 'poly', layer: 'point', ...a, pts: [{ x: c.x - r, y: c.y + r }, { x: c.x + r, y: c.y - r }], width: 0, fill: false, closed: false, node: pt }, TOP + 1);
+    push({ kind: 'circle', layer: 'point', ...a, c, r: r / 2, width: 0, fill: false, node: pt }, TOP + 1);
+  }
 
   // 走線
   for (const t of board.tracks) {
@@ -297,6 +326,18 @@ export function buildBoardScene(board: BoardShape, o: BoardSceneOptions): BoardS
 
   prims.sort((a, b) => a.z - b.z || a.seq - b.seq);
   return { prims: prims.map(({ z: _z, seq: _s, ...p }) => p as Prim), bbox: Number.isFinite(bb.minX) ? bb : undefined, unrouted };
+}
+
+/**
+ * 不在文件裡的板面圖形（繪圖工具的預覽）：`gr_*` 節點借用封裝場景畫成圖元，與板上的圖形同色同寬。
+ */
+export function graphicPrims(input: readonly SList[], palette: PcbPalette): Prim[] {
+  const nodes = input.flatMap((n) => (n.head === 'dimension' ? dimensionNodes(n) : [n]));
+  const graphics = nodes.map((n) => readGraphic(n)).filter((g): g is NonNullable<typeof g> => !!g);
+  const texts = nodes.filter((n) => n.head === 'gr_text_box');
+  if (graphics.length === 0 && texts.length === 0) return [];
+  const pseudo: FootprintShape = { name: '', layer: 'F.Cu', at: { x: 0, y: 0 }, angle: 0, reference: '', value: '', descr: '', tags: '', attr: [], properties: new Map(), graphics, pads: [], models: [], node: list('board', ...texts) };
+  return buildScene(pseudo, { palette, showPadNumbers: false, innerCopper: true }).prims;
 }
 
 const yes = (n: SList | undefined): boolean => !!n && (n.arg(0) === undefined || n.argText(0) === 'yes');

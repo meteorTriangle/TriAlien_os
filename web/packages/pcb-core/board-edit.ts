@@ -13,6 +13,7 @@
 // - 標註（dimension）只有平移是精確的；旋轉與翻面時 KiCad 會重算文字位置與數值，這裡只變換點（15-D 再補）。
 import { SList, Sym, sym } from '@webos/eda-core';
 import { sortPadChildren } from '@webos/fp-editor';
+import { updateDimensionText } from './dimension';
 import { isCardinal, kiRound, mm, nm, norm180, norm360, readPt, rotAround, rotNm, writePt, type Pt } from './kicad-num';
 
 export type FlipDir = 'tb' | 'lr';
@@ -115,6 +116,12 @@ function holders(n: SList, out: SList[] = []): SList[] {
   return out;
 }
 
+/** `(pts …)` 的頂點（nm）；讀檔時的緊湊格式（compactXY）也算。 */
+export const polyPoints = (n: SList): Pt[] => {
+  const h = n.child('pts');
+  return h ? readHolder(h) : [];
+};
+
 function readHolder(h: SList): Pt[] {
   if (h.head !== 'pts') return [readPt(h)];
   const xy = h.compactXY;
@@ -199,10 +206,21 @@ function swapArcEnds(n: SList): void {
 
 const atAngle = (at: SList | undefined): number => {
   const a = at?.items[3];
-  return typeof a === 'number' ? a : a instanceof Sym ? Number(a.text) || 0 : 0;
+  return typeof a === 'number' ? a : a instanceof Sym ? (a.text === '-0' ? -0 : Number(a.text) || 0) : 0;
 };
 
 /** 寫 `(at x y a)` 的角度：`always` 一律寫（文字），否則 0 不寫（封裝、焊盤、過孔）。`-0` 寫成字面。 */
+/** [0, 360)，但 -0 保留（KiCad 的 fmod 加 360 寫法；dimlab items-flip-tb：0 → -0）。 */
+const kiNorm360 = (a: number): number => {
+  const r = a % 360;
+  return r < 0 ? r + 360 : r;
+};
+/** 折到 (−90, 90]（dimlab：116 → -64、176 → -4、304 → -56）。 */
+const foldTextAngle = (a: number): number => {
+  const r = norm360(a);
+  return r > 270 ? r - 360 : r > 90 ? r - 180 : r;
+};
+
 function setAngle(at: SList, a: number, always: boolean): void {
   const rest = at.items.slice(4);
   at.items.length = 3;
@@ -269,6 +287,21 @@ function rectCorners(s: Pt, e: Pt): Pt[] {
 }
 
 /** 讀檔時 KiCad 把板面矩形整理成 start 左上、end 右下。 */
+/**
+ * 互動的旋轉／翻面（R、F）之後 KiCad 把板上矩形整理成左上 → 右下（rec-pcb9 rot-rect：轉 90° 存成
+ * (92.25,89.75)–(94.75,94.75)；flip-rect 一樣）。pcbnew Python 的 Rotate／Flip 不整理（editlab 的 items-rot90、
+ * items-flip-lr），所以不放在 transformItem 裡，由編輯器在互動運算後呼叫。
+ */
+export function normalizeAfterEdit(n: SList): void {
+  if (n.head !== 'gr_rect') return;
+  const s = n.child('start');
+  const e = n.child('end');
+  if (!s || !e) return;
+  const [a, b] = normalizeRect(readPt(s), readPt(e));
+  writePt(s, a);
+  writePt(e, b);
+}
+
 function normalizeRect(s: Pt, e: Pt): [Pt, Pt] {
   return [{ x: Math.min(s.x, e.x), y: Math.min(s.y, e.y) }, { x: Math.max(s.x, e.x), y: Math.max(s.y, e.y) }];
 }
@@ -508,7 +541,7 @@ function rememberArcCenter(n: SList, ctx: EditCtx, fr: Frame | null): void {
 /** 文字框的 `(angle …)`（封裝內是相對封裝的角度），沒寫是 0。 */
 const boxAngle = (n: SList): number => {
   const a = n.child('angle')?.items[1];
-  return typeof a === 'number' ? a : a instanceof Sym ? Number(a.text) || 0 : 0;
+  return typeof a === 'number' ? a : a instanceof Sym ? (a.text === '-0' ? -0 : Number(a.text) || 0) : 0;
 };
 
 /** 寫 `(angle …)`：0 不寫；位置在 margins（或形狀）之後。 */
@@ -728,8 +761,22 @@ export function transformItem(n: SList, op: BoardOp, ctx: EditCtx): void {
     case 'dimension': {
       mapHolders(n, op);
       const t = n.child('gr_text');
-      if (t) transformItem(t, op, ctx);
+      if (t) {
+        const at = t.child('at');
+        const a0 = at ? atAngle(at) : 0;
+        transformItem(t, op, ctx);
+        // 標註文字的角度（editlab、dimlab 實測；對齊／正交標註接著由 updateDimensionText 重算）：
+        // 翻面一律 −a（0 → -0、86 → -86、90 → -90）；只有勾 Keep aligned 的半徑標註上下翻面時折到 [0, 360)
+        // （86 → 274，-0 保留；只有這一個樣本）。半徑標註勾 Keep aligned 時旋轉後折到 (−90, 90]
+        // （86 轉 90° → -4、轉 30° → -64）
+        const keep = n.child('style')?.child('keep_text_aligned')?.argText(0) === 'yes';
+        const radialKeep = keep && n.child('type')?.argText(0) === 'radial';
+        if (at && op.k === 'flip') setAngle(at, op.dir === 'tb' && radialKeep ? kiNorm360(-a0) : -a0, true);
+        if (at && op.k === 'rotate' && radialKeep) setAngle(at, foldTextAngle(norm360(a0 + op.deg)), true);
+      }
       if (op.k === 'flip') flipLayerNodes(n, L);
+      if (op.k !== 'move') adjustDimension(n, op);
+      updateDimensionText(n);
       return;
     }
     default:
@@ -746,6 +793,36 @@ export function transformItem(n: SList, op: BoardOp, ctx: EditCtx): void {
         if (op.k === 'flip') flipLayerNodes(n, L);
       }
   }
+}
+
+/**
+ * 標註旋轉、翻面後的 height 與 orientation（15-D，推導見 dimension.ts）：對齊標註翻面時橫桿換到另一側，height 變號；
+ * 正交標註轉 ±90° 時量測方向互換，翻面時垂直量測的 height 變號（水平量測不變）。
+ */
+function adjustDimension(n: SList, op: BoardOp): void {
+  const type = n.child('type')?.argText(0) ?? 'aligned';
+  const h = n.child('height');
+  if (!h || (type !== 'aligned' && type !== 'orthogonal')) return;
+  const height = h.argNum(0);
+  const neg = (): void => void n.set('height', [mm(-nm(height))]);
+  if (type === 'aligned') {
+    if (op.k === 'flip') neg();
+    return;
+  }
+  const o = n.child('orientation');
+  const vertical = (o?.argNum(0) ?? 0) === 1;
+  if (op.k === 'flip') {
+    if (op.dir === 'lr' ? vertical : !vertical) neg();
+    return;
+  }
+  if (op.k !== 'rotate') return;
+  const q = Math.round(norm360(op.deg) / 90) % 4;
+  if (norm360(op.deg) % 90 !== 0 || q === 0) return;
+  if (q === 2) return void neg();
+  // +90：水平 → 垂直 height 不變、垂直 → 水平 height 變號；−90 相反
+  const flipSign = (q === 1) === vertical;
+  if (flipSign) neg();
+  n.set('orientation', [vertical ? 0 : 1], ['height']);
 }
 
 /**
@@ -785,7 +862,27 @@ export function itemPosition(n: SList, ctx?: EditCtx): Pt | undefined {
     case 'image':
       return n.child('at') ? readPt(n.child('at')!) : undefined;
     case 'segment':
+    case 'gr_line':
       return n.child('start') ? readPt(n.child('start')!) : undefined;
+    case 'gr_rect': {
+      // rec-pcb9 rot-rect：(91,91)–(96,93.5) 轉 90° 變成 (92.25,89.75)–(94.75,94.75)，中心 (93.5, 92.25) 沒有吸格點
+      const s = n.child('start');
+      const e = n.child('end');
+      if (!s || !e) return undefined;
+      const a = readPt(s);
+      const b = readPt(e);
+      return { x: Math.trunc((a.x + b.x) / 2), y: Math.trunc((a.y + b.y) / 2) };
+    }
+    case 'gr_poly':
+    case 'gr_curve': {
+      // 點的外框中心（封裝編輯器 D14-3 實測多邊形與貝茲是外框中心；電路板的多邊形見 rec-pcb10 rot-poly）
+      const h = n.child('pts');
+      const pts = h ? readHolder(h) : [];
+      if (pts.length === 0) return undefined;
+      const xs = pts.map((p) => p.x);
+      const ys = pts.map((p) => p.y);
+      return { x: Math.trunc((Math.min(...xs) + Math.max(...xs)) / 2), y: Math.trunc((Math.min(...ys) + Math.max(...ys)) / 2) };
+    }
     case 'gr_circle':
       return n.child('center') ? readPt(n.child('center')!) : undefined;
     case 'arc':

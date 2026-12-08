@@ -10,3 +10,4 @@ export * from './kicad-num';
 export * from './board-edit';
 export * from './save-order';
 export * from './board-select';
+export * from './dimension';

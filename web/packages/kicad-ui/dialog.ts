@@ -92,10 +92,18 @@ export class KiDialog {
     if (this.opts.modal === false) this.el.show();
     else this.el.showModal();
     const f = this.initialFocus ?? this.body.querySelector<HTMLElement>('input[type=text]:not(:disabled), textarea:not(:disabled)');
-    if (f) {
-      f.focus();
-      if (f instanceof HTMLInputElement || f instanceof HTMLTextAreaElement) f.select();
-    } else this.okBtn?.focus();
+    const focus = (): void => {
+      if (f) {
+        f.focus();
+        if (f instanceof HTMLInputElement || f instanceof HTMLTextAreaElement) f.select();
+      } else this.okBtn?.focus();
+    };
+    focus();
+    // 在畫布的 pointerdown 裡開窗時，瀏覽器隨後處理 mousedown 的預設動作會把焦點移到 body；
+    // 這裡在事件結束後再確認一次，讓游標像 KiCad 一樣停在第一個欄位。
+    setTimeout(() => {
+      if (this.el.open && !this.el.contains(document.activeElement)) focus();
+    }, 0);
     return new Promise((r) => (this.resolve = r));
   }
 

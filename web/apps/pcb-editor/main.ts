@@ -6,8 +6,8 @@
 // 原型保留的：Board Setup、DRC、覆銅填充、手動單線／過孔與 3D 視窗。
 import '@webos/kicad-ui/style.css';
 import './style.css';
-import { BoardDoc, EdaEditor, SList, serialize, unescapeLabel, uuidOf, type BoardShape } from '@webos/eda-core';
-import { fitView, kicadZoom, parseBoardColor, scaleFromKicadZoom, screenToWorld, zoomAt, type View } from '@webos/fp-editor';
+import { BoardDoc, EdaEditor, SList, list, serialize, sym, unescapeLabel, uuidOf, type BoardShape } from '@webos/eda-core';
+import { drawEditHandles, fitView, kicadZoom, parseBoardColor, scaleFromKicadZoom, screenToWorld, zoomAt, type View } from '@webos/fp-editor';
 import {
   DEFAULT_CONSTRAINTS,
   boardMargins,
@@ -30,11 +30,13 @@ import {
   sortForSave,
   transformChild,
   transformItem,
+  normalizeAfterEdit,
   type BoardOp,
   type EditCtx,
   type Pickable,
   type PickIndex,
   fillAllZones,
+  graphicPrims,
   inspectNets,
   pcbPalette,
   routeCorner,
@@ -70,6 +72,7 @@ import {
   implementHotkeyDialogs,
   kdLabel,
   kicadLengthFormat,
+  setLengthDigits,
   pcbnewIncludes,
   resolveTheme,
   type AppearanceModel,
@@ -86,6 +89,18 @@ import { PCB_OBJECT_ROWS, boardMessage, drawingSheetPrims, layerSelectorLabel, p
 import { kindTitle, messageFor, rowsFor, type PropsHost } from './props';
 import { mergeRowGroups } from '../shared/kicad-props';
 import type { Prim } from '@webos/fp-editor';
+import { layerClassOf } from '../shared/draw';
+import { NO_NET, shapeDialog } from '../shared/shape-dialog';
+import { boardDefaults, type BoardDefaults } from './board-defaults';
+import { applyBoardText, applyBoardTextBox, boardTextBoxSpec, boardTextSpec, newTextBoxSpec, newTextSpec, textBoxNode, textNode } from './board-text';
+import { ShapeDrawTool, type LineMode, type ShapeTool } from './draw-tool';
+import { boardTextBoxDialog, boardTextDialog, type BoardTextSpec } from './text-dialogs';
+import { pointNode } from './board-items';
+import { dimensionDialog } from './dim-dialog';
+import { DimTool } from './dim-tool';
+import { boardEditHandles } from './edit-handles';
+import type { DimType } from '@webos/pcb-core';
+import { applyZone, newZoneSpec, zoneDialog, zoneKindOf, zoneNode, zoneSpecOf, type ZoneKind, type ZoneSpec } from './zone-dialogs';
 
 const PCB_FILTER: FileFilter = { label: 'KiCad PCB (*.kicad_pcb)', patterns: ['*.kicad_pcb'] };
 /** 和封裝編輯器相同的格點清單（KiCad 預設）。 */
@@ -121,7 +136,20 @@ let layerAlpha = 1;
 let dialogOpen = false;
 let constraints = { ...DEFAULT_CONSTRAINTS };
 let filledCache: FilledZoneResult[] | null = null;
-let tool: 'select' | 'track' | 'diffpair' | 'via' = 'select';
+let tool: 'select' | 'track' | 'diffpair' | 'via' | 'draw' | 'text' | 'tbox' | 'zone' | 'dim' | 'point' = 'select';
+/** Draw Filled Zones／Draw Rule Areas：哪一種，與對話框按 OK 之後正在畫外框的區域設定。 */
+let zoneKind: ZoneKind = 'copper';
+let pendingZone: ZoneSpec | null = null;
+/** Board Setup › Text & Graphics 的預設（.kicad_pro）。 */
+let gdefaults: BoardDefaults = boardDefaults(undefined);
+/** 左側工具列的 Line modes（KiCad 10 預設 Free，rec-pcb9 ln-dwgs）。 */
+let lineMode: LineMode = 'free';
+/** 繪圖工具進行中的預覽批次。 */
+let drawPreview: CompiledBoard | null = null;
+/** Draw Text：對話框按 OK 後跟著游標走、點一下放下的文字。 */
+let placingText: BoardTextSpec | null = null;
+/** Draw Text Boxes：第一個角。 */
+let tboxStart: { x: number; y: number } | null = null;
 let postureAFirst = true;
 let trackStart: { x: number; y: number } | null = null;
 let actionsRef: ActionManager | undefined;
@@ -175,7 +203,9 @@ const display = { grid: true, ratsnest: true, zoneFill: true, sketchPads: false,
 
 const canvas = h('canvas', { class: 'pcb-canvas', tabindex: 0 });
 const ctx = canvas.getContext('2d')!;
-const propGrid = new PropertyGrid(kicadLengthFormat(() => 'mm'));
+// 內部單位是 nm：面板與對話框的 mm 都顯示到 6 位（rec-pcb10 pn-dim、dim-orth-dlg 的 0.58642）
+setLengthDigits({ mm: 6 });
+const propGrid = new PropertyGrid(kicadLengthFormat(() => 'mm', { mm: 6 }));
 const msgPanel = new MessagePanel();
 const netEl = h('div', { class: 'pcb-panel-list' });
 const statusZoom = h('span', { class: 'pcb-st-zoom' }, '');
@@ -372,6 +402,10 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
     c.restore();
   } else if (selCompiled) {
     drawItems(c, selCompiled.items, scale, visibleBoxOf(w, hh), la);
+    // 單選時的編輯點（rec-pcb10 pn-*）；封裝裡的子物件沒有錄到，不畫
+    const one = selected.length === 1 && !dragBox ? selected[0] : undefined;
+    const hs = one && !one.fp ? boardEditHandles(one.node) : null;
+    if (hs) drawEditHandles(c, hs, 1 / scale);
   }
   if (dragBox) {
     // KiCad：左→右（框住才選）黃框，右→左（碰到就選）藍框，裡面半透明藍（rec-pcb8 的 inside-live、cross-live）
@@ -383,6 +417,7 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
     c.lineWidth = 1 / scale;
     c.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
   }
+  if (drawPreview) drawItems(c, drawPreview.items, scale, undefined, la);
   if (trackStart && hover) {
     c.strokeStyle = palette.layers[model.active]?.hex ?? '#c83434';
     c.globalAlpha = 0.7;
@@ -523,6 +558,7 @@ function setBoard(d: BoardDoc, path: string, proj: unknown): void {
   board = d.shape();
   filePath = path;
   project = proj;
+  gdefaults = boardDefaults(proj);
   sizes = predefinedSizes(proj);
   filledCache = null;
   layerRows = pcbLayerRows(board);
@@ -712,6 +748,8 @@ function propsHost(): PropsHost {
     ctx: ectx,
     layerName: layerDisplay,
     copperLayers: board.copperLayers,
+    layers: layerRows.map((r) => r.id),
+    layerColor: (id) => palette.layers[id]?.hex,
     edit: (name, targets, fn) => editNodes(name, targets, fn),
     rules: { clearance: cls?.clearance ?? constraints.minClearanceMm, trackWidth: cls?.track_width ?? 0.2, minTrackWidth: constraints.minTrackWidthMm, minAnnular: constraints.minAnnularRingMm },
   };
@@ -774,7 +812,10 @@ function applyOp(name: string, items: readonly Pickable[], op: BoardOp): void {
     return;
   }
   editNodes(name, [...tops.map(topOf), ...kids.map(topOf)], () => {
-    for (const it of tops) transformItem(it.node, op, ectx);
+    for (const it of tops) {
+      transformItem(it.node, op, ectx);
+      if (op.k !== 'move') normalizeAfterEdit(it.node);
+    }
     if (op.k !== 'flip') for (const it of kids) transformChild(it.fp!, it.node, op, ectx);
   });
 }
@@ -922,6 +963,212 @@ function stepGrid(dir: number): void {
   requestDraw();
 }
 
+// ─── 繪圖工具（15-D） ───
+
+const drawTool = new ShapeDrawTool({
+  activeLayer: () => model.active,
+  snap: (p) => snap(p),
+  lineWidth: (layer) => gdefaults.classes[layerClassOf(layer)].lineWidth,
+  lineMode: () => lineMode,
+  add: (nodes, label) => addNodes(nodes, label),
+  changed: () => updatePreview(),
+  closePoly: (pts) => {
+    if (tool !== 'zone' || !pendingZone) return null;
+    const z = pendingZone;
+    pendingZone = null;
+    // KiCad：外框封閉後回到「點一下開對話框」的狀態（工具保持啟用）
+    queueMicrotask(() => drawTool.stop());
+    return { nodes: [zoneNode(z, pts)], label: z.kind === 'rule' ? 'Add Rule Area' : 'Add Zone' };
+  },
+});
+
+const dimTool = new DimTool({
+  activeLayer: () => model.active,
+  snap: (p) => snap(p),
+  defaults: () => gdefaults,
+  add: (n, label) => addNodes([n], label),
+  confirmLeader: async (n) => {
+    dialogOpen = true;
+    try {
+      let ok = false;
+      await dimensionDialog(n, { units: () => (units === 'mils' ? 'mils' : units), layers: layerChoices(), layerColor: layerColorOf }, (fn) => {
+        fn();
+        ok = true;
+      });
+      return ok;
+    } finally {
+      dialogOpen = false;
+      canvas.focus();
+    }
+  },
+  changed: () => updatePreview(),
+});
+
+/** 新物件加到板上（一步復原）；存檔時由 sortForSave 排到 KiCad 的位置。 */
+function addNodes(nodes: SList[], label: string): void {
+  editor.history.transaction(label, () => {
+    for (const n of nodes) editor.insert(n, doc.root, undefined, label);
+  });
+  docChanged();
+}
+
+/** 預覽：繪圖工具的臨時圖形、跟著游標的文字、文字框的外框。 */
+function updatePreview(): void {
+  const nodes = [...drawTool.preview(), ...dimTool.preview()];
+  if (placingText && hover) nodes.push(textNode({ ...placingText, at: hover }, false));
+  if (tool === 'tbox' && tboxStart && hover) {
+    const w = gdefaults.classes[layerClassOf(model.active)].lineWidth;
+    nodes.push(list('gr_rect', list('start', tboxStart.x, tboxStart.y), list('end', hover.x, hover.y), list('stroke', list('width', w), list('type', sym('solid'))), list('fill', sym('no')), list('layer', model.active)));
+  }
+  drawPreview = nodes.length ? compileBoard(graphicPrims(nodes, palette), () => new Path2D()) : null;
+  requestDraw();
+}
+
+/** 結束繪圖、文字、文字框與佈線工具，回到選取工具。 */
+function endTools(): void {
+  drawTool.stop();
+  dimTool.stop();
+  placingText = null;
+  tboxStart = null;
+  trackStart = null;
+  pendingZone = null;
+  tool = 'select';
+  updatePreview();
+  actionsRef?.notify();
+}
+
+function startShape(t: ShapeTool, fromKey: boolean): void {
+  endTools();
+  setSelection([]);
+  tool = 'draw';
+  drawTool.start(t, fromKey && hoverRaw ? hoverRaw : undefined);
+  actionsRef?.notify();
+}
+
+const layerChoices = (): { value: string; label: string }[] => layerRows.map((r) => ({ value: r.id, label: r.name }));
+const layerColorOf = (id: string): string | undefined => palette.layers[id]?.hex;
+const allNets = (): string[] => nets.nets().map((n) => n.name);
+
+/**
+ * Draw Text：KiCad 10 按下工具就在游標處開 Text Properties（rec-pcb9 text-new），按 OK 後文字跟著游標，
+ * 點一下放下；工具保持啟用，下一次點擊再開對話框。
+ */
+async function openNewText(at: { x: number; y: number }): Promise<void> {
+  dialogOpen = true;
+  try {
+    const r = await boardTextDialog(newTextSpec(model.active, at, gdefaults), { units: () => units === 'mils' ? 'mils' : units, layers: layerChoices(), layerColor: layerColorOf });
+    if (!r || r.text === '') return;
+    placingText = r;
+    updatePreview();
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
+/** Draw Text Boxes：兩個角之後開 Text Box Properties，按 OK 才加入（文字空白時不加）。 */
+async function openNewTextBox(a0: { x: number; y: number }, b0: { x: number; y: number }): Promise<void> {
+  dialogOpen = true;
+  try {
+    const r = await boardTextBoxDialog(newTextBoxSpec(model.active, gdefaults), { units: () => (units === 'mils' ? 'mils' : units), layers: layerChoices(), layerColor: layerColorOf });
+    if (r && r.text !== '') addNodes([textBoxNode(r, a0, b0)], 'Draw Text Box');
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
+/** 區域對話框的層清單：覆銅只有銅層；規則區域與非銅區列全部的層，再加上 User.1–User.45（KiCad 10 的清單，rec-pcb9 rule-new）。 */
+function zoneLayerChoices(kind: ZoneKind): { value: string; label: string }[] {
+  const rows = layerRows.map((r) => ({ value: r.id, label: r.name }));
+  if (kind === 'copper') return rows.filter((r) => /\.Cu$/.test(r.value));
+  const have = new Set(rows.map((r) => r.value));
+  const users = Array.from({ length: 45 }, (_, i) => `User.${i + 1}`).filter((u) => !have.has(u)).map((u) => ({ value: u, label: u }));
+  const all = [...rows, ...users];
+  return kind === 'noncopper' ? all.filter((r) => !/\.Cu$/.test(r.value)) : all;
+}
+
+/** Draw Filled Zones／Rule Areas 的第一次點擊：先開屬性對話框（rec-pcb9 zone-new），按 OK 後從這一點開始畫外框。 */
+async function startZone(at: { x: number; y: number }): Promise<void> {
+  const kind: ZoneKind = zoneKind === 'rule' ? 'rule' : /\.Cu$/.test(model.active) ? 'copper' : 'noncopper';
+  dialogOpen = true;
+  try {
+    const r = await zoneDialog(newZoneSpec(kind, model.active, doc.root), { units: () => (units === 'mils' ? 'mils' : units), layers: zoneLayerChoices(kind), layerColor: layerColorOf, nets: allNets() });
+    if (!r || tool !== 'zone') return;
+    pendingZone = r;
+    drawTool.start('poly', at);
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
+/** E（或雙擊）：圖形、文字、文字框開屬性對話框；其他物件顯示 Properties 面板。 */
+async function openItemDialog(it: Pickable): Promise<boolean> {
+  const n = it.node;
+  const unitsFn = () => (units === 'mils' ? 'mils' : units) as 'mm' | 'in' | 'mils';
+  dialogOpen = true;
+  try {
+    if (it.kind === 'shape') {
+      const kind = n.head === 'gr_curve' ? 'bezier' : n.head.replace(/^gr_/, '');
+      const netOf = (x: SList): string => x.text('net') ?? (typeof x.child('net')?.arg(1) === 'string' ? x.child('net')!.argText(1)! : '');
+      await shapeDialog(
+        { kind: kind as 'line', node: n, layer: n.text('layer') ?? '', locked: it.locked },
+        {
+          editor,
+          units: unitsFn,
+          layerColor: layerColorOf,
+          footprintInfo: '',
+          layers: layerChoices(),
+          board: {
+            nets: allNets(),
+            net: (x) => netOf(x) || NO_NET,
+            locked: (x) => x.flag('locked') || x.child('locked')?.argText(0) === 'yes',
+            apply: (x, r) => {
+              if (r.net) x.set('net', [r.net], ['layer']);
+              else x.removeChild('net');
+              const was = x.flag('locked') || x.child('locked')?.argText(0) === 'yes';
+              if (r.locked !== was) {
+                if (r.locked) x.set('locked', [sym('yes')], ['fill', 'stroke']);
+                else x.removeChild('locked');
+              }
+            },
+          },
+        },
+      );
+      docChanged();
+      return true;
+    }
+    if (it.kind === 'text') {
+      const before = boardTextSpec(n);
+      const r = await boardTextDialog(before, { units: unitsFn, layers: layerChoices(), layerColor: layerColorOf });
+      if (r) editNodes('Text Properties', [n], () => applyBoardText(n, before, r));
+      return true;
+    }
+    if (it.kind === 'dimension') {
+      await dimensionDialog(n, { units: unitsFn, layers: layerChoices(), layerColor: layerColorOf }, (fn) => editNodes('Dimension Properties', [n], fn));
+      return true;
+    }
+    if (it.kind === 'zone') {
+      const before = zoneSpecOf(n);
+      const kind = zoneKindOf(n);
+      const r = await zoneDialog(before, { units: unitsFn, layers: zoneLayerChoices(kind), layerColor: layerColorOf, nets: allNets(), existing: true });
+      if (r) editNodes(kind === 'rule' ? 'Rule Area Properties' : 'Zone Properties', [n], () => applyZone(n, before, r));
+      return true;
+    }
+    if (it.kind === 'textbox') {
+      const before = boardTextBoxSpec(n);
+      const r = await boardTextBoxDialog(before, { units: unitsFn, layers: layerChoices(), layerColor: layerColorOf });
+      if (r) editNodes('Text Box Properties', [n], () => applyBoardTextBox(n, before, r));
+      return true;
+    }
+    return false;
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
 async function main(): Promise<void> {
   const settings = await openUserSettings(webos);
   const colors = colorThemeStore(settings);
@@ -1028,7 +1275,7 @@ async function main(): Promise<void> {
     tool = tool === 'via' ? 'select' : 'via';
     setStatus(tool === 'via' ? 'Place Via：點選放置過孔（Esc 取消）' : '');
   }, undefined, () => tool === 'via');
-  a('common.Interactive.selectSetRect', () => ((tool = 'select'), (trackStart = null), actions.notify()), undefined, () => tool === 'select');
+  a('common.Interactive.selectSetRect', () => endTools(), undefined, () => tool === 'select');
   a('pcbnew.DRCTool.runDRC', () => {
     const v = runBoardDrc(board, constraints);
     setStatus(v.length === 0 ? 'DRC：0 個違規' : `DRC：${v.length} 個違規（${v[0]!.message}）`, v.length > 0);
@@ -1047,13 +1294,100 @@ async function main(): Promise<void> {
     setStatus('已清除所有覆銅填充');
   });
   a('common.Interactive.cancel', () => {
+    // 畫到一半：Esc 先取消這一筆，再按一次才結束工具（rec-pcb9 每個實驗都是 Esc Esc）
     if (moving) finishMove(false);
     else if (dragBox) dragBox = null;
-    else if (tool === 'select') setSelection([]);
-    tool = 'select';
-    trackStart = null;
+    else if (tool === 'draw') {
+      if (!drawTool.cancel()) endTools();
+    } else if (tool === 'dim') {
+      if (!dimTool.cancel()) endTools();
+    } else if (tool === 'zone' && (pendingZone || drawTool.drawing)) {
+      drawTool.stop();
+      pendingZone = null;
+    } else if (tool === 'text' && placingText) {
+      placingText = null;
+      updatePreview();
+    } else if (tool === 'tbox' && tboxStart) {
+      tboxStart = null;
+      updatePreview();
+    } else if (tool === 'select') setSelection([]);
+    else endTools();
     setStatus('');
     requestDraw();
+    actions.notify();
+  });
+  // 繪圖工具（15-D）：工具列與選單等第一次點擊；熱鍵從游標位置開始。熱鍵撞鍵時 common 的動作勝出
+  // （與封裝編輯器 D14-3 相同的 KiCad 工具框架：Ctrl+Shift+A 是 Unselect All、Ctrl+Shift+C 是 Copy as Text；板上未另外實測）
+  const shapeTool = (id: string, t: ShapeTool, onKey?: () => void): void =>
+    a(
+      id,
+      () => {
+        if (actions.via === 'key' && onKey) return onKey();
+        startShape(t, actions.via === 'key');
+      },
+      undefined,
+      () => tool === 'draw' && drawTool.active === t,
+    );
+  shapeTool('pcbnew.InteractiveDrawing.line', 'line');
+  shapeTool('pcbnew.InteractiveDrawing.arc', 'arc', () => setSelection([]));
+  shapeTool('pcbnew.InteractiveDrawing.rectangle', 'rect');
+  shapeTool('pcbnew.InteractiveDrawing.circle', 'circle', () => undefined);
+  shapeTool('pcbnew.InteractiveDrawing.graphicPolygon', 'poly');
+  shapeTool('pcbnew.InteractiveDrawing.bezier', 'bezier');
+  a('pcbnew.InteractiveDrawing.text', () => {
+    endTools();
+    setSelection([]);
+    tool = 'text';
+    actions.notify();
+    void openNewText(hover ?? { x: view.cx, y: view.cy });
+  }, undefined, () => tool === 'text');
+  a('pcbnew.InteractiveDrawing.textbox', () => {
+    endTools();
+    setSelection([]);
+    tool = 'tbox';
+    actions.notify();
+  }, undefined, () => tool === 'tbox');
+  const zoneTool = (id: string, k: ZoneKind): void =>
+    a(id, () => {
+      endTools();
+      setSelection([]);
+      tool = 'zone';
+      zoneKind = k;
+      actions.notify();
+      if (actions.via === 'key' && hover) void startZone(hover);
+    }, undefined, () => tool === 'zone' && zoneKind === k);
+  const dimAction = (id: string, t: DimType): void =>
+    a(id, () => {
+      endTools();
+      setSelection([]);
+      tool = 'dim';
+      dimTool.start(t);
+      actions.notify();
+    }, undefined, () => tool === 'dim' && dimTool.active === t);
+  dimAction('pcbnew.InteractiveDrawing.alignedDimension', 'aligned');
+  dimAction('pcbnew.InteractiveDrawing.orthogonalDimension', 'orthogonal');
+  dimAction('pcbnew.InteractiveDrawing.centerDimension', 'center');
+  dimAction('pcbnew.InteractiveDrawing.radialDimension', 'radial');
+  dimAction('pcbnew.InteractiveDrawing.leader', 'leader');
+  a('pcbnew.InteractiveDrawing.placePoint', () => {
+    endTools();
+    setSelection([]);
+    tool = 'point';
+    actions.notify();
+  }, undefined, () => tool === 'point');
+  zoneTool('pcbnew.InteractiveDrawing.zone', 'copper');
+  zoneTool('pcbnew.InteractiveDrawing.ruleArea', 'rule');
+  const outlining = (): boolean => (tool === 'draw' || tool === 'zone') && drawTool.active === 'poly';
+  a('pcbnew.InteractiveDrawing.closeOutline', () => drawTool.finish(), outlining);
+  a('common.Interactive.finish', () => drawTool.finish(), outlining);
+  a('pcbnew.InteractiveDrawing.deleteLastPoint', () => drawTool.backspace(), outlining);
+  const mode = (id: string, m: LineMode): void => a(id, () => ((lineMode = m), updatePreview(), actions.notify()), undefined, () => lineMode === m);
+  mode('pcbnew.EditorControl.lineModeFree', 'free');
+  mode('pcbnew.EditorControl.lineModeOrthonal', '90');
+  mode('pcbnew.EditorControl.lineMode45', '45');
+  a('pcbnew.EditorControl.lineModeNext', () => {
+    lineMode = lineMode === 'free' ? '90' : lineMode === '90' ? '45' : 'free';
+    updatePreview();
     actions.notify();
   });
   // 編輯（15-C）
@@ -1076,7 +1410,8 @@ async function main(): Promise<void> {
     if (!moving && hover) startMove('key', hoverRaw ?? hover);
   }, hasSel);
   a('pcbnew.InteractiveEdit.properties', () => {
-    if (!dock.isVisible('properties')) dock.toggle('properties');
+    if (selected.length === 1) void openItemDialog(selected[0]!).then((done) => !done && !dock.isVisible('properties') && dock.toggle('properties'));
+    else if (!dock.isVisible('properties')) dock.toggle('properties');
   }, hasSel);
 
   implementHotkeyDialogs(actions, {
@@ -1172,6 +1507,43 @@ function attachMouse(): void {
       return;
     }
     if (e.button !== 0) return;
+    const mods = { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
+    if (tool === 'draw' || (tool === 'zone' && pendingZone)) {
+      drawTool.click(world(pos(e)), mods);
+      return;
+    }
+    if (tool === 'zone') {
+      void startZone(snap(world(pos(e))));
+      return;
+    }
+    if (tool === 'dim') {
+      dimTool.click(world(pos(e)));
+      return;
+    }
+    if (tool === 'point') {
+      addNodes([pointNode(snap(world(pos(e))), model.active)], 'Place Point');
+      return;
+    }
+    if (tool === 'text') {
+      const at = snap(world(pos(e)));
+      if (placingText) {
+        addNodes([textNode({ ...placingText, at })], 'Draw Text');
+        placingText = null;
+        updatePreview();
+      } else void openNewText(at);
+      return;
+    }
+    if (tool === 'tbox') {
+      const at = snap(world(pos(e)));
+      if (!tboxStart) tboxStart = at;
+      else {
+        const a0 = tboxStart;
+        tboxStart = null;
+        if (a0.x !== at.x && a0.y !== at.y) void openNewTextBox(a0, at);
+      }
+      updatePreview();
+      return;
+    }
     if (tool === 'select') {
       const raw = world(pos(e));
       if (moving) {
@@ -1229,6 +1601,9 @@ function attachMouse(): void {
       requestDraw();
     }
     hover = snap(world(p));
+    if (tool === 'draw' || tool === 'zone') drawTool.move(hoverRaw, { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
+    else if (tool === 'dim') dimTool.move(hoverRaw);
+    else if (placingText || tboxStart) updatePreview();
     syncStatus();
     if (trackStart) requestDraw();
   });
@@ -1254,6 +1629,15 @@ function attachMouse(): void {
     }
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('dblclick', (e) => {
+    if (e.button !== 0) return;
+    if (tool === 'draw' || tool === 'zone') drawTool.dblclick(world(pos(e)), { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
+    else if (tool === 'select' && !moving) {
+      // KiCad：雙擊物件開它的屬性對話框
+      const hit = pickAt(picks, world(pos(e)), 4 / view.scale, accepts)[0];
+      if (hit) void openItemDialog(hit);
+    }
+  });
   canvas.addEventListener('keydown', (e) => {
     if (e.key === '/' && (tool === 'track' || tool === 'diffpair')) {
       postureAFirst = !postureAFirst;

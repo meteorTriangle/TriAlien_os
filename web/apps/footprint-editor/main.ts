@@ -2,7 +2,7 @@
 import '@webos/kicad-ui/style.css';
 import './style.css';
 import { FootprintDoc, SList, yesNo } from '@webos/eda-core';
-import { fpMessageRows, fpSelectionProps } from './props';
+import { fpMessageRows, fpSelectionProps, layerId } from './props';
 import {
   FpLibraries,
   FP_EXT,
@@ -23,7 +23,8 @@ import {
   repairMessage,
   replaceDuplicateUuids,
   drawFootprint,
-  editPoints,
+  drawEditHandles,
+  editHandles,
   fitView,
   footprintSaveText,
   kicadZoom,
@@ -79,6 +80,7 @@ import {
   implementHotkeyDialogs,
   kdLabel,
   kicadLengthFormat,
+  setLengthDigits,
   resolveTheme,
   type FileFilter,
 } from '@webos/kicad-ui';
@@ -156,7 +158,9 @@ const canvas = h('canvas', { class: 'fp-canvas', tabindex: 0 });
 const ctx = canvas.getContext('2d')!;
 const statusMsg = h('span', { class: 'grow' }, '');
 const statusCoords = h('span', { class: 'muted' }, '');
-const propGrid = new PropertyGrid(kicadLengthFormat(() => 'mm'));
+// 內部單位是 nm：面板與對話框的 mm 都顯示到 6 位（rec-pcb10 pn-dim、dim-orth-dlg 的 0.58642）
+setLengthDigits({ mm: 6 });
+const propGrid = new PropertyGrid(kicadLengthFormat(() => 'mm', { mm: 6 }));
 const msgPanel = new MessagePanel();
 const gridSel = h('select', { class: 'fp-combo fp-combo-grid', 'aria-label': 'Grid' });
 const zoomSel = h('select', { class: 'fp-combo fp-combo-zoom', 'aria-label': 'Zoom' });
@@ -300,14 +304,7 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
       c.lineTo(at?.argNum(0) ?? 0, at?.argNum(1) ?? 0);
       c.stroke();
     }
-    const half = 4 * hair;
-    for (const p of editPoints(it)) {
-      c.fillStyle = '#ffffff';
-      c.fillRect(p.x - half, p.y - half, 2 * half, 2 * half);
-      c.strokeStyle = 'rgba(31,42,55,0.9)';
-      c.lineWidth = hair;
-      c.strokeRect(p.x - half, p.y - half, 2 * half, 2 * half);
-    }
+    drawEditHandles(c, editHandles(it), hair);
   }
   const g = controller?.guideOrigin();
   if (g) {
@@ -427,6 +424,8 @@ function refreshProps(): void {
   };
   const sel = controller.selected();
   const { title, groups } = fpSelectionProps(sel, ctx);
+  // Layer 列在值前面畫該層的顏色（與電路板編輯器相同的 KiCad 屬性格，rec-pcb10 pn-line）
+  for (const g of groups) for (const r of g.rows) if (r.name === 'Layer') r.swatch = (v) => layerColor(layerId(v));
   propGrid.show(title, groups);
   msgPanel.set(fpMessageRows(sel, ctx));
 }

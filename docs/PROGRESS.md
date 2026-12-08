@@ -14,6 +14,15 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-08**：**15-D 繪圖工具、覆銅與規則區域、標註、屬性對話框**（D15-7～D15-9）。
+  - **繪圖**：Place 選單、右側工具列與熱鍵都能畫線、弧、矩形、圓、多邊形、貝茲曲線、文字、文字方塊、覆銅區、規則區域、非銅區、五種標註與點。點擊流程沿用封裝編輯器（兩邊共用 `apps/shared/draw.ts`）；層是作用層，線寬與字型大小取 Board Setup 的層類別預設。存出的格式（欄位順序、預設值、矩形整理、文字方塊最小高度、覆銅的預設與 priority）都照 KiCad 存出的檔。
+  - **對話框**：Text、Text Box、Copper Zone、Rule Area、Non Copper Zone、Dimension Properties（含引線與中心標註的版面），畫完後開啟、E 鍵或雙擊也能開。Dimension Properties 的欄寬照 KiCad 的 AT-SPI。
+  - **標註**：`pcb-core/dimension.ts` 計算數值格式、文字位置與角度、箭頭與延伸線，畫面與 kicad-cli 的 SVG 一致；標註的旋轉與翻面用 dimlab 板的 9 個 pcbnew 運算驗證。
+  - **使用體驗**：照 rec-pcb10 的截圖加上編輯點（方塊／圓、導引線，逐像素量出）、Properties 的層色塊、6 位小數、正交標註的面板順序；在畫布上開的對話框原本拿不到鍵盤焦點，已修正。
+  - **錄製**：`rec-pcb9.sh`（每種工具畫一個物件後存檔）、`rec-pcb10.sh`（鎖定、網路、文字變化、多邊形收尾與翻面、Properties 面板截圖、對話框 AT-SPI）。
+  - **檢查**：`draw.gui.test.ts` 43 項（46 個 KiCad 存檔）、`board-edit.oracle.test.ts` 80 項；Chromium `pcb15d.cjs` 在 App 裡畫 9 種物件，存檔都與 KiCad 相同，全部刪除後與原檔相同。全套 1856 項通過。
+  - **與 KiCad 不同、沒驗證的**：拖曳編輯點改形狀還沒做（只畫）；文字、文字方塊、點、其他標註的編輯點沒錄到所以不畫；板上文字、標註、點的鎖定位置沒錄到，相關欄位唯讀；對話框一列相隔 34 px，KiCad 是 37 px（全域樣式，沒改）；非 90° 倍數旋轉後對齊標註文字差 1 nm（D15-8）。推定的規則列在 D15-7。
+  - **延到 15-D2**：表格（Place › Add Table）與條碼（錄製已存好 `table.kicad_pcb`、`barcode.kicad_pcb`）。
 - **2026-12-08**：**15-C 編輯核心**（D15-5、D15-6）。
   - **編輯運算**：`pcb-core/board-edit.ts` 做平移、旋轉、翻面，規則全部從 KiCad 的 pcbnew 模組（當黑箱）存出的檔歸納：座標用整數 nm 與 KiCad 的捨入；封裝子物件用絕對座標快取，連續運算不重複捨入；各類物件的角度範圍、Keep Upright（隨封裝旋轉才折，單獨旋轉文字不折）、翻面時的層、弧、焊盤（鑽孔偏移、倒角、padstack）與鏡射規則；非 90° 倍數的旋轉把矩形改成多邊形。`save-order.ts` 照 KiCad 的存檔順序排序（10 塊亂數板歸納）。closeup、editlab、padlab 三塊板 67 個運算結果全部與 KiCad 逐位元組相同（含焊盤與文字單獨旋轉、平移）。
   - **選取與操作**：`pcb-core/board-select.ts`（點選優先序、封裝凸包、框選的兩種方向、旋轉與翻面中心）與 `apps/pcb-editor`：點選、Shift／Ctrl、框選、Selection Filter、R／Shift+R、F、Delete、M、拖曳移動、Ctrl+Z／Ctrl+Y、Ctrl+A，有修改時標題加 `*`；選取的物件依錄到的比例提亮。Properties（`props.ts`）照錄製排列封裝、文字、焊盤、過孔、走線的欄位，可以就地修改；訊息面板的格式照錄製。
@@ -42,7 +51,7 @@
   - **批次規劃**（每批 commit 後重新佈署）：
     - **15-B** 繪製與框架：用封裝場景加上走線、過孔、覆銅填充、板框和飛線，畫面和 `kicad-cli pcb export svg` 比對。選單、工具列照錄製的 JSON；Appearance 三個分頁、Selection Filter、Properties、訊息面板、狀態列；平移縮放 ≥ 30 fps。
     - **15-C** 編輯核心：選取、移動、旋轉、翻面、刪除、復原、Properties 可編輯、存檔往返與 KiCad 逐字相同。
-    - **15-D** 繪圖工具與覆銅、規則區域的繪製和屬性對話框。
+    - **15-D** 繪圖工具與覆銅、規則區域的繪製和屬性對話框（完成，見上）；**15-D2** 表格與條碼。
     - **15-E** 覆銅填充：與 KiCad 的填充面積誤差 < 0.1%。
     - **15-F** DRC：示範板與 `kicad-cli pcb drc` 比對。
     - **15-G** Board Setup、Net Inspector、teardrop。

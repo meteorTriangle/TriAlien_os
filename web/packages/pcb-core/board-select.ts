@@ -16,7 +16,7 @@ import {
   type Vec2,
 } from '@webos/eda-core';
 import { arcPoints, textCorners, type Prim } from '@webos/fp-editor';
-import { childPosition, itemPosition, type EditCtx } from './board-edit';
+import { childPosition, itemPosition, polyPoints, type EditCtx } from './board-edit';
 import { nm, type Pt } from './kicad-num';
 
 export type SelKind =
@@ -379,6 +379,13 @@ export function rotatePivot(items: readonly Pickable[], gridMm: number, ctx: Edi
 /** 翻面中心（nm）：單選用物件的位置；多選用選取外框中心，不吸附格點（rec-pcb7 flip-pair：x = 98.4875）。 */
 export function flipPivot(items: readonly Pickable[], ctx: EditCtx): Pt | undefined {
   if (items.length === 1) {
+    // 多邊形翻面的中心是第一個頂點（rec-pcb10 flip-poly：(91,91)(96,91)(94,93.5) → (91,91)(86,91)(88,93.5)；
+    // 旋轉則用外框中心，rot-poly）。第一個頂點與外框左緣在這個實驗剛好相同，取頂點是推定。
+    const n = items[0]!.node;
+    if (!items[0]!.fp && n.head === 'gr_poly') {
+      const first = polyPoints(n)[0];
+      if (first) return first;
+    }
     const p = singlePosition(items[0]!, ctx);
     if (p) return p;
   }

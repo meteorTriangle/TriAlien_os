@@ -10,7 +10,7 @@ import { childPosition, editCtx, normalizeLoaded, opMm, transformChild, transfor
 import { netCodes, sortForSave } from './save-order';
 
 const FIX = path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures');
-const BOARDS = ['closeup', 'editlab', 'padlab'];
+const BOARDS = ['closeup', 'editlab', 'padlab', 'dimlab'];
 
 const TRACKS = new Set(['segment', 'arc', 'via']);
 const FOOTPRINT = (n: SList): boolean => n.head === 'footprint';
@@ -79,12 +79,25 @@ function children(fps: SList[], pads: boolean): [SList, SList][] {
   return out;
 }
 
-/** 旋轉／翻面時拿掉標註（KiCad 會重算文字，我們還沒做）。 */
-const masksDims = (op: string): boolean => /rot|flip|pivot/.test(op);
-const dropDims = (root: SList): SList => {
-  for (const d of root.lists().filter((n) => n.head === 'dimension')) root.remove(d);
-  return root;
-};
+/**
+ * 已知差異（D15-8）：非 90° 倍數旋轉後，對齊標註文字的位置差 1 nm、角度差約 5e-6°——KiCad 的橫桿有一端差 1 nm，
+ * 規則還沒找到。只容許標註文字 `(at x y a)` 這一行在這個範圍內不同，其餘逐位元組相同。
+ */
+function nearlySame(a: string, b: string): boolean {
+  const x = a.split('\n');
+  const y = b.split('\n');
+  if (x.length !== y.length) return false;
+  const AT = /^\t\t\t\(at (\S+) (\S+) (\S+)\)$/;
+  for (let i = 0; i < x.length; i++) {
+    if (x[i] === y[i]) continue;
+    const p = AT.exec(x[i]!);
+    const q = AT.exec(y[i]!);
+    if (!p || !q || !/^\t\t\(gr_text /.test(x[i - 1] ?? '')) return false;
+    const d = [1, 2, 3].map((k) => Math.abs(Number(p[k]) - Number(q[k])));
+    if (d[0]! > 1.5e-6 || d[1]! > 1.5e-6 || d[2]! > 1e-5) return false;
+  }
+  return true;
+}
 
 function ours(board: string, op: string): SList {
   const root = parse(fs.readFileSync(path.join(FIX, `${board}.kicad_pcb`), 'utf8'));
@@ -110,20 +123,20 @@ for (const board of BOARDS) {
   const dir = path.join(FIX, 'edit', board);
   const ops = fs.readdirSync(dir, { withFileTypes: true }).map((e) => e.name).filter((f) => f.endsWith('.kicad_pcb')).map((f) => f.slice(0, -'.kicad_pcb'.length)).sort();
   describe(`board edit vs KiCad 10.0.8: ${board}`, () => {
-    it('has the KiCad answers', () => expect(ops.length).toBeGreaterThanOrEqual(15));
+    it('has the KiCad answers', () => expect(ops.length).toBeGreaterThanOrEqual(board === 'dimlab' ? 9 : 15));
     for (const op of ops) {
       it(op, () => {
         const want = fs.readFileSync(path.join(dir, `${op}.kicad_pcb`), 'utf8');
         const got = ours(board, op);
-        const a = masksDims(op) ? serialize(dropDims(got)) : serialize(got);
-        const b = masksDims(op) ? serialize(dropDims(parse(want))) : want;
+        const a = serialize(got);
+        const b = want;
         const dump = env('PCB_EDIT_DUMP');
         if (dump && a !== b) {
           fs.mkdirSync(path.join(dump, board), { recursive: true });
           fs.writeFileSync(path.join(dump, board, `${op}.ours`), a);
           fs.writeFileSync(path.join(dump, board, `${op}.kicad`), b);
         }
-        if (a !== b) expect.fail(`${board}/${op} differs from KiCad at ${firstDiff(a, b)}`);
+        if (a !== b && !(/rot30/.test(op) && nearlySame(a, b))) expect.fail(`${board}/${op} differs from KiCad at ${firstDiff(a, b)}`);
       });
     }
   });

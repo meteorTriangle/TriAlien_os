@@ -742,6 +742,14 @@
 }
 
 /* 預設（透明）的顏色：KiCad 畫成棋盤格 */
+/* Layer 列的層顏色（KiCad：約 20×18 px、沒有外框的色塊，接著是層名稱；rec-pcb10 pn-line） */
+.kui-pg-layer-swatch {
+  flex: none;
+  width: 20px;
+  height: 18px;
+  margin-right: 10px;
+}
+
 .kui-pg-swatch.transparent {
   background: repeating-conic-gradient(#d0d0d0 0 25%, #ffffff 0 50%) 0 0 / 10px 10px;
 }

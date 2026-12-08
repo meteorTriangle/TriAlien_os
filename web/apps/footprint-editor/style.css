@@ -141,33 +141,7 @@
   color: #444;
 }
 
-/* 物件屬性對話框（D14-10）：幾何分頁的點座標小格、Technical Layers 分隔線 */
-.fp-geo-point {
-  flex: 1;
-  gap: 4px;
-}
-.fp-geo-point > .kd-label:first-child {
-  text-align: center;
-}
-.fp-shape-dialog .kd-notebook {
-  border: 1px solid #cdcdcd;
-  margin-bottom: 8px;
-}
-.fp-shape-dialog .kd-page {
-  padding: 4px 8px 8px;
-}
-.kd-hsep {
-  flex: 1;
-  align-self: center;
-  border-top: 1px solid #cdcdcd;
-}
-.fp-tech-layers {
-  margin-top: 8px;
-  gap: 6px;
-}
-.fp-tech-layers > .kd-hbox:first-child > .kd-label {
-  font-size: 11px;
-}
+/* 物件屬性對話框的樣式搬到 ../shared/shape-dialog.css（PCB 編輯器共用） */
 
 /* Pad Properties（D14-10） */
 .fp-pad-body {
@@ -278,25 +252,6 @@
   display: none !important;
 }
 
-.fp-geo-point input.kd-unit {
-  width: 138px;
-}
-.fp-shape-dialog .kd-body > .kd-grid input.kd-unit {
-  width: 274px;
-}
-.fp-shape-dialog .kd-body > .kd-grid select {
-  min-width: 344px;
-}
-.fp-shape-dialog .kd-body > .kd-grid > .kd-hbox {
-  grid-column: 1 / 2;
-}
-.fp-tech-layers input.kd-unit {
-  width: 152px;
-}
-
-.fp-layer-choice.with-icon .kd-choice {
-  padding-left: 26px;
-}
 .fp-error-list ul {
   margin: 8px 16px;
   min-width: 480px;

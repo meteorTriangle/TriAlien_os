@@ -4,8 +4,12 @@
 // 可編輯的列寫回檔案的方式：數值四捨五入到 nm；`(locked yes)` 的位置照語料庫（走線在 width 後、封裝在名稱後），
 // 過孔的位置沒看過，放在 layers 後（推定）。
 import { SList, sym, yesNo, type BoardShape } from '@webos/eda-core';
-import { childPosition, itemPosition, mm, nm, opMm, transformChild, transformItem, type EditCtx, type Pickable } from '@webos/pcb-core';
+import { childPosition, dimFormat, dimType, dimensionValue, formatDimension, itemPosition, mm, nm, opMm, polyPoints, transformChild, transformItem, updateDimensionText, type EditCtx, type Pickable, type Pt } from '@webos/pcb-core';
+import type { FpItem } from '@webos/fp-editor';
+import { shapeGroups, shapeMessage } from '../footprint-editor/props';
 import { rowMaker, roRow, type Row, type RowGroup } from '../shared/kicad-props';
+import { ARROWS, PRECISION, UNITS } from './dim-dialog';
+import { ISLANDS, PADS, applyZone, zoneKindOf, zoneSpecOf, type ZoneSpec } from './zone-dialogs';
 
 export interface PropsHost {
   root: SList;
@@ -14,6 +18,10 @@ export interface PropsHost {
   /** 板層的顯示名稱（F.SilkS → F.Silkscreen）。 */
   layerName(id: string): string;
   copperLayers: readonly string[];
+  /** 板子啟用的所有層（Layer 下拉的選項）。 */
+  layers: readonly string[];
+  /** 層的顯示顏色（Layer 列的色塊）。 */
+  layerColor?(id: string): string | undefined;
   /** 把修改包成一個復原步驟（`targets` 是頂層節點），改完重建畫面。 */
   edit(name: string, targets: SList[], fn: () => void): void;
   /** 設計規則（Default 網路類別）。 */
@@ -40,8 +48,8 @@ const setNum = (n: SList, head: string, i: number, v: number): void => {
 /** 頂層節點：封裝子物件屬於封裝。 */
 const top = (it: Pickable): SList => it.fp ?? it.node;
 
-function locationRows(it: Pickable, host: PropsHost, row: ReturnType<typeof rowMaker>): Row[] {
-  const p = it.fp ? childPosition(it.fp, it.node) : itemPosition(it.node, host.ctx);
+function locationRows(it: Pickable, host: PropsHost, row: ReturnType<typeof rowMaker>, pos?: Pt): Row[] {
+  const p = pos ?? (it.fp ? childPosition(it.fp, it.node) : itemPosition(it.node, host.ctx));
   const at = p ? { x: mm(p.x), y: mm(p.y) } : { x: 0, y: 0 };
   const moveTo = (x: number, y: number): void => {
     const d = opMm.move(r6(x - at.x), r6(y - at.y));
@@ -245,7 +253,8 @@ function textRows(it: Pickable, host: PropsHost): RowGroup[] {
         row('Italic', 'bool', font?.flag('italic') ?? false, (v) => set('set Italic', () => setFontFlag('italic', v === true))()),
         row('Bold', 'bool', font?.flag('bold') ?? false, (v) => set('set Bold', () => setFontFlag('bold', v === true))()),
         roRow('Mirrored', 'bool', just.includes('mirror')),
-        row('Visible', 'bool', !hidden, isField ? (v) => set('set Visible', () => (v ? n.removeChild('hide') : void n.set('hide', [yesNo(true)], ['layer', 'unlocked'])))() : undefined),
+        // 板上文字（gr_text）沒有 Visible 列（rec-pcb10 pn-text）
+        ...(n.head === 'gr_text' ? [] : [row('Visible', 'bool', !hidden, isField ? (v) => set('set Visible', () => (v ? n.removeChild('hide') : void n.set('hide', [yesNo(true)], ['layer', 'unlocked'])))() : undefined)]),
         // (size 高 寬)：Width 是第二個數字
         row('Width', 'length', size?.argNum(1) ?? 1, (v) => (Number(v) > 0 ? set('set Width', () => void ensureFont().set('size', [r6(size?.argNum(0) ?? 1), r6(Number(v))], []))() : undefined)),
         row('Height', 'length', size?.argNum(0) ?? 1, (v) => (Number(v) > 0 ? set('set Height', () => void ensureFont().set('size', [r6(Number(v)), r6(size?.argNum(1) ?? 1)], []))() : undefined)),
@@ -255,6 +264,263 @@ function textRows(it: Pickable, host: PropsHost): RowGroup[] {
         ...(it.fp ? [roRow('Keep Upright', 'bool', n.child('unlocked')?.argText(0) !== 'yes')] : []),
       ],
     },
+  ];
+}
+
+/** 板上圖形 → 封裝編輯器的圖形種類（兩邊的 Properties 列相同，KiCad 共用 PCB_SHAPE）。 */
+const SHAPE_KIND: Record<string, FpItem['kind']> = { line: 'line', rect: 'rect', circle: 'circle', arc: 'arc', poly: 'poly', curve: 'bezier' };
+export const shapeItem = (n: SList): FpItem => ({ kind: SHAPE_KIND[n.head.replace(/^(gr|fp)_/, '')] ?? 'line', node: n, layer: n.text('layer') ?? '', locked: isLocked(n) });
+
+/**
+ * 圖形（rec-pcb10 pn-line／pn-line-cu／pn-rect／pn-circle／pn-arc）：Basic Properties 是 Locked、（銅層才有）Net、Layer；
+ * 銅層多一組 Technical Layers（Soldermask、Soldermask Margin）；Shape Properties 與封裝編輯器相同。
+ * `(locked yes)` 寫在 stroke／fill 之後、layer 之前，`(net …)` 在 layer 之後（rec-pcb10 ln-lock、ln-net）。
+ */
+function shapeRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const n = it.node;
+  const row = rowMaker(noop);
+  const edit = (label: string, fn: () => void): void => host.edit(label, [top(it)], fn);
+  const L = n.text('layer') ?? '';
+  const layer = row('Layer', 'choice', host.layerName(L), (v) => {
+    const id = host.layers.find((l) => host.layerName(l) === v);
+    if (id && id !== L)
+      edit('set Layer', () => {
+        n.set('layer', [id], ['locked', 'fill', 'stroke', 'pts', 'end', 'center', 'mid', 'start']);
+        if (!id.endsWith('.Cu')) n.removeChild('net');
+      });
+  }, { choices: host.layers.map((l) => host.layerName(l)) });
+  const groups = it.fp ? shapeGroups(shapeItem(n), row, edit) : shapeGroups(shapeItem(n), row, edit, layer);
+  if (it.fp) return groups;
+  const basic = groups[0]!;
+  const i = basic.rows.indexOf(layer);
+  const cu = L.endsWith('.Cu');
+  const lock = row('Locked', 'bool', isLocked(n), (v) => edit('set Locked', () => (v === true ? void n.set('locked', [yesNo(true)], ['fill', 'stroke']) : n.removeChild('locked'))));
+  basic.rows.splice(i, 0, lock, ...(cu ? [roRow('Net', 'text', n.text('net') ?? '')] : []));
+  if (cu) {
+    const mask = n.child('solder_mask_margin');
+    groups.splice(1, 0, {
+      name: 'Technical Layers',
+      rows: [roRow('Soldermask', 'bool', n.child('solder_mask')?.argText(0) === 'yes'), roRow('Soldermask Margin', 'text', mask ? `${mask.argNum(0)} mm` : '')],
+    });
+  }
+  return groups;
+}
+
+/**
+ * 覆銅區（rec-pcb10 pn-zone）：沒有 Layer 列；Basic Properties（Locked、Net、Priority、Name）、Fill Style、Electrical。
+ * 實心填滿時 Hatch 幾列與 Minimum Island Area（Remove Islands 不是 Below area limit 時）灰掉。修改經 `applyZone`
+ * 寫回（與 Properties 對話框相同；填滿設定改了就拿掉 `(fill yes)`）。規則區域與非銅區沒有錄到面板，用預設的列。
+ */
+function zoneRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const n = it.node;
+  const s = zoneSpecOf(n);
+  const row = rowMaker(noop);
+  const upd = (label: string, f: (r: ZoneSpec) => void): void =>
+    host.edit(label, [n], () => {
+      const r: ZoneSpec = { ...s, layers: [...s.layers], keepout: { ...s.keepout } };
+      f(r);
+      applyZone(n, s, r);
+    });
+  type NumKey = 'clearance' | 'minWidth' | 'thermalGap' | 'spokeWidth';
+  const len = (name: string, k: NumKey): Row => row(name, 'length', s[k], (v) => (Number(v) >= 0 ? upd(`set ${name}`, (r) => void (r[k] = r6(Number(v)))) : undefined));
+  const hatch = s.fillMode === 'hatch';
+  const opt = (name: string, type: 'length' | 'angle' | 'text' | 'int', v: string | number): Row => (hatch ? row(name, type, v, undefined) : roRow(name, type, v));
+  const pad = PADS.find((p) => p.value === s.pads)?.label ?? 'Thermal reliefs';
+  const isl = ISLANDS.find((x) => x.value === String(s.islands))?.label ?? 'Always';
+  return [
+    {
+      name: 'Basic Properties',
+      rows: [
+        row('Locked', 'bool', s.locked, (v) => upd('set Locked', (r) => void (r.locked = v === true))),
+        roRow('Net', 'text', s.net),
+        row('Priority', 'int', s.priority, (v) => (Number(v) >= 0 ? upd('set Priority', (r) => void (r.priority = Math.round(Number(v)))) : undefined)),
+        row('Name', 'text', s.name, (v) => upd('set Name', (r) => void (r.name = String(v)))),
+      ],
+    },
+    {
+      name: 'Fill Style',
+      rows: [
+        row('Fill Mode', 'choice', hatch ? 'Hatch pattern' : 'Solid fill', (v) => upd('set Fill Mode', (r) => void (r.fillMode = v === 'Hatch pattern' ? 'hatch' : 'solid')), { choices: ['Solid fill', 'Hatch pattern'] }),
+        opt('Hatch Orientation', 'angle', s.hatchOrientation),
+        opt('Hatch Width', 'length', s.hatchWidth),
+        opt('Hatch Gap', 'length', s.hatchGap),
+        opt('Hatch Minimum Hole Ratio', 'text', String(0.15)),
+        opt('Smoothing Effort', 'int', s.hatchSmoothLevel),
+        opt('Smoothing Amount', 'text', String(s.hatchSmoothValue)),
+        row('Remove Islands', 'choice', isl, (v) => upd('set Remove Islands', (r) => void (r.islands = Number(ISLANDS.find((x) => x.label === v)?.value ?? 0) as 0 | 1 | 2)), { choices: ISLANDS.map((x) => x.label) }),
+        s.islands === 2 ? row('Minimum Island Area', 'text', `${s.islandMin} mm²`, undefined) : roRow('Minimum Island Area', 'text', `${s.islandMin} mm²`),
+      ],
+    },
+    {
+      name: 'Electrical',
+      rows: [
+        len('Clearance', 'clearance'),
+        len('Minimum Width', 'minWidth'),
+        row('Pad Connections', 'choice', pad, (v) => upd('set Pad Connections', (r) => void (r.pads = PADS.find((p) => p.label === v)?.value ?? 'thermal')), { choices: PADS.map((p) => p.label) }),
+        len('Thermal Relief Gap', 'thermalGap'),
+        len('Thermal Relief Spoke Width', 'spokeWidth'),
+      ],
+    },
+  ];
+}
+
+/** 板上的點（rec-pcb10 pn-point）：Position X／Y、Layer、Locked、Size；沒有 Properties 對話框（E 沒反應）。 */
+function pointRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const n = it.node;
+  const row = rowMaker(noop);
+  const set = (name: string, fn: () => void): void => host.edit(name, [n], fn);
+  const at = { x: num(n, 'at'), y: num(n, 'at', 1) };
+  const L = n.text('layer') ?? '';
+  return [
+    {
+      name: 'Basic Properties',
+      rows: [
+        row('Position X', 'length', at.x, (v) => set('set Position X', () => setNum(n, 'at', 0, Number(v)))),
+        row('Position Y', 'length', at.y, (v) => set('set Position Y', () => setNum(n, 'at', 1, Number(v)))),
+        row('Layer', 'choice', host.layerName(L), (v) => {
+          const id = host.layers.find((l) => host.layerName(l) === v);
+          if (id && id !== L) set('set Layer', () => void n.set('layer', [id], ['size', 'at']));
+        }, { choices: host.layers.map((l) => host.layerName(l)) }),
+        roRow('Locked', 'bool', isLocked(n)),
+        row('Size', 'length', n.num('size', 1), (v) => (Number(v) > 0 ? set('set Size', () => void n.set('size', [r6(Number(v))], ['at'])) : undefined)),
+      ],
+    },
+  ];
+}
+
+/** Properties 面板的 Units Format（實測 `1234.0`；另兩個照對話框的選項推定）。 */
+const DIM_UFMT = ['1234.0', '1234.0 mm', '1234.0 (mm)'];
+
+/**
+ * 標註（rec-pcb10 pn-dim，對齊標註）：Basic Properties（Position＝第一點、Layer、Locked）、Dimension Properties、
+ * Text Properties。其他種類沒有錄到面板：正交、半徑標註用同一組（半徑沒有 Crossbar Height），中心標註、引線只有
+ * Basic 與 Text。修改後重算文字（`updateDimensionText`）。Locked 在標註裡的位置沒看過，先唯讀。
+ */
+function dimRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const n = it.node;
+  const type = dimType(n);
+  const row = rowMaker(noop);
+  const set = (name: string, fn: () => void): void =>
+    host.edit(name, [n], () => {
+      fn();
+      updateDimensionText(n);
+    });
+  const f = dimFormat(n);
+  const st = n.child('style');
+  const t = n.child('gr_text');
+  const font = t?.child('effects')?.child('font');
+  const size = font?.child('size');
+  const fmt = (k: string, v: Parameters<SList['set']>[1][number], after: string[]): void => void n.child('format')?.set(k, [v], after);
+  const sty = (k: string, v: number, after: string[]): void => void n.child('style')?.set(k, [r6(v)], after);
+  const L = n.text('layer') ?? '';
+  // 面板的 Position 是第一個點（rec-pcb10 pn-dim：91, 93）；旋轉中心沒量到，仍走 itemPosition
+  const basic: Row[] = [
+    ...locationRows(it, host, row, polyPoints(n)[0]),
+    row('Layer', 'choice', host.layerName(L), (v) => {
+      const id = host.layers.find((l) => host.layerName(l) === v);
+      if (id && id !== L)
+        set('set Layer', () => {
+          n.set('layer', [id]);
+          t?.set('layer', [id]);
+        });
+    }, { choices: host.layers.map((l) => host.layerName(l)) }),
+    roRow('Locked', 'bool', isLocked(n)),
+  ];
+  const fontRow = (k: 'bold' | 'italic', name: string): Row =>
+    row(name, 'bool', font?.flag(k) || font?.child(k)?.argText(0) === 'yes', (v) =>
+      set(`set ${name}`, () => {
+        const fo = t?.child('effects')?.child('font');
+        if (!fo) return;
+        if (v === true) fo.set(k, [yesNo(true)], ['size', 'thickness']);
+        else fo.removeChild(k);
+      }),
+    );
+  const setSize = (i: 0 | 1, v: number): void => {
+    const s0 = t?.child('effects')?.child('font')?.child('size');
+    if (s0 && v > 0) s0.items[1 + i] = r6(v);
+  };
+  const just = (t?.child('effects')?.child('justify')?.atoms() ?? []).map(String);
+  const text: Row[] = [
+    roRow('Font', 'text', font?.text('face') ?? 'KiCad Font'),
+    roRow('Auto Thickness', 'bool', false),
+    row('Thickness', 'length', font?.num('thickness', 0.15) ?? 0.15, (v) => (Number(v) > 0 ? set('set Thickness', () => void t?.child('effects')?.child('font')?.set('thickness', [r6(Number(v))], ['size'])) : undefined)),
+    fontRow('italic', 'Italic'),
+    fontRow('bold', 'Bold'),
+    roRow('Mirrored', 'bool', just.includes('mirror')),
+    row('Width', 'length', size?.argNum(1) ?? 1, (v) => set('set Width', () => setSize(1, Number(v)))),
+    row('Height', 'length', size?.argNum(0) ?? 1, (v) => set('set Height', () => setSize(0, Number(v)))),
+    roRow('Horizontal Justification', 'text', just.includes('left') ? 'Left' : just.includes('right') ? 'Right' : 'Center'),
+    roRow('Keep Upright', 'bool', false),
+  ];
+  // 正交標註（rec-pcb10 pn-dim-orth）多三列：Text Position、Keep Aligned with Dimension、Orientation（對齊時灰掉）；
+  // 對齊標註（pn-dim）沒有。寫回位置照 Dimension Properties 對話框（style 裡 text_position_mode 在 arrow_length 後、
+  // keep_text_aligned 在 extension_offset 後）。
+  if (type === 'orthogonal') {
+    const mode = st?.num('text_position_mode', 0) ?? 0;
+    const keep = st?.child('keep_text_aligned')?.argText(0) === 'yes';
+    const tAt = t?.child('at');
+    const angle = tAt?.argNum(2) ?? 0;
+    text.push(
+      row('Text Position', 'choice', DIM_POSITION[mode] ?? 'Outside', (v) => set('set Text Position', () => void n.child('style')?.set('text_position_mode', [Math.max(0, DIM_POSITION.indexOf(String(v)))], ['arrow_length'])), { choices: DIM_POSITION }),
+      row('Keep Aligned with Dimension', 'bool', keep, (v) => set('set Keep Aligned', () => void n.child('style')?.set('keep_text_aligned', [yesNo(v === true)], ['extension_offset']))),
+      keep ? roRow('Orientation', 'angle', angle) : row('Orientation', 'angle', angle, (v) => set('set Orientation', () => tAt && void (tAt.items[3] = r6(Number(v))))),
+    );
+  }
+  text.push(roRow('Color', 'color', ''));
+  if (type === 'center' || type === 'leader') return [{ name: 'Basic Properties', rows: basic }, { name: 'Text Properties', rows: text }];
+  const dim: Row[] = [
+    row('Prefix', 'text', f.prefix, (v) => set('set Prefix', () => fmt('prefix', String(v), []))),
+    row('Suffix', 'text', f.suffix, (v) => set('set Suffix', () => fmt('suffix', String(v), ['prefix']))),
+    row('Override Text', 'text', f.override ?? '', (v) =>
+      set('set Override Text', () => {
+        if (String(v)) fmt('override_value', String(v), ['suppress_zeroes', 'precision']);
+        else n.child('format')?.removeChild('override_value');
+      }),
+    ),
+    row('Units', 'choice', UNITS[f.units] ?? 'Automatic', (v) => set('set Units', () => fmt('units', Math.max(0, UNITS.indexOf(String(v))), ['suffix'])), { choices: UNITS }),
+    row('Units Format', 'choice', DIM_UFMT[f.unitsFormat] ?? DIM_UFMT[0]!, (v) => set('set Units Format', () => fmt('units_format', Math.max(0, DIM_UFMT.indexOf(String(v))), ['units'])), { choices: DIM_UFMT }),
+    row('Precision', 'choice', PRECISION[f.precision] ?? String(f.precision), (v) => set('set Precision', () => fmt('precision', Math.max(0, PRECISION.indexOf(String(v))), ['units_format'])), { choices: PRECISION }),
+    row('Suppress Trailing Zeroes', 'bool', f.suppressZeroes, (v) =>
+      set('set Suppress Trailing Zeroes', () => (v === true ? fmt('suppress_zeroes', yesNo(true), ['precision']) : void n.child('format')?.removeChild('suppress_zeroes'))),
+    ),
+    row('Arrow Direction', 'choice', st?.child('arrow_direction')?.argText(0) === 'inward' ? 'Inward' : 'Outward', (v) =>
+      set('set Arrow Direction', () => void n.child('style')?.set('arrow_direction', [sym(String(v).toLowerCase())], ['text_position_mode'])), { choices: ARROWS }),
+    row('Line Thickness', 'length', st?.num('thickness', 0.15) ?? 0.15, (v) => (Number(v) > 0 ? set('set Line Thickness', () => sty('thickness', Number(v), [])) : undefined)),
+    row('Arrow Length', 'length', st?.num('arrow_length', 1.27) ?? 1.27, (v) => (Number(v) > 0 ? set('set Arrow Length', () => sty('arrow_length', Number(v), ['thickness'])) : undefined)),
+    row('Extension Line Offset', 'length', st?.num('extension_offset', 0.5) ?? 0.5, (v) => set('set Extension Line Offset', () => sty('extension_offset', Number(v), ['extension_height', 'text_position_mode']))),
+    ...(type === 'radial' ? [] : [row('Crossbar Height', 'length', n.num('height', 0), (v) => set('set Crossbar Height', () => void n.set('height', [r6(Number(v))], ['pts'])))]),
+    row('Extension Line Overshoot', 'length', st?.num('extension_height', 0.58642) ?? 0.58642, (v) => set('set Extension Line Overshoot', () => sty('extension_height', Number(v), ['arrow_direction']))),
+  ];
+  // 群組順序：正交是 Text 在前（pn-dim-orth），對齊是 Dimension 在前（pn-dim）；其他種類沒錄到，照對齊
+  if (type === 'orthogonal') return [{ name: 'Basic Properties', rows: basic }, { name: 'Text Properties', rows: text }, { name: 'Dimension Properties', rows: dim }];
+  return [{ name: 'Basic Properties', rows: basic }, { name: 'Dimension Properties', rows: dim }, { name: 'Text Properties', rows: text }];
+}
+
+const DIM_POSITION = ['Outside', 'Inline', 'Manual'];
+
+/** 標註的訊息面板（rec-pcb10 pn-dim）：數值、前後綴、精度、單位、字型、兩端點、層、高度。 */
+function dimMessage(n: SList, host: PropsHost): [string, string][] {
+  const f = dimFormat(n);
+  const t = n.child('gr_text');
+  const font = t?.child('effects')?.child('font');
+  const size = font?.child('size');
+  const pts = n.child('pts')?.lists() ?? [];
+  const at = (i: number): string => `@(${(pts[i]?.argNum(0) ?? 0).toFixed(4)} mm, ${(pts[i]?.argNum(1) ?? 0).toFixed(4)} mm)`;
+  const value = f.override ?? formatDimension(dimensionValue(n), { ...f, prefix: '', suffix: '', unitsFormat: 0, override: null });
+  return [
+    ['Dimension', t?.argText(0) ?? ''],
+    ['Prefix', f.prefix],
+    ['Value', value],
+    ['Precision', PRECISION[f.precision] ?? String(f.precision)],
+    ['Suffix', f.suffix],
+    ['Units', ['in', 'mils', 'mm', 'mm'][f.units] ?? 'mm'],
+    ['Font', font?.text('face') ?? 'Default'],
+    ['Text Thickness', f4(font?.num('thickness', 0.15) ?? 0.15)],
+    ['Text Width', f4(size?.argNum(1) ?? 1)],
+    ['Text Height', f4(size?.argNum(0) ?? 1)],
+    [at(0), at(1)],
+    ['Layer', host.layerName(n.text('layer') ?? '')],
+    ...(n.child('height') ? ([['Height', f4(n.num('height', 0))]] as [string, string][]) : []),
   ];
 }
 
@@ -347,17 +613,30 @@ export function kindTitle(it: Pickable): string {
     case 'via':
       return 'Via';
     case 'zone':
-      return it.node.child('keepout') ? 'Rule Area' : 'Zone';
+      return it.node.child('keepout') ? 'Rule Area' : zoneKindOf(it.node) === 'copper' ? 'Copper Zone' : 'Zone';
     case 'shape':
-      return 'Graphic Shape';
+      return { line: 'Segment', rect: 'Rectangle', circle: 'Circle', arc: 'Arc', poly: 'Polygon', curve: 'Curve' }[it.node.head.replace(/^(gr|fp)_/, '')] ?? 'Graphic Shape';
     case 'dimension':
       return 'Dimension';
+    case 'other':
+      return it.node.head === 'point' ? 'Point' : 'Item';
     default:
       return 'Item';
   }
 }
 
 export function rowsFor(it: Pickable, host: PropsHost): RowGroup[] {
+  const groups = baseRows(it, host);
+  // Layer 列在值前面畫該層的顏色（rec-pcb10 pn-line 等）
+  const color = host.layerColor;
+  if (color) {
+    const byName = new Map(host.layers.map((l) => [host.layerName(l), l]));
+    for (const g of groups) for (const r of g.rows) if (r.name === 'Layer') r.swatch = (v) => color(byName.get(v) ?? v);
+  }
+  return groups;
+}
+
+function baseRows(it: Pickable, host: PropsHost): RowGroup[] {
   switch (it.kind) {
     case 'track':
     case 'arc':
@@ -372,9 +651,18 @@ export function rowsFor(it: Pickable, host: PropsHost): RowGroup[] {
       return it.node.head === 'fp_text_box' ? [] : textRows(it, host);
     case 'footprint':
       return footprintRows(it, host);
-    default:
-      return [{ name: 'Basic Properties', rows: [roRow('Layer', 'text', host.layerName(it.node.text('layer') ?? '')), roRow('Locked', 'bool', it.locked)] }];
+    case 'shape':
+      return shapeRows(it, host);
+    case 'zone':
+      if (zoneKindOf(it.node) === 'copper') return zoneRows(it, host);
+      break;
+    case 'dimension':
+      return dimRows(it, host);
+    case 'other':
+      if (it.node.head === 'point') return pointRows(it, host);
+      break;
   }
+  return [{ name: 'Basic Properties', rows: [roRow('Layer', 'text', host.layerName(it.node.text('layer') ?? '')), roRow('Locked', 'bool', it.locked)] }];
 }
 
 // ───────────── 訊息面板 ─────────────
@@ -448,7 +736,8 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
       const out: [string, string][] = [];
       if (it.fp) out.push(['Footprint', fieldOf(it.fp, 'Reference')?.argText(1) ?? '']);
       out.push(
-        ['Text', text],
+        // 板上文字：`PCB Text`（rec-pcb10 pn-text）
+        [n.head === 'gr_text' ? 'PCB Text' : 'Text', text],
         ...(n.head === 'property' ? ([['Type', n.argText(0) ?? '']] as [string, string][]) : []),
         ['Layer', host.layerName(n.text('layer') ?? '')],
         ['Mirror', just.includes('mirror') ? 'Yes' : 'No'],
@@ -459,6 +748,33 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
         ['Height', f4(size?.argNum(0) ?? 1)],
       );
       return out;
+    }
+    case 'shape':
+      return shapeMessage(shapeItem(n), host.layerName, 'Default') ?? [];
+    case 'dimension':
+      if (['aligned', 'orthogonal'].includes(dimType(n))) return dimMessage(n, host);
+      break;
+    case 'other':
+      if (n.head === 'point')
+        return [['PCB Point', ''], ['Position X', f4(num(n, 'at'))], ['Position Y', f4(num(n, 'at', 1))], ['Size', f4(n.num('size', 1))], ['Layer', host.layerName(n.text('layer') ?? '')]];
+      break;
+    case 'zone': {
+      if (zoneKindOf(n) !== 'copper') break;
+      const z = zoneSpecOf(n);
+      // Filled Area、Corner Count 是填滿後的多邊形（沒填滿時 0.00 mm²、0；填滿的值等 15-E）
+      const filled = n.children('filled_polygon');
+      const corners = filled.reduce((a, f) => a + (f.child('pts')?.lists().length ?? 0), 0);
+      return [
+        ['Type', 'Copper Zone'],
+        ['Net', z.net],
+        ['Resolved Netclass', 'Default'],
+        ['Priority', String(z.priority)],
+        ['Layer', z.layers.map((l) => host.layerName(l)).join(', ')],
+        ['Fill Mode', z.fillMode === 'hatch' ? 'Hatched' : 'Solid'],
+        ['Filled Area', `${zoneFilledArea(filled).toFixed(2)} mm²`],
+        [`Min Clearance: ${f4(z.clearance)}`, '(from zone)'],
+        ['Corner Count', String(corners)],
+      ];
     }
     case 'footprint': {
       const attr = (n.child('attr')?.atoms() ?? []).map(String);
@@ -472,7 +788,22 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
         [`Doc: ${n.text('descr') ?? ''}`, `Keywords: ${n.text('tags') ?? ''}`],
       ];
     }
-    default:
-      return [['Type', kindTitle(it)], ['Layer', host.layerName(n.text('layer') ?? '')]];
   }
+  return [['Type', kindTitle(it)], ['Layer', host.layerName(n.text('layer') ?? '')]];
+}
+
+/** 填滿多邊形的面積和（mm²，鞋帶公式；KiCad 扣掉的洞已經在 filled_polygon 的外框裡）。 */
+function zoneFilledArea(polys: SList[]): number {
+  let a = 0;
+  for (const f of polys) {
+    const p = (f.child('pts')?.lists() ?? []).map((q) => [q.argNum(0), q.argNum(1)] as const);
+    let s = 0;
+    for (let i = 0; i < p.length; i++) {
+      const [x1, y1] = p[i]!;
+      const [x2, y2] = p[(i + 1) % p.length]!;
+      s += x1 * y2 - x2 * y1;
+    }
+    a += Math.abs(s) / 2;
+  }
+  return a;
 }

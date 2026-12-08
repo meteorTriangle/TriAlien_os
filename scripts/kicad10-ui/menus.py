@@ -280,6 +280,15 @@ def open_item(title, path):
     node.queryAction().doAction(0)
 
 
+def press(title, name):
+    """按下視窗 title 裡名稱為 name 的按鈕（AT-SPI doAction，不用座標）。"""
+    f = find_frame(title)
+    node = find(f, lambda n: n.getRoleName() in ('push button', 'button', 'toggle button', 'check box', 'radio button') and label(n) == name)
+    if node is None:
+        raise SystemExit(f'找不到按鈕：{name}')
+    node.queryAction().doAction(0)
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1]
     if cmd == 'list':
@@ -295,5 +304,7 @@ if __name__ == '__main__':
         popup_do(sys.argv[2])
     elif cmd == 'open':
         open_item(sys.argv[2], sys.argv[3])
+    elif cmd == 'press':
+        press(sys.argv[2], sys.argv[3])
     elif cmd == 'tree':
         tree(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)

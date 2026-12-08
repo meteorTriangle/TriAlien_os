@@ -110,7 +110,11 @@ const angleOf = (at: SList | undefined): number => {
 };
 
 const SHAPES = new Set(['gr_line', 'gr_rect', 'gr_circle', 'gr_arc', 'gr_poly', 'gr_curve', 'gr_bbox']);
-const DRAW_RANK: Record<string, number> = { gr_text: 1, gr_text_box: 2, dimension: 4, target: 5 };
+/**
+ * 圖形類裡的種類順序。point、table、barcode 都存在圖形之後、走線之前（rec-pcb9／pcb10 point、table、barcode，
+ * 各只有一個樣本）；它們彼此、與標註之間的順序沒有量過，table 3、point 6、barcode 7 是推定。
+ */
+const DRAW_RANK: Record<string, number> = { gr_text: 1, gr_text_box: 2, table: 3, dimension: 4, target: 5, point: 6, barcode: 7 };
 const TRACK_TYPE: Record<string, number> = { segment: 0, via: 1, arc: 2 };
 /** 標註先依種類（editlab 實測：對齊 < 引線 < 圓心 < 半徑 < 正交），同種再依層與 uuid。 */
 const DIM_TYPE: Record<string, number> = { aligned: 0, leader: 1, center: 2, radial: 3, orthogonal: 4 };

@@ -70,3 +70,27 @@
 .pcb-statusbar .pcb-st-grid { width: 190px; }
 .pcb-statusbar .pcb-st-units { width: 120px; }
 .pcb-statusbar .pcb-st-msg { flex: 1; min-width: 0; }
+
+/* ── 15-D 對話框：文字、文字框、區域、標註（尺寸照 KiCad 10.0.8 的錄製） ── */
+.pcb-text-dialog .pcb-text-area { width: 613px; height: 100px; box-sizing: border-box; }
+.pcb-tbox-dialog .pcb-text-area { width: 611px; height: 150px; }
+.pcb-text-dialog .pcb-font-row { gap: 0; align-items: center; }
+.pcb-text-dialog .pcb-font-row .kd-combo input { width: 230px; }
+.pcb-link-icon { display: inline-block; width: 22px; text-align: center; opacity: 0.7; font-size: 13px; }
+.pcb-zone-dialog .kd-body > .kd-hbox { align-items: stretch; gap: 10px; }
+.pcb-zone-layers { width: 100px; height: 454px; overflow: auto; border: 1px solid var(--line); background: var(--bg, #fff); box-sizing: border-box; }
+.pcb-rule-dialog .pcb-zone-layers { width: 233px; height: 530px; }
+.pcb-ncz-dialog .pcb-zone-layers { width: 165px; height: 503px; }
+.pcb-zone-layer { display: flex; align-items: center; gap: 4px; height: 23px; padding: 0 2px; white-space: nowrap; }
+.pcb-zone-swatch { flex: none; width: 20px; height: 14px; border: 1px solid rgba(0, 0, 0, 0.25); }
+.pcb-zone-infobar { padding: 7px 8px; background: #f6e6d9; border-radius: 2px; }
+.pcb-zone-infobar[hidden] { display: none; }
+.pcb-zone-dialog .kd-notebook { width: 599px; }
+.pcb-zone-dialog .kd-page { min-height: 190px; padding: 10px; box-sizing: border-box; }
+.pcb-dim-dialog .kd-staticbox { margin-bottom: 8px; }
+
+/* 覆銅區 Hatched Fill 頁的 Hatch offset overrides 表格（rec-pcb10 zone-tabs：270×173，表頭 22 高） */
+.pcb-hatch-offsets { width: 270px; height: 173px; border: 1px solid var(--kd-border, #b0b0b0); background: var(--kd-field-bg, #fff); box-sizing: border-box; }
+.pcb-hatch-offsets.disabled { opacity: 0.55; }
+.pcb-hatch-offsets-head { display: grid; grid-template-columns: 1fr 1fr; height: 22px; align-items: center; border-bottom: 1px solid var(--kd-border, #b0b0b0); background: var(--kd-header-bg, #ececec); }
+.pcb-hatch-offsets-head > * { padding: 0 6px; font-size: 12px; }

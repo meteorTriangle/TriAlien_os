@@ -102,8 +102,18 @@ export function fmtEvaluated(v: number): string {
 }
 
 /** 開啟對話框時的顯示（與 Properties 面板相同的位數：mils 2 位、mm 4 位、in 5 位小數），不帶單位文字。 */
+const LENGTH_DIGITS: Record<LengthUnits, number> = { mm: 4, mils: 2, in: 5 };
+
+/**
+ * 長度欄位顯示的小數位數（每個 App 在自己的 iframe 裡設一次）。電路板與封裝編輯器的內部單位是 nm，
+ * mm 顯示到 6 位（rec-pcb10 dim-orth-dlg 的 Extension line overshoot 是 0.58642）。
+ */
+export function setLengthDigits(d: Partial<Record<LengthUnits, number>>): void {
+  Object.assign(LENGTH_DIGITS, d);
+}
+
 export function fmtLength(mm: number, units: LengthUnits): string {
-  const digits = { mm: 4, mils: 2, in: 5 }[units];
+  const digits = LENGTH_DIGITS[units];
   const f = 10 ** digits;
   const v = Math.round((mm / MM_PER[units]) * f) / f;
   return String(Object.is(v, -0) ? 0 : v);

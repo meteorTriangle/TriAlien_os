@@ -1,0 +1,50 @@
+/* 圖形屬性對話框（D14-10，封裝編輯器與 PCB 編輯器共用）：幾何分頁的點座標小格、Technical Layers 分隔線、欄寬 */
+.fp-geo-point {
+  flex: 1;
+  gap: 4px;
+}
+.fp-geo-point > .kd-label:first-child {
+  text-align: center;
+}
+.fp-shape-dialog .kd-notebook {
+  border: 1px solid #cdcdcd;
+  margin-bottom: 8px;
+}
+.fp-shape-dialog .kd-page {
+  padding: 4px 8px 8px;
+}
+.kd-hsep {
+  flex: 1;
+  align-self: center;
+  border-top: 1px solid #cdcdcd;
+}
+.fp-tech-layers {
+  margin-top: 8px;
+  gap: 6px;
+}
+.fp-tech-layers > .kd-hbox:first-child > .kd-label {
+  font-size: 11px;
+}
+.fp-geo-point input.kd-unit {
+  width: 138px;
+}
+.fp-shape-dialog .kd-body > .kd-grid input.kd-unit {
+  width: 274px;
+}
+.fp-shape-dialog .kd-body > .kd-grid select {
+  min-width: 344px;
+}
+.fp-shape-dialog .kd-body > .kd-grid > .kd-hbox {
+  grid-column: 1 / 2;
+}
+.fp-tech-layers input.kd-unit {
+  width: 152px;
+}
+
+/* 層下拉：色塊後面接層名稱（靠左）。kicad-ui 的 .kd-choice-wrap.with-icon 是線型圖示用的 76px，選擇器要比它具體 */
+.kd-choice-wrap.fp-layer-choice.with-icon .kd-choice {
+  padding-left: 26px;
+}
+.fp-shape-dialog .kd-combo input {
+  width: 300px;
+}

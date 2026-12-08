@@ -15,6 +15,8 @@ export interface PropRow {
   readOnly?: boolean;
   /** choice 的選項。 */
   choices?: readonly string[];
+  /** 值前面的色塊（KiCad 的 Layer 列顯示該層的顏色，rec-pcb10 pn-line）；回傳 undefined 不畫。 */
+  swatch?: (value: string) => string | undefined;
   /** 修改值（readOnly 時不會呼叫）。length 傳 mm、angle 傳度、int 傳整數。 */
   set?(v: PropValue): void;
 }
@@ -140,7 +142,13 @@ export class PropertyGrid {
         val.append(input);
       }
     } else {
-      val.textContent = this.text(r);
+      const c = r.value !== null ? r.swatch?.(String(r.value)) : undefined;
+      if (c) {
+        const sw = el('span', 'kui-pg-layer-swatch');
+        sw.style.background = c;
+        val.append(sw);
+      }
+      val.append(this.text(r));
       if (editable) {
         val.tabIndex = 0;
         val.addEventListener('click', () => this.edit(val, r));
@@ -166,12 +174,12 @@ export class PropertyGrid {
   /** 就地編輯：文字類用輸入框，choice 用下拉選單。 */
   private edit(cell: HTMLElement, r: PropRow): void {
     if (cell.querySelector('input, select')) return;
-    const before = cell.textContent ?? '';
+    const before = [...cell.childNodes];
     let done = false;
     const finish = (apply: boolean, v?: PropValue) => {
       if (done) return;
       done = true;
-      cell.textContent = before;
+      cell.replaceChildren(...before);
       if (apply && v !== undefined) r.set?.(v);
     };
     if (r.type === 'choice') {
@@ -253,13 +261,14 @@ const UNIT_DIGITS: Record<LengthUnits, number> = { mm: 4, mils: 3, in: 5 };
 
 /**
  * KiCad 面板的長度格式：目前單位加單位文字（`3950 mils`、`100.33 mm`、`3.95 in`）；輸入可以帶單位
- * （mm、mil／mils／th、in／"），沒有單位時用目前單位。
+ * （mm、mil／mils／th、in／"），沒有單位時用目前單位。`digits` 改某個單位的小數位數：電路板與封裝編輯器的內部單位
+ * 是 nm，mm 顯示到 6 位（rec-pcb10 pn-dim 的 Extension Line Overshoot 是 0.58642 mm）。
  */
-export function kicadLengthFormat(units: () => LengthUnits): PropertyGridOptions {
+export function kicadLengthFormat(units: () => LengthUnits, digits: Partial<Record<LengthUnits, number>> = {}): PropertyGridOptions {
   return {
     formatLength(mm) {
       const u = units();
-      const f = 10 ** UNIT_DIGITS[u];
+      const f = 10 ** (digits[u] ?? UNIT_DIGITS[u]);
       return `${Math.round((mm / UNIT_MM[u]) * f) / f} ${UNIT_TEXT[u]}`;
     },
     parseLength(text) {

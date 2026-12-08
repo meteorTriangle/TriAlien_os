@@ -21,7 +21,7 @@ export interface FpPropContext {
 
 /** 面板顯示用的層名（`F.SilkS` → `F.Silkscreen`）。 */
 export const layerLabel = (id: string): string => layerInfo(id)?.name ?? id;
-const layerId = (label: string): string => BOARD_LAYERS.find((l) => l.name === label)?.id ?? label;
+export const layerId = (label: string): string => BOARD_LAYERS.find((l) => l.name === label)?.id ?? label;
 
 /** 面板上方標題：選取物件的種類；沒有選取時是封裝本身。 */
 export function itemTitle(it: FpItem): string {
@@ -394,8 +394,10 @@ function setHoleShape(n: SList, oblong: boolean): void {
 
 // 圖形（Segment／Rectangle／Circle／Arc／Polygon／Curve）
 const FILL_CHOICES = ['None', 'Solid', 'Hatch', 'Reverse Hatch', 'Cross-hatch'];
+const FILL_FILE = ['no', 'yes', 'hatch', 'reverse_hatch', 'cross_hatch'];
 
-function shapeGroups(it: FpItem, row: Maker, edit: Edit): RowGroup[] {
+/** 圖形的列（PCB 編輯器共用：`layer` 換成板子的 Layer 列，再加 Locked、Net、Technical Layers）。 */
+export function shapeGroups(it: FpItem, row: Maker, edit: Edit, layer: Row = layerRow(it, row, edit)): RowGroup[] {
   const n = it.node;
   const pt = (name: string): { x: number; y: number } => ({ x: n.child(name)?.argNum(0) ?? 0, y: n.child(name)?.argNum(1) ?? 0 });
   const setPt = (name: string, p: { x: number; y: number }): void => {
@@ -419,10 +421,12 @@ function shapeGroups(it: FpItem, row: Maker, edit: Edit): RowGroup[] {
     (v) => edit('set line style', () => setStroke(n, 'type', LINE_STYLES.find(([l]) => l === v)?.[1] ?? 'solid')),
     { choices: LINE_STYLES.filter(([, f]) => f !== 'default').map(([l]) => l) },
   );
-  const filled = n.child('fill') ? n.child('fill')!.text('type') === 'solid' || n.flag('fill') : false;
-  const fill = row('Fill', 'choice', filled ? 'Solid' : 'None', (v) => edit('set fill', () => void n.set('fill', [sym(v === 'Solid' ? 'yes' : 'no')], ['stroke', 'pts', 'center', 'end'])), { choices: FILL_CHOICES });
+  // `(fill yes|no|hatch|reverse_hatch|cross_hatch)`（KiCad 10）；舊格式 `(fill (type solid))`
+  const fillType = n.child('fill')?.text('type') ?? n.child('fill')?.argText(0) ?? 'no';
+  const fillName = fillType === 'yes' || fillType === 'solid' ? 'Solid' : (FILL_CHOICES[FILL_FILE.indexOf(fillType)] ?? 'None');
+  const fill = row('Fill', 'choice', fillName, (v) => edit('set fill', () => void n.set('fill', [sym(FILL_FILE[FILL_CHOICES.indexOf(String(v))] ?? 'no')], ['stroke', 'pts', 'center', 'end'])), { choices: FILL_CHOICES });
   const shapeName = itemTitle(it) === 'Segment' ? 'Segment' : itemTitle(it);
-  const basic: RowGroup = { name: 'Basic Properties', rows: [layerRow(it, row, edit)] };
+  const basic: RowGroup = { name: 'Basic Properties', rows: [layer] };
   const head = ro('Shape', 'text', shapeName);
   let rows: Row[];
   switch (it.kind) {
@@ -462,8 +466,7 @@ function shapeGroups(it: FpItem, row: Maker, edit: Edit): RowGroup[] {
       break;
     }
     case 'arc': {
-      const g = it.gfx;
-      const sweep = g && g.kind === 'arc' ? arcAngle(it) : 0;
+      const sweep = arcAngle(it);
       rows = [head, ...ptRows('Start', 'start'), ...ptRows('End', 'end'), width, lineStyle, ro('Angle', 'angle', sweep)];
       break;
     }
@@ -674,28 +677,18 @@ export function fpMessageRows(sel: readonly FpItem[], ctx: FpPropContext): MsgRo
   return multiMessage(sel);
 }
 
-function itemMessage(it: FpItem): MsgRow[] {
+/**
+ * 圖形的訊息面板列。`layerName`：層的顯示名稱；`defaultStyle`：檔案寫 `(type default)` 時顯示的線型
+ * （封裝編輯器顯示 Solid；PCB 編輯器實測顯示 Default，rec-pcb10 pn-line）。圖形以外的物件傳回 null。
+ */
+export function shapeMessage(it: FpItem, layerName: (id: string) => string = layerLabel, defaultStyle = 'Solid'): MsgRow[] | null {
   const n = it.node;
   const pt = (k: string): { x: number; y: number } => ({ x: n.child(k)?.argNum(0) ?? 0, y: n.child(k)?.argNum(1) ?? 0 });
   const stroke = n.child('stroke');
-  const lineStyle = LINE_STYLES.find(([, f]) => f === ((stroke?.text('type') ?? 'solid') === 'default' ? 'solid' : (stroke?.text('type') ?? 'solid')))?.[0] ?? 'Solid';
-  const tail: MsgRow[] = [['Line Style', lineStyle], ['Line Width', mm4(stroke?.num('width', 0) ?? 0)], ['Layer', layerLabel(it.layer)]];
+  const type = stroke?.text('type') ?? 'solid';
+  const lineStyle = type === 'default' ? defaultStyle : (LINE_STYLES.find(([, f]) => f === type)?.[0] ?? 'Solid');
+  const tail: MsgRow[] = [['Line Style', lineStyle], ['Line Width', mm4(stroke?.num('width', 0) ?? 0)], ['Layer', layerName(it.layer)]];
   switch (it.kind) {
-    case 'pad': {
-      const p = it.pad!;
-      const at = getAt(n);
-      const shape = padMsgShape(n);
-      const smd = p.type === 'smd';
-      const round = p.shape === 'circle';
-      const rows: MsgRow[] = [['Pad', p.number]];
-      if (smd) rows.push(['Layer', layerLabel(it.layer)], ['Area', fmtArea(padArea(p))]);
-      rows.push([shape, padTypeShort(p.type)]);
-      if (round) rows.push(['Diameter', mm4(p.size.x)]);
-      else rows.push(['Width', mm4(p.size.x)], ['Height', mm4(p.size.y)]);
-      rows.push(['Rotation', fmtAngle(at.angle)]);
-      if (!smd && p.drill) rows.push(p.drill.oval ? ['Hole X / Y', `${mm4(p.drill.x)} / ${mm4(p.drill.y)}`] : ['Hole', mm4(p.drill.x)]);
-      return rows;
-    }
     case 'line': {
       const a = pt('start');
       const b = pt('end');
@@ -725,6 +718,31 @@ function itemMessage(it: FpItem): MsgRow[] {
       return [['Type', 'Drawing'], ['Shape', 'Polygon'], ['Points', String(polyPoints(n).length)], ...tail];
     case 'bezier':
       return [['Type', 'Drawing'], ['Shape', 'Curve'], ['Length', mm4(bezierLength(polyPoints(n)))], ...tail];
+    default:
+      return null;
+  }
+}
+
+function itemMessage(it: FpItem): MsgRow[] {
+  const n = it.node;
+  const shape = shapeMessage(it);
+  if (shape) return shape;
+  switch (it.kind) {
+    case 'pad': {
+      const p = it.pad!;
+      const at = getAt(n);
+      const shape = padMsgShape(n);
+      const smd = p.type === 'smd';
+      const round = p.shape === 'circle';
+      const rows: MsgRow[] = [['Pad', p.number]];
+      if (smd) rows.push(['Layer', layerLabel(it.layer)], ['Area', fmtArea(padArea(p))]);
+      rows.push([shape, padTypeShort(p.type)]);
+      if (round) rows.push(['Diameter', mm4(p.size.x)]);
+      else rows.push(['Width', mm4(p.size.x)], ['Height', mm4(p.size.y)]);
+      rows.push(['Rotation', fmtAngle(at.angle)]);
+      if (!smd && p.drill) rows.push(p.drill.oval ? ['Hole X / Y', `${mm4(p.drill.x)} / ${mm4(p.drill.y)}`] : ['Hole', mm4(p.drill.x)]);
+      return rows;
+    }
     default: {
       const font = n.child('effects')?.child('font');
       const size = font?.child('size');
