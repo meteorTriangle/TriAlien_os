@@ -20,7 +20,7 @@ interface Row {
 const rows = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures/stroke-text-kicad.json'), 'utf8')) as Row[];
 
 describe('stroke font text box vs KiCad 10.0.8', () => {
-  it('matches the measured boxes (all printable ASCII, justification, multi-line, italic, 90° rotation)', () => {
+  it('matches the measured boxes (all printable ASCII, justification, multi-line, italic, 90° rotation, ~{} ^{} _{} markup)', () => {
     let worst = 0;
     let n = 0;
     const bad: string[] = [];

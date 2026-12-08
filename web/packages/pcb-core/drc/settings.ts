@@ -76,6 +76,7 @@ export const DRC_IMPLEMENTED: ReadonlySet<string> = new Set([
   'shorting_items', 'tracks_crossing', 'clearance', 'zones_intersect', 'unconnected_items', 'track_dangling', 'via_dangling',
   'annular_width', 'drill_out_of_range', 'microvia_drill_out_of_range', 'holes_co_located', 'padstack', 'padstack_invalid',
   'text_height', 'text_thickness', 'nonmirrored_text_on_back_layer', 'mirrored_text_on_front_layer', 'footprint_type_mismatch',
+  'copper_edge_clearance', 'silk_edge_clearance', 'courtyards_overlap', 'pth_inside_courtyard', 'npth_inside_courtyard',
 ]);
 
 /** 違規類型的標題（`padstack_invalid` 不在設定清單裡，標題由輸出得到）。 */

@@ -25,7 +25,7 @@ const FRONT = new Set([
   'F.Fab',
 ]);
 
-interface Hole {
+export interface Hole {
   node: SList;
   at: Vec2;
   /** 孔的兩軸大小（圓孔兩者相同）。 */
@@ -34,6 +34,8 @@ interface Hole {
   kind: 'via' | 'pth' | 'npth';
   micro?: boolean;
   fp?: SList;
+  /** 長圓孔的角度（度，焊盤的板上角度）。 */
+  rot?: number;
 }
 
 /** 板上所有鑽孔：過孔與有孔的焊盤（依檔案順序：封裝的焊盤在前、過孔在後）。 */
@@ -57,6 +59,7 @@ export function boardHoles(ctx: DrcContext): Hole[] {
         h: d.oval ? d.y || d.x : d.x,
         kind: p.pad.type === 'np_thru_hole' ? 'npth' : 'pth',
         fp: f.node,
+        rot: p.geometry.rotation,
       });
     }
   }

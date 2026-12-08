@@ -98,16 +98,19 @@ export function readGraphic(n: SList): BoardGraphic | undefined {
     case 'curve':
     case 'bezier':
       return { ...base, kind: 'bezier', pts: ptsOf(n) };
+    case 'property':
     case 'text': {
       const at = getAt(n);
       const eff = n.child('effects');
       const style = readTextStyle(eff);
+      // 封裝欄位（property）：文字是第二個參數；KiCad 10 的隱藏寫在 property 底下的 (hide yes)
+      if (h === 'property' && (n.child('hide')?.argText(0) === 'yes' || n.flag('hide'))) style.hidden = true;
       const layer = n.child('layer');
       return {
         ...base,
         kind: 'text',
         // fp_text 有類型（reference/value/user），文字是第二個參數
-        text: n.head === 'fp_text' ? (n.argText(1) ?? '') : (n.argText(0) ?? ''),
+        text: n.head === 'fp_text' || n.head === 'property' ? (n.argText(1) ?? '') : (n.argText(0) ?? ''),
         at: { x: at.x, y: at.y },
         angle: at.angle,
         style,

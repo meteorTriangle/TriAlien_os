@@ -9,6 +9,8 @@ import type { DrcItem, DrcReport, DrcViolation } from './types';
 import { itemChecks } from './check-items';
 import { connectionChecks } from './check-connect';
 import { clearanceChecks } from './check-clearance';
+import { edgeCheckList } from './check-edge';
+import { courtyardChecks } from './check-courtyard';
 import { KICAD_TYPE_CAP } from './compare';
 
 export interface DrcOptions {
@@ -23,6 +25,8 @@ export interface DrcOptions {
 export interface DrcContext {
   board: DrcBoard;
   geom: Geom;
+  /** 1 nm 精度的 Geom（封裝外框的 0.005 mm 內縮比較要分得出 0.00999 與 0.01）。 */
+  geomFine: Geom;
   engine: RuleEngine;
   rules: BoardRules;
   severities: DrcSeverities;
@@ -63,6 +67,7 @@ function readExclusions(project: unknown): Exclusion[] {
 export async function runDrc(root: SList, opts: DrcOptions = {}): Promise<DrcReport> {
   const board = new DrcBoard(root);
   const geom = await createGeom();
+  const geomFine = await createGeom({ precision: 6 });
   const severities = drcSeverities(opts.project);
   const rules = boardRules(opts.project);
   const exclusions = readExclusions(opts.project);
@@ -73,6 +78,7 @@ export async function runDrc(root: SList, opts: DrcOptions = {}): Promise<DrcRep
   const ctx: DrcContext = {
     board,
     geom,
+    geomFine,
     engine: new RuleEngine(board, opts.project, opts.dru),
     rules,
     severities,
@@ -103,7 +109,7 @@ export async function runDrc(root: SList, opts: DrcOptions = {}): Promise<DrcRep
     },
   };
   const timing = typeof process !== 'undefined' && process.env?.WEBOS_DRC_TIMING;
-  for (const check of [...itemChecks, ...connectionChecks, ...clearanceChecks]) {
+  for (const check of [...itemChecks, ...connectionChecks, ...clearanceChecks, ...edgeCheckList, ...courtyardChecks]) {
     const t0 = Date.now();
     check(ctx);
     if (timing) console.log(`${check.name} ${Date.now() - t0} ms`);

@@ -10,6 +10,12 @@
 // - 粗細：粗體固定為字寬 / 5；超過 min(字寬, 字高) / 4 時外框以該上限計（位置公式仍用原粗細）。
 // - 斜體：以基線上方 1 單位為軸水平錯切 1/8（textbox.py 的 14 個斜體量測）。
 // - 外框 = 墨跡 ± 粗細 / 2；鏡像對錨點左右翻轉；旋轉以錨點為中心。
+// - 標記（15-F2，scripts/kicad-oracle/textbox.py 量 26 種標記字串 × 3 種尺寸 × 6 種對齊）：
+//   `~{…}` 上劃線：字元不變；一段劃線從群組起筆 +2.1 單位到收筆 −2.1 單位（群組在上下標裡時是 1.6 單位），
+//   中心線在大寫頂端上方 0.2776 × 字高，粗細同筆畫。`^{…}`／`_{…}` 上下標：字寬字高縮 0.8 倍（粗細不變），
+//   基線上移 0.28953 × 字高／下移 0.11047 × 字高；巢狀時不累加（以最內層為準），上劃線高度也不變。
+//   標記不影響對齊的計算方式（行寬是縮放後的前進寬總和）；`~{}` 這種空群組沒有墨跡。
+// - 結尾的一個換行不算一行（jetson 的 "24 V DC 15 A\nPeak 20 A\n"）；開頭或中間的空行照算。
 
 import { vRotate, type Vec2 } from './vec';
 
@@ -36,11 +42,70 @@ const glyphOf = (ch: string): Glyph => {
   return c >= 32 && c <= 126 ? TABLE[c - 32]! : OTHER;
 };
 
+/** 標記展開後的一個字元：縮放（1 或 0.8）、基線位移（字高的倍數，向下為正）、所在的上劃線群組。 */
+interface MarkChar {
+  ch: string;
+  scale: number;
+  dy: number;
+  bar?: number;
+}
+const SUB_SCALE = 0.8;
+const SUPER_DY = -0.28953;
+const SUB_DY = 0.11047;
+const BAR_DY = 0.2776;
+
 /** 每個字元的前進寬（字型單位）。 */
 export function strokeAdvanceUnits(text: string): number {
   let w = 0;
-  for (const ch of text) w += glyphOf(ch).adv;
+  for (const c of parseMarkup(text).chars) w += glyphOf(c.ch).adv * c.scale;
   return w;
+}
+
+/**
+ * 解析一行的 `~{}`、`^{}`、`_{}` 標記。沒有配對的右括號時標記照字面排；群組裡的一般 `{` 與它配對的 `}` 也照字面排。
+ * bars：每個上劃線群組是否在上下標裡（決定兩端內縮）。
+ */
+function parseMarkup(line: string): { chars: MarkChar[]; bars: boolean[] } {
+  const chars: MarkChar[] = [];
+  const bars: boolean[] = [];
+  const cs = [...line];
+  // 每個開著的群組：種類（'~'、'^'、'_' 或字面的 '{'）
+  const stack: { kind: string; bar?: number }[] = [];
+  const closes = (from: number): boolean => {
+    let depth = 0;
+    for (let j = from; j < cs.length; j++) {
+      if (cs[j] === '{') depth++;
+      else if (cs[j] === '}' && --depth === 0) return true;
+    }
+    return false;
+  };
+  for (let i = 0; i < cs.length; i++) {
+    const ch = cs[i]!;
+    if ((ch === '~' || ch === '^' || ch === '_') && cs[i + 1] === '{' && closes(i + 1)) {
+      const g: { kind: string; bar?: number } = { kind: ch };
+      if (ch === '~') {
+        g.bar = bars.length;
+        bars.push(stack.some((x) => x.kind === '^' || x.kind === '_'));
+      }
+      stack.push(g);
+      i++;
+      continue;
+    }
+    if (ch === '}' && stack.length) {
+      const g = stack.pop()!;
+      if (g.kind !== '{') continue;
+      // 字面的 { 配上的 } 照排
+    }
+    if (ch === '{' && stack.length) stack.push({ kind: '{' });
+    let level = '';
+    let bar: number | undefined;
+    for (const g of stack) {
+      if (g.kind === '^' || g.kind === '_') level = g.kind;
+      if (g.bar !== undefined) bar = g.bar;
+    }
+    chars.push({ ch, scale: level ? SUB_SCALE : 1, dy: level === '^' ? SUPER_DY : level === '_' ? SUB_DY : 0, bar });
+  }
+  return { chars, bars };
 }
 
 export const STROKE_LINE_PITCH = 1.60994;
@@ -71,7 +136,8 @@ export function strokeTextBox(s: StrokeTextSpec): { minX: number; minY: number; 
   const uy = s.height / 21;
   const t = s.bold ? s.width / 5 : s.thickness;
   const te = Math.min(t, Math.min(s.width, s.height) / 4);
-  const lines = s.text.split('\n');
+  // 結尾的一個換行不算一行（"A\nB\n" 是兩行；"A\nB\n\n" 是三行，最後一行空白）
+  const lines = (s.text.endsWith('\n') ? s.text.slice(0, -1) : s.text).split('\n');
   const n = lines.length;
   const pitch = STROKE_LINE_PITCH * s.height;
   const top = s.height / 21 - Y_OFFSET * t;
@@ -84,27 +150,46 @@ export function strokeTextBox(s: StrokeTextSpec): { minX: number; minY: number; 
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
+  const ink = (xa: number, xb: number, y0: number, y1: number, pivot: number): void => {
+    for (const y of [y0, y1])
+      for (const x of [xa, xb]) {
+        const xs = x + (pivot - y) * slant;
+        if (xs < minX) minX = xs;
+        if (xs > maxX) maxX = xs;
+      }
+    if (y0 < minY) minY = y0;
+    if (y1 > maxY) maxY = y1;
+  };
   lines.forEach((line, i) => {
     const base = capTop + i * pitch + s.height;
-    const w = strokeAdvanceUnits(line) * ux;
+    const { chars, bars } = parseMarkup(line);
+    let wu = 0;
+    for (const c of chars) wu += glyphOf(c.ch).adv * c.scale;
+    const w = wu * ux;
     let pen = h === 'left' ? X_OFFSET * t : h === 'right' ? -w - X_OFFSET * t : -w / 2;
-    for (const ch of line) {
-      const g = glyphOf(ch);
-      if (g.ink) {
-        const y0 = base + g.ink.t * uy;
-        const y1 = base + g.ink.b * uy;
-        const pivot = base - uy;
-        for (const y of [y0, y1])
-          for (const x of [pen + g.ink.l * ux, pen + g.ink.r * ux]) {
-            const xs = x + (pivot - y) * slant;
-            if (xs < minX) minX = xs;
-            if (xs > maxX) maxX = xs;
-          }
-        if (y0 < minY) minY = y0;
-        if (y1 > maxY) maxY = y1;
+    const pivot = base - uy;
+    const span = bars.map(() => ({ a: Infinity, b: -Infinity }));
+    for (const c of chars) {
+      const g = glyphOf(c.ch);
+      const sx = ux * c.scale;
+      const sy = uy * c.scale;
+      const b0 = base + c.dy * s.height;
+      if (g.ink) ink(pen + g.ink.l * sx, pen + g.ink.r * sx, b0 + g.ink.t * sy, b0 + g.ink.b * sy, pivot);
+      const adv = g.adv * sx;
+      if (c.bar !== undefined) {
+        const sp = span[c.bar]!;
+        sp.a = Math.min(sp.a, pen);
+        sp.b = Math.max(sp.b, pen + adv);
       }
-      pen += g.adv * ux;
+      pen += adv;
     }
+    // 上劃線：水平一段，兩端內縮
+    const yBar = base - s.height - BAR_DY * s.height;
+    span.forEach((sp, k) => {
+      if (!(sp.b > sp.a)) return;
+      const inset = (bars[k] ? 1.6 : 2.1) * ux;
+      ink(sp.a + inset, sp.b - inset, yBar, yBar, pivot);
+    });
   });
   if (!(maxX >= minX)) return undefined;
   const r = te / 2;

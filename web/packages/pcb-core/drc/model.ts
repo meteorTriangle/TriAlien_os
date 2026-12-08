@@ -181,8 +181,15 @@ export class DrcBoard {
       case 'footprint':
       case 'module':
         return this.footprints.find((x) => x.node === n)?.at ?? { x: 0, y: 0 };
-      case 'pad':
-        return this.padOf.get(n)?.geometry.at ?? { x: 0, y: 0 };
+      case 'pad': {
+        // 焊盤的位置是錨點（不含鑽孔偏移：RoyalBlue J2 的 (drill 1 (offset -0.21 0)) 報在錨點上）
+        const pp = this.padOf.get(n);
+        if (!pp) return { x: 0, y: 0 };
+        const off = pp.pad.drill?.offset;
+        if (!off || (off.x === 0 && off.y === 0)) return pp.geometry.at;
+        const o = vRotate(off, pp.geometry.rotation);
+        return { x: pp.geometry.at.x - o.x, y: pp.geometry.at.y - o.y };
+      }
       case 'segment':
         return pt('start')!;
       case 'arc': {
@@ -208,7 +215,11 @@ export class DrcBoard {
         else if (kind === 'circle') p = pt('center');
         else if (kind === 'arc') {
           const c = arcCenter(pt('start')!, pt('mid')!, pt('end')!);
-          p = c ?? pt('start');
+          // 三點共線的圓弧：KiCad 的圓心落在座標下限（silk c6 報 -2147.483548）
+          if (!c) return { x: -2147.483548, y: -2147.483548 };
+          // 板上的圓弧（gr_arc）同走線，圓心取到 0.1 µm（One-Air-Max、silk 實驗板）；封裝內的照本地座標算到 nm
+          if (n.head === 'gr_arc') return roundedCenter(c);
+          p = c;
         } else if (kind === 'poly' || kind === 'curve') {
           const xy = n.child('pts')?.child('xy');
           if (xy) p = { x: xy.argNum(0), y: xy.argNum(1) };

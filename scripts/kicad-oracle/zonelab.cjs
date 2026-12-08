@@ -17,7 +17,8 @@
 //            | { pad: {at, angle?, type: smd|thru_hole|np_thru_hole, shape, size, drill?, net?, rratio?, layers?, extra?} }
 //            | { text: {at, text, size?（數字或 [w,h]）, thickness?, layer?, angle?, justify?（如 "left bottom mirror"）, font?（字型名，TrueType）, bold?, italic?} } | { gr: "原始 S 運算式（本地座標用 {x},{y} 不支援，直接寫絕對）" }
 //            | { edge: [[x,y]…]（板框內的挖空，Edge.Cuts 多邊形） }
-//            | { fp: { at, attr?, extra?（封裝層級的 S 運算式，例如 " (clearance 0.3)"）, pads: [pad（at 相對封裝原點，可給 number）…] } }（多個焊盤同一個封裝） ]
+//            | { fp: { at, attr?, extra?（封裝層級的 S 運算式，例如 " (clearance 0.3)"）, pads: [pad（at 相對封裝原點，可給 number）…] } }（多個焊盤同一個封裝）
+//            | { rawfp: "完整的 (footprint …) 文字（絕對座標，原樣寫入）" } ]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -135,6 +136,7 @@ spec.cells.forEach((cell, i) => {
       const sz = Array.isArray(t.size) ? t.size : [t.size ?? 1.5, t.size ?? 1.5];
       out.push(`\t(gr_text "${t.text}" (at ${n(ox + t.at[0])} ${n(oy + t.at[1])}${t.angle ? ` ${t.angle}` : ''}) (layer "${t.layer ?? 'F.Cu'}") ${u('d')} (effects (font${t.font ? ` (face "${t.font}")` : ''} (size ${sz[1]} ${sz[0]}) (thickness ${t.thickness ?? 0.3})${t.bold ? ' (bold yes)' : ''}${t.italic ? ' (italic yes)' : ''})${t.justify ? ` (justify ${t.justify})` : ''}))`);
     } else if (it.gr) out.push(`\t${it.gr.replace(/\{X(-?[\d.]+)\}/g, (_, v) => n(ox + Number(v))).replace(/\{Y(-?[\d.]+)\}/g, (_, v) => n(oy + Number(v)))} ${u('e')})`);
+    else if (it.rawfp) out.push(it.rawfp);
     else if (it.edge) out.push(`\t(gr_poly (pts ${it.edge.map(([x, y]) => `(xy ${n(ox + x)} ${n(oy + y)})`).join(' ')}) (stroke (width 0.05) (type solid)) (fill no) (layer "Edge.Cuts") ${u('g')})`);
   }
 });

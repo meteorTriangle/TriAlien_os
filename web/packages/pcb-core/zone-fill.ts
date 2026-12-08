@@ -524,7 +524,35 @@ function arcPts(a: Vec2, m: Vec2, b: Vec2, e: number): Vec2[] {
   return arcToPolyline({ start: a, mid: m, end: b }, e / 4);
 }
 
-/** 文字外框（字形的近似外框，含筆畫粗細）：四個角（板座標）。 */
+/** 圖形文字（gr_text、fp_text、封裝欄位）的筆畫字型規格；隱藏的回傳 undefined。DRC 也用。 */
+export function graphicTextSpec(gr: { kind: string; text?: string; mirrored?: boolean; style?: unknown; node: SList }): StrokeTextSpec | undefined {
+  const st = gr.style as { hidden?: boolean } | undefined;
+  if (gr.kind !== 'text' || st?.hidden) return undefined;
+  const eff = gr.node.child('effects');
+  const font = eff?.child('font');
+  const sz = font?.child('size');
+  // (size 高 寬)
+  const sy = sz?.argNum(0) ?? 1;
+  const sx = sz?.argNum(1) ?? sy;
+  const th = font?.num('thickness', sx * 0.15) ?? sx * 0.15;
+  const yes = (k: string): boolean => {
+    const n = font?.child(k);
+    return !!n && (n.atoms().length === 0 || atomText(n.atoms()[0]!) !== 'no');
+  };
+  const just = (eff?.child('justify')?.atoms() ?? []).map((a) => atomText(a) ?? '');
+  return {
+    text: gr.text ?? '',
+    width: sx,
+    height: sy,
+    thickness: th,
+    bold: yes('bold'),
+    italic: yes('italic'),
+    hJustify: just.includes('left') ? 'left' : just.includes('right') ? 'right' : 'center',
+    vJustify: just.includes('top') ? 'top' : just.includes('bottom') ? 'bottom' : 'center',
+    mirror: !!gr.mirrored,
+  };
+}
+
 /**
  * 文字的挖空：筆畫外框（`strokeTextBox`，KiCad 筆畫字型實測）外擴 d 的矩形，尖角、隨文字旋轉（lab9：
  * 30° 的文字挖空是旋轉後的矩形）。全是空白時沒有挖空。
@@ -815,31 +843,8 @@ function collectCopperItems(board: BoardShape, e: number, geom: Geom): Ctx['copp
         break;
       }
       case 'text': {
-        const st = gr.style as unknown as { hide?: boolean };
-        if (st.hide) return;
-        const eff = gr.node.child('effects');
-        const font = eff?.child('font');
-        const sz = font?.child('size');
-        // (size 高 寬)
-        const sy = sz?.argNum(0) ?? 1;
-        const sx = sz?.argNum(1) ?? sy;
-        const th = font?.num('thickness', sx * 0.15) ?? sx * 0.15;
-        const yes = (k: string): boolean => {
-          const n = font?.child(k);
-          return !!n && (n.atoms().length === 0 || atomText(n.atoms()[0]!) !== 'no');
-        };
-        const just = (eff?.child('justify')?.atoms() ?? []).map((a) => atomText(a) ?? '');
-        const spec: StrokeTextSpec = {
-          text: gr.text,
-          width: sx,
-          height: sy,
-          thickness: th,
-          bold: yes('bold'),
-          italic: yes('italic'),
-          hJustify: just.includes('left') ? 'left' : just.includes('right') ? 'right' : 'center',
-          vJustify: just.includes('top') ? 'top' : just.includes('bottom') ? 'bottom' : 'center',
-          mirror: gr.mirrored,
-        };
+        const spec = graphicTextSpec(gr);
+        if (!spec) return;
         // fp_text 的角度在 .kicad_pcb 內已含封裝旋轉
         const t = { spec, at: tp(gr.at), angle: gr.angle };
         const ref = textBoxOut(t, 0);

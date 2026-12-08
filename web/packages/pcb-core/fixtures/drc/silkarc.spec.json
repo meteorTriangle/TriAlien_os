@@ -1,0 +1,291 @@
+{
+ "project": {},
+ "cells": [
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 30 31.07) (end 36.424817 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 36.424817 31.07) (mid 38.349345 31.455227) (end 39.977331 32.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 39.977331 32.551528) (end 39.977331 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 39.977331 40) (end 30 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 30 40) (end 30 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 40.75 27.6) (mid 39.724874 30.074874) (end 37.25 31.1) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 70 31.07) (end 76.424817 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 76.424817 31.07) (mid 78.349345 31.455227) (end 79.977331 32.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 79.977331 32.551528) (end 79.977331 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 79.977331 40) (end 70 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 70 40) (end 70 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 80.75 27.61) (mid 79.724874 30.084874) (end 77.25 31.11) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 110 31.07) (end 116.424817 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 116.424817 31.07) (mid 118.349345 31.455227) (end 119.977331 32.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 119.977331 32.551528) (end 119.977331 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 119.977331 40) (end 110 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 110 40) (end 110 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 120.75 27.615) (mid 119.724874 30.089874) (end 117.25 31.115) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 150 31.07) (end 156.424817 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 156.424817 31.07) (mid 158.349345 31.455227) (end 159.977331 32.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 159.977331 32.551528) (end 159.977331 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 159.977331 40) (end 150 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 150 40) (end 150 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 160.75 27.62) (mid 159.724874 30.094874) (end 157.25 31.12) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 190 31.07) (end 196.424817 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 196.424817 31.07) (mid 198.349345 31.455227) (end 199.977331 32.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 199.977331 32.551528) (end 199.977331 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 199.977331 40) (end 190 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 190 40) (end 190 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 200.75 27.625) (mid 199.724874 30.099874) (end 197.25 31.125) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 230 31.07) (end 236.424817 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 236.424817 31.07) (mid 238.349345 31.455227) (end 239.977331 32.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 239.977331 32.551528) (end 239.977331 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 239.977331 40) (end 230 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 230 40) (end 230 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 240.75 27.63) (mid 239.724874 30.104874) (end 237.25 31.13) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 270 31.07) (end 276.424817 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 276.424817 31.07) (mid 278.349345 31.455227) (end 279.977331 32.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 279.977331 32.551528) (end 279.977331 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 279.977331 40) (end 270 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 270 40) (end 270 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 280.75 27.635) (mid 279.724874 30.109874) (end 277.25 31.135) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 310 31.07) (end 316.424817 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 316.424817 31.07) (mid 318.349345 31.455227) (end 319.977331 32.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 319.977331 32.551528) (end 319.977331 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 319.977331 40) (end 310 40) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 310 40) (end 310 31.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 320.75 27.64) (mid 319.724874 30.114874) (end 317.25 31.14) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 30 71.07) (end 36.424817 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 36.424817 71.07) (mid 38.349345 71.455227) (end 39.977331 72.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 39.977331 72.551528) (end 39.977331 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 39.977331 80) (end 30 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 30 80) (end 30 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 40.75 67.65) (mid 39.724874 70.124874) (end 37.25 71.15) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 70 71.07) (end 76.424817 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 76.424817 71.07) (mid 78.349345 71.455227) (end 79.977331 72.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 79.977331 72.551528) (end 79.977331 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 79.977331 80) (end 70 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 70 80) (end 70 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 77.55 71.1) (end 77.25 71.1) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 110 71.07) (end 116.424817 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 116.424817 71.07) (mid 118.349345 71.455227) (end 119.977331 72.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 119.977331 72.551528) (end 119.977331 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 119.977331 80) (end 110 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 110 80) (end 110 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 117.55 71.11) (end 117.25 71.11) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 150 71.07) (end 156.424817 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 156.424817 71.07) (mid 158.349345 71.455227) (end 159.977331 72.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 159.977331 72.551528) (end 159.977331 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 159.977331 80) (end 150 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 150 80) (end 150 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 157.55 71.12) (end 157.25 71.12) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "gr": "(gr_line (start 190 71.07) (end 196.424817 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_arc (start 196.424817 71.07) (mid 198.349345 71.455227) (end 199.977331 72.551528) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 199.977331 72.551528) (end 199.977331 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 199.977331 80) (end 190 80) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 190 80) (end 190 71.07) (stroke (width 0.05) (type default)) (layer \"Edge.Cuts\")"
+    },
+    {
+     "gr": "(gr_line (start 197.55 71.13) (end 197.25 71.13) (stroke (width 0.12) (type solid)) (layer \"B.SilkS\")"
+    }
+   ]
+  }
+ ]
+}

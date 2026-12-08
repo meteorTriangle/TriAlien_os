@@ -45,15 +45,20 @@ const KNOWN: Record<string, string[]> = {
   'lab/dp': ['unconnected_items: 1× item order'],
   'lab/dangle': ['unconnected_items 26/26/19', 'unconnected_items: 12× item order'],
   'lab/annular': ['unconnected_items 11/11/7', 'unconnected_items: 4× item order'],
+  // 板邊：一個物件同時離兩段板邊太近時 KiCad 列的那段不一定是最近的（c13 列了 0.4713 的上緣而不是 0.2 的右緣；c22 等距時
+  // 列了後一段），推定取決於它空間索引的走訪順序，筆數相同（DECISIONS D15-19）。
+  'lab/edge': ['copper_edge_clearance 16/16/14', 'unconnected_items: 7× item order'],
   // KiCad 用 R-tree 的走訪順序決定每條走線報給哪個焊盤；四個相同的通道選了不同的焊盤（筆數相同）。
   'demos/multichannel/multichannel_mixer': ['clearance 12/12/7'],
   // 未佈線板的 ratsnest：等長邊的選擇與項目先後（筆數相同）。
   'demos/multichannel/multichannel_mixer-unrouted': ['unconnected_items 148/148/144', 'unconnected_items: 83× item order'],
   // 圓弧對覆銅：KiCad 的 actual 比真正的最近距離大 0.0001～0.03 mm（46 筆；推定它用的不是最近點），另有 3 筆直線走線
   // 對覆銅在第 4 位小數的進位不同。圓弧走線的位置（圓心取 0.1 µm）有 6 條、長度有 1 條與 KiCad 差 0.1 µm。
-  'demos/jetson-agx-thor-baseboard/jetson-agx-thor-baseboard': ['clearance: 49× description', 'clearance: 6× pos', 'clearance: 1× item'],
+  // 絲印同時壓到兩段板邊：KiCad 列的是平行壓到的那段，我們列交叉的那段（J19，同 lab/edge 的板邊選擇）。
+  'demos/jetson-agx-thor-baseboard/jetson-agx-thor-baseboard': ['silk_edge_clearance 10/10/9', 'clearance: 49× description', 'clearance: 6× pos', 'clearance: 1× item'],
   // 同一位置三個以上的孔：KiCad 每對的項目先後取決於它的空間索引。
-  'demos/cm5_minima/CM5_MINIMA_3': ['holes_co_located: 1× item order'],
+  // 絲印同時壓到板邊直線與圓角：KiCad 列直線那段（J1、Module301／302 共 4 筆），我們列圓角（板邊選擇，筆數相同）。
+  'demos/cm5_minima/CM5_MINIMA_3': ['silk_edge_clearance 17/17/13', 'holes_co_located: 1× item order'],
   // TrueType 字的筆畫粗細 KiCad 用字形輪廓推算，我們還沒有。
   'demos/tiny_tapeout/tinytapeout-demo': ['text_thickness 1/0/0'],
 };

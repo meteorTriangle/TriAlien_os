@@ -14,6 +14,14 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-08**：**15-F2a DRC：板邊與封裝外框（第二段的前半）**（D15-19、D15-20）。
+  - **新增 5 種檢查**：copper_edge_clearance、silk_edge_clearance、courtyards_overlap、pth_inside_courtyard、npth_inside_courtyard。共 23 種。
+  - **規則來源**：範例板的 kicad-cli 結果，加上 6 塊新實驗板（edge 24 格、silk 13 格、silkarc／silkarc2 用 CM5 的實際座標做平移實驗、court／courtd 找重疊門檻）。量到的規則：銅物件對板邊用中心線、要求是 Board Setup 的值、容差 0.0005；絲印的筆畫要真的壓進板邊才報（相切不報）；封裝外框重疊深度 ≥ 0.01 mm 才報、孔落進外框 > 0.005 mm 才報；絲印圓弧對板邊圓弧照 KiCad 的圓弧碰撞方式（端點靠近板邊圓弧中段不報）。
+  - **文字外框**：KiCad 的 `~{上劃線}`、`^{上標}`、`_{下標}` 與結尾換行都量過後補進筆畫字型的外框計算（1092 筆對 pcbnew 的實測），覆銅挖空與 DRC 都用這個。
+  - **細節修正**：帶鑽孔偏移的焊盤位置改報錨點；板上圓弧的位置取 0.1 µm 圓心；封裝的 Reference／Value 欄位也參與絲印檢查。
+  - **檢查**：`drc/drc.test.ts` 42 塊板（23 塊實驗板＋19 塊範例板）在 23 種類型上逐筆比對，與已知差異表一致（42/42）。範例板的板邊與外框類 295 筆，筆數全部相同。
+  - **已知差異**：一個物件同時碰到兩段以上的板邊時，KiCad 列出的板邊不一定是最近的那段（推定是它空間索引的走訪順序）；CM5 4 筆、jetson 1 筆、實驗板 edge 2 筆，筆數相同、只差項目裡的板邊是哪一段。
+  - **還沒做**：silk_over_copper、silk_overlap、solder_mask_bridge、lib_footprint_issues／mismatch、connection_width、starved_thermal、isolated_copper、長度與差動對、孔距；DRC 對話框、畫布標記、排除與建議修正。
 - **2026-12-08**：**15-F1 DRC 引擎（第一段）**（D15-16～D15-18）。
   - **引擎**：`pcb-core/drc/` 取代舊的 `drc.ts`：檢查清單與嚴重度、排除清單、網路類別、`.kicad_dru` 自訂規則（條件式、規則優先序）、Board Setup 約束，報告與 `kicad-cli pcb drc --format json` 同格式（描述、位置、每種類型 199 筆上限）。
   - **已實作的 18 種檢查**：shorting_items、tracks_crossing、clearance、zones_intersect、unconnected_items、track_dangling、via_dangling、annular_width、drill_out_of_range、microvia_drill_out_of_range、holes_co_located、padstack、padstack_invalid、text_height、text_thickness、兩種鏡像文字、footprint_type_mismatch。

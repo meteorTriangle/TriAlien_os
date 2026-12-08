@@ -1,0 +1,590 @@
+{
+ "project": {
+  "max_error": 0.005,
+  "rules": {
+   "min_track_width": 0.1,
+   "min_via_diameter": 0.3,
+   "min_through_hole_diameter": 0.2,
+   "min_via_annular_width": 0.05
+  }
+ },
+ "cells": [
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000001\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       13.991,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000002\"))",
+      "pads": []
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000003\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       13.9901,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000004\"))",
+      "pads": []
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000005\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       13.99,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000006\"))",
+      "pads": []
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000007\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       13.985,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000008\"))",
+      "pads": []
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000009\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       13.981,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000010\"))",
+      "pads": []
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000011\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       13.98,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000012\"))",
+      "pads": []
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000013\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       13.979,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000014\"))",
+      "pads": []
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000015\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       13.97,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000016\"))",
+      "pads": []
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000017\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       12.4945,
+       7
+      ],
+      "attr": "through_hole",
+      "extra": "",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "np_thru_hole",
+        "shape": "circle",
+        "size": [
+         1,
+         1
+        ],
+        "drill": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000018\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       12.494,
+       7
+      ],
+      "attr": "through_hole",
+      "extra": "",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "np_thru_hole",
+        "shape": "circle",
+        "size": [
+         1,
+         1
+        ],
+        "drill": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000019\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       12.493,
+       7
+      ],
+      "attr": "through_hole",
+      "extra": "",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "np_thru_hole",
+        "shape": "circle",
+        "size": [
+         1,
+         1
+        ],
+        "drill": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000020\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       12.492,
+       7
+      ],
+      "attr": "through_hole",
+      "extra": "",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "np_thru_hole",
+        "shape": "circle",
+        "size": [
+         1,
+         1
+        ],
+        "drill": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000021\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       12.488,
+       7
+      ],
+      "attr": "through_hole",
+      "extra": "",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "np_thru_hole",
+        "shape": "circle",
+        "size": [
+         1,
+         1
+        ],
+        "drill": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000022\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       12.485,
+       7
+      ],
+      "attr": "through_hole",
+      "extra": "",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "np_thru_hole",
+        "shape": "circle",
+        "size": [
+         1,
+         1
+        ],
+        "drill": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000023\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       12.246,
+       7
+      ],
+      "attr": "through_hole",
+      "extra": "",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "np_thru_hole",
+        "shape": "oval",
+        "size": [
+         0.5,
+         1.2
+        ],
+        "drill": [
+         0.5,
+         1.2
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000024\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       12.2445,
+       7
+      ],
+      "attr": "through_hole",
+      "extra": "",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "np_thru_hole",
+        "shape": "oval",
+        "size": [
+         0.5,
+         1.2
+        ],
+        "drill": [
+         0.5,
+         1.2
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "fp": {
+      "at": [
+       10,
+       7
+      ],
+      "attr": "smd",
+      "extra": "\n\t\t(fp_rect (start -2 -1) (end 2 1) (stroke (width 0.05) (type solid)) (fill no) (layer \"F.CrtYd\") (uuid \"c0000000-0000-4000-8000-000000000025\"))",
+      "pads": []
+     }
+    },
+    {
+     "fp": {
+      "at": [
+       12.2405,
+       7
+      ],
+      "attr": "through_hole",
+      "extra": "",
+      "pads": [
+       {
+        "at": [
+         0,
+         0
+        ],
+        "type": "np_thru_hole",
+        "shape": "oval",
+        "size": [
+         0.5,
+         1.2
+        ],
+        "drill": [
+         0.5,
+         1.2
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
