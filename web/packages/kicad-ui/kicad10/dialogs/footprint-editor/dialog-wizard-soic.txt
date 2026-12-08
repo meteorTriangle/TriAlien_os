@@ -1,0 +1,35 @@
+# frame 'Footprint Wizard [SOIC]' 1280x720 @0,0
+filler @1,20 1278x695
+  panel @1,20 1278x673
+    panel @1,659 1277x34
+    scroll pane @369,55 909x603
+      panel [focused] @369,55 909x603
+        panel @369,55 910x604
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel @1,20 1277x34
+    panel @2,72 360x281
+      scroll pane @2,72 46x281
+        table @2,72 46x281
+          table column header [hidden] @-2147483648,-2147483648 1x1
+          table cell 'Pads' [selected] @4,73 42x21
+          table cell 'Body' @4,96 42x21
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      separator @48,72 2x281
+      scroll pane @50,72 312x281
+        panel @50,72 312x281
+          panel [hidden] @-2147483648,-2147483648 1x1
+          panel @50,72 312x22
+          panel [hidden] @-2147483648,-2147483648 1x1
+          panel @50,94 312x259
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    scroll pane @2,360 360x298
+      text text='Building new KiCad FP Wizard footprint with the following parameters:\nFootprint Wizard Name:        SOIC\nFootprint Wizard Description: SOIC, MSOP, SSOP, TSSOP, etc, footprint wizard\nPages: 2\nPads\n\tpad count: 24\n\trow count: 2\n\tpad pitch: 1.27mm\n\tpad width: 0.6mm\n\tpad length: 2.2mm\n\trow spacing: 5.2mm\nBody\n\tsilk screen inside: False\n\toutline x margin: 0.5mm\n\toutline y margin: 0.5mm\n' @2,360 360x298
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      scroll bar value=0 @356,360 6x298
+  panel @1,693 1278x22
+    label [hidden] @-2147483648,-2147483648 1x1
+    progress bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel [hidden] @-2147483648,-2147483648 1x1

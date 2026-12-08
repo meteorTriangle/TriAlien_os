@@ -21,10 +21,22 @@ for name, x, y in combos:
     time.sleep(1.2)
     m = menus.popup_menu()
     items = []
+    cur = None
     if m is not None:
         for i in range(m.childCount):
             c = m.getChildAtIndex(i)
-            if c is not None: items.append(c.name or ('---' if c.getRoleName() == 'separator' else ''))
-    print(f'COMBO {title} | {name!r} @{x},{y} -> {items}')
-    subprocess.run(['xdotool', 'key', 'Escape'])
+            if c is not None:
+                items.append(c.name or ('---' if c.getRoleName() == 'separator' else ''))
+                if (c.name or '') == name and cur is None: cur = c
+    print(f'COMBO {title} | {name!r} @{x},{y} -> {items}', flush=True)
+    if cur is not None:
+        # 點目前的選項把清單收起來（值不變）；有些下拉的清單收不到 Esc
+        e = cur.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+        subprocess.run(['xdotool', 'mousemove', str(e.x + e.width // 2), str(e.y + e.height // 2), 'click', '1'])
+    elif m is not None:
+        subprocess.run(['xdotool', 'key', 'Escape'])
+    else:
+        # AT-SPI 讀不到的彈出清單：Esc 會直接關掉對話框，改點對話框的標題列（清單外、不是任何控制項）把清單收起來
+        fe = f.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+        subprocess.run(['xdotool', 'mousemove', str(fe.x + fe.width // 2), str(fe.y + 8), 'click', '1'])
     time.sleep(0.6)

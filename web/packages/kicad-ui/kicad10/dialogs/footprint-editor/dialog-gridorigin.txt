@@ -1,0 +1,12 @@
+# frame 'Grid Origin' 337x152 @532,386
+filler @1,20 335x127
+  panel @1,20 335x127
+    label 'X:' @11,33 14x17
+    text text='0' [focused,editable] @66,25 229x34
+    label 'mm' @300,33 27x17
+    label 'Y:' @11,72 11x17
+    text text='0' [editable] @66,64 229x34
+    label 'mm' @300,72 27x17
+    button 'Reset' @6,108 85x34
+    button 'OK' @234,108 85x34
+    button 'Cancel' @143,108 85x34

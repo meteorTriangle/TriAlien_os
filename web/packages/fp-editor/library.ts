@@ -1,6 +1,11 @@
 // 封裝庫（`.pretty` 資料夾）與 `fp-lib-table`（D14-8，14-C）：列出、讀、寫、刪除、複製、改名封裝；庫表讀寫。
 // 檔案系統用最小的介面（`FpLibFs`），WebOS 的 `webos.fs` 剛好符合；測試用記憶體實作。
-import { FORMAT, FootprintDoc, LibTable, SList, fpProperty, insertAfter, list, newUuid, setHeader, type LibEntry } from '@webos/eda-core';
+import { FORMAT, FootprintDoc, LibTable, SList, fpProperty, insertAfter, list, newUuid, setHeader, sym, type LibEntry } from '@webos/eda-core';
+import { sortPadChildren } from './padprops';
+import { footprintSaveText } from './saveorder';
+
+/** 封裝頂層設定的順序（KiCad 10 的 PCB_IO_KICAD_SEXPR::format(FOOTPRINT)）。 */
+export const FP_TOP_ORDER = ['version', 'generator', 'generator_version', 'layer', 'uuid', 'at', 'descr', 'tags', 'property', 'component_classes', 'path', 'sheetname', 'sheetfile', 'solder_mask_margin', 'solder_paste_margin', 'solder_paste_margin_ratio', 'clearance', 'zone_connect', 'attr', 'private_layers', 'net_tie_pad_groups', 'duplicate_pad_numbers_are_jumpers', 'jumper_pad_groups'] as const;
 
 export const FP_EXT = '.kicad_mod';
 export const PRETTY_EXT = '.pretty';
@@ -70,7 +75,7 @@ export class FpLibrary {
   /** 寫入封裝（檔名取封裝名稱）。`overwrite` 為 false 且已存在時丟錯。 */
   async write(doc: FootprintDoc, overwrite = true): Promise<void> {
     this.requireWritable();
-    await this.fs.write(joinPath(this.path, footprintFile(doc.name)), doc.serialize(), overwrite);
+    await this.fs.write(joinPath(this.path, footprintFile(doc.name)), footprintSaveText(doc), overwrite);
   }
 
   async delete(name: string): Promise<void> {
@@ -191,8 +196,19 @@ export function normalizeLoaded(doc: FootprintDoc, uuid: () => string = newUuid)
     root.items.splice(idx + 1, 0, ...nodes);
     changed = true;
   }
+  // KiCad 10 存檔一定寫 (duplicate_pad_numbers_are_jumpers no)，PTH 焊盤一定寫 (remove_unused_layers …)（rec-fpshape.sh 實測）
+  if (!root.child('duplicate_pad_numbers_are_jumpers')) {
+    const k = FP_TOP_ORDER.indexOf('duplicate_pad_numbers_are_jumpers');
+    root.set('duplicate_pad_numbers_are_jumpers', [sym('no')], [...FP_TOP_ORDER.slice(0, k)]);
+    changed = true;
+  }
   for (const n of root.items) {
     if (!(n instanceof SList)) continue;
+    if (n.head === 'pad' && n.argText(1) === 'thru_hole' && !n.child('remove_unused_layers')) {
+      n.push(list('remove_unused_layers', sym('no')));
+      sortPadChildren(n);
+      changed = true;
+    }
     if (n.head === 'pad') need(n, []); // 焊盤的 uuid 在最後
     else if (UUID_AFTER[n.head]) need(n, UUID_AFTER[n.head]!);
   }

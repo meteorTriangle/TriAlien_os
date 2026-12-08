@@ -89,6 +89,34 @@ export function copperBeyondHole(p: Pad): boolean {
 }
 
 /** 焊盤編號的字高（mm）：以 KiCad 10.0.8 的畫面實測校準（無孔：約焊盤短邊；有孔：不超過孔徑的 0.6）。 */
+/**
+ * Padstack 模式為 front_inner_back 或 custom 時，`(padstack (layer "B.Cu" …) (layer "Inner" …))` 每一層換掉形狀的焊盤；
+ * Normal 模式（或沒有 padstack）回傳空的。沒寫的欄位沿用焊盤本身（KiCad 寫出的每層都有 shape 與 size）。
+ */
+export function padstackPads(pad: Pad): Map<string, Pad> {
+  const out = new Map<string, Pad>();
+  const ps = pad.node.child('padstack');
+  const mode = ps?.child('mode')?.argText(0);
+  if (!ps || (mode !== 'front_inner_back' && mode !== 'custom')) return out;
+  for (const l of ps.lists()) {
+    if (l.head !== 'layer') continue;
+    const name = l.argText(0);
+    if (!name) continue;
+    const size = l.child('size');
+    const rd = l.child('rect_delta');
+    const anchor = l.child('options')?.child('anchor')?.argText(0);
+    out.set(name, {
+      ...pad,
+      shape: (l.child('shape')?.argText(0) ?? pad.shape) as Pad['shape'],
+      size: size ? { x: size.argNum(0), y: size.argNum(1) || size.argNum(0) } : pad.size,
+      roundrectRatio: l.child('roundrect_rratio') ? l.num('roundrect_rratio', 0.25) : undefined,
+      rectDelta: rd ? { x: rd.argNum(0), y: rd.argNum(1) } : undefined,
+      anchor: anchor === 'rect' || anchor === 'circle' ? anchor : pad.anchor,
+    });
+  }
+  return out;
+}
+
 export function padNumberSize(p: Pad): number {
   const min = Math.min(p.size.x, p.size.y);
   const hole = p.drill ? Math.min(p.drill.x, p.drill.y) : 0;
@@ -122,15 +150,27 @@ export function buildScene(fp: FootprintShape, o: SceneOptions): Scene {
     for (const pad of fp.pads) {
       const geom = padGeometry(pad);
       growBox(padBBox(geom));
+      // Padstack（Front/Inner/Back、Custom）：B.Cu 與內層各有自己的形狀；背面的阻焊／錫膏跟 B.Cu 的形狀
+      const stack = padstackPads(pad);
+      const back = stack.get('B.Cu');
+      const backGeom = back ? padGeometry(back) : null;
+      if (backGeom) growBox(padBBox(backGeom));
+      for (const [name, sp] of stack) {
+        if (name !== 'Inner' && !/^In\d+\.Cu$/.test(name)) continue;
+        const g = padGeometry(sp);
+        growBox(padBBox(g));
+        // Pad Properties 的預覽：內層（綠）疊在 B.Cu 之上、F.Cu 之下（rec-fpstack 的 st-fib-3 截圖）
+        if (vis('Inner') && pad.layers.some((l) => l === '*.Cu' || /^In\d+\.Cu$/.test(l))) push({ kind: 'pad', layer: 'Inner', color: o.palette.innerCopper.hex, alpha: o.palette.innerCopper.alpha, geom: g, sketch: o.sketchPads ?? false, pad, node: pad.node }, (orderIndex.get('B.Cu') ?? 0) + 0.5);
+      }
       for (const l of expandPadLayers(pad.layers)) {
         if (!vis(l)) continue;
         // 非鍍通孔：焊盤沒有比孔大就沒有銅箔（kicad-cli 的 SVG 實測）；阻焊開口照常畫
         if (pad.type === 'np_thru_hole' && l.endsWith('.Cu') && !copperBeyondHole(pad)) continue;
-        let g = geom;
+        let g = backGeom && l.startsWith('B.') ? backGeom : geom;
         // 沒有任何銅層的焊盤（例如只在 F.Paste 的開孔）不套用阻焊／錫膏邊距（`PAD::GetSolderMaskExpansion`、`GetSolderPasteMargin`）
         const onCopper = pad.layers.some((x) => x.endsWith('.Cu'));
-        if (onCopper && l.endsWith('.Mask')) { const m = o.maskMargin ?? maskMarginOf(pad, fp.node, 0); g = inflate(geom, { x: m, y: m }); }
-        else if (onCopper && l.endsWith('.Paste')) g = inflate(geom, o.pasteMargin !== undefined ? { x: o.pasteMargin, y: o.pasteMargin } : pasteMarginOf(pad, fp.node, 0));
+        if (onCopper && l.endsWith('.Mask')) { const m = o.maskMargin ?? maskMarginOf(pad, fp.node, 0); g = inflate(g, { x: m, y: m }); }
+        else if (onCopper && l.endsWith('.Paste')) g = inflate(g, o.pasteMargin !== undefined ? { x: o.pasteMargin, y: o.pasteMargin } : pasteMarginOf(pad, fp.node, 0));
         push({ kind: 'pad', layer: l, ...col(l), geom: g, sketch: o.sketchPads ?? false, pad, node: pad.node });
       }
       if (pad.drill && pad.drill.x > 0) {
@@ -140,9 +180,12 @@ export function buildScene(fp: FootprintShape, o: SceneOptions): Scene {
       if ((o.showPadNumbers ?? true) && pad.number !== '' && pad.type !== 'np_thru_hole') {
         const size = padNumberSize(pad);
         if (size > 0) {
+          // 編號沿焊盤的長邊：直立的焊盤（高大於寬）轉 90°、由下往上讀（rec-fpwiz2 的 soic／export 截圖：SOIC 0.6×2.2）。
+          // 不倒著寫：90°–270° 之間的角度轉半圈（推定，錄製裡只有 0° 與 90° 的焊盤）。
           const along = pad.size.y > pad.size.x * 1.0001;
-          const rot = pad.angle + (along ? 90 : 0);
-          push({ kind: 'text', layer: 'padnum', color: o.palette.padNumber.hex, alpha: 1, text: pad.number, at: pad.at, angle: rot === 90 ? 0 : normalize(rot), w: size, h: size, thickness: size * 0.15, bold: false, italic: false, mirror: false, justify: [], knockout: false }, TOP + 1);
+          const rot = normalize(pad.angle + (along ? 90 : 0));
+          const readable = rot > 90 && rot <= 270 ? normalize(rot - 180) : rot;
+          push({ kind: 'text', layer: 'padnum', color: o.palette.padNumber.hex, alpha: 1, text: pad.number, at: pad.at, angle: readable, w: size, h: size, thickness: size * 0.15, bold: false, italic: false, mirror: false, justify: [], knockout: false }, TOP + 1);
         }
       }
     }

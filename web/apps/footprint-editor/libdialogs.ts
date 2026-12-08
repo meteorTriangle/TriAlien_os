@@ -62,6 +62,14 @@ export async function errorDialog(text: string, title = 'Error'): Promise<void> 
   await d.show();
 }
 
+/** 資訊訊息（KiCad 的 DisplayInfoMessage：wxMessageDialog「Information」，延伸訊息在下面一行）。標題待錄製核對。 */
+export async function infoDialog(text: string, details = '', title = 'Information'): Promise<void> {
+  const d = new KiDialog({ title, ok: 'OK', cancel: false, className: 'fp-msg-dialog' });
+  d.body.append(h('div', { class: 'fp-msg-title' }, text));
+  if (details) d.body.append(h('div', { class: 'fp-msg-text' }, details));
+  await d.show();
+}
+
 /** 確認（Cancel／確認鈕）；`warn` 時前面有警告圖示（Footprint X already exists in Y.）。 */
 export async function confirmFpDialog(text: string, okLabel: string, title = 'Confirmation', warn = true, cancelLabel = 'Cancel'): Promise<boolean> {
   const d = new KiDialog({ title, ok: okLabel, cancel: cancelLabel, className: 'fp-msg-dialog' });

@@ -46,6 +46,8 @@ export interface DrawOptions {
   palette: BoardPalette;
   /** 格點間距（mm）；null＝不畫。 */
   grid: number | null;
+  /** 格點原點（mm）；格點對齊它，原點不在 0,0 時畫一個標記。 */
+  gridOrigin?: { x: number; y: number };
   showAxes?: boolean;
   /** 封裝錨點（原點）的十字。 */
   showAnchor?: boolean;
@@ -77,12 +79,27 @@ export function drawFootprint(ctx: CanvasRenderingContext2D, scene: Scene, v: Vi
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const x0 = w / 2 - v.cx * v.scale;
   const y0 = h / 2 - v.cy * v.scale;
+  const go = o.gridOrigin ?? { x: 0, y: 0 };
+  const gx0 = x0 + go.x * v.scale;
+  const gy0 = y0 + go.y * v.scale;
   if (o.grid && o.grid * v.scale >= MIN_GRID_PX) {
     ctx.fillStyle = pal.grid.hex;
     const step = o.grid * v.scale;
-    const startX = x0 + Math.ceil((0 - x0) / step) * step;
-    const startY = y0 + Math.ceil((0 - y0) / step) * step;
+    const startX = gx0 + Math.ceil((0 - gx0) / step) * step;
+    const startY = gy0 + Math.ceil((0 - gy0) / step) * step;
     for (let x = startX; x < w; x += step) for (let y = startY; y < h; y += step) ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+  }
+  if (go.x !== 0 || go.y !== 0) {
+    // 格點原點的標記：圓加十字
+    ctx.strokeStyle = pal.gridAxes.hex;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(gx0, gy0, 6, 0, 2 * Math.PI);
+    ctx.moveTo(gx0 - 10, gy0);
+    ctx.lineTo(gx0 + 10, gy0);
+    ctx.moveTo(gx0, gy0 - 10);
+    ctx.lineTo(gx0, gy0 + 10);
+    ctx.stroke();
   }
   if (o.showAxes ?? true) {
     ctx.strokeStyle = pal.gridAxes.hex;

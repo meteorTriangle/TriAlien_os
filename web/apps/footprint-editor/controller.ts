@@ -1,6 +1,6 @@
 // 封裝編輯器的選取與編輯控制（D14-3）：點選、框選、拖曳移動、旋轉／翻面／鏡射、刪除、複製貼上、復原重做。
 // 滑鼠與鍵盤的細節（修飾鍵、框選方向、貼上定位）依 KiCad 10.0.8 實測；實測不到的地方在 DECISIONS 裡有列。
-import { EdaEditor, SList, buildPad, fpText, gArc, gCircle, gLine, gPoly, gRect, newUuid, parse, serialize, sym, type FootprintDoc, type Node, type Vec2 } from '@webos/eda-core';
+import { EdaEditor, SList, Sym, buildPad, round6, fpText, gArc, gCircle, gLine, gPoly, gRect, newUuid, parse, serialize, sym, type FootprintDoc, type Node, type Vec2 } from '@webos/eda-core';
 import {
   flipItems,
   flipPivot,
@@ -71,6 +71,8 @@ export interface ControllerEnv {
   size(): { w: number; h: number };
   /** 目前格點（mm）。 */
   grid(): number;
+  /** 格點原點（Edit › Grid Origin…；預設 0,0）。 */
+  gridOrigin?(): Vec2;
   /** 選取篩選器與圖層可見性：這個物件現在能不能被選到。 */
   accepts(it: FpItem): boolean;
   /** 文件內容、選取、預覽（拖曳或繪圖中）或目前的工具變了。 */
@@ -186,7 +188,22 @@ export class FpController {
 
   private snap(p: Vec2): Vec2 {
     const g = this.env.grid();
-    return g > 0 ? { x: Math.round(p.x / g) * g, y: Math.round(p.y / g) * g } : p;
+    const o = this.env.gridOrigin?.() ?? { x: 0, y: 0 };
+    return g > 0 ? { x: o.x + Math.round((p.x - o.x) / g) * g, y: o.y + Math.round((p.y - o.y) / g) * g } : p;
+  }
+
+  // ───────────── 點一個位置（Place › Grid Origin） ─────────────
+
+  private pick: ((p: Vec2) => void) | null = null;
+
+  /** 下一次點擊（對齊格點）交給 `fn`；Esc 取消。 */
+  pickPoint(fn: (p: Vec2) => void): void {
+    if (this.tool) this.endTool();
+    this.pick = fn;
+  }
+
+  get picking(): boolean {
+    return this.pick !== null;
   }
 
   /** 游標（格點上）的世界座標，狀態列與預覽用。 */
@@ -196,6 +213,96 @@ export class FpController {
 
   private pickable(): FpItem[] {
     return this.items().filter((it) => this.env.accepts(it));
+  }
+
+  /** Add Pad 用的主焊盤（KiCad 的 m_Pad_Master；Edit › Default Pad Properties… 修改）。 */
+  masterPad: SList = buildPad({ number: '1', type: 'thru_hole', shape: 'roundrect', at: { x: 0, y: 0 }, size: { x: 1.27, y: 1.27 }, drill: 0.8, roundrectRatio: 0.15 });
+
+  /** 雙擊：游標下的物件（選取它）；沒有物件回傳 undefined。工具使用中不處理。 */
+  itemAt(sx: number, sy: number): FpItem | undefined {
+    if (this.tool || this.renum || this.mode.k !== 'idle') return undefined;
+    const hit = pickAt(this.pickable(), this.world(sx, sy), PICK_PX / this.env.view().scale, () => true)[0];
+    if (hit && !(this.selection.size === 1 && this.selection.has(hit.node))) this.setSelection([hit.node]);
+    return hit;
+  }
+
+  // ───────────── Renumber Pads（KiCad PAD_TOOL::EnumeratePads） ─────────────
+
+  private renum: { next: number; step: number; prefix: string; stored: number[]; old: Map<SList, { value: number; was: string }>; order: SList[]; drag: Vec2 | null } | null = null;
+
+  get renumbering(): boolean {
+    return this.renum !== null;
+  }
+
+  /** Edit › Renumber Pads… 按 OK 之後：依序點焊盤（或按住拖過去）給新編號。 */
+  beginRenumber(first: number, step: number, prefix: string): void {
+    if (this.tool) this.endTool();
+    this.mode = { k: 'idle' };
+    this.selection.clear();
+    this.renum = { next: first, step, prefix, stored: [], old: new Map(), order: [], drag: null };
+    this.env.changed('selection');
+  }
+
+  /** 游標旁的提示（KiCad 的 status popup）。 */
+  renumberHint(): string | null {
+    const r = this.renum;
+    if (!r) return null;
+    return `Click on pad ${r.prefix}${r.stored[0] ?? r.next}\nPress <esc> to cancel all; double-click to finish`;
+  }
+
+  /** 點到（或拖過）的焊盤：第一次給下一個編號；已重新編號的再點一次還原，空出來的編號下次優先使用。 */
+  private renumberAt(w: Vec2, click: boolean): void {
+    const r = this.renum!;
+    const pads = this.items().filter((it) => it.kind === 'pad' && it.node.argText(1) !== 'np_thru_hole');
+    const hit = pickAt(pads, w, PICK_PX / this.env.view().scale, () => true)[0];
+    if (!hit) return;
+    const n = hit.node;
+    const prev = r.old.get(n);
+    if (!prev) {
+      const fromStored = r.stored.length > 0;
+      const value = fromStored ? r.stored.shift()! : r.next;
+      if (!fromStored) r.next += r.step;
+      r.old.set(n, { value, was: n.argText(0) ?? '' });
+      r.order.push(n);
+      n.items[1] = `${r.prefix}${value}`;
+      this.selection.add(n);
+    } else if (click) {
+      n.items[1] = prev.was;
+      r.stored.push(prev.value);
+      r.stored.sort((a, b) => a - b);
+      r.old.delete(n);
+      r.order = r.order.filter((x) => x !== n);
+      this.selection.delete(n);
+    } else return;
+    this.env.changed('selection');
+    this.env.changed('preview');
+  }
+
+  /** 雙擊：完成，整批是一步復原「Renumber pads」。 */
+  finishRenumber(): void {
+    const r = this.renum;
+    if (!r) return;
+    this.renum = null;
+    const nodes = r.order;
+    if (nodes.length) {
+      const now = nodes.map((n) => n.argText(0) ?? '');
+      nodes.forEach((n) => (n.items[1] = r.old.get(n)!.was));
+      this.editor.edit('Renumber pads', nodes, () => nodes.forEach((n, i) => (n.items[1] = now[i]!)));
+    }
+    this.selection.clear();
+    this.env.changed('selection');
+    this.env.changed('doc');
+  }
+
+  /** Esc：全部取消，編號還原。 */
+  cancelRenumber(): void {
+    const r = this.renum;
+    if (!r) return;
+    this.renum = null;
+    for (const [n, o] of r.old) n.items[1] = o.was;
+    this.selection.clear();
+    this.env.changed('selection');
+    this.env.changed('preview');
   }
 
   // ───────────── 滑鼠 ─────────────
@@ -217,6 +324,17 @@ export class FpController {
       this.commitMove();
       return;
     }
+    if (this.pick) {
+      const fn = this.pick;
+      this.pick = null;
+      fn(this.snap(w));
+      return;
+    }
+    if (this.renum) {
+      this.renum.drag = w;
+      this.renumberAt(w, true);
+      return;
+    }
     if (this.tool) {
       void this.toolClick();
       return;
@@ -232,6 +350,11 @@ export class FpController {
     // 工具進行中放下的文字（跟著游標走）要先處理，不然工具的預覽會把移動吃掉
     if (this.mode.k === 'move' && this.mode.place) {
       this.updateMove();
+      return;
+    }
+    if (this.renum) {
+      if (this.renum.drag && Math.hypot(w.x - this.renum.drag.x, w.y - this.renum.drag.y) * this.env.view().scale >= DRAG_PX) this.renumberAt(w, false);
+      this.env.changed('preview');
       return;
     }
     if (this.tool) {
@@ -259,6 +382,10 @@ export class FpController {
   }
 
   pointerUp(): void {
+    if (this.renum) {
+      this.renum.drag = null;
+      return;
+    }
     const m = this.mode;
     if (m.k === 'press') {
       this.mode = { k: 'idle' };
@@ -373,6 +500,11 @@ export class FpController {
 
   /** Esc：取消進行中的操作（移動、框選），否則清除選取。 */
   cancel(): void {
+    if (this.pick) {
+      this.pick = null;
+      return;
+    }
+    if (this.renum) return this.cancelRenumber();
     const m = this.mode;
     if (this.tool && m.k === 'idle') {
       // 進行中的圖形先取消，再按一次才離開工具
@@ -574,7 +706,13 @@ export class FpController {
         const used = new Set(this.env.doc().padNodes().map((n) => n.argText(0) ?? ''));
         const number = nextPadNumber(t.lastPad, used);
         t.lastPad = number;
-        this.add(buildPad({ number, type: 'thru_hole', shape: 'roundrect', at: p, size: { x: 1.27, y: 1.27 }, drill: 0.8, roundrectRatio: 0.15 }), 'add pad');
+        // Default Pad Properties（Edit 選單）設定的主焊盤：複製一份、換編號與位置
+        const pad = this.masterPad.clone();
+        pad.items[1] = pad.argText(1) === 'np_thru_hole' || (pad.argText(1) === 'smd' && !pad.child('layers')?.atoms().some((a) => String(a instanceof Sym ? a.text : a).endsWith('.Cu'))) ? '' : number;
+        pad.set('at', [round6(p.x), round6(p.y), ...(pad.child('at')?.items.slice(3) ?? [])]);
+        const u = pad.child('uuid');
+        if (u) u.items[1] = newUuid();
+        this.add(pad, 'add pad');
         break;
       }
       case 'text':

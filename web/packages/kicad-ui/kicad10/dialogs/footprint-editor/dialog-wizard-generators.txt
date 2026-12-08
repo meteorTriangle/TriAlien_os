@@ -1,0 +1,30 @@
+# frame 'Footprint Generators' 564x418 @358,151
+filler @1,20 562x393
+  panel @1,20 562x393
+    page tab list @6,25 552x339
+      page tab 'Available Footprint Generators' [selected] @27,29 198x30
+        panel @7,63 550x300
+          scroll pane @12,68 540x290
+            panel @12,68 540x290
+              panel [hidden] @-2147484006,-2147483799 1x1
+              panel @12,68 540x20
+              panel [hidden] @-2147484006,-2147483799 1x1
+              panel [focused] @12,88 540x270
+            scroll bar value=0 [hidden] @-2147484006,-2147483799 1x1
+            scroll bar value=0 @546,68 6x290
+      page tab 'Messages' @257,29 65x30
+        panel [hidden] @-2147484006,-2147483799 550x300
+          label 'Search paths:' [hidden] @-2147484006,-2147483799 89x17
+          scroll pane [hidden] @-2147484006,-2147483799 540x103
+            text text='/usr/share/kicad/scripting/\n/usr/share/kicad/scripting/plugins\n/tmp/khome/.config/kicad/10.0/scripting\n/tmp/khome/.config/kicad/10.0/scripting/plugins\n/tmp/khome/.local/share/kicad/10.0/scripting\n/tmp/khome/.local/share/kicad/10.0/scripting/plugins\n/tmp/khome/.local/share/kicad/10.0/3rdparty//plugins' [hidden] @-2147484006,-2147483799 538x101
+            scroll bar value=0 [hidden] @-2147484006,-2147483799 1x1
+            scroll bar value=0 [hidden] @-2147484006,-2147483799 15x101
+          label 'Not loadable python scripts:' [hidden] @-2147484006,-2147483799 184x17
+          scroll pane [hidden] @-2147484006,-2147483799 540x104
+            text text='Skip subdir /tmp/khome/.local/share/kicad/10.0/scripting/plugins' [hidden] @-2147484006,-2147483799 538x102
+            scroll bar value=0 [hidden] @-2147484006,-2147483799 1x1
+            scroll bar value=0 [hidden] @-2147484006,-2147483799 15x37
+          button 'Show Trace' [hidden] @-2147484006,-2147483799 107x34
+    button 'Update Python Modules' @16,374 189x34
+    button 'OK' @461,374 85x34
+    button 'Cancel' @370,374 85x34

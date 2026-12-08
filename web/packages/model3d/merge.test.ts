@@ -39,6 +39,20 @@ describe('mergeByMaterial', () => {
     expect(r.root.children![0]!.matrix![12]).toBe(3);
   });
 
+  it('does not merge flat-shaded parts (no normals) with smoothed ones', () => {
+    const flat = { ...part('b', 'A', 5) };
+    delete flat.normals;
+    const m: Model3D = {
+      meshes: [part('a', 'A', 0), flat, part('c', 'A', 9)],
+      root: { name: 'root', children: [{ name: 'a', meshes: [0] }, { name: 'b', meshes: [1] }, { name: 'c', meshes: [2] }] },
+    };
+    const r = mergeByMaterial(m);
+    expect(r.meshes).toHaveLength(2);
+    expect(r.meshes.filter((p) => p.normals).map((p) => p.positions.length)).toEqual([18]);
+    expect(r.meshes.filter((p) => !p.normals).map((p) => p.positions.length)).toEqual([9]);
+    expect(validateGlb(writeGlb(r))).toEqual([]);
+  });
+
   it('shrinks a KiCad-style wrl to far fewer meshes without changing geometry', () => {
     const wrl = readFileSync(new URL('./fixtures/tiny.wrl', import.meta.url));
     const { model } = parseWrl(new Uint8Array(wrl));

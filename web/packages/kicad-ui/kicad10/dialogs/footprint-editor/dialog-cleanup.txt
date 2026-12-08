@@ -1,0 +1,19 @@
+# frame 'Cleanup Graphics' 672x438 @365,243
+filler @1,20 670x413
+  panel @1,20 670x413
+    check box 'Merge lines into rectangles' [focused] @11,30 205x21
+    check box 'Delete redundant graphics' @11,61 200x21
+    check box 'Merge overlapping graphics into pads' @11,92 273x21
+    label '(Pads which appear in a Net Tie pad group will not be considered for merging.)' @34,116 479x15
+    check box 'Fix discontinuities in board outlines' [hidden] @-2147484013,-2147483891 1x1
+    label 'Tolerance:' [hidden] @-2147484013,-2147483891 1x1
+    text text='2' [editable,hidden] @-2147484013,-2147483891 1x1
+    label 'mm' [hidden] @-2147484013,-2147483891 1x1
+    label 'Changes to be applied:' @11,149 150x17
+    scroll pane @11,171 650x218
+      tree table @12,172 648x216
+        table column header [hidden] @-2147484013,-2147483891 1x1
+      scroll bar value=0 [hidden] @-2147484013,-2147483891 1x1
+      scroll bar value=0 [hidden] @-2147484013,-2147483891 1x1
+    button 'Update Footprint' @511,394 143x34
+    button 'Cancel' @420,394 85x34

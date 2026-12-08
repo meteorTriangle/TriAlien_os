@@ -1,0 +1,110 @@
+{
+ "pad-fab1b": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(property pad_prop_bga)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-fab2b": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(property pad_prop_fiducial_loc)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-fab-hs": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(property pad_prop_heatsink)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-hole2": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 1)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-hole-ob2": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill oval 1.2 0.6)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-offset2": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-die2": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n\t(die_length 1.5)\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-delay2": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n\t(die_delay 12)\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-circ-rect": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole rect\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-th-ends": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers yes)\n\t(keep_end_layers yes)\n\t(zone_layer_connections)\n)"
+  ]
+ },
+ "pad-th-conn": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers yes)\n\t(keep_end_layers no)\n\t(zone_layer_connections)\n)"
+  ]
+ },
+ "pad-size-err2": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-ty-pth-err2": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-pm-fab": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(front_post_machining countersink\n\t\t(size 1.2)\n\t\t(angle 82)\n\t)\n\t(property pad_prop_castellated)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-pm-cb": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(front_post_machining counterbore\n\t\t(size 1.2)\n\t)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-pm-bot": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(back_post_machining countersink\n\t\t(size 1.1)\n\t\t(angle 82)\n\t)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-bd-top": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(backdrill\n\t\t(size 1)\n\t\t(layers \"F.Cu\" \"UNDEFINED\")\n\t)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ },
+ "pad-bd-both": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(backdrill\n\t\t(size 1)\n\t\t(layers \"F.Cu\" \"UNDEFINED\")\n\t)\n\t(tertiary_drill\n\t\t(size 1.1)\n\t\t(layers \"B.Cu\" \"UNDEFINED\")\n\t)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n)"
+  ]
+ }
+}

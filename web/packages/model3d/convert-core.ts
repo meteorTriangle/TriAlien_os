@@ -7,7 +7,8 @@ import { parseWrl } from './wrl';
 
 export type SourceKind = 'step' | 'wrl';
 
-export const WRL_CONVERTER_VERSION = 'wrl-2';
+/** wrl-3：平面著色的面不再逐面複製頂點、不寫法線。 */
+export const WRL_CONVERTER_VERSION = 'wrl-3';
 
 export interface ConvertOptions {
   /** STEP 三角化品質。預設 normal。 */

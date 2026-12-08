@@ -1,0 +1,19 @@
+# frame 'Pad Table' 812x506 @295,209
+filler @1,20 810x481
+  panel @1,20 810x481
+    label 'Pad numbers:' @6,25 89x17
+    label '1-2' @100,25 240x17
+    label 'Pad count:' @358,25 68x17
+    label '3' @431,25 9x17
+    label 'Duplicate pads:' @459,25 102x17
+    label 'none' @566,25 240x17
+    scroll pane @6,52 800x400
+      panel [focused] @6,52 800x400
+        panel [hidden] @-2147483943,-2147483857 1x1
+        panel @6,52 800x24
+        panel [hidden] @-2147483943,-2147483857 1x1
+        panel @6,76 800x376
+      scroll bar value=0 @6,446 800x6
+      scroll bar value=0 [hidden] @-2147483943,-2147483857 1x1
+    button 'OK' @709,462 85x34
+    button 'Cancel' @618,462 85x34

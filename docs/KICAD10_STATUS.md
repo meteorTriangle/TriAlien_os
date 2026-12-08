@@ -268,7 +268,7 @@
 | 2.4 符號編輯器 | 13B | 108 | 40 | 68 |
 | 2.5 符號瀏覽器 | 13B | 14 | 0 | 14 |
 | 2.6 模擬器 | 13C | 84 | 0 | 84 |
-| 2.7 封裝編輯器 | 14 | 130 | 37 | 93 |
+| 2.7 封裝編輯器 | 14 | 130 | 47 | 83 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
 | 2.10 PCB 編輯器 | 15、16 | 205 | 25 | 180 |
@@ -927,7 +927,7 @@ Phase 14；記錄：`kicad10/footprint-editor.md`。已遷移到 KiCad 框架（
 | File › Import › Graphics... |  | ❌ |  | 尚未對應動作 |
 | File › Export › Footprint... |  | 🔶 | `pcbnew.ModuleEditor.exportFootprint` |  |
 | File › Export › View as PNG... |  | ❌ |  | 尚未對應動作 |
-| File › Footprint Properties... |  | ❌ | `pcbnew.ModuleEditor.footprintProperties` | 尚未實作 |
+| File › Footprint Properties... |  | 🔶 | `pcbnew.ModuleEditor.footprintProperties` |  |
 | File › Print... | `Ctrl+P` | ❌ |  | 尚未對應動作 |
 | File › Close | `Ctrl+W` | 🔶 | `common.Control.close` |  |
 | Edit › Undo | `Ctrl+Z` | 🔶 | `common.Interactive.undo` |  |
@@ -939,11 +939,11 @@ Phase 14；記錄：`kicad10/footprint-editor.md`。已遷移到 KiCad 框架（
 | Edit › Duplicate | `Ctrl+D` | 🔶 | `common.Interactive.duplicate` |  |
 | Edit › Select › Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` |  |
 | Edit › Select › Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` |  |
-| Edit › Edit Text & Graphics Properties... |  | ❌ |  | 尚未對應動作 |
-| Edit › Pad Table... |  | ❌ | `pcbnew.ModuleEditor.padTable` | 尚未實作 |
-| Edit › Default Pad Properties… |  | ❌ |  | 尚未對應動作 |
-| Edit › Renumber Pads… |  | ❌ |  | 尚未對應動作 |
-| Edit › Grid Origin... |  | ❌ |  | 尚未對應動作 |
+| Edit › Edit Text & Graphics Properties... |  | 🔶 | `pcbnew.GlobalEdit.editTextAndGraphics` |  |
+| Edit › Pad Table... |  | 🔶 | `pcbnew.ModuleEditor.padTable` |  |
+| Edit › Default Pad Properties… |  | 🔶 | `pcbnew.PadTool.defaultPadProperties` |  |
+| Edit › Renumber Pads… |  | 🔶 | `pcbnew.PadTool.enumeratePads` |  |
+| Edit › Grid Origin... |  | 🔶 | `common.Control.editGridOrigin` |  |
 | View › Panels › Properties |  | 🔶 | `common.Control.showProperties` |  |
 | View › Panels › Library Tree |  | 🔶 | `common.Control.showLibraryTree` |  |
 | View › Panels › Appearance |  | 🔶 | `pcbnew.Control.showLayersManager` |  |
@@ -981,15 +981,15 @@ Phase 14；記錄：`kicad10/footprint-editor.md`。已遷移到 KiCad 框架（
 | Place › Draw Radial Dimensions |  | ❌ |  | 尚未對應動作 |
 | Place › Draw Leaders |  | ❌ |  | 尚未對應動作 |
 | Place › Place the Footprint Anchor | `Ctrl+Shift+N` | ❌ | `pcbnew.InteractiveDrawing.setAnchor` | 尚未實作 |
-| Place › Grid Origin |  | ❌ | `common.Control.gridSetOrigin` | 尚未實作 |
-| Place › Reset Grid Origin |  | ❌ | `common.Control.gridResetOrigin` | 尚未實作 |
+| Place › Grid Origin |  | 🔶 | `common.Control.gridSetOrigin` |  |
+| Place › Reset Grid Origin |  | 🔶 | `common.Control.gridResetOrigin` |  |
 | Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ | `common.Interactive.measureTool` | 尚未實作 |
 | Inspect › Footprint Checker |  | 🔶 | `pcbnew.ModuleEditor.checkFootprint` |  |
 | Inspect › Show Datasheet | `D` | ❌ | `common.Control.showDatasheet` | 尚未實作 |
 | Tools › Load footprint from current PCB |  | ❌ |  | 尚未對應動作 |
 | Tools › Insert footprint into PCB |  | ❌ |  | 尚未對應動作 |
-| Tools › Cleanup Graphics... |  | ❌ |  | 尚未對應動作 |
-| Tools › Repair Footprint |  | ❌ |  | 尚未對應動作 |
+| Tools › Cleanup Graphics... |  | 🔶 | `pcbnew.GlobalEdit.cleanupGraphics` |  |
+| Tools › Repair Footprint |  | 🔶 | `pcbnew.ModuleEditor.repairFootprint` |  |
 | Preferences › Configure Paths… |  | ❌ |  | 尚未對應動作 |
 | Preferences › Manage Footprint Libraries... |  | ❌ |  | 尚未對應動作 |
 | Preferences › Preferences... | `Ctrl+,` | 🔶 | `common.SuiteControl.openPreferences` |  |

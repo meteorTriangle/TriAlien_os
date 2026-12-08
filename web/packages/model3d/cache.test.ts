@@ -58,6 +58,20 @@ describe('GlbCache', () => {
     expect(await cache.key(src(1), 'step', {}, 'a'.repeat(64))).toMatch(/^a{64}\./);
   });
 
+  it('lookup finds an entry by source hash without the source bytes and never converts', async () => {
+    const { conv, calls } = fakeConverter();
+    const cache = new GlbCache({ storage: new MemoryCacheStorage(), converter: conv });
+    const h = await sha256Hex(src(7));
+    expect(await cache.lookup(h, 'wrl')).toBeUndefined();
+    await cache.getOrConvert(src(7), 'wrl');
+    expect(Array.from((await cache.lookup(h, 'wrl'))!)).toEqual(Array.from(glb));
+    expect(await cache.lookup(h, 'step')).toBeUndefined();
+    expect(await cache.lookup(h, 'wrl', { unitScale: 1 })).toBeUndefined();
+    expect(calls).toHaveLength(1);
+    // 呼叫層的欄位不影響鍵
+    expect(await cache.key(src(7), 'wrl', { transferSource: true, sourceHash: h } as never)).toBe(await cache.key(src(7), 'wrl'));
+  });
+
   it('different options re-convert; invalidate forces a new conversion', async () => {
     const { conv, calls } = fakeConverter();
     const cache = new GlbCache({ storage: new MemoryCacheStorage(), converter: conv });

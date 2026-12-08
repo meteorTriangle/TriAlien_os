@@ -1,0 +1,1516 @@
+{
+ "FPC (SMT connector)": [
+  {
+   "Pads|n": "41"
+  },
+  {
+   "Pads|n": "42"
+  },
+  {
+   "Pads|n": "39"
+  },
+  {
+   "Pads|n": "80"
+  },
+  {
+   "Pads|n": "1"
+  },
+  {
+   "Pads|n": "3"
+  },
+  {
+   "Pads|pitch": "0.75"
+  },
+  {
+   "Pads|pitch": "0.25"
+  },
+  {
+   "Pads|pitch": "0.63"
+  },
+  {
+   "Pads|width": "0.375"
+  },
+  {
+   "Pads|width": "0.125"
+  },
+  {
+   "Pads|width": "0.38"
+  },
+  {
+   "Pads|height": "2.4"
+  },
+  {
+   "Pads|height": "0.8"
+  },
+  {
+   "Pads|height": "1.73"
+  },
+  {
+   "Shield|shield_to_pad": "2.4"
+  },
+  {
+   "Shield|shield_to_pad": "0.8"
+  },
+  {
+   "Shield|shield_to_pad": "1.73"
+  },
+  {
+   "Shield|from_top": "1.95"
+  },
+  {
+   "Shield|from_top": "0.65"
+  },
+  {
+   "Shield|from_top": "1.43"
+  },
+  {
+   "Shield|width": "2.25"
+  },
+  {
+   "Shield|width": "0.75"
+  },
+  {
+   "Shield|width": "1.63"
+  },
+  {
+   "Shield|height": "3"
+  },
+  {
+   "Shield|height": "1"
+  },
+  {
+   "Shield|height": "2.13"
+  },
+  {
+   "Pads|n": "4"
+  },
+  {
+   "Pads|n": "13",
+   "Pads|pitch": "1.0"
+  }
+ ],
+ "DemoArc": [
+  {
+   "demo|radius": "12"
+  },
+  {
+   "demo|radius": "4"
+  },
+  {
+   "demo|radius": "8.13"
+  },
+  {
+   "demo|centerX": "0.25"
+  },
+  {
+   "demo|centerX": "1"
+  },
+  {
+   "demo|centerY": "0.25"
+  },
+  {
+   "demo|centerY": "1"
+  },
+  {
+   "demo|angle": "30"
+  },
+  {
+   "demo|angle": "45"
+  },
+  {
+   "demo|angle": "-90"
+  },
+  {
+   "demo|angle": "7.5"
+  },
+  {
+   "demo|angle": "-90"
+  },
+  {
+   "demo|angle": "270",
+   "demo|centerX": "1",
+   "demo|centerY": "-2"
+  }
+ ],
+ "BGA": [
+  {
+   "Pads|pitch": "1.5"
+  },
+  {
+   "Pads|pitch": "0.5"
+  },
+  {
+   "Pads|pitch": "1.13"
+  },
+  {
+   "Pads|size": "0.75"
+  },
+  {
+   "Pads|size": "0.25"
+  },
+  {
+   "Pads|size": "0.63"
+  },
+  {
+   "Pads|columns": "6"
+  },
+  {
+   "Pads|columns": "7"
+  },
+  {
+   "Pads|columns": "4"
+  },
+  {
+   "Pads|columns": "10"
+  },
+  {
+   "Pads|columns": "1"
+  },
+  {
+   "Pads|columns": "3"
+  },
+  {
+   "Pads|rows": "6"
+  },
+  {
+   "Pads|rows": "7"
+  },
+  {
+   "Pads|rows": "4"
+  },
+  {
+   "Pads|rows": "10"
+  },
+  {
+   "Pads|rows": "1"
+  },
+  {
+   "Pads|rows": "3"
+  },
+  {
+   "Package|width": "9"
+  },
+  {
+   "Package|width": "3"
+  },
+  {
+   "Package|width": "6.13"
+  },
+  {
+   "Package|length": "9"
+  },
+  {
+   "Package|length": "3"
+  },
+  {
+   "Package|length": "6.13"
+  },
+  {
+   "Package|margin": "0.375"
+  },
+  {
+   "Package|margin": "0.125"
+  },
+  {
+   "Package|margin": "0.38"
+  },
+  {
+   "Pads|columns": "3",
+   "Pads|rows": "7"
+  },
+  {
+   "Pads|columns": "26",
+   "Pads|rows": "26",
+   "Package|width": "27",
+   "Package|length": "27"
+  }
+ ],
+ "Circular Pad Array": [
+  {
+   "Pads|count": "7"
+  },
+  {
+   "Pads|count": "8"
+  },
+  {
+   "Pads|count": "5"
+  },
+  {
+   "Pads|count": "12"
+  },
+  {
+   "Pads|count": "1"
+  },
+  {
+   "Pads|count": "3"
+  },
+  {
+   "Pads|center diameter": "7.5"
+  },
+  {
+   "Pads|center diameter": "2.5"
+  },
+  {
+   "Pads|center diameter": "5.13"
+  },
+  {
+   "Pads|diameter": "2.25"
+  },
+  {
+   "Pads|diameter": "0.75"
+  },
+  {
+   "Pads|diameter": "1.63"
+  },
+  {
+   "Pads|drill": "1.2"
+  },
+  {
+   "Pads|drill": "0.4"
+  },
+  {
+   "Pads|drill": "0.93"
+  },
+  {
+   "Pads|angle": "30"
+  },
+  {
+   "Pads|angle": "45"
+  },
+  {
+   "Pads|angle": "-90"
+  },
+  {
+   "Pads|angle": "7.5"
+  },
+  {
+   "Pads|rectangle": "1"
+  },
+  {
+   "Pads|pad 1 rectangle": "1"
+  },
+  {
+   "Pad rotation|pad rotation": "1"
+  },
+  {
+   "Pad rotation|pad angle offset": "30"
+  },
+  {
+   "Pad rotation|pad angle offset": "45"
+  },
+  {
+   "Pad rotation|pad angle offset": "-90"
+  },
+  {
+   "Pad rotation|pad angle offset": "7.5"
+  },
+  {
+   "Numbering|initial": "2"
+  },
+  {
+   "Numbering|initial": "3"
+  },
+  {
+   "Numbering|initial": "0"
+  },
+  {
+   "Numbering|clockwise": "0"
+  },
+  {
+   "Outline|diameter": "10.5"
+  },
+  {
+   "Outline|diameter": "3.5"
+  },
+  {
+   "Outline|diameter": "7.13"
+  },
+  {
+   "Outline|margin": "0.375"
+  },
+  {
+   "Outline|margin": "0.125"
+  },
+  {
+   "Outline|margin": "0.38"
+  },
+  {
+   "Pads|rectangle": "1",
+   "Pads|pad 1 rectangle": "1"
+  },
+  {
+   "Pad rotation|pad rotation": "1",
+   "Pad rotation|pad angle offset": "15",
+   "Pads|rectangle": "1"
+  },
+  {
+   "Numbering|clockwise": "0",
+   "Numbering|initial": "5",
+   "Pads|angle": "30"
+  },
+  {
+   "Pads|drill": "0"
+  }
+ ],
+ "Micromatch SMD connectors": [
+  {
+   "Body|draw lock": "0"
+  },
+  {
+   "Pads|pad count": "9"
+  },
+  {
+   "Pads|pad count": "10"
+  },
+  {
+   "Pads|pad count": "7"
+  },
+  {
+   "Pads|pad count": "16"
+  },
+  {
+   "Pads|pad count": "1"
+  },
+  {
+   "Pads|pad count": "3"
+  },
+  {
+   "Pads|pad width": "2.25"
+  },
+  {
+   "Pads|pad width": "0.75"
+  },
+  {
+   "Pads|pad width": "1.63"
+  },
+  {
+   "Pads|pad length": "4.5"
+  },
+  {
+   "Pads|pad length": "1.5"
+  },
+  {
+   "Pads|pad length": "3.13"
+  },
+  {
+   "Pads|pad pitch": "3.81"
+  },
+  {
+   "Pads|pad pitch": "1.27"
+  },
+  {
+   "Pads|pad pitch": "2.67"
+  },
+  {
+   "Pads|row spacing": "7.8"
+  },
+  {
+   "Pads|row spacing": "2.6"
+  },
+  {
+   "Pads|row spacing": "5.33"
+  },
+  {
+   "Pads|stagger_offset": "1.905"
+  },
+  {
+   "Pads|stagger_offset": "0.635"
+  },
+  {
+   "Pads|stagger_offset": "1.4"
+  },
+  {
+   "Pads|pad count": "20"
+  },
+  {
+   "Pads|pad count": "5"
+  },
+  {
+   "Body|draw lock": "0",
+   "Pads|pad count": "12"
+  }
+ ],
+ "Mutualcap Touch Button": [
+  {
+   "Pads|Width": "18"
+  },
+  {
+   "Pads|Width": "6"
+  },
+  {
+   "Pads|Width": "12.13"
+  },
+  {
+   "Pads|Height": "18"
+  },
+  {
+   "Pads|Height": "6"
+  },
+  {
+   "Pads|Height": "12.13"
+  },
+  {
+   "Pads|Outer electrode width": "1.5"
+  },
+  {
+   "Pads|Outer electrode width": "0.5"
+  },
+  {
+   "Pads|Outer electrode width": "1.13"
+  },
+  {
+   "Pads|Inner electrode width": "0.15"
+  },
+  {
+   "Pads|Inner electrode width": "0.05"
+  },
+  {
+   "Pads|Inner electrode width": "0.23"
+  },
+  {
+   "Pads|Draw line around button": "0"
+  },
+  {
+   "Pads|Width": "20",
+   "Pads|Height": "8"
+  }
+ ],
+ "QFN": [
+  {
+   "Pads|nx": "26"
+  },
+  {
+   "Pads|nx": "27"
+  },
+  {
+   "Pads|nx": "24"
+  },
+  {
+   "Pads|nx": "50"
+  },
+  {
+   "Pads|nx": "1"
+  },
+  {
+   "Pads|nx": "3"
+  },
+  {
+   "Pads|ny": "26"
+  },
+  {
+   "Pads|ny": "27"
+  },
+  {
+   "Pads|ny": "24"
+  },
+  {
+   "Pads|ny": "50"
+  },
+  {
+   "Pads|ny": "1"
+  },
+  {
+   "Pads|ny": "3"
+  },
+  {
+   "Pads|pitch": "0.6"
+  },
+  {
+   "Pads|pitch": "0.2"
+  },
+  {
+   "Pads|pitch": "0.53"
+  },
+  {
+   "Pads|width": "0.3"
+  },
+  {
+   "Pads|width": "0.1"
+  },
+  {
+   "Pads|width": "0.33"
+  },
+  {
+   "Pads|length": "1.125"
+  },
+  {
+   "Pads|length": "0.375"
+  },
+  {
+   "Pads|length": "0.88"
+  },
+  {
+   "Pads|offset": "0.25"
+  },
+  {
+   "Pads|offset": "1"
+  },
+  {
+   "Pads|oval": "0"
+  },
+  {
+   "EPad|epad": "0"
+  },
+  {
+   "EPad|width": "15"
+  },
+  {
+   "EPad|width": "5"
+  },
+  {
+   "EPad|width": "10.13"
+  },
+  {
+   "EPad|length": "15"
+  },
+  {
+   "EPad|length": "5"
+  },
+  {
+   "EPad|length": "10.13"
+  },
+  {
+   "EPad|thermal vias": "1"
+  },
+  {
+   "EPad|thermal vias drill": "0.9"
+  },
+  {
+   "EPad|thermal vias drill": "0.3"
+  },
+  {
+   "EPad|thermal vias drill": "0.73"
+  },
+  {
+   "EPad|x divisions": "5"
+  },
+  {
+   "EPad|x divisions": "6"
+  },
+  {
+   "EPad|x divisions": "3"
+  },
+  {
+   "EPad|x divisions": "8"
+  },
+  {
+   "EPad|y divisions": "5"
+  },
+  {
+   "EPad|y divisions": "6"
+  },
+  {
+   "EPad|y divisions": "3"
+  },
+  {
+   "EPad|y divisions": "8"
+  },
+  {
+   "EPad|paste margin": "1.125"
+  },
+  {
+   "EPad|paste margin": "0.375"
+  },
+  {
+   "EPad|paste margin": "0.88"
+  },
+  {
+   "Package|width": "21"
+  },
+  {
+   "Package|width": "7"
+  },
+  {
+   "Package|width": "14.13"
+  },
+  {
+   "Package|height": "21"
+  },
+  {
+   "Package|height": "7"
+  },
+  {
+   "Package|height": "14.13"
+  },
+  {
+   "Package|margin": "0.375"
+  },
+  {
+   "Package|margin": "0.125"
+  },
+  {
+   "Package|margin": "0.38"
+  },
+  {
+   "EPad|epad": "0",
+   "EPad|thermal vias": "1"
+  },
+  {
+   "EPad|thermal vias": "1"
+  },
+  {
+   "EPad|thermal vias": "1",
+   "EPad|x divisions": "2",
+   "EPad|y divisions": "3"
+  },
+  {
+   "Pads|nx": "4",
+   "Pads|ny": "6",
+   "Package|width": "3",
+   "Package|height": "4",
+   "EPad|width": "1.5",
+   "EPad|length": "2.5",
+   "Pads|pitch": "0.5"
+  }
+ ],
+ "QFP": [
+  {
+   "Pads|n": "101"
+  },
+  {
+   "Pads|n": "102"
+  },
+  {
+   "Pads|n": "99"
+  },
+  {
+   "Pads|n": "200"
+  },
+  {
+   "Pads|n": "1"
+  },
+  {
+   "Pads|n": "3"
+  },
+  {
+   "Pads|pitch": "0.75"
+  },
+  {
+   "Pads|pitch": "0.25"
+  },
+  {
+   "Pads|pitch": "0.63"
+  },
+  {
+   "Pads|width": "0.375"
+  },
+  {
+   "Pads|width": "0.125"
+  },
+  {
+   "Pads|width": "0.38"
+  },
+  {
+   "Pads|length": "2.25"
+  },
+  {
+   "Pads|length": "0.75"
+  },
+  {
+   "Pads|length": "1.63"
+  },
+  {
+   "Pads|horizontal spacing": "22.5"
+  },
+  {
+   "Pads|horizontal spacing": "7.5"
+  },
+  {
+   "Pads|horizontal spacing": "15.13"
+  },
+  {
+   "Pads|vertical spacing": "22.5"
+  },
+  {
+   "Pads|vertical spacing": "7.5"
+  },
+  {
+   "Pads|vertical spacing": "15.13"
+  },
+  {
+   "Pads|oval": "0"
+  },
+  {
+   "Package|width": "21"
+  },
+  {
+   "Package|width": "7"
+  },
+  {
+   "Package|width": "14.13"
+  },
+  {
+   "Package|height": "21"
+  },
+  {
+   "Package|height": "7"
+  },
+  {
+   "Package|height": "14.13"
+  },
+  {
+   "Package|courtyard margin": "0.375"
+  },
+  {
+   "Package|courtyard margin": "0.125"
+  },
+  {
+   "Package|courtyard margin": "0.38"
+  },
+  {
+   "Pads|n": "32",
+   "Pads|pitch": "0.8",
+   "Package|width": "7",
+   "Package|height": "7",
+   "Pads|horizontal spacing": "8.4",
+   "Pads|vertical spacing": "8.4"
+  },
+  {
+   "Pads|n": "30"
+  }
+ ],
+ "2D Barcode QRCode": [
+  {
+   "Barcode|Qr Pixel Width": "0.75"
+  },
+  {
+   "Barcode|Qr Pixel Width": "0.25"
+  },
+  {
+   "Barcode|Qr Pixel Width": "0.63"
+  },
+  {
+   "Barcode|Border Margin (Px)": "1"
+  },
+  {
+   "Barcode|Border Margin (Px)": "2"
+  },
+  {
+   "Barcode|Border Margin (Px)": "3"
+  },
+  {
+   "Barcode|Error Correction Level": "L"
+  },
+  {
+   "Barcode|Error Correction Level": "Q"
+  },
+  {
+   "Barcode|Error Correction Level": "H"
+  },
+  {
+   "Barcode|Type Number": "1"
+  },
+  {
+   "Barcode|Type Number": "2"
+  },
+  {
+   "Barcode|Type Number": "3"
+  },
+  {
+   "Barcode|Contents": "A"
+  },
+  {
+   "Barcode|Contents": "WEBOS-123"
+  },
+  {
+   "Barcode|Contents": "https://example.com/kicad"
+  },
+  {
+   "Barcode|Contents": "0123456789"
+  },
+  {
+   "Barcode|Negative": "1"
+  },
+  {
+   "Barcode|Use SilkS layer": "1"
+  },
+  {
+   "Barcode|Use Cu layer": "0"
+  },
+  {
+   "Caption|Enabled": "0"
+  },
+  {
+   "Caption|Height": "1.5"
+  },
+  {
+   "Caption|Height": "0.5"
+  },
+  {
+   "Caption|Height": "1.13"
+  },
+  {
+   "Caption|Width": "1.5"
+  },
+  {
+   "Caption|Width": "0.5"
+  },
+  {
+   "Caption|Width": "1.13"
+  },
+  {
+   "Caption|Thickness": "0.225"
+  },
+  {
+   "Caption|Thickness": "0.075"
+  },
+  {
+   "Caption|Thickness": "0.28"
+  },
+  {
+   "Barcode|Negative": "1",
+   "Barcode|Border Margin (Px)": "2"
+  },
+  {
+   "Barcode|Use SilkS layer": "1",
+   "Barcode|Use Cu layer": "0"
+  },
+  {
+   "Barcode|Type Number": "5",
+   "Barcode|Error Correction Level": "H"
+  },
+  {
+   "Caption|Enabled": "0"
+  }
+ ],
+ "ScrollWheel": [
+  {
+   "Pads|steps": "4"
+  },
+  {
+   "Pads|steps": "5"
+  },
+  {
+   "Pads|steps": "2"
+  },
+  {
+   "Pads|steps": "6"
+  },
+  {
+   "Pads|steps": "1"
+  },
+  {
+   "Pads|bands": "5"
+  },
+  {
+   "Pads|bands": "6"
+  },
+  {
+   "Pads|bands": "3"
+  },
+  {
+   "Pads|bands": "8"
+  },
+  {
+   "Pads|bands": "1"
+  },
+  {
+   "Pads|outer_diameter": "60"
+  },
+  {
+   "Pads|outer_diameter": "20"
+  },
+  {
+   "Pads|outer_diameter": "40.13"
+  },
+  {
+   "Pads|inner_diameter": "18"
+  },
+  {
+   "Pads|inner_diameter": "6"
+  },
+  {
+   "Pads|inner_diameter": "12.13"
+  },
+  {
+   "Pads|deadzone": "6"
+  },
+  {
+   "Pads|deadzone": "2"
+  },
+  {
+   "Pads|deadzone": "4.13"
+  },
+  {
+   "Pads|corner_radius": "1.5"
+  },
+  {
+   "Pads|corner_radius": "0.5"
+  },
+  {
+   "Pads|corner_radius": "1.13"
+  },
+  {
+   "Pads|clearance": "0.75"
+  },
+  {
+   "Pads|clearance": "0.25"
+  },
+  {
+   "Pads|clearance": "0.63"
+  },
+  {
+   "Pads|edge_silkscreen": "0"
+  },
+  {
+   "Pads|full_silkscreen": "0"
+  },
+  {
+   "Pads|steps": "5",
+   "Pads|bands": "3"
+  },
+  {
+   "Pads|edge_silkscreen": "0",
+   "Pads|full_silkscreen": "0"
+  }
+ ],
+ "S-DIP": [
+  {
+   "Pads|pad count": "25"
+  },
+  {
+   "Pads|pad count": "26"
+  },
+  {
+   "Pads|pad count": "23"
+  },
+  {
+   "Pads|pad count": "48"
+  },
+  {
+   "Pads|pad count": "1"
+  },
+  {
+   "Pads|pad count": "3"
+  },
+  {
+   "Pads|row count": "3"
+  },
+  {
+   "Pads|row count": "4"
+  },
+  {
+   "Pads|row count": "1"
+  },
+  {
+   "Pads|pad pitch": "3.81"
+  },
+  {
+   "Pads|pad pitch": "1.27"
+  },
+  {
+   "Pads|pad pitch": "2.67"
+  },
+  {
+   "Pads|pad width": "1.8"
+  },
+  {
+   "Pads|pad width": "0.6"
+  },
+  {
+   "Pads|pad width": "1.33"
+  },
+  {
+   "Pads|pad length": "3"
+  },
+  {
+   "Pads|pad length": "1"
+  },
+  {
+   "Pads|pad length": "2.13"
+  },
+  {
+   "Pads|row spacing": "11.28"
+  },
+  {
+   "Pads|row spacing": "3.76"
+  },
+  {
+   "Pads|row spacing": "7.65"
+  },
+  {
+   "Pads|drill size": "1.2"
+  },
+  {
+   "Pads|drill size": "0.4"
+  },
+  {
+   "Pads|drill size": "0.93"
+  },
+  {
+   "Body|silk screen inside": "1"
+  },
+  {
+   "Body|outline x margin": "0.75"
+  },
+  {
+   "Body|outline x margin": "0.25"
+  },
+  {
+   "Body|outline x margin": "0.63"
+  },
+  {
+   "Body|outline y margin": "0.75"
+  },
+  {
+   "Body|outline y margin": "0.25"
+  },
+  {
+   "Body|outline y margin": "0.63"
+  },
+  {
+   "Pads|row count": "1"
+  },
+  {
+   "Pads|pad count": "7"
+  },
+  {
+   "Body|silk screen inside": "1",
+   "Pads|pad count": "8"
+  }
+ ],
+ "SOIC": [
+  {
+   "Pads|pad count": "25"
+  },
+  {
+   "Pads|pad count": "26"
+  },
+  {
+   "Pads|pad count": "23"
+  },
+  {
+   "Pads|pad count": "48"
+  },
+  {
+   "Pads|pad count": "1"
+  },
+  {
+   "Pads|pad count": "3"
+  },
+  {
+   "Pads|row count": "3"
+  },
+  {
+   "Pads|row count": "4"
+  },
+  {
+   "Pads|row count": "1"
+  },
+  {
+   "Pads|pad pitch": "1.905"
+  },
+  {
+   "Pads|pad pitch": "0.635"
+  },
+  {
+   "Pads|pad pitch": "1.4"
+  },
+  {
+   "Pads|pad width": "0.9"
+  },
+  {
+   "Pads|pad width": "0.3"
+  },
+  {
+   "Pads|pad width": "0.73"
+  },
+  {
+   "Pads|pad length": "3.3"
+  },
+  {
+   "Pads|pad length": "1.1"
+  },
+  {
+   "Pads|pad length": "2.33"
+  },
+  {
+   "Pads|row spacing": "7.8"
+  },
+  {
+   "Pads|row spacing": "2.6"
+  },
+  {
+   "Pads|row spacing": "5.33"
+  },
+  {
+   "Body|silk screen inside": "1"
+  },
+  {
+   "Body|outline x margin": "0.75"
+  },
+  {
+   "Body|outline x margin": "0.25"
+  },
+  {
+   "Body|outline x margin": "0.63"
+  },
+  {
+   "Body|outline y margin": "0.75"
+  },
+  {
+   "Body|outline y margin": "0.25"
+  },
+  {
+   "Body|outline y margin": "0.63"
+  },
+  {
+   "Pads|row count": "1"
+  },
+  {
+   "Pads|pad count": "7"
+  },
+  {
+   "Body|silk screen inside": "1",
+   "Pads|pad count": "8"
+  }
+ ],
+ "Touch Slider": [
+  {
+   "Pads|steps": "5"
+  },
+  {
+   "Pads|steps": "6"
+  },
+  {
+   "Pads|steps": "3"
+  },
+  {
+   "Pads|steps": "8"
+  },
+  {
+   "Pads|steps": "1"
+  },
+  {
+   "Pads|bands": "3"
+  },
+  {
+   "Pads|bands": "4"
+  },
+  {
+   "Pads|bands": "1"
+  },
+  {
+   "Pads|width": "15"
+  },
+  {
+   "Pads|width": "5"
+  },
+  {
+   "Pads|width": "10.13"
+  },
+  {
+   "Pads|length": "75"
+  },
+  {
+   "Pads|length": "25"
+  },
+  {
+   "Pads|length": "50.13"
+  },
+  {
+   "Pads|clearance": "1.5"
+  },
+  {
+   "Pads|clearance": "0.5"
+  },
+  {
+   "Pads|clearance": "1.13"
+  },
+  {
+   "Pads|steps": "6",
+   "Pads|bands": "3"
+  },
+  {
+   "Pads|steps": "2",
+   "Pads|bands": "1"
+  }
+ ],
+ "BARCODE USS-39": [
+  {
+   "Barcode|Pixel Width": "0.3"
+  },
+  {
+   "Barcode|Pixel Width": "0.1"
+  },
+  {
+   "Barcode|Pixel Width": "0.33"
+  },
+  {
+   "Barcode|Height": "4.5"
+  },
+  {
+   "Barcode|Height": "1.5"
+  },
+  {
+   "Barcode|Height": "3.13"
+  },
+  {
+   "Barcode|Margin": "3"
+  },
+  {
+   "Barcode|Margin": "1"
+  },
+  {
+   "Barcode|Margin": "2.13"
+  },
+  {
+   "Barcode|Contents": "A"
+  },
+  {
+   "Barcode|Contents": "WEBOS-123"
+  },
+  {
+   "Barcode|Contents": "https://example.com/kicad"
+  },
+  {
+   "Barcode|Contents": "0123456789"
+  },
+  {
+   "Caption|Enabled": "0"
+  },
+  {
+   "Caption|Height": "1.8"
+  },
+  {
+   "Caption|Height": "0.6"
+  },
+  {
+   "Caption|Height": "1.33"
+  },
+  {
+   "Caption|Thickness": "0.18"
+  },
+  {
+   "Caption|Thickness": "0.06"
+  },
+  {
+   "Caption|Thickness": "0.25"
+  },
+  {
+   "Caption|Enabled": "0"
+  },
+  {
+   "Barcode|Contents": "abc-12 $/+%."
+  }
+ ],
+ "ZIP": [
+  {
+   "Pads|pad count": "25"
+  },
+  {
+   "Pads|pad count": "26"
+  },
+  {
+   "Pads|pad count": "23"
+  },
+  {
+   "Pads|pad count": "48"
+  },
+  {
+   "Pads|pad count": "1"
+  },
+  {
+   "Pads|pad count": "3"
+  },
+  {
+   "Pads|line count": "3"
+  },
+  {
+   "Pads|line count": "4"
+  },
+  {
+   "Pads|line count": "1"
+  },
+  {
+   "Pads|pitch": "1.905"
+  },
+  {
+   "Pads|pitch": "0.635"
+  },
+  {
+   "Pads|pitch": "1.4"
+  },
+  {
+   "Pads|pad width": "1.8"
+  },
+  {
+   "Pads|pad width": "0.6"
+  },
+  {
+   "Pads|pad width": "1.33"
+  },
+  {
+   "Pads|pad height": "3"
+  },
+  {
+   "Pads|pad height": "1"
+  },
+  {
+   "Pads|pad height": "2.13"
+  },
+  {
+   "Pads|line spacing": "3.81"
+  },
+  {
+   "Pads|line spacing": "1.27"
+  },
+  {
+   "Pads|line spacing": "2.67"
+  },
+  {
+   "Pads|drill size": "1.2"
+  },
+  {
+   "Pads|drill size": "0.4"
+  },
+  {
+   "Pads|drill size": "0.93"
+  },
+  {
+   "Body|silkscreen inside": "1"
+  },
+  {
+   "Body|courtyard margin": "0.75"
+  },
+  {
+   "Body|courtyard margin": "0.25"
+  },
+  {
+   "Body|courtyard margin": "0.63"
+  },
+  {
+   "Body|outline x margin": "1.5"
+  },
+  {
+   "Body|outline x margin": "0.5"
+  },
+  {
+   "Body|outline x margin": "1.13"
+  },
+  {
+   "Body|outline y margin": "0.75"
+  },
+  {
+   "Body|outline y margin": "0.25"
+  },
+  {
+   "Body|outline y margin": "0.63"
+  },
+  {
+   "Pads|line count": "1"
+  },
+  {
+   "Pads|pad count": "7"
+  },
+  {
+   "Pads|line count": "3",
+   "Pads|pad count": "9"
+  }
+ ],
+ "ZOIC": [
+  {
+   "Pads|pad count": "25"
+  },
+  {
+   "Pads|pad count": "26"
+  },
+  {
+   "Pads|pad count": "23"
+  },
+  {
+   "Pads|pad count": "48"
+  },
+  {
+   "Pads|pad count": "1"
+  },
+  {
+   "Pads|pad count": "3"
+  },
+  {
+   "Pads|line count": "3"
+  },
+  {
+   "Pads|line count": "4"
+  },
+  {
+   "Pads|line count": "1"
+  },
+  {
+   "Pads|pitch": "0.9"
+  },
+  {
+   "Pads|pitch": "0.3"
+  },
+  {
+   "Pads|pitch": "0.73"
+  },
+  {
+   "Pads|pad width": "0.9"
+  },
+  {
+   "Pads|pad width": "0.3"
+  },
+  {
+   "Pads|pad width": "0.73"
+  },
+  {
+   "Pads|pad height": "2.7"
+  },
+  {
+   "Pads|pad height": "0.9"
+  },
+  {
+   "Pads|pad height": "1.93"
+  },
+  {
+   "Pads|line spacing": "7.8"
+  },
+  {
+   "Pads|line spacing": "2.6"
+  },
+  {
+   "Pads|line spacing": "5.33"
+  },
+  {
+   "Body|silkscreen inside": "1"
+  },
+  {
+   "Body|courtyard margin": "0.75"
+  },
+  {
+   "Body|courtyard margin": "0.25"
+  },
+  {
+   "Body|courtyard margin": "0.63"
+  },
+  {
+   "Body|outline x margin": "0.75"
+  },
+  {
+   "Body|outline x margin": "0.25"
+  },
+  {
+   "Body|outline x margin": "0.63"
+  },
+  {
+   "Body|outline y margin": "1.5"
+  },
+  {
+   "Body|outline y margin": "0.5"
+  },
+  {
+   "Body|outline y margin": "1.13"
+  },
+  {
+   "Pads|line count": "1"
+  },
+  {
+   "Pads|pad count": "7"
+  },
+  {
+   "Pads|line count": "3",
+   "Pads|pad count": "9"
+  }
+ ]
+}

@@ -35,7 +35,11 @@ export const FPEDIT_MENU_ACTIONS: Readonly<Record<string, string>> = {
   'Edit/Duplicate': 'common.Interactive.duplicate',
   'Edit/Select/Select All': 'common.Interactive.selectAll',
   'Edit/Select/Unselect All': 'common.Interactive.unselectAll',
+  'Edit/Edit Text & Graphics Properties': 'pcbnew.GlobalEdit.editTextAndGraphics',
   'Edit/Pad Table': 'pcbnew.ModuleEditor.padTable',
+  'Edit/Default Pad Properties': 'pcbnew.PadTool.defaultPadProperties',
+  'Edit/Renumber Pads': 'pcbnew.PadTool.enumeratePads',
+  'Edit/Grid Origin': 'common.Control.editGridOrigin',
 
   'View/Panels/Properties': 'common.Control.showProperties',
   'View/Panels/Library Tree': 'common.Control.showLibraryTree',
@@ -61,6 +65,9 @@ export const FPEDIT_MENU_ACTIONS: Readonly<Record<string, string>> = {
   'Inspect/Measure Tool': 'common.Interactive.measureTool',
   'Inspect/Footprint Checker': 'pcbnew.ModuleEditor.checkFootprint',
   'Inspect/Show Datasheet': 'common.Control.showDatasheet',
+
+  'Tools/Cleanup Graphics': 'pcbnew.GlobalEdit.cleanupGraphics',
+  'Tools/Repair Footprint': 'pcbnew.ModuleEditor.repairFootprint',
 
   'Preferences/Preferences': 'common.SuiteControl.openPreferences',
   'Help/List Hotkeys': 'common.SuiteControl.listHotKeys',
@@ -107,6 +114,9 @@ const FPEDIT_HOTKEY_ONLY = [
   'pcbnew.InteractiveDrawing.incWidth',
   'pcbnew.InteractiveDrawing.decWidth',
   'pcbnew.InteractiveDrawing.arcPosture',
+  // Pad Edit Mode（Ctrl+E）：右鍵選單裡才有（rec-fpstack 的 st-explode）
+  'pcbnew.PadTool.explodePad',
+  'pcbnew.PadTool.recombinePad',
 ];
 
 const FPEDIT_KNOWN = new Set([

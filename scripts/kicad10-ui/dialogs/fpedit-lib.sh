@@ -19,6 +19,42 @@ shot() { import -window root "/out/fpedit-$1.png"; }
 # 頂端工具列的按鈕（畫面座標）
 TB_ROT_CCW="408 64"; TB_ROT_CW="441 64"; TB_MIR_V="473 64"; TB_MIR_H="505 64"
 tb() { set -- $1; xdotool mousemove "$1" "$2"; sleep 0.3; xdotool click 1; sleep 1; }
+# 主機忙時按鍵可能延遲送到別的視窗（例如 Ctrl+E 落進封裝編輯器、開出 Footprint Properties）：實驗開始前
+# 若除了兩個編輯器還有別的視窗，按 Escape 關掉（最多三次），並記錄在 log。
+nodialogs() {
+  for _ in 1 2 3; do
+    extra=$($M list 2>/dev/null | sed 's/^[a-z]* | //' | grep -v -- " — PCB Editor$\| — Footprint Editor$" | head -1)
+    [ -z "$extra" ] && return 0
+    echo "$1: 關掉殘留視窗：$extra" >&2
+    w=$(xdotool search --name "^$extra\$" | head -1)
+    [ -n "$w" ] && xdotool windowactivate --sync "$w" 2>/dev/null
+    xdotool key Escape; sleep 1.5
+  done
+}
+# 雙擊焊盤開 Pad Properties；沒開成就關掉殘留視窗再試一次（主機忙時第一次雙擊可能被當成兩次單擊）
+padopen() {
+  dclick "$1" "$2"
+  waitdlg "Pad Properties" && return 0
+  nodialogs retry
+  dclick "$1" "$2"
+  waitdlg "Pad Properties"
+}
+# 原點位置隨封裝外框與上方的提示列（「Editing … from board」，約 34 px 高）而變：由封裝編輯器畫在原點的
+# X／Y 軸線（1 px 淺灰 #C2C2C2）找 OX、OY。畫布左邊兩欄（x=350、357）都亮、上下不亮的列是 X 軸；
+# 畫布底部兩列（y=850、843）都亮、左右不亮的欄是 Y 軸。找不到（或不只一條）時保留預設值。
+axes() {
+  import -window root /tmp/ax.png 2>/dev/null || return 0
+  thin() { awk '{ L[$1] = 1 } END { for (v in L) if (!((v - 1) in L) && !((v + 1) in L)) print v }' | sort; }
+  for x in 350 357; do
+    convert /tmp/ax.png -crop 1x776+$x+84 +repage txt:- 2>/dev/null | awk -F'[ ,:()]+' '!/^#/ { if ($3 > 150 && $4 > 150 && $5 > 150) print $2 + 84 }' | thin > /tmp/ax-c$x
+  done
+  for y in 850 843; do
+    convert /tmp/ax.png -crop 840x1+341+$y +repage txt:- 2>/dev/null | awk -F'[ ,:()]+' '!/^#/ { if ($3 > 150 && $4 > 150 && $5 > 150) print $1 + 341 }' | thin > /tmp/ax-r$y
+  done
+  oy=$(comm -12 /tmp/ax-c350 /tmp/ax-c357); ox=$(comm -12 /tmp/ax-r850 /tmp/ax-r843)
+  if [ "$(echo "$oy" | grep -c .)" = 1 ] && [ "$(echo "$ox" | grep -c .)" = 1 ]; then OX=$ox; OY=$oy; echo "$1: 原點 ($OX,$OY)" >&2
+  else echo "$1: 找不到原點軸線（x: $(echo $ox) y: $(echo $oy)），用預設 ($OX,$OY)" >&2; fi
+}
 # run <名稱> <動作（shell 字串）> [封裝內容檔，預設 /tmp/T.fp]；環境變數 ONLY（空白分隔的名稱）限制要跑的實驗
 run() {
   name=$1
@@ -41,7 +77,8 @@ run() {
   xdotool windowactivate --sync "$fw"; sleep 1
   xdotool mousemove 1100 700 click 1; sleep 0.5; xdotool key Escape; sleep 0.5
   # CALIB=1：封裝大小不同時自動縮放倍率不同，依截圖中兩個已知焊盤重新換算 SCALE／OX／OY（見 calib.py）
-  if [ -n "${CALIB:-}" ]; then import -window root /tmp/cal.png; eval "$(python3 /rec/calib.py /tmp/cal.png)"; echo "$name calib: $SCALE $OX $OY"; fi
+  if [ -n "${CALIB:-}" ]; then import -window root /tmp/cal.png; eval "$(python3 /rec/calib.py /tmp/cal.png)"; echo "$name calib: $SCALE $OX $OY"; else axes "$name"; fi
+  nodialogs "$name"
   eval "$2"
   shot "$name"
   xdotool key ctrl+s; sleep 3

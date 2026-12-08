@@ -1,0 +1,33 @@
+# frame 'Footprint Wizard [no wizard selected]' 1280x720 @0,0
+filler @1,20 1278x695
+  panel @1,20 1278x673
+    panel @1,659 1277x34
+    scroll pane @369,55 909x603
+      panel @369,55 909x603
+        panel @369,55 910x604
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel @1,20 1277x34
+    panel @2,72 360x281
+      scroll pane @2,72 46x281
+        table @2,72 46x281
+          table column header [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      separator @48,72 2x281
+      scroll pane @50,72 312x281
+        panel @50,72 312x281
+          panel [hidden] @-2147483648,-2147483648 1x1
+          panel @50,72 312x22
+          panel [hidden] @-2147483648,-2147483648 1x1
+          panel @50,94 312x259
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    scroll pane @2,360 360x298
+      text @2,360 360x298
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+  panel @1,693 1278x22
+    label [hidden] @-2147483648,-2147483648 1x1
+    progress bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel [hidden] @-2147483648,-2147483648 1x1

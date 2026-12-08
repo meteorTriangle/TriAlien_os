@@ -21,6 +21,12 @@
   border: 1px solid var(--line);
 }
 
+.fp-3d-dialog .fp-3d { width: 900px; height: 600px; position: relative; }
+/* 模型載入結果（每個模型一行），疊在 3D 畫面左上 */
+.fp-3d-status, .fp-m3d-status { position: absolute; left: 4px; top: 4px; right: 4px; z-index: 2; font-size: 11px; line-height: 15px; color: #1a1a1a; pointer-events: none; }
+.fp-3d-status > div, .fp-m3d-status > div { width: fit-content; max-width: 100%; padding: 0 4px; background: rgba(255, 255, 255, 0.7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-3d-status > .error, .fp-m3d-status > .error { color: #c01c28; }
+
 .fp-tb-spacer { flex: 1; }
 .fp-combo { height: 28px; margin-left: 6px; padding: 0 6px; font: inherit; }
 .fp-combo-grid { min-width: 210px; }
@@ -298,4 +304,420 @@
 }
 .fp-lib-row.selected .fp-lib-star {
   color: #fff;
+}
+
+/* 物件屬性對話框（D14-10）：幾何分頁的點座標小格、Technical Layers 分隔線 */
+.fp-geo-point {
+  flex: 1;
+  gap: 4px;
+}
+.fp-geo-point > .kd-label:first-child {
+  text-align: center;
+}
+.fp-shape-dialog .kd-notebook {
+  border: 1px solid #cdcdcd;
+  margin-bottom: 8px;
+}
+.fp-shape-dialog .kd-page {
+  padding: 4px 8px 8px;
+}
+.kd-hsep {
+  flex: 1;
+  align-self: center;
+  border-top: 1px solid #cdcdcd;
+}
+.fp-tech-layers {
+  margin-top: 8px;
+  gap: 6px;
+}
+.fp-tech-layers > .kd-hbox:first-child > .kd-label {
+  font-size: 11px;
+}
+
+/* Pad Properties（D14-10） */
+.fp-pad-body {
+  align-items: flex-start;
+  gap: 8px;
+}
+.fp-pad-body > .kd-notebook {
+  width: 700px;
+  min-height: 660px;
+  border: 1px solid #cdcdcd;
+}
+.fp-pad-body .kd-page {
+  padding: 8px 10px;
+}
+.fp-pad-general.kd-page {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.fp-pad-dialog .kd-vbox {
+  gap: 4px;
+}
+.fp-pad-dialog .kd-page > .kd-vbox,
+.fp-pad-general-left,
+.fp-pad-general-right {
+  align-items: stretch;
+}
+.fp-pad-dialog input.kd-unit,
+.fp-pad-dialog .kd-combo {
+  width: 120px;
+}
+.fp-pad-dialog .kd-combo input {
+  width: 84px;
+}
+.fp-pad-dialog .kd-grid {
+  justify-content: start;
+}
+.fp-pad-general-left > .kd-grid select {
+  width: 332px;
+}
+.fp-pad-shape select {
+  width: 343px;
+}
+.fp-pad-padstack select {
+  width: 147px;
+}
+.fp-pad-editlayer select {
+  width: 68px;
+}
+.fp-pad-wide .fp-pad-editlayer select {
+  width: 120px;
+}
+.fp-pad-wide .fp-pad-body > .kd-notebook {
+  width: 745px;
+}
+.fp-pad-wide .fp-pad-general-left {
+  width: 475px;
+}
+.fp-pad-general-right .kd-checkbox input {
+  margin-right: 4px;
+}
+.fp-pad-general-right select {
+  width: 197px;
+}
+.fp-pad-general-left {
+  width: 430px;
+}
+.fp-pad-general-right {
+  width: 210px;
+}
+.fp-pad-general-right .kd-checkbox {
+  display: block;
+}
+.fp-pad-shape-panel {
+  margin-left: 20px;
+}
+.fp-pad-indent {
+  margin-left: 20px;
+}
+.fp-pad-sep {
+  margin: 6px 0;
+  align-self: stretch;
+  flex: 0 0 auto;
+}
+.fp-pad-general-right .kd-hbox > .kd-hsep {
+  align-self: center;
+  flex: 1;
+}
+.fp-pad-stack {
+  width: 276px;
+  height: 166px;
+  border: 1px solid #b0b0b0;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fp-pad-preview {
+  display: block;
+  border: 1px solid #b0b0b0;
+}
+.fp-pad-note {
+  font-size: 11px;
+  font-style: italic;
+}
+.fp-pad-dialog [hidden] {
+  display: none !important;
+}
+
+.fp-geo-point input.kd-unit {
+  width: 138px;
+}
+.fp-shape-dialog .kd-body > .kd-grid input.kd-unit {
+  width: 274px;
+}
+.fp-shape-dialog .kd-body > .kd-grid select {
+  min-width: 344px;
+}
+.fp-shape-dialog .kd-body > .kd-grid > .kd-hbox {
+  grid-column: 1 / 2;
+}
+.fp-tech-layers input.kd-unit {
+  width: 152px;
+}
+
+.fp-layer-choice.with-icon .kd-choice {
+  padding-left: 26px;
+}
+.fp-error-list ul {
+  margin: 8px 16px;
+  min-width: 480px;
+  min-height: 160px;
+}
+
+/* Footprint Properties（KiCad 10.0.8 錄製：對話框 846×735、分頁 822×612，切換分頁時大小不變） */
+.fp-props-dialog .kd-notebook { width: 822px; }
+.fp-props-dialog .kd-notebook > .kd-page { min-height: 560px; box-sizing: border-box; }
+.fp-props-general .kd-tgrid { min-height: 300px; max-height: 340px; overflow: auto; }
+.fp-props-general .kd-frow > .kd-fcell:first-child { text-align: left; justify-content: flex-start; }
+.fp-props-general > .kd-hbox > :first-child { flex: 1 1 auto; }
+.fp-props-general > .kd-hbox > :first-child input { width: 400px; }
+.fp-props-layers { align-items: stretch !important; }
+.fp-props-layers > * { flex: 1 1 0; }
+.fp-props-layers .kd-tgrid { min-height: 440px; }
+.fp-props-connections .kd-tgrid { min-height: 120px; }
+
+/* 游標旁的提示（Renumber Pads 的「Click on pad 1 …」） */
+.fp-status-popup {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  white-space: pre;
+  padding: 4px 8px;
+  background: #ffffe1;
+  color: #000;
+  border: 1px solid #767676;
+  font: 13px var(--kd-font, sans-serif);
+}
+.fp-status-popup[hidden] { display: none; }
+
+/* Pad Table：KiCad 812×506；表格填滿、格子文字靠左（右邊的 Pad->Die 欄位要捲動才看得到） */
+.fp-pad-table { width: 812px; }
+.fp-pad-table .kd-fgrid { min-height: 380px; max-height: 380px; overflow: auto; }
+.fp-pad-table .kd-frow { width: max-content; }
+.fp-pad-table .kd-fselect,
+.fp-pad-table .kd-ffixed { text-align: left; text-align-last: left; }
+.fp-pad-table .fp-pt-summary { gap: 6px; }
+
+/* Edit Text and Graphic Properties：KiCad 862 px；Filter Items 填滿右邊、By layer 下拉拉寬，數值欄 204 px，
+   「Set to layer default values」的表在沒選時變灰、外框 */
+.fp-global-edit { width: 862px; }
+.fp-global-edit .kd-body > .kd-hbox:first-child { align-items: stretch; }
+.fp-global-edit .kd-body > .kd-hbox:first-child > .kd-box:last-child { flex: 1; }
+.fp-global-edit .kd-body > .kd-hbox:first-child > .kd-box:last-child .kd-hbox > :last-child { flex: 1; }
+.fp-global-edit .kd-body > .kd-hbox:first-child > .kd-box:last-child select { width: 100%; }
+.fp-ge-specified { margin-left: 18px; }
+.fp-ge-specified input.kd-unit,
+.fp-ge-specified select { width: 204px; }
+.fp-ge-defaults { margin-left: 18px; width: calc(100% - 18px); border: 1px solid #8f8f8f; border-collapse: collapse; }
+.fp-ge-defaults td { padding: 2px 8px; height: 21px; }
+.fp-ge-defaults tr:first-child td { color: #8f8f8f; }
+.fp-ge-defaults.disabled td { color: #9a9a9a; }
+
+/* Pad Enumeration Settings：KiCad 的欄位拉滿到右邊（406 px 寬） */
+.fp-enum-dialog { width: 406px; }
+.fp-enum-dialog .kd-spin { display: flex; }
+.fp-enum-dialog .kd-spin-text { flex: 1; width: auto; }
+.fp-enum-dialog .kd-grid { row-gap: 10px; }
+
+/* Footprint Properties › 3D Models（14-F，錄製：模型表 812×59、左欄 208 寬、Preview 565×468、右側 24×24 檢視按鈕） */
+.fp-m3d { gap: 5px; }
+.fp-m3d-grid .kd-tgrid { min-height: 59px; max-height: 96px; overflow: auto; }
+.fp-m3d-grid .kd-frow > .kd-fcell:nth-child(2) { text-align: left; }
+.fp-m3d-bottom { gap: 10px; align-items: stretch !important; border-top: 1px solid var(--k-c0c0c0, #c0c0c0); padding-top: 5px; }
+.fp-m3d-controls { width: 208px; flex: none; gap: 5px; }
+.fp-m3d-controls .kd-grid { align-items: center; }
+.fp-m3d-num { width: 98px; padding: 0 4px !important; }
+.fp-m3d-spin .kd-spin-btn { width: 34px; }
+.fp-m3d-opacity { width: 100%; }
+.fp-m3d-preview { flex: 1 1 auto; gap: 2px; }
+.fp-m3d-preview > .kd-hbox { align-items: flex-start !important; gap: 5px; }
+.fp-m3d-canvas { width: 565px; height: 468px; position: relative; overflow: hidden; background: #c9cbe0; }
+.fp-m3d-vbar { display: flex; flex-direction: column; gap: 5px; }
+.fp-m3d-vgap { height: 15px; }
+.fp-m3d-vbtn { width: 24px; height: 24px; padding: 0; }
+
+/* ── Footprint Wizard 視窗與 Footprint Generators（14-E，rec-fpwiz／rec-fpwiz2：1280×720 視窗、左欄 360 px） ── */
+.fpw-frame { width: min(1280px, calc(100vw - 16px)); height: min(720px, calc(100vh - 16px)); }
+.fpw-frame[open] { display: flex; flex-direction: column; }
+.fpw-frame > .kd-body { padding: 0; gap: 0; overflow: hidden; }
+.fpw-frame > .kd-buttons { display: none; }
+.fpw-toolbar { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 4px; border-bottom: 1px solid var(--line); }
+.fpw-tool { width: 30px; height: 30px; padding: 3px; border: 1px solid transparent; background: none; color: inherit; }
+.fpw-tool:hover:not(:disabled) { border-color: var(--line); background: var(--bg-alt); }
+.fpw-tool:disabled { opacity: 0.35; }
+.fpw-sep { width: 1px; height: 24px; margin: 0 5px; background: var(--line); }
+.fpw-main { flex: 1; min-height: 0; display: flex; }
+.fpw-left { flex: none; width: 360px; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+.fpw-caption { flex: none; height: 17px; padding: 0 4px; font-size: 11px; line-height: 17px; background: var(--bg-alt); border-bottom: 1px solid var(--line); }
+.fpw-params { flex: none; height: 281px; display: flex; border-bottom: 4px solid var(--bg-alt); }
+.fpw-pages-wrap { flex: none; min-width: 46px; overflow: auto; border-right: 2px solid var(--line); }
+.fpw-pages { border-collapse: collapse; width: 100%; font-size: 13px; }
+.fpw-pages td { padding: 2px 4px; height: 19px; cursor: default; white-space: nowrap; vertical-align: top; }
+.fpw-pages tr.selected td { background: var(--accent, #3584e4); color: #fff; }
+.fpw-grid-wrap { flex: 1; min-width: 0; overflow: auto; }
+.fpw-grid { border-collapse: collapse; width: 100%; font-size: 13px; }
+.fpw-grid th { text-align: left; font-weight: normal; padding: 2px 3px; background: var(--bg-alt); position: sticky; top: 0; }
+.fpw-grid td { padding: 0 3px; height: 28px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); white-space: nowrap; }
+.fpw-grid td:last-child { border-right: 0; }
+.fpw-grid tr.error td:first-child { color: #c01c28; }
+.fpw-value { min-width: 60px; cursor: text; }
+.fpw-edit { width: 100%; box-sizing: border-box; font: inherit; padding: 1px 2px; }
+.fpw-messages { flex: 1; min-height: 0; overflow: auto; padding: 2px; font-size: 13px; line-height: 17px; white-space: pre-wrap; tab-size: 4; user-select: text; }
+.fpw-view { flex: 1; min-width: 0; position: relative; overflow: hidden; }
+.fpw-canvas { position: absolute; left: 0; top: 0; }
+.fpw-msgpanel { border-top: 1px solid var(--line); }
+.fpw-status { flex: none; display: flex; gap: 22px; height: 22px; padding: 0 12px 0 180px; font-size: 12px; line-height: 22px; white-space: pre; border-top: 1px solid var(--line); }
+.fpw-gen .kd-pages { min-height: 300px; }
+.fpw-gen-scroll { width: 540px; height: 290px; overflow: auto; }
+.fpw-gen-grid { border-collapse: collapse; width: 100%; font-size: 13px; outline: none; }
+.fpw-gen-grid thead th { position: sticky; top: 0; text-align: left; background: var(--bg-alt); padding: 1px 3px; }
+.fpw-gen-grid th, .fpw-gen-grid td { height: 24px; padding: 0 3px; border-bottom: 1px solid var(--line); white-space: nowrap; max-width: 270px; overflow: hidden; text-overflow: ellipsis; }
+.fpw-gen-grid tbody th { width: 22px; font-weight: normal; text-align: left; background: var(--bg-alt); }
+.fpw-gen-grid tbody tr.selected td { background: var(--accent, #3584e4); color: #fff; }
+.fpw-gen-msgs { display: flex; flex-direction: column; gap: 4px; width: 540px; }
+.fpw-gen-text { height: 100px; overflow: auto; border: 1px solid var(--line); padding: 2px; white-space: pre; font-size: 12px; }
+
+/* Tools › Cleanup Graphics（cl-dlg 錄製：清單 650×218，群組粗體加展開三角，物件縮排一層） */
+.fp-clean-dialog .kd-body {
+  width: 650px;
+}
+.fp-clean-note {
+  margin-left: 23px;
+  font-style: italic;
+}
+.fp-clean-list {
+  height: 218px;
+  border: 1px solid #b0b0b0;
+  background: #fff;
+  overflow: auto;
+  margin-top: 4px;
+}
+.fp-clean-head {
+  font-weight: bold;
+  line-height: 23px;
+  padding-left: 22px;
+  position: relative;
+  cursor: default;
+}
+.fp-clean-head::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid #333;
+  border-bottom: 1.5px solid #333;
+  transform: rotate(45deg);
+}
+.fp-clean-group.collapsed .fp-clean-head::before {
+  transform: rotate(-45deg);
+  left: 5px;
+  top: 8px;
+}
+.fp-clean-group.collapsed .fp-clean-row {
+  display: none;
+}
+.fp-clean-row {
+  line-height: 23px;
+  padding-left: 40px;
+}
+
+/* Inspect › Footprint Checker（rec-fpck.sh、rec-fpck2.sh）：非強制回應的視窗、標記清單 650×211、Show 列與數量徽章 */
+.fp-ck-dialog {
+  inset-block: 0;
+  z-index: 40;
+}
+.fp-ck-dialog .kd-body {
+  width: 650px;
+}
+.fp-ck-list {
+  height: 211px;
+  border: 1px solid #b0b0b0;
+  background: #fff;
+  overflow: auto;
+  outline: none;
+}
+.fp-ck-head {
+  font-weight: bold;
+  line-height: 23px;
+  padding-left: 22px;
+  position: relative;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: default;
+}
+.fp-ck-head::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.fp-ck-group.collapsed .fp-ck-head::before {
+  transform: rotate(-45deg);
+  left: 5px;
+  top: 8px;
+}
+.fp-ck-group.collapsed .fp-ck-row {
+  display: none;
+}
+.fp-ck-row {
+  line-height: 23px;
+  padding-left: 40px;
+  white-space: nowrap;
+  cursor: default;
+}
+.fp-ck-group.selected .fp-ck-head {
+  background: #3584e4;
+  color: #fff;
+}
+.fp-ck-show {
+  align-items: center;
+  margin-top: 8px;
+}
+.fp-ck-show > .kd-label {
+  margin-right: 10px;
+}
+.fp-ck-show > .kd-checkbox:first-of-type {
+  margin-right: 45px;
+}
+.fp-ck-show > .kd-hbox {
+  align-items: center;
+  margin-right: 30px;
+}
+.fp-ck-badge {
+  margin-left: 5px;
+  min-width: 23px;
+  height: 17px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 17px;
+  text-align: center;
+  box-sizing: border-box;
+  padding: 0 5px;
+}
+.fp-ck-badge[hidden] {
+  display: none;
+}
+.fp-ck-badge.ok {
+  background: #008000;
+  color: #fff;
+}
+.fp-ck-badge.error {
+  background: #e00000;
+  color: #fff;
+}
+.fp-ck-badge.warning {
+  background: #f0e000;
+  color: #000;
 }

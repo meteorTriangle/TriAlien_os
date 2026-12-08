@@ -1,0 +1,338 @@
+# frame 'Pad Properties' 1022x725 @194,31
+filler @1,20 1020x700
+  panel @1,20 1020x700
+    page tab list @9,32 722x632
+      page tab 'General' [selected] @30,36 51x30
+        panel @10,70 720x593
+          label 'Pad type:' @20,88 61x17
+          combo box 'Through-hole' @107,80 338x34
+            menu [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Through-hole' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'SMD' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Edge Connector' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'NPTH, Mechanical' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'SMD Aperture' [hidden] @-2147483842,-2147483679 1x1
+          label 'Pad number:' @20,126 82x17
+          text text='2' [editable] @107,118 338x34
+          label 'Net name:' [hidden] @-2147483842,-2147483679 1x1
+          panel [hidden] @-2147483842,-2147483679 1x1
+          label 'Position X:' @20,188 70x17
+          text text='4' [editable] @107,180 124x34
+          label 'mm' @236,188 27x17
+          label 'Y:' @273,188 11x17
+          text text='2' [editable] @289,180 124x34
+          label 'mm' @418,188 27x17
+          separator @15,226 435x2
+          label 'Padstack mode:' @20,248 104x17
+          combo box 'Normal' @134,240 147x34
+            menu [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Normal' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Front/Inner/Back' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Custom' [hidden] @-2147483842,-2147483679 1x1
+          label 'Edit layer:' @305,248 67x17
+          combo box 'F.Cu' [disabled] @377,240 68x34
+            menu [hidden] @-2147483842,-2147483679 1x1
+              menu item 'F.Cu' [hidden] @-2147483842,-2147483679 1x1
+          label 'Pad shape:' @20,287 71x17
+          combo box 'Oval' @96,279 349x34
+            menu [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Circular' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Oval' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Rectangular' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Trapezoidal' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Rounded rectangle' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Chamfered rectangle' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Chamfered with other corners rounded' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Custom (circular base)' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Custom (rectangular base)' [hidden] @-2147483842,-2147483679 1x1
+          panel @40,317 410x1
+            panel @40,317 410x1
+            panel [hidden] @-2147483842,-2147483679 1x1
+              label 'Trapezoid delta:' [hidden] @-2147483842,-2147483679 1x1
+              text text='0' [editable,hidden] @-2147483842,-2147483679 1x1
+              label 'mm' [hidden] @-2147483842,-2147483679 1x1
+              label 'Trapezoid axis:' [hidden] @-2147483842,-2147483679 1x1
+              combo box 'Vertical' [hidden] @-2147483842,-2147483679 1x1
+                menu [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Horizontal' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Vertical' [hidden] @-2147483842,-2147483679 1x1
+            panel [hidden] @-2147483842,-2147483679 1x1
+              label 'Corner size:' [hidden] @-2147483842,-2147483679 1x1
+              text text='0' [editable,hidden] @-2147483842,-2147483679 1x1
+              label '%' [hidden] @-2147483842,-2147483679 1x1
+              label 'Corner radius:' [hidden] @-2147483842,-2147483679 1x1
+              text text='0' [editable,hidden] @-2147483842,-2147483679 1x1
+              label 'mm' [hidden] @-2147483842,-2147483679 1x1
+            panel [hidden] @-2147483842,-2147483679 1x1
+              label 'Chamfer size:' [hidden] @-2147483842,-2147483679 1x1
+              text text='20' [editable,hidden] @-2147483842,-2147483679 1x1
+              label '%' [hidden] @-2147483842,-2147483679 1x1
+              label 'Chamfer corners:' [hidden] @-2147483842,-2147483679 1x1
+              check box 'Top left' [hidden] @-2147483842,-2147483679 1x1
+              check box 'Top right' [hidden] @-2147483842,-2147483679 1x1
+              check box 'Bottom left' [hidden] @-2147483842,-2147483679 1x1
+              check box 'Bottom right' [hidden] @-2147483842,-2147483679 1x1
+            panel [hidden] @-2147483842,-2147483679 1x1
+              label 'Chamfer size:' [hidden] @-2147483842,-2147483679 1x1
+              text text='20' [editable,hidden] @-2147483842,-2147483679 1x1
+              label '%' [hidden] @-2147483842,-2147483679 1x1
+              label 'Chamfer corners:' [hidden] @-2147483842,-2147483679 1x1
+              check box 'Top left' [hidden] @-2147483842,-2147483679 1x1
+              check box 'Top right' [hidden] @-2147483842,-2147483679 1x1
+              check box 'Bottom left' [hidden] @-2147483842,-2147483679 1x1
+              check box 'Bottom right' [hidden] @-2147483842,-2147483679 1x1
+              label 'Corner size:' [hidden] @-2147483842,-2147483679 1x1
+              text text='0' [editable,hidden] @-2147483842,-2147483679 1x1
+              label '%' [hidden] @-2147483842,-2147483679 1x1
+          label 'Pad size X:' @20,330 71x17
+          text text='2' [editable] @96,322 127x34
+          label 'mm' @228,330 27x17
+          label 'Y:' @270,330 11x17
+          text text='1.4' [editable] @286,322 127x34
+          label 'mm' @418,330 27x17
+          label 'Angle:' @20,368 42x17
+          combo box '0' @96,360 127x34
+            menu [hidden] @-2147483842,-2147483679 1x1
+              menu item '0' [hidden] @-2147483842,-2147483679 1x1
+              menu item '90' [hidden] @-2147483842,-2147483679 1x1
+              menu item '-90' [hidden] @-2147483842,-2147483679 1x1
+              menu item '180' [hidden] @-2147483842,-2147483679 1x1
+            text text='0' [editable] @96,360 91x34
+          label '°' @228,368 8x17
+          check box 'Offset shape from hole' @20,404 177x21
+          label ':' [hidden] @-2147483842,-2147483679 1x1
+          label 'X:' [hidden] @-2147483842,-2147483679 1x1
+          text text='0' [editable,hidden] @-2147483842,-2147483679 1x1
+          label 'mm' [hidden] @-2147483842,-2147483679 1x1
+          label 'Y:' [hidden] @-2147483842,-2147483679 1x1
+          text text='0' [editable,hidden] @-2147483842,-2147483679 1x1
+          label 'mm' [hidden] @-2147483842,-2147483679 1x1
+          separator @15,473 435x2
+          label 'Hole shape:' @20,495 78x17
+          combo box 'Oblong' @103,487 342x34
+            menu [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Round' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Oblong' [hidden] @-2147483842,-2147483679 1x1
+          label 'Hole size X:' @20,533 78x17
+          text text='1.2' [editable] @103,525 121x34
+          label 'mm' @229,533 27x17
+          label 'Y:' @276,533 11x17
+          text text='0.6' [editable] @292,525 121x34
+          label 'mm' @418,533 27x17
+          separator @15,571 435x2
+          check box 'Specify pad to die length' @20,591 189x21
+          label ':' [hidden] @-2147483842,-2147483679 1x1
+          text text='0' [editable,hidden] @-2147483842,-2147483679 1x1
+          label 'mm' [hidden] @-2147483842,-2147483679 1x1
+          check box 'Specify pad to die delay' @20,628 184x21
+          label ':' [hidden] @-2147483842,-2147483679 1x1
+          text text='0' [editable,hidden] @-2147483842,-2147483679 1x1
+          label 'ps' [hidden] @-2147483842,-2147483679 1x1
+          panel @463,78 259x395
+            panel @464,96 257x376
+              icon [hidden] @-2147483842,-2147483679 1x1
+              label 'Parent footprint on\nboard is flipped.\nLayers will be\nreversed.' [hidden] @-2147483842,-2147483679 1x1
+              label 'Copper layers:' @468,96 95x17
+              combo box 'All copper layers' @468,117 249x34
+                menu [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'All copper layers' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'F.Cu, B.Cu and connected layers' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Connected layers only' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'None' [hidden] @-2147483842,-2147483679 1x1
+              label 'Technical Layers' @469,170 108x17
+              separator @585,179 133x2
+              check box 'F.Adhesive' @468,197 98x21
+              check box 'B.Adhesive' @468,222 101x21
+              check box 'F.Paste' @468,247 73x21
+              check box 'B.Paste' @468,272 76x21
+              check box 'F.Silkscreen' @468,297 105x21
+              check box 'B.Silkscreen' @468,322 108x21
+              check box 'F.Mask' [checked] @468,347 73x21
+              check box 'B.Mask' [checked] @468,372 76x21
+              check box 'User.Drawings' @468,397 122x21
+              check box 'User.Eco1' @468,422 92x21
+              check box 'User.Eco2' @468,447 92x21
+            label @463,78 1x17
+          label 'Fabrication property:' @463,483 134x17
+          combo box 'None' @463,502 259x34
+            menu [hidden] @-2147483842,-2147483679 1x1
+              menu item 'None' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'BGA pad' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Fiducial, local to footprint' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Fiducial, global to board' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Test point pad' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Heatsink pad' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Mechanical' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Castellated pad (TH only)' [hidden] @-2147483842,-2147483679 1x1
+              menu item 'Press-fit (round TH only)' [hidden] @-2147483842,-2147483679 1x1
+      page tab 'Connections' @113,36 80x30
+        panel [hidden] @-2147483842,-2147483679 720x593
+          panel 'Teardrops' [hidden] @-2147483842,-2147483679 700x322
+            panel [hidden] @-2147483842,-2147483679 698x303
+              icon [hidden] @-2147483842,-2147483679 1x1
+              label 'Board contains legacy teardrops.' [hidden] @-2147483842,-2147483679 1x1
+              label 'Use Edit > Edit Teardrops to apply automatic teardrops.' [hidden] @-2147483842,-2147483679 1x1
+              check box "Add teardrops on pad's track connections" [hidden] @-2147483842,-2147483679 297x21
+              check box 'Prefer zone connection' [checked,hidden] @-2147483842,-2147483679 177x21
+              check box 'Allow teardrops to span 2 track segments' [checked,hidden] @-2147483842,-2147483679 299x21
+              label 'Track width limit:' [hidden] @-2147483842,-2147483679 113x17
+              spin button text='90' value=90 [editable,hidden] @-2147483842,-2147483679 116x34
+              label '%(' [hidden] @-2147483842,-2147483679 19x17
+              label 'w' [hidden] @-2147483842,-2147483679 12x17
+              label ' )' [hidden] @-2147483842,-2147483679 10x17
+              label 'Teardrop Shape' [hidden] @-2147483842,-2147483679 101x17
+              separator [hidden] @-2147483842,-2147483679 698x2
+              icon [hidden] @-2147483842,-2147483679 275x188
+              label 'Best length (L):' [hidden] @-2147483842,-2147483679 100x17
+              spin button text='50' value=50 [editable,hidden] @-2147483842,-2147483679 147x34
+              label '%(' [hidden] @-2147483842,-2147483679 19x17
+              label 'w' [hidden] @-2147483842,-2147483679 12x17
+              label ' )' [hidden] @-2147483842,-2147483679 10x17
+              label 'Maximum length (L):' [hidden] @-2147483842,-2147483679 137x17
+              text text='1' [editable,hidden] @-2147483842,-2147483679 147x34
+              label 'mm' [hidden] @-2147483842,-2147483679 27x17
+              label 'Best width (W):' [hidden] @-2147483842,-2147483679 101x17
+              spin button text='100' value=100 [editable,hidden] @-2147483842,-2147483679 147x34
+              label '%(' [hidden] @-2147483842,-2147483679 19x17
+              label 'w' [hidden] @-2147483842,-2147483679 12x17
+              label ' )' [hidden] @-2147483842,-2147483679 10x17
+              label 'Maximum width (W):' [hidden] @-2147483842,-2147483679 138x17
+              text text='2' [editable,hidden] @-2147483842,-2147483679 147x34
+              label 'mm' [hidden] @-2147483842,-2147483679 27x17
+              check box 'Curved edges' [hidden] @-2147483842,-2147483679 117x21
+            label 'Teardrops' [hidden] @-2147483842,-2147483679 63x17
+          panel 'Connection to Copper Zones' [hidden] @-2147483842,-2147483679 345x132
+            panel [hidden] @-2147483842,-2147483679 343x113
+              label 'Pad connection:' [hidden] @-2147483842,-2147483679 103x17
+              combo box 'From parent footprint' [hidden] @-2147483842,-2147483679 180x34
+                menu [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'From parent footprint' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Solid' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Thermal relief' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'None' [hidden] @-2147483842,-2147483679 1x1
+              label 'Zone knockout:' [hidden] @-2147483842,-2147483679 101x17
+              combo box 'Pad shape' [hidden] @-2147483842,-2147483679 180x34
+                menu [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Pad shape' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Pad convex hull' [hidden] @-2147483842,-2147483679 1x1
+            label 'Connection to Copper Zones' [hidden] @-2147483842,-2147483679 184x17
+          panel 'Thermal Relief Overrides' [hidden] @-2147483842,-2147483679 345x132
+            panel [hidden] @-2147483842,-2147483679 343x113
+              label 'Relief gap:' [hidden] @-2147483842,-2147483679 71x17
+              text [editable,hidden] @-2147483842,-2147483679 209x34
+              label 'mm' [hidden] @-2147483842,-2147483679 27x17
+              label 'Spoke width:' [hidden] @-2147483842,-2147483679 84x17
+              text [editable,hidden] @-2147483842,-2147483679 209x34
+              label 'mm' [hidden] @-2147483842,-2147483679 27x17
+              label 'Spoke angle:' [hidden] @-2147483842,-2147483679 84x17
+              text text='90' [editable,hidden] @-2147483842,-2147483679 209x34
+              label '°' [hidden] @-2147483842,-2147483679 8x17
+            label 'Thermal Relief Overrides' [hidden] @-2147483842,-2147483679 163x17
+      page tab 'Clearance Overrides' @225,36 132x30
+        panel [hidden] @-2147483842,-2147483679 720x593
+          panel 'Clearance Overrides' [hidden] @-2147483842,-2147483679 700x313
+            panel [hidden] @-2147483842,-2147483679 698x294
+              label 'Leave values blank to use parent footprint or netclass values.' [hidden] @-2147483842,-2147483679 403x17
+              label 'Positive clearance means area bigger than the pad (usual for mask clearance).' [hidden] @-2147483842,-2147483679 514x17
+              label 'Negative clearance means area smaller than the pad (usual for paste clearance).' [hidden] @-2147483842,-2147483679 529x17
+              label 'Pad clearance:' [hidden] @-2147483842,-2147483679 95x17
+              text [editable,hidden] @-2147483842,-2147483679 121x34
+              label 'mm' [hidden] @-2147483842,-2147483679 27x17
+              label 'Solder mask expansion:' [hidden] @-2147483842,-2147483679 157x17
+              text [editable,hidden] @-2147483842,-2147483679 121x34
+              label 'mm' [hidden] @-2147483842,-2147483679 27x17
+              label 'Solder paste clearance:' [hidden] @-2147483842,-2147483679 153x17
+              text [editable,hidden] @-2147483842,-2147483679 121x34
+              label [hidden] @-2147483842,-2147483679 1x17
+              panel [hidden] @-2147483842,-2147483679 693x58
+                panel [hidden] @-2147483842,-2147483679 693x58
+                  label 'Note: solder mask and paste values are used only for pads on copper layers.' [hidden] @-2147483842,-2147483679 419x13
+                  label [hidden] @-2147483842,-2147483679 1x13
+                panel [hidden] @-2147483842,-2147483679 1x1
+                  icon [hidden] @-2147483842,-2147483679 1x1
+                  label 'Note: solder mask and paste values are used only for pads on copper layers.' [hidden] @-2147483842,-2147483679 1x1
+            label 'Clearance Overrides' [hidden] @-2147483842,-2147483679 132x17
+      page tab 'Backdrill' @389,36 57x30
+        panel [hidden] @-2147483842,-2147483679 720x593
+          panel 'Hole Post Machining' [hidden] @-2147483842,-2147483679 710x131
+            panel [hidden] @-2147483842,-2147483679 708x112
+              label 'Top:' [hidden] @-2147483842,-2147483679 27x17
+              combo box 'None' [disabled,hidden] @-2147483842,-2147483679 153x34
+                menu [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'None' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Countersink' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Counterbore' [hidden] @-2147483842,-2147483679 1x1
+              label 'Size:' [disabled,hidden] @-2147483842,-2147483679 32x17
+              text text='0' [editable,disabled,hidden] @-2147483842,-2147483679 121x34
+              label 'mm' [disabled,hidden] @-2147483842,-2147483679 27x17
+              label 'Angle:' [disabled,hidden] @-2147483842,-2147483679 42x17
+              text text='0' [editable,disabled,hidden] @-2147483842,-2147483679 121x34
+              label 'mm' [disabled,hidden] @-2147483842,-2147483679 27x17
+              label 'Bottom:' [hidden] @-2147483842,-2147483679 53x17
+              combo box 'None' [disabled,hidden] @-2147483842,-2147483679 153x34
+                menu [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'None' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Countersink' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Counterbore' [hidden] @-2147483842,-2147483679 1x1
+              label 'Size:' [disabled,hidden] @-2147483842,-2147483679 32x17
+              text text='0' [editable,disabled,hidden] @-2147483842,-2147483679 121x34
+              label 'mm' [disabled,hidden] @-2147483842,-2147483679 27x17
+              label 'Angle:' [disabled,hidden] @-2147483842,-2147483679 42x17
+              text text='0' [editable,disabled,hidden] @-2147483842,-2147483679 121x34
+              label 'mm' [disabled,hidden] @-2147483842,-2147483679 27x17
+            label 'Hole Post Machining' [hidden] @-2147483842,-2147483679 133x17
+          panel 'Backdrill' [hidden] @-2147483842,-2147483679 710x132
+            panel [hidden] @-2147483842,-2147483679 708x113
+              combo box 'None' [disabled,hidden] @-2147483842,-2147483679 128x34
+                menu [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'None' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Top' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Bottom' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Top & bottom' [hidden] @-2147483842,-2147483679 1x1
+              label 'Top backdrill must-cut:' [disabled,hidden] @-2147483842,-2147483679 149x17
+              combo box [disabled,hidden] @-2147483842,-2147483679 153x34
+                menu [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'F.Cu' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Inner layers' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'B.Cu' [hidden] @-2147483842,-2147483679 1x1
+                text [editable,disabled,hidden] @-2147483842,-2147483679 117x34
+              label 'Top backdrill size:' [hidden] @-2147483842,-2147483679 117x17
+              text text='0' [editable,hidden] @-2147483842,-2147483679 121x34
+              label 'mm' [hidden] @-2147483842,-2147483679 27x17
+              label 'Bottom backdrill must-cut:' [disabled,hidden] @-2147483842,-2147483679 175x17
+              combo box [disabled,hidden] @-2147483842,-2147483679 153x34
+                menu [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'F.Cu' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'Inner layers' [hidden] @-2147483842,-2147483679 1x1
+                  menu item 'B.Cu' [hidden] @-2147483842,-2147483679 1x1
+                text [editable,disabled,hidden] @-2147483842,-2147483679 117x34
+              label 'Bottom backdrill size:' [hidden] @-2147483842,-2147483679 143x17
+              text text='0' [editable,hidden] @-2147483842,-2147483679 121x34
+              label 'mm' [hidden] @-2147483842,-2147483679 27x17
+            label 'Backdrill' [hidden] @-2147483842,-2147483679 57x17
+    panel @738,50 276x166
+      panel @739,51 274x164
+        icon @798,56 156x154
+      panel [hidden] @-2147483842,-2147483679 1x1
+        icon [hidden] @-2147483842,-2147483679 1x1
+      panel [hidden] @-2147483842,-2147483679 1x1
+        icon [hidden] @-2147483842,-2147483679 1x1
+      panel [hidden] @-2147483842,-2147483679 1x1
+      panel [hidden] @-2147483842,-2147483679 1x1
+        icon [hidden] @-2147483842,-2147483679 1x1
+      panel [hidden] @-2147483842,-2147483679 1x1
+        icon [hidden] @-2147483842,-2147483679 1x1
+      panel [hidden] @-2147483842,-2147483679 1x1
+        icon [hidden] @-2147483842,-2147483679 1x1
+      panel [hidden] @-2147483842,-2147483679 1x1
+        icon [hidden] @-2147483842,-2147483679 1x1
+    panel @733,220 286x456
+      scroll pane @738,225 276x446
+        panel @738,225 276x446
+          panel @738,225 277x447
+        scroll bar value=0 [hidden] @-2147483842,-2147483679 1x1
+        scroll bar value=0 [hidden] @-2147483842,-2147483679 1x1
+    label 'Footprint REF** (T), front side, rotated 0 deg' @14,687 239x13
+    check box 'Preview pad in sketch mode' @565,687 211x21
+    button 'OK' @924,681 85x34
+    button 'Cancel' @833,681 85x34

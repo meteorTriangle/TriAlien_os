@@ -1,0 +1,6 @@
+# tab 1: General
+# tab 2: Connections
+Pad Properties | 'From parent footprint' @418,478 -> ['From parent footprint', 'Solid', 'Thermal relief', 'None']
+Pad Properties | 'Pad shape' @418,517 -> ['Pad shape', 'Pad convex hull']
+# tab 3: Clearance Overrides
+# tab 4: Backdrill

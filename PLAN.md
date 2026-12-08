@@ -20,6 +20,7 @@
 10. 【v2 新增】**每個新服務都必須附 `service.yaml`（見第 5 節），預設 `start_mode: on_demand`**，不得自行 `exec` 其他服務或自行管理子行程；啟停一律交給 service-manager。
 11. 每個 App 都要支援：復原/重做、自動儲存（含衝突偵測）、快捷鍵、深淺色主題。
 12. 每次修改告一段落（功能完成、測試通過並更新文件後）就必須執行 `git commit`。
+13. 【使用者 2026-12-08 新增】每次告一段落（第 12 條的 commit 之後）就**重新佈署一次**：在 repo 根目錄執行 `docker compose up -d --build`，等 `docker compose ps` 顯示 gateway 為 `healthy`、manager 為 `Up` 再繼續下一段；佈署失敗要修好或回報，不得略過。重新建置很吃 CPU，不要和 KiCad 錄製容器（`rec-*`）同時進行。
 
 ## 2. 專案目標
 

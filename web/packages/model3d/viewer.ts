@@ -338,7 +338,9 @@ export class Viewer3D {
       if (!m.isMesh) return;
       meshes++;
       const g = m.geometry;
-      if (!g.attributes.normal) g.computeVertexNormals();
+      // 沒有法線時 GLTFLoader 開 flatShading（著色器用螢幕導數算面法線），不必再算頂點法線
+      const flat = (Array.isArray(m.material) ? m.material : [m.material]).every((x) => (x as MeshStandardMaterial).flatShading);
+      if (!g.attributes.normal && !flat) g.computeVertexNormals();
       vertices += g.attributes.position.count;
       triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
       (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => mats.add(x));

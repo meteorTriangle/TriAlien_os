@@ -1,0 +1,35 @@
+# frame 'Footprint Wizard [SOIC]' 1280x720 @0,0
+filler @1,20 1278x695
+  panel @1,20 1278x673
+    panel @1,659 1277x34
+    scroll pane @369,55 909x603
+      panel @369,55 909x603
+        panel @369,55 910x604
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel @1,20 1277x34
+    panel @2,72 360x281
+      scroll pane @2,72 75x281
+        table @2,72 75x281
+          table column header [hidden] @-2147483648,-2147483648 1x1
+          table cell 'Pads' [selected] @4,73 71x21
+          table cell 'Body' @4,96 71x21
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      separator @77,72 2x281
+      scroll pane @79,72 283x281
+        panel @79,72 283x281
+          panel [hidden] @-2147483648,-2147483648 1x1
+          panel @79,72 283x22
+          panel [hidden] @-2147483648,-2147483648 1x1
+          panel [focused] @79,94 283x259
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+        scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    scroll pane @2,360 360x298
+      text text="Cannot build footprint: Parameters have errors:\n['Pads']['pad count']:\n\tvalue '25' is not a multiple of 2 (Pads must be multiple of row count)\n" @2,360 360x298
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 1x1
+      scroll bar value=0 [hidden] @-2147483648,-2147483648 6x298
+  panel @1,693 1278x22
+    label [hidden] @-2147483648,-2147483648 1x1
+    progress bar value=0 [hidden] @-2147483648,-2147483648 1x1
+    panel [hidden] @-2147483648,-2147483648 1x1

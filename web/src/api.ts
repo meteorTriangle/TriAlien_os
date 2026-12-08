@@ -19,12 +19,16 @@ export function setUnauthorizedHandler(fn: () => void) {
 
 type Body = undefined | Blob | ArrayBuffer | Uint8Array<ArrayBuffer> | string | object;
 
+const BLOB_BODY_MIN = 1 << 20;
+
 async function request(method: string, path: string, body?: Body, raw = false): Promise<Response> {
   const headers: Record<string, string> = {};
   let payload: BodyInit | undefined;
   if (method !== 'GET' && method !== 'HEAD') headers['X-Requested-With'] = 'webos';
   if (body instanceof Blob || body instanceof ArrayBuffer || body instanceof Uint8Array || (raw && typeof body === 'string')) {
-    payload = body;
+    // 大的二進位本文包成 Blob：ArrayBuffer 本文會被附著的 DevTools／CDP 用戶端整份以 postData 收到（100 MB 以上的
+    // 3D 模型快取讓 Playwright 以 ERR_STRING_TOO_LONG 中止），Blob 只傳參照；送到伺服器的位元組相同
+    payload = (body instanceof ArrayBuffer || body instanceof Uint8Array) && body.byteLength > BLOB_BODY_MIN ? new Blob([body]) : body;
     headers['Content-Type'] = 'application/octet-stream';
   } else if (body !== undefined) {
     payload = JSON.stringify(body);

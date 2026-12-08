@@ -1,0 +1,6 @@
+# tab 1: By Endpoints
+Segment Properties | 'Solid' @740,494 -> ['Solid', 'Dashed', 'Dotted', 'Dash-Dot', 'Dash-Dot-Dot']
+Segment Properties | 'F.Silkscreen' @740,562 -> ['F.Cu', 'Inner layers', 'B.Cu', 'F.Adhesive', 'B.Adhesive', 'F.Paste', 'B.Paste', 'F.Silkscreen', 'B.Silkscreen', 'F.Mask', 'B.Mask', 'User.Drawings', 'User.Comments', 'User.Eco1', 'User.Eco2', 'Edge.Cuts', 'Margin', 'F.Courtyard', 'B.Courtyard', 'F.Fab', 'B.Fab', 'User.1', 'User.2', 'User.3', 'User.4']
+# tab 2: By Length and Angle
+Segment Properties | 'Solid' @740,494 -> ['Solid', 'Dashed', 'Dotted', 'Dash-Dot', 'Dash-Dot-Dot']
+Segment Properties | 'F.Silkscreen' @740,562 -> ['F.Cu', 'Inner layers', 'B.Cu', 'F.Adhesive', 'B.Adhesive', 'F.Paste', 'B.Paste', 'F.Silkscreen', 'B.Silkscreen', 'F.Mask', 'B.Mask', 'User.Drawings', 'User.Comments', 'User.Eco1', 'User.Eco2', 'Edge.Cuts', 'Margin', 'F.Courtyard', 'B.Courtyard', 'F.Fab', 'B.Fab', 'User.1', 'User.2', 'User.3', 'User.4']

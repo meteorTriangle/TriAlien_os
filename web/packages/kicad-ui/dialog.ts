@@ -271,8 +271,8 @@ export function button(text: string, onClick: () => void, disabledTitle?: string
   return b;
 }
 
-/** 分頁（wxNotebook）。`disabled` 的分頁顯示但不能切換（尚未支援）。 */
-export function notebook(pages: { title: string; el: HTMLElement; disabledTitle?: string }[]): HTMLElement {
+/** 分頁（wxNotebook）。`disabled` 的分頁顯示但不能切換（尚未支援）。`initial`／`onSelect`：KiCad 有些對話框會記住上次的分頁。 */
+export function notebook(pages: { title: string; el: HTMLElement; disabledTitle?: string }[], opts: { initial?: number; onSelect?: (i: number) => void } = {}): HTMLElement {
   const nb = el('div', 'kd-notebook');
   const tabs = el('div', 'kd-tabs');
   tabs.setAttribute('role', 'tablist');
@@ -293,13 +293,17 @@ export function notebook(pages: { title: string; el: HTMLElement; disabledTitle?
       b.disabled = true;
       b.title = p.disabledTitle;
     }
-    b.addEventListener('click', () => select(i));
+    b.addEventListener('click', () => {
+      select(i);
+      opts.onSelect?.(i);
+    });
     btns.push(b);
     tabs.append(b);
     p.el.classList.add('kd-page');
     holder.append(p.el);
   });
-  select(0);
+  const first = opts.initial ?? 0;
+  select(first >= 0 && first < pages.length && pages[first]!.disabledTitle === undefined ? first : 0);
   nb.append(tabs, holder);
   return nb;
 }
@@ -361,12 +365,13 @@ export class UnitCtrl {
   constructor(
     private d: KiDialog,
     private readonly origValue: number | null,
-    private opts: { kind?: 'length' | 'number' | 'angle'; label?: string; unitText?: string } = {},
+    private opts: { kind?: 'length' | 'number' | 'angle'; label?: string; unitText?: string; blank?: boolean } = {},
   ) {
     const e = el('input', 'kd-text kd-unit');
     e.type = 'text';
     e.spellcheck = false;
-    this.origText = origValue === null ? LEAVE_UNCHANGED : this.format(origValue);
+    // blank：null 顯示成空白欄位（KiCad 的「留空＝沿用上層設定」，例如 Clearance Overrides）
+    this.origText = origValue === null ? (opts.blank ? '' : LEAVE_UNCHANGED) : this.format(origValue);
     e.value = this.origText;
     this.committed = e.value;
     e.addEventListener('blur', () => this.commit());
@@ -392,7 +397,7 @@ export class UnitCtrl {
     const t = this.el.value;
     if (t === this.committed) return;
     let shown = t;
-    if (t !== LEAVE_UNCHANGED) {
+    if (t !== LEAVE_UNCHANGED && t.trim() !== '') {
       const v = evalExpr(t, this.d.units(), this.kind === 'length');
       if (v !== null) shown = fmtEvaluated(v);
     }
@@ -400,15 +405,24 @@ export class UnitCtrl {
     this.d.undo.change(this.committed, shown, (v) => {
       this.el.value = v;
       this.committed = v;
+      for (const f of this.listeners) f();
     });
     this.committed = shown;
+    for (const f of this.listeners) f();
+  }
+
+  private listeners: (() => void)[] = [];
+
+  /** 欄位的值確定改變時（離開欄位、Enter、復原）通知。 */
+  onChange(fn: () => void): void {
+    this.listeners.push(fn);
   }
 
   /** 值（長度為 mm）；沒有修改時回傳原值（不受顯示位數影響）；多選沒修改或無法計算時 null。 */
   get value(): number | null {
     const t = this.el.value;
     if (t === this.origText) return this.origValue;
-    if (t === LEAVE_UNCHANGED) return null;
+    if (t === LEAVE_UNCHANGED || t.trim() === '') return null;
     const v = evalExpr(t, this.d.units(), this.kind === 'length');
     if (v === null) return null;
     return this.kind === 'length' ? v * MM_PER[this.d.units()] : v;
@@ -930,15 +944,16 @@ export interface GridColumn {
   title: string;
   /** CSS grid 欄寬，例如 '1fr'、'160px'。 */
   width: string;
-  /** text：可編輯；choice：下拉；fixed：唯讀（例如單元代號）。 */
-  kind?: 'text' | 'choice' | 'fixed' | 'check';
+  /** text：可編輯；choice：下拉；fixed：唯讀（例如單元代號）；hidden：不顯示（跟著列走的資料）。 */
+  kind?: 'text' | 'choice' | 'fixed' | 'check' | 'hidden';
   choices?: readonly string[];
 }
 
-export type GridButton = 'add' | 'edit' | 'up' | 'down' | 'delete';
+export type GridButton = 'add' | 'browse' | 'edit' | 'up' | 'down' | 'delete';
 
 const GRID_ICONS: Record<GridButton, [string, string]> = {
   add: ['Add', 'M12 5v14M5 12h14'],
+  browse: ['Browse', 'M3 6h6l2 2h10v11H3z'],
   edit: ['Edit', 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4'],
   up: ['Move up', 'M12 19V5M6 11l6-6 6 6'],
   down: ['Move down', 'M12 5v14M6 13l6 6 6-6'],
@@ -958,7 +973,24 @@ export class TableGrid {
     private d: KiDialog,
     private cols: readonly GridColumn[],
     rows: readonly (readonly string[])[],
-    private opts: { buttons?: readonly GridButton[]; newRow?: (rows: readonly (readonly string[])[]) => string[]; header?: boolean; cls?: string } = {},
+    private opts: {
+      buttons?: readonly GridButton[];
+      newRow?: (rows: readonly (readonly string[])[]) => string[];
+      header?: boolean;
+      cls?: string;
+      /** 這一列可不可以刪（KiCad 的必要欄位不能刪）；不行時回傳說明，由呼叫端顯示。 */
+      canDelete?: (row: number) => boolean;
+      /** 唯讀的格（列、欄），例如必要欄位的名稱。 */
+      fixedCell?: (row: number, col: number) => boolean;
+      /** 資料夾按鈕（'browse'）：呼叫端開檔案對話框，再用 addRow 加入。 */
+      onBrowse?: () => void;
+      /** 選取列改變（-1 表示沒有選取）。 */
+      onSelect?: (row: number) => void;
+      /** 任何內容改變之後（含對話框內的復原）。 */
+      onChange?: () => void;
+      /** 按鈕列右側額外的元素（例如 Configure Paths…）。 */
+      barExtra?: HTMLElement;
+    } = {},
   ) {
     this.data = rows.map((r) => [...r]);
     this.el = el('div', 'kd-fields');
@@ -981,6 +1013,7 @@ export class TableGrid {
         bar.append(b);
         this.btns.set(k, b);
       }
+      if (opts.barExtra) bar.append(el('span', 'kd-fbar-fill'), opts.barExtra);
       this.el.append(bar);
     }
     this.render();
@@ -988,6 +1021,26 @@ export class TableGrid {
 
   get rows(): string[][] {
     return this.data.map((r) => [...r]);
+  }
+
+  /** 目前選取的列（-1 表示沒有）。 */
+  get selected(): number {
+    return this.sel < this.data.length ? this.sel : -1;
+  }
+
+  /** 加一列並選取（可復原）。 */
+  addRow(row: readonly string[]): void {
+    this.edit(() => {
+      this.data.push([...row]);
+      this.sel = this.data.length - 1;
+    });
+  }
+
+  /** 改一格（可復原；值相同時不動）。 */
+  setCell(row: number, col: number, value: string): void {
+    const r = this.data[row];
+    if (!r || r[col] === value) return;
+    this.edit(() => (r[col] = value));
   }
 
   /** 換掉全部的列（例如單元數改變時的單元名稱表），算一個復原步驟。 */
@@ -1014,14 +1067,19 @@ export class TableGrid {
       this.data = rows.map((r) => [...r]);
       this.sel = sel;
       this.render();
+      this.opts.onChange?.();
+      this.opts.onSelect?.(this.selected);
     };
     this.d.undo.record({ undo: () => restore(before, selBefore), redo: () => restore(after, selAfter) });
     if (rerender) this.render();
+    this.opts.onChange?.();
+    if (selAfter !== selBefore || rerender) this.opts.onSelect?.(this.selected);
   }
 
   private command(k: GridButton): void {
     const i = this.sel;
-    if (k === 'add') {
+    if (k === 'browse') this.opts.onBrowse?.();
+    else if (k === 'add') {
       this.edit(() => {
         this.data.push(this.opts.newRow?.(this.data) ?? this.cols.map(() => ''));
         this.sel = this.data.length - 1;
@@ -1029,6 +1087,7 @@ export class TableGrid {
       this.focusRow(this.sel);
     } else if (k === 'edit') this.focusRow(i);
     else if (k === 'delete' && this.data[i]) {
+      if (this.opts.canDelete && !this.opts.canDelete(i)) return;
       this.edit(() => {
         this.data.splice(i, 1);
         this.sel = Math.min(i, this.data.length - 1);
@@ -1048,25 +1107,30 @@ export class TableGrid {
   }
 
   private select(i: number): void {
+    const changed = i !== this.sel;
     this.sel = i;
     this.table.querySelectorAll('.kd-frow:not(.kd-fhead)').forEach((r, j) => r.classList.toggle('selected', j === i));
     this.syncButtons();
+    if (changed) this.opts.onSelect?.(i);
   }
 
   private syncButtons(): void {
     const has = !this.off && this.sel >= 0 && this.sel < this.data.length;
     for (const [k, b] of this.btns) {
-      b.disabled = this.off || (k === 'add' ? false : !has) || (k === 'up' && this.sel <= 0) || (k === 'down' && this.sel >= this.data.length - 1);
+      b.disabled = this.off || (k === 'add' || k === 'browse' ? false : !has) || (k === 'up' && this.sel <= 0) || (k === 'down' && this.sel >= this.data.length - 1);
     }
   }
 
   private render(): void {
-    const tmpl = this.cols.map((c) => c.width).join(' ');
+    const tmpl = this.cols
+      .filter((c) => c.kind !== 'hidden')
+      .map((c) => c.width)
+      .join(' ');
     this.table.replaceChildren();
     if (this.opts.header !== false) {
       const head = el('div', 'kd-frow kd-fhead');
       head.style.gridTemplateColumns = tmpl;
-      for (const c of this.cols) head.append(el('span', 'kd-fcell', c.title));
+      for (const c of this.cols) if (c.kind !== 'hidden') head.append(el('span', 'kd-fcell', c.title));
       this.table.append(head);
     }
     this.data.forEach((r, i) => {
@@ -1077,6 +1141,7 @@ export class TableGrid {
       row.addEventListener('pointerdown', () => this.select(i));
       this.cols.forEach((c, k) => {
         const v = r[k] ?? '';
+        if (c.kind === 'hidden') return;
         if (c.kind === 'check') {
           const cb = el('input', 'kd-fcell kd-fcheck');
           cb.type = 'checkbox';
@@ -1103,8 +1168,9 @@ export class TableGrid {
         t.type = 'text';
         t.spellcheck = false;
         t.value = v;
-        t.readOnly = c.kind === 'fixed' || this.off;
-        if (c.kind === 'fixed') {
+        const fixed = c.kind === 'fixed' || (this.opts.fixedCell?.(i, k) ?? false);
+        t.readOnly = fixed || this.off;
+        if (fixed) {
           t.tabIndex = -1;
           t.classList.add('kd-ffixed');
         }

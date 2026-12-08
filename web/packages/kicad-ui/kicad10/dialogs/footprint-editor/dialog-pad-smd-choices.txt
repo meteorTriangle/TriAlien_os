@@ -1,0 +1,15 @@
+# tab 1: General
+Pad Properties | 'SMD' @467,128 -> ['Through-hole', 'SMD', 'Edge Connector', 'NPTH, Mechanical', 'SMD Aperture']
+Pad Properties | 'Normal' @401,288 -> ['Normal', 'Front/Inner/Back', 'Custom']
+Pad Properties | 'Rounded rectangle' @461,327 -> ['Circular', 'Oval', 'Rectangular', 'Trapezoidal', 'Rounded rectangle', 'Chamfered rectangle', 'Chamfered with other corners rounded', 'Custom (circular base)', 'Custom (rectangular base)']
+Pad Properties | '0' @352,479 -> []
+Pad Properties | 'F.Cu' @754,165 -> ['F.Cu', 'B.Cu']
+Pad Properties | 'None' @754,550 -> ['None', 'BGA pad', 'Fiducial, local to footprint', 'Fiducial, global to board', 'Test point pad', 'Heatsink pad', 'Mechanical', 'Castellated pad (TH only)', 'Press-fit (round TH only)']
+# tab 2: Connections
+Pad Properties | 'From parent footprint' @418,478 -> ['From parent footprint', 'Solid', 'Thermal relief', 'None']
+Pad Properties | 'Pad shape' @418,517 -> ['Pad shape', 'Pad convex hull']
+# tab 3: Clearance Overrides
+# tab 4: Backdrill
+Pad Properties | 'None' @333,141 -> ['None', 'Countersink', 'Counterbore']
+Pad Properties | 'None' @692,141 -> ['None', 'Countersink', 'Counterbore']
+Pad Properties | 'None' @274,282 -> ['None', 'Top', 'Bottom', 'Top & bottom']

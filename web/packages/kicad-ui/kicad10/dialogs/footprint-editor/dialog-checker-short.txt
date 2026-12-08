@@ -1,0 +1,23 @@
+# frame 'Footprint Checker' 682x329 @360,298
+filler @1,20 680x304
+  panel @1,20 680x304
+    scroll pane @16,35 650x211
+      tree table @17,36 648x209
+        table column header [hidden] @-2147484008,-2147483946 1x1
+        table cell 'Error: Items shorting two nets' @57,37 606x21
+        table cell 'Pad 1 on F.Cu' @75,60 588x21
+        table cell 'Pad 2 on F.Cu' @75,83 588x21
+      scroll bar value=0 [hidden] @-2147484008,-2147483946 1x1
+      scroll bar value=0 [hidden] @-2147484008,-2147483946 1x1
+    label 'Show:' @16,256 39x17
+    check box 'All' [checked,focused] @65,254 45x21
+    check box 'Errors' [checked] @155,254 66x21
+    panel @226,256 23x17
+    check box 'Warnings' [checked] @279,254 88x21
+    panel @372,256 23x17
+    check box 'Exclusions' [checked] @425,254 97x21
+    panel @527,256 23x17
+    button 'Delete Marker' @16,285 126x34
+    button 'Delete All Markers' @152,285 154x34
+    button 'Run Checks' @554,285 110x34
+    button 'Close' @463,285 85x34

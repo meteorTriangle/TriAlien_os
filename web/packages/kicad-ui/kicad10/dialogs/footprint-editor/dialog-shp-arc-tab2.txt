@@ -1,0 +1,108 @@
+# frame 'Arc Properties' 495x544 @454,210
+filler @1,20 493x519
+  panel @1,20 493x519
+    page tab list [focused] @6,25 483x239
+      page tab 'By Center/Start/Angle' @27,29 140x30
+        panel [hidden] @-2147484102,-2147483858 481x200
+          label 'Center' [hidden] @-2147484102,-2147483858 44x17
+          label 'X:' [hidden] @-2147484102,-2147483858 14x17
+          text text='-1' [editable,hidden] @-2147484102,-2147483858 121x34
+          label 'mm' [hidden] @-2147484102,-2147483858 27x17
+          label 'Y:' [hidden] @-2147484102,-2147483858 11x17
+          text text='-2' [editable,hidden] @-2147484102,-2147483858 121x34
+          label 'mm' [hidden] @-2147484102,-2147483858 27x17
+          label 'Start Point' [hidden] @-2147484102,-2147483858 69x17
+          label 'X:' [hidden] @-2147484102,-2147483858 14x17
+          text text='-2' [editable,hidden] @-2147484102,-2147483858 121x34
+          label 'mm' [hidden] @-2147484102,-2147483858 27x17
+          label 'Y:' [hidden] @-2147484102,-2147483858 11x17
+          text text='-2' [editable,hidden] @-2147484102,-2147483858 121x34
+          label 'mm' [hidden] @-2147484102,-2147483858 27x17
+          label 'Included Angle:' [hidden] @-2147484102,-2147483858 101x17
+          text text='180' [editable,hidden] @-2147484102,-2147483858 121x34
+          label '°' [hidden] @-2147484102,-2147483858 8x17
+      page tab 'By Start/Mid/End' [selected] @199,29 108x30
+        panel @7,63 481x200
+          label 'Start Point' @90,68 69x17
+          label 'X:' @17,97 14x17
+          text text='-2' [editable] @36,89 164x34
+          label 'mm' @205,97 27x17
+          label 'Y:' @17,135 11x17
+          text text='-2' [editable] @36,127 164x34
+          label 'mm' @205,135 27x17
+          label 'Mid Point' @331,68 62x17
+          label 'X:' @262,97 14x17
+          text text='-1' [editable] @281,89 165x34
+          label 'mm' @451,97 27x17
+          label 'Y:' @262,135 11x17
+          text text='-3' [editable] @281,127 165x34
+          label 'mm' @451,135 27x17
+          label 'End Point' @93,165 62x17
+          label 'X:' @17,194 14x17
+          text text='0' [editable] @36,186 164x34
+          label 'mm' @205,194 27x17
+          label 'Y:' @17,232 11x17
+          text text='-2' [editable] @36,224 164x34
+          label 'mm' @205,232 27x17
+    check box 'Locked' [hidden] @-2147484102,-2147483858 1x1
+    check box 'Rounded rectangle' [hidden] @-2147484102,-2147483858 1x1
+    label 'Corner radius:' [hidden] @-2147484102,-2147483858 1x1
+    text text='0' [editable,hidden] @-2147484102,-2147483858 1x1
+    label 'mm' [hidden] @-2147484102,-2147483858 1x1
+    label 'Line width:' @11,287 72x17
+    text text='0.12' [editable] @88,279 326x34
+    label 'mm' @419,287 27x17
+    label 'Line style:' @11,323 68x17
+    combo box 'Solid' @88,315 396x34
+      menu [hidden] @-2147484102,-2147483858 396x153
+        menu item 'Solid' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'Dashed' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'Dotted' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'Dash-Dot' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'Dash-Dot-Dot' [hidden] @-2147484102,-2147483858 396x29
+    label 'Fill:' [hidden] @-2147484102,-2147483858 1x1
+    combo box 'None' [hidden] @-2147484102,-2147483858 1x1
+      menu [hidden] @-2147484102,-2147483858 1x1
+        menu item 'None' [hidden] @-2147484102,-2147483858 1x1
+        menu item 'Solid' [hidden] @-2147484102,-2147483858 1x1
+        menu item 'Hatch' [hidden] @-2147484102,-2147483858 1x1
+        menu item 'Reverse Hatch' [hidden] @-2147484102,-2147483858 1x1
+        menu item 'Cross-hatch' [hidden] @-2147484102,-2147483858 1x1
+    label 'Net:' [disabled,hidden] @-2147484102,-2147483858 1x1
+    panel [disabled,hidden] @-2147484102,-2147483858 1x1
+    label 'Layer:' @11,391 41x17
+    combo box 'F.Silkscreen' @88,383 396x34
+      menu [hidden] @-2147484102,-2147483858 396x733
+        menu item 'F.Cu' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'Inner layers' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'B.Cu' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'F.Adhesive' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'B.Adhesive' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'F.Paste' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'B.Paste' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'F.Silkscreen' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'B.Silkscreen' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'F.Mask' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'B.Mask' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'User.Drawings' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'User.Comments' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'User.Eco1' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'User.Eco2' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'Edge.Cuts' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'Margin' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'F.Courtyard' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'B.Courtyard' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'F.Fab' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'B.Fab' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'User.1' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'User.2' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'User.3' [hidden] @-2147484102,-2147483858 396x29
+        menu item 'User.4' [hidden] @-2147484102,-2147483858 396x29
+    label 'Technical Layers' [disabled] @11,427 91x13
+    separator @111,440 374x2
+    check box 'Solder mask' [disabled] @11,462 109x21
+    label 'Expansion:' [disabled] @197,464 72x17
+    text [editable,disabled] @274,456 178x34
+    label 'mm' [disabled] @457,464 27x17
+    button 'OK' @392,500 85x34
+    button 'Cancel' @301,500 85x34

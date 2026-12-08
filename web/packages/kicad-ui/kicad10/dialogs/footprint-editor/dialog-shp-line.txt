@@ -1,0 +1,113 @@
+# frame 'Segment Properties' 443x447 @480,259
+filler @1,20 441x422
+  panel @1,20 441x422
+    page tab list @6,25 431x142
+      page tab 'By Endpoints' [selected] @96,29 85x30
+        panel @7,63 429x103
+          label 'Start Point' @77,68 69x17
+          label 'X:' @17,97 14x17
+          text text='-5' [focused,editable] @36,89 138x34
+          label 'mm' @179,97 27x17
+          label 'Y:' @17,135 11x17
+          text text='-4' [editable] @36,127 138x34
+          label 'mm' @179,135 27x17
+          label 'End Point' @292,68 62x17
+          label 'X:' @236,97 14x17
+          text text='5' [editable] @255,89 139x34
+          label 'mm' @399,97 27x17
+          label 'Y:' @236,135 11x17
+          text text='-4' [editable] @255,127 139x34
+          label 'mm' @399,135 27x17
+      page tab 'By Length and Angle' @266,29 134x30
+        panel [hidden] @-2147484128,-2147483907 429x103
+          label 'Start Point' [hidden] @-2147484128,-2147483907 69x17
+          label 'X:' [hidden] @-2147484128,-2147483907 14x17
+          text text='-5' [editable,hidden] @-2147484128,-2147483907 121x34
+          label 'mm' [hidden] @-2147484128,-2147483907 27x17
+          label 'Y:' [hidden] @-2147484128,-2147483907 11x17
+          text text='-4' [editable,hidden] @-2147484128,-2147483907 121x34
+          label 'mm' [hidden] @-2147484128,-2147483907 27x17
+          label 'Length:' [hidden] @-2147484128,-2147483907 49x17
+          text text='10' [editable,hidden] @-2147484128,-2147483907 121x34
+          label 'mm' [hidden] @-2147484128,-2147483907 27x17
+          label 'Angle:' [hidden] @-2147484128,-2147483907 42x17
+          text text='0' [editable,hidden] @-2147484128,-2147483907 121x34
+          label '°' [hidden] @-2147484128,-2147483907 8x17
+      page tab 'By Start/Midpoint' [hidden] @-2147484128,-2147483907 1x1
+        panel [hidden] @-2147484128,-2147483907 429x103
+          label 'Start Point' [hidden] @-2147484128,-2147483907 69x17
+          label 'X:' [hidden] @-2147484128,-2147483907 14x17
+          text text='-5' [editable,hidden] @-2147484128,-2147483907 138x34
+          label 'mm' [hidden] @-2147484128,-2147483907 27x17
+          label 'Y:' [hidden] @-2147484128,-2147483907 11x17
+          text text='-4' [editable,hidden] @-2147484128,-2147483907 138x34
+          label 'mm' [hidden] @-2147484128,-2147483907 27x17
+          label 'Mid Point' [hidden] @-2147484128,-2147483907 62x17
+          label 'X:' [hidden] @-2147484128,-2147483907 14x17
+          text text='0' [editable,hidden] @-2147484128,-2147483907 139x34
+          label 'mm' [hidden] @-2147484128,-2147483907 27x17
+          label 'Y:' [hidden] @-2147484128,-2147483907 11x17
+          text text='-4' [editable,hidden] @-2147484128,-2147483907 139x34
+          label 'mm' [hidden] @-2147484128,-2147483907 27x17
+    check box 'Locked' [hidden] @-2147484128,-2147483907 1x1
+    check box 'Rounded rectangle' [hidden] @-2147484128,-2147483907 1x1
+    label 'Corner radius:' [hidden] @-2147484128,-2147483907 1x1
+    text text='0' [editable,hidden] @-2147484128,-2147483907 1x1
+    label 'mm' [hidden] @-2147484128,-2147483907 1x1
+    label 'Line width:' @11,190 72x17
+    text text='0.12' [editable] @88,182 274x34
+    label 'mm' @367,190 27x17
+    label 'Line style:' @11,226 68x17
+    combo box 'Solid' @88,218 344x34
+      menu [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Solid' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Dashed' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Dotted' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Dash-Dot' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Dash-Dot-Dot' [hidden] @-2147484128,-2147483907 1x1
+    label 'Fill:' [hidden] @-2147484128,-2147483907 1x1
+    combo box 'None' [hidden] @-2147484128,-2147483907 1x1
+      menu [hidden] @-2147484128,-2147483907 1x1
+        menu item 'None' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Solid' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Hatch' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Reverse Hatch' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Cross-hatch' [hidden] @-2147484128,-2147483907 1x1
+    label 'Net:' [disabled,hidden] @-2147484128,-2147483907 1x1
+    panel [disabled,hidden] @-2147484128,-2147483907 1x1
+    label 'Layer:' @11,294 41x17
+    combo box 'F.Silkscreen' @88,286 344x34
+      menu [hidden] @-2147484128,-2147483907 1x1
+        menu item 'F.Cu' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Inner layers' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'B.Cu' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'F.Adhesive' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'B.Adhesive' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'F.Paste' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'B.Paste' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'F.Silkscreen' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'B.Silkscreen' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'F.Mask' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'B.Mask' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'User.Drawings' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'User.Comments' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'User.Eco1' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'User.Eco2' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Edge.Cuts' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'Margin' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'F.Courtyard' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'B.Courtyard' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'F.Fab' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'B.Fab' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'User.1' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'User.2' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'User.3' [hidden] @-2147484128,-2147483907 1x1
+        menu item 'User.4' [hidden] @-2147484128,-2147483907 1x1
+    label 'Technical Layers' [disabled] @11,330 91x13
+    separator @111,343 322x2
+    check box 'Solder mask' [disabled] @11,365 109x21
+    label 'Expansion:' [disabled] @171,367 72x17
+    text [editable,disabled] @248,359 152x34
+    label 'mm' [disabled] @405,367 27x17
+    button 'OK' @340,403 85x34
+    button 'Cancel' @249,403 85x34

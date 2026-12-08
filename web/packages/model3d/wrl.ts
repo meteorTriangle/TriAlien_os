@@ -352,7 +352,7 @@ export function parseWrl(input: Uint8Array | string, opts: WrlOptions = {}): Wrl
         if (triangles > lim.maxTriangles) throw new WrlError('too many triangles');
         const mat = materialOf(shape.fields.get('appearance'));
         const name = shape.def ?? `${mat.name ?? 'shape'}_${anon++}`;
-        meshes.push({ name, positions: built.positions, normals: built.normals, indices: built.indices, material: mat });
+        meshes.push({ name, positions: built.positions, ...(built.normals ? { normals: built.normals } : {}), indices: built.indices, material: mat });
         idx = meshes.length - 1;
       }
     } else if (isNode(g) && !['IndexedLineSet', 'PointSet'].includes(g.type)) r.warn(`unsupported geometry ${g.type}`);
@@ -437,8 +437,40 @@ function transformMatrix(n: WNode): number[] | null {
 
 interface Built {
   positions: Float32Array;
-  normals: Float32Array;
+  /** 沒有：全部平面法線（見 flatFaceSet）。 */
+  normals?: Float32Array;
   indices: Uint32Array;
+}
+
+/**
+ * 全部是平面法線（沒有 normal 節點、creaseAngle 0，VRML 的預設）：頂點共用、不寫法線。glTF 規定沒有 NORMAL 時
+ * 用平面法線（three.js 的 GLTFLoader 會開 flatShading），畫面一樣；逐面複製頂點加法線的寫法在大網格上讓 GLB
+ * 大四倍以上（每個點依相鄰面數複製，一點多是六份）。
+ */
+function flatFaceSet(P: Float64Array, faces: number[][], faceN: Float64Array, ccw: boolean, budget: number): Built | null {
+  const remap = new Int32Array(P.length / 3).fill(-1);
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const id = (p: number): number => {
+    let v = remap[p]!;
+    if (v < 0) {
+      v = remap[p] = pos.length / 3;
+      pos.push(P[p * 3]!, P[p * 3 + 1]!, P[p * 3 + 2]!);
+    }
+    return v;
+  };
+  for (let fi = 0; fi < faces.length; fi++) {
+    const f = faces[fi]!;
+    const tri = triangulate(P, f, [faceN[fi * 3]!, faceN[fi * 3 + 1]!, faceN[fi * 3 + 2]!]);
+    if (idx.length / 3 + tri.length / 3 > budget) throw new WrlError('too many triangles');
+    for (let k = 0; k < tri.length; k += 3) {
+      const a = id(f[tri[k]!]!), b = id(f[tri[k + 1]!]!), c = id(f[tri[k + 2]!]!);
+      if (ccw) idx.push(a, b, c);
+      else idx.push(a, c, b);
+    }
+  }
+  if (idx.length === 0) return null;
+  return { positions: Float32Array.from(pos), indices: Uint32Array.from(idx) };
 }
 
 function buildFaceSet(g: WNode, unit: number, lim: WrlLimits, budget: number, r: Reader): Built | null {
@@ -509,6 +541,8 @@ function buildFaceSet(g: WNode, unit: number, lim: WrlLimits, budget: number, r:
       faceN[fi * 3 + 2] = (sgn * nz) / l;
     } else faceN[fi * 3 + 2] = 1;
   });
+
+  if (!userNormals && crease === 0) return flatFaceSet(P, faces, faceN, ccw, budget);
 
   // 每個座標點相鄰的面（只在需要平滑時建立）。
   let adj: number[][] | null = null;

@@ -1,0 +1,249 @@
+# frame 'Footprint Properties' 846x735 @279,115
+filler @1,20 844x710
+  panel @1,20 844x710
+    page tab list [focused] @11,30 824x651
+      page tab 'General' @32,34 51x30
+        panel [hidden] @-2147483927,-2147483763 822x612
+          panel 'Fields' [hidden] @-2147483927,-2147483763 812x420
+            panel [hidden] @-2147483927,-2147483763 810x401
+              scroll pane [hidden] @-2147483927,-2147483763 800x367
+                panel [hidden] @-2147483927,-2147483763 800x367
+                  panel [hidden] @-2147483927,-2147483763 160x130
+                  panel [hidden] @-2147483927,-2147483763 800x23
+                  panel [hidden] @-2147483927,-2147483763 160x23
+                  panel [hidden] @-2147483927,-2147483763 800x344
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+              panel [hidden] @-2147483927,-2147483763 24x24
+              panel [hidden] @-2147483927,-2147483763 24x24
+            label 'Fields' [hidden] @-2147483927,-2147483763 38x17
+          panel 'Metadata' [hidden] @-2147483927,-2147483763 536x172
+            panel [hidden] @-2147483927,-2147483763 534x153
+              label 'Footprint name:' [hidden] @-2147483927,-2147483763 104x17
+              text text='T' [editable,hidden] @-2147483927,-2147483763 415x34
+              label 'Description:' [hidden] @-2147483927,-2147483763 79x17
+              text [editable,hidden] @-2147483927,-2147483763 415x34
+              label 'Keywords:' [hidden] @-2147483927,-2147483763 68x17
+              text [editable,hidden] @-2147483927,-2147483763 415x34
+            label 'Metadata' [hidden] @-2147483927,-2147483763 62x17
+          panel 'Fabrication Attributes' [hidden] @-2147483927,-2147483763 261x172
+            panel [hidden] @-2147483927,-2147483763 259x153
+              label 'Component type:' [hidden] @-2147483927,-2147483763 113x17
+              combo box 'Unspecified' [hidden] @-2147483927,-2147483763 126x34
+                menu [hidden] @-2147483927,-2147483763 126x95
+                  menu item 'Through hole' [hidden] @-2147483927,-2147483763 126x29
+                  menu item 'SMD' [hidden] @-2147483927,-2147483763 126x29
+                  menu item 'Unspecified' [hidden] @-2147483927,-2147483763 126x29
+              check box 'Not in schematic' [hidden] @-2147483927,-2147483763 138x21
+              check box 'Exclude from position files' [hidden] @-2147483927,-2147483763 201x21
+              check box 'Exclude from bill of materials' [hidden] @-2147483927,-2147483763 221x21
+              check box 'Do not populate' [hidden] @-2147483927,-2147483763 132x21
+            label 'Fabrication Attributes' [hidden] @-2147483927,-2147483763 139x17
+      page tab 'Layers' @115,34 43x30
+        panel [hidden] @-2147483927,-2147483763 822x612
+          panel 'Custom Layers' [hidden] @-2147483927,-2147483763 406x607
+            panel [hidden] @-2147483927,-2147483763 404x588
+              check box 'Use custom stackup' [hidden] @-2147483927,-2147483763 394x21
+              label 'Copper layers' [hidden] @-2147483927,-2147483763 91x17
+              combo box '2' [disabled,hidden] @-2147483927,-2147483763 57x34
+                menu [hidden] @-2147483927,-2147483763 1x1
+                  menu item '2' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '4' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '6' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '8' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '10' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '12' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '14' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '16' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '18' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '20' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '22' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '24' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '26' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '28' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '30' [hidden] @-2147483927,-2147483763 1x1
+                  menu item '32' [hidden] @-2147483927,-2147483763 1x1
+                  menu item [hidden] @-2147483927,-2147483763 1x1
+              panel 'User Layers' [hidden] @-2147483927,-2147483763 394x503
+                panel [hidden] @-2147483927,-2147483763 392x484
+                  scroll pane [disabled,hidden] @-2147483927,-2147483763 382x445
+                    panel [disabled,hidden] @-2147483927,-2147483763 382x445
+                      panel [disabled,hidden] @-2147483927,-2147483763 1x1
+                      panel [disabled,hidden] @-2147483927,-2147483763 1x1
+                      panel [disabled,hidden] @-2147483927,-2147483763 1x1
+                      panel [disabled,hidden] @-2147483927,-2147483763 382x445
+                    scroll bar value=0 [disabled,hidden] @-2147483927,-2147483763 1x1
+                    scroll bar value=0 [disabled,hidden] @-2147483927,-2147483763 1x1
+                  panel [disabled,hidden] @-2147483927,-2147483763 24x24
+                  panel [disabled,hidden] @-2147483927,-2147483763 24x24
+                label 'User Layers' [hidden] @-2147483927,-2147483763 77x17
+            label 'Custom Layers' [hidden] @-2147483927,-2147483763 97x17
+          panel 'Private Layers' [hidden] @-2147483927,-2147483763 406x607
+            panel [hidden] @-2147483927,-2147483763 404x588
+              scroll pane [hidden] @-2147483927,-2147483763 394x554
+                panel [hidden] @-2147483927,-2147483763 394x554
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 394x554
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+              panel [hidden] @-2147483927,-2147483763 24x24
+              panel [hidden] @-2147483927,-2147483763 24x24
+            label 'Private Layers' [hidden] @-2147483927,-2147483763 93x17
+      page tab 'Clearance Overrides' @190,34 132x30
+        panel [hidden] @-2147483927,-2147483763 822x612
+          panel 'Clearances' [hidden] @-2147483927,-2147483763 812x274
+            panel [hidden] @-2147483927,-2147483763 810x255
+              label 'Leave values blank to use netclass values.' [hidden] @-2147483927,-2147483763 280x17
+              label 'Pad clearance:' [hidden] @-2147483927,-2147483763 95x17
+              text [editable,hidden] @-2147483927,-2147483763 121x34
+              label 'mm' [hidden] @-2147483927,-2147483763 27x17
+              label 'Solder mask expansion:' [hidden] @-2147483927,-2147483763 157x17
+              text [editable,hidden] @-2147483927,-2147483763 121x34
+              label 'mm' [hidden] @-2147483927,-2147483763 27x17
+              check box 'Allow bridged solder mask apertures between pads' [hidden] @-2147483927,-2147483763 362x21
+              label 'Solder paste clearance:' [hidden] @-2147483927,-2147483763 153x17
+              text [editable,hidden] @-2147483927,-2147483763 98x34
+              label [hidden] @-2147483927,-2147483763 1x17
+              label 'Solder paste relative clearance:' [hidden] @-2147483927,-2147483763 1x1
+              text [editable,hidden] @-2147483927,-2147483763 1x1
+              label '%' [hidden] @-2147483927,-2147483763 1x1
+              label 'Note: solder mask and paste values are used only for pads on copper layers.' [hidden] @-2147483927,-2147483763 800x15
+              label [hidden] @-2147483927,-2147483763 1x15
+            label 'Clearances' [hidden] @-2147483927,-2147483763 72x17
+          panel 'Courtyards' [hidden] @-2147483927,-2147483763 812x45
+            panel [hidden] @-2147483927,-2147483763 810x26
+              check box 'Exempt from courtyard requirement' [hidden] @-2147483927,-2147483763 262x21
+            label 'Courtyards' [hidden] @-2147483927,-2147483763 71x17
+      page tab 'Pad Connections' @354,34 107x30
+        panel [hidden] @-2147483927,-2147483763 822x612
+          panel 'Connection to Copper Zones' [hidden] @-2147483927,-2147483763 812x58
+            panel [hidden] @-2147483927,-2147483763 810x39
+              label 'Pad connection to zones:' [hidden] @-2147483927,-2147483763 162x17
+              combo box 'Use zone setting' [hidden] @-2147483927,-2147483763 150x34
+                menu [hidden] @-2147483927,-2147483763 150x124
+                  menu item 'Use zone setting' [hidden] @-2147483927,-2147483763 150x29
+                  menu item 'Solid' [hidden] @-2147483927,-2147483763 150x29
+                  menu item 'Thermal relief' [hidden] @-2147483927,-2147483763 150x29
+                  menu item 'None' [hidden] @-2147483927,-2147483763 150x29
+            label 'Connection to Copper Zones' [hidden] @-2147483927,-2147483763 184x17
+          panel 'Net Ties' [hidden] @-2147483927,-2147483763 812x257
+            panel [hidden] @-2147483927,-2147483763 810x238
+              label 'Pad groups allowed to short different nets:' [hidden] @-2147483927,-2147483763 276x17
+              scroll pane [hidden] @-2147483927,-2147483763 800x182
+                panel [hidden] @-2147483927,-2147483763 800x182
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 800x182
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+              panel [hidden] @-2147483927,-2147483763 24x24
+              panel [hidden] @-2147483927,-2147483763 24x24
+            label 'Net Ties' [hidden] @-2147483927,-2147483763 54x17
+          panel 'Jumpers' [hidden] @-2147483927,-2147483763 812x257
+            panel [hidden] @-2147483927,-2147483763 810x238
+              check box 'All pads with duplicate numbers are jumpers' [hidden] @-2147483927,-2147483763 319x21
+              label 'Explicit jumper pad groups:' [hidden] @-2147483927,-2147483763 179x17
+              scroll pane [hidden] @-2147483927,-2147483763 800x141
+                panel [hidden] @-2147483927,-2147483763 800x141
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 800x141
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+              panel [hidden] @-2147483927,-2147483763 24x24
+              panel [hidden] @-2147483927,-2147483763 24x24
+            label 'Jumpers' [hidden] @-2147483927,-2147483763 53x17
+      page tab '3D Models' @493,34 69x30
+        panel [hidden] @-2147483927,-2147483763 822x612
+          panel [hidden] @-2147483927,-2147483763 822x612
+            panel [hidden] @-2147483927,-2147483763 822x112
+              scroll pane [hidden] @-2147483927,-2147483763 812x59
+                panel [hidden] @-2147483927,-2147483763 812x59
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 810x22
+                  panel [hidden] @-2147483927,-2147483763 1x1
+                  panel [hidden] @-2147483927,-2147483763 810x35
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+                scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+              panel [hidden] @-2147483927,-2147483763 24x24
+              panel [hidden] @-2147483927,-2147483763 24x24
+              panel [disabled,hidden] @-2147483927,-2147483763 24x24
+              button 'Configure Paths…' [hidden] @-2147483927,-2147483763 148x34
+            panel [hidden] @-2147483927,-2147483763 822x495
+              panel [hidden] @-2147483927,-2147483763 822x495
+                panel 'Scale' [hidden] @-2147483927,-2147483763 208x134
+                  panel [hidden] @-2147483927,-2147483763 206x115
+                    label 'X:' [hidden] @-2147483927,-2147483763 14x17
+                    text [editable,hidden] @-2147483927,-2147483763 98x34
+                    spin button text='0' value=0 [editable,hidden] @-2147483927,-2147483763 71x34
+                    label 'Y:' [hidden] @-2147483927,-2147483763 11x17
+                    text [editable,hidden] @-2147483927,-2147483763 98x34
+                    spin button text='0' value=0 [editable,hidden] @-2147483927,-2147483763 71x34
+                    label 'Z:' [hidden] @-2147483927,-2147483763 14x17
+                    text [editable,hidden] @-2147483927,-2147483763 98x34
+                    spin button text='0' value=0 [editable,hidden] @-2147483927,-2147483763 71x34
+                  label 'Scale' [hidden] @-2147483927,-2147483763 35x17
+                panel 'Rotation' [hidden] @-2147483927,-2147483763 208x130
+                  panel [hidden] @-2147483927,-2147483763 206x111
+                    label 'X:' [hidden] @-2147483927,-2147483763 14x17
+                    text [editable,hidden] @-2147483927,-2147483763 98x34
+                    spin button text='0' value=0 [editable,hidden] @-2147483927,-2147483763 71x34
+                    label 'Y:' [hidden] @-2147483927,-2147483763 11x17
+                    text [editable,hidden] @-2147483927,-2147483763 98x34
+                    spin button text='0' value=0 [editable,hidden] @-2147483927,-2147483763 71x34
+                    label 'Z:' [hidden] @-2147483927,-2147483763 14x17
+                    text [editable,hidden] @-2147483927,-2147483763 98x34
+                    spin button text='0' value=0 [editable,hidden] @-2147483927,-2147483763 71x34
+                  label 'Rotation' [hidden] @-2147483927,-2147483763 55x17
+                panel 'Offset' [hidden] @-2147483927,-2147483763 208x130
+                  panel [hidden] @-2147483927,-2147483763 206x111
+                    label 'X:' [hidden] @-2147483927,-2147483763 14x17
+                    text [editable,hidden] @-2147483927,-2147483763 98x34
+                    spin button text='0' value=0 [editable,hidden] @-2147483927,-2147483763 71x34
+                    label 'Y:' [hidden] @-2147483927,-2147483763 11x17
+                    text [editable,hidden] @-2147483927,-2147483763 98x34
+                    spin button text='0' value=0 [editable,hidden] @-2147483927,-2147483763 71x34
+                    label 'Z:' [hidden] @-2147483927,-2147483763 14x17
+                    text [editable,hidden] @-2147483927,-2147483763 98x34
+                    spin button text='0' value=0 [editable,hidden] @-2147483927,-2147483763 71x34
+                  label 'Offset' [hidden] @-2147483927,-2147483763 39x17
+                panel 'Opacity' [hidden] @-2147483927,-2147483763 208x53
+                  panel [hidden] @-2147483927,-2147483763 206x34
+                    slider value=100 [hidden] @-2147483927,-2147483763 202x34
+                  label 'Opacity' [hidden] @-2147483927,-2147483763 50x17
+                label 'Preview' [hidden] @-2147483927,-2147483763 555x17
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 24x24
+                panel [hidden] @-2147483927,-2147483763 565x468
+                panel [hidden] @-2147483927,-2147483763 1x1
+                  icon [hidden] @-2147483927,-2147483763 16x18
+                  label [hidden] @-2147483927,-2147483763 794x17
+                  button [hidden] @-2147483927,-2147483763 1x1
+      page tab 'Embedded Files' [selected] @594,34 103x30
+        panel @12,68 822x612
+          scroll pane @19,73 808x561
+            panel @19,73 808x561
+              panel [hidden] @-2147483927,-2147483763 1x1
+              panel @19,73 808x25
+              panel [hidden] @-2147483927,-2147483763 1x1
+              panel @19,98 808x536
+            scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+            scroll bar value=0 [hidden] @-2147483927,-2147483763 1x1
+          panel @17,646 24x24
+          panel @66,646 24x24
+          check box 'Embed fonts' @363,647 110x21
+          button 'Export...' @741,641 88x34
+    button 'OK' @743,691 85x34
+    button 'Cancel' @652,691 85x34

@@ -84,38 +84,10 @@ export function generateCourtyard(doc: FootprintDoc, marginMm = 0.25, layer = 'F
   return box;
 }
 
-// ───────────── 封裝檢查器（Footprint Checker）與函式庫比對 ─────────────
-
-export interface FootprintIssue {
-  severity: 'error' | 'warning';
-  code: string;
-  message: string;
-}
+// ───────────── 函式庫比對（Footprint Checker 在 checker.ts） ─────────────
 
 export function isInnerOrPrivateLayer(layer: string): boolean {
   return /^In\d+\.Cu$/.test(layer) || /^User\.\w+$/.test(layer);
-}
-
-export function checkFootprint(doc: FootprintDoc): FootprintIssue[] {
-  const s = doc.shape();
-  const issues: FootprintIssue[] = [];
-  if (!s.graphics.some((g) => g.layer === 'F.CrtYd' || g.layer === 'B.CrtYd')) {
-    issues.push({ severity: 'warning', code: 'missing_courtyard', message: 'Footprint has no courtyard (F.CrtYd / B.CrtYd).' });
-  }
-  const seen = new Set<string>();
-  for (const p of s.pads) {
-    if (!p.number && p.type !== 'np_thru_hole') {
-      issues.push({ severity: 'warning', code: 'unnumbered_pad', message: `Pad at (${p.at.x}, ${p.at.y}) has empty pad number.` });
-    }
-    if (p.number && seen.has(p.number)) {
-      issues.push({ severity: 'warning', code: 'duplicate_pad', message: `Duplicate pad number "${p.number}".` });
-    }
-    if (p.number) seen.add(p.number);
-    if ((p.type === 'thru_hole' || p.type === 'np_thru_hole') && (!p.drill || p.drill.x <= 0)) {
-      issues.push({ severity: 'error', code: 'missing_drill', message: `Through-hole pad "${p.number}" has no valid drill.` });
-    }
-  }
-  return issues;
 }
 
 export interface FootprintDiff {

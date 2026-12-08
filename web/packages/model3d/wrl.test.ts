@@ -31,20 +31,30 @@ describe('parseWrl', () => {
     expect(transform!.children![0]!.name).toBe('body');
   });
 
-  it('produces normals with unit length and valid GLB', () => {
+  it('produces unit normals where smoothed, none where flat, and a valid GLB', () => {
     const { model } = parseWrl(fixture);
+    let smooth = 0;
     for (const m of model.meshes) {
-      expect(m.normals!.length).toBe(m.positions.length);
-      for (let i = 0; i < m.normals!.length; i += 3) expect(Math.hypot(m.normals![i]!, m.normals![i + 1]!, m.normals![i + 2]!)).toBeCloseTo(1, 4);
+      if (!m.normals) continue;
+      smooth++;
+      expect(m.normals.length).toBe(m.positions.length);
+      for (let i = 0; i < m.normals.length; i += 3) expect(Math.hypot(m.normals[i]!, m.normals[i + 1]!, m.normals[i + 2]!)).toBeCloseTo(1, 4);
     }
+    expect(smooth).toBeGreaterThan(0);
     expect(validateGlb(writeGlb(model))).toEqual([]);
+    // 平面著色（沒有 creaseAngle）：沒有法線的 GLB 也合法
+    expect(parseWrl(tri()).model.meshes[0]!.normals).toBeUndefined();
+    expect(validateGlb(writeGlb(parseWrl(tri()).model))).toEqual([]);
   });
 
   it('creaseAngle smooths shared vertices below the angle only', () => {
     const cube = (crease: number) =>
       parseWrl(`${HEAD}Shape { geometry IndexedFaceSet { creaseAngle ${crease} coordIndex [0,1,2,3,-1, 4,7,6,5,-1, 0,4,5,1,-1, 1,5,6,2,-1, 2,6,7,3,-1, 3,7,4,0,-1]
       coord Coordinate { point [0 0 0, 1 0 0, 1 1 0, 0 1 0, 0 0 1, 1 0 1, 1 1 1, 0 1 1] } } }`).model.meshes[0]!;
-    expect(cube(0).positions.length / 3).toBe(24); // 平面法線：每面各自的頂點
+    // creaseAngle 0：平面著色，頂點共用、不寫法線（glTF 沒有 NORMAL 時用平面法線）
+    expect(cube(0).positions.length / 3).toBe(8);
+    expect(cube(0).normals).toBeUndefined();
+    expect(cube(0).indices.length / 3).toBe(12);
     expect(cube(2).positions.length / 3).toBe(8); // 90° < 2 rad：全部平滑，共用頂點
     expect(cube(1).positions.length / 3).toBe(24); // 90° > 1 rad：保持銳邊
   });
@@ -52,9 +62,13 @@ describe('parseWrl', () => {
   it('ccw FALSE flips the winding', () => {
     const a = parseWrl(tri()).model.meshes[0]!;
     const b = parseWrl(tri().replace('geometry IndexedFaceSet {', 'geometry IndexedFaceSet { ccw FALSE')).model.meshes[0]!;
-    expect(Array.from(a.indices)).not.toEqual(Array.from(b.indices));
-    expect(a.normals![2]).toBeCloseTo(1);
-    expect(b.normals![2]).toBeCloseTo(-1);
+    expect(Array.from(a.indices)).toEqual([0, 1, 2]);
+    expect(Array.from(b.indices)).toEqual([0, 2, 1]);
+    // 有法線時（creaseAngle > 0）法線也跟著反向
+    const sa = parseWrl(tri().replace('geometry IndexedFaceSet {', 'geometry IndexedFaceSet { creaseAngle 0.5')).model.meshes[0]!;
+    const sb = parseWrl(tri().replace('geometry IndexedFaceSet {', 'geometry IndexedFaceSet { creaseAngle 0.5 ccw FALSE')).model.meshes[0]!;
+    expect(sa.normals![2]).toBeCloseTo(1);
+    expect(sb.normals![2]).toBeCloseTo(-1);
   });
 
   it('uses explicit normals when given', () => {

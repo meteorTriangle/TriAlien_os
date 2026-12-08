@@ -1,0 +1,30 @@
+{
+ "st-fib": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n\t(thermal_bridge_angle 90)\n\t(padstack\n\t\t(mode front_inner_back)\n\t\t(layer \"Inner\"\n\t\t\t(shape rect)\n\t\t\t(size 1.2 1.6)\n\t\t\t(thermal_bridge_angle 45)\n\t\t\t(zone_connect -1)\n\t\t)\n\t\t(layer \"B.Cu\"\n\t\t\t(shape roundrect)\n\t\t\t(size 1.6 1.6)\n\t\t\t(roundrect_rratio 0.15625)\n\t\t\t(thermal_bridge_angle 45)\n\t\t\t(zone_connect -1)\n\t\t)\n\t)\n)",
+   "(pad \"3\" smd custom\n\t(at 0 -2)\n\t(size 1 1)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n\t(options\n\t\t(clearance outline)\n\t\t(anchor rect)\n\t)\n\t(primitives\n\t\t(gr_poly\n\t\t\t(pts\n\t\t\t\t(xy 0.5 -0.5) (xy 1.5 0) (xy 0.5 0.5)\n\t\t\t)\n\t\t\t(width 0)\n\t\t\t(fill yes)\n\t\t)\n\t\t(gr_circle\n\t\t\t(center -0.5 0)\n\t\t\t(end -0.1 0)\n\t\t\t(width 0)\n\t\t\t(fill yes)\n\t\t)\n\t)\n)"
+  ]
+ },
+ "st-fib0": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n\t(padstack\n\t\t(mode front_inner_back)\n\t\t(layer \"Inner\"\n\t\t\t(shape circle)\n\t\t\t(size 1.6 1.6)\n\t\t\t(zone_connect -1)\n\t\t)\n\t\t(layer \"B.Cu\"\n\t\t\t(shape circle)\n\t\t\t(size 1.6 1.6)\n\t\t\t(zone_connect -1)\n\t\t)\n\t)\n)",
+   "(pad \"3\" smd custom\n\t(at 0 -2)\n\t(size 1 1)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n\t(options\n\t\t(clearance outline)\n\t\t(anchor rect)\n\t)\n\t(primitives\n\t\t(gr_poly\n\t\t\t(pts\n\t\t\t\t(xy 0.5 -0.5) (xy 1.5 0) (xy 0.5 0.5)\n\t\t\t)\n\t\t\t(width 0)\n\t\t\t(fill yes)\n\t\t)\n\t\t(gr_circle\n\t\t\t(center -0.5 0)\n\t\t\t(end -0.1 0)\n\t\t\t(width 0)\n\t\t\t(fill yes)\n\t\t)\n\t)\n)"
+  ]
+ },
+ "st-cust": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n\t(padstack\n\t\t(mode custom)\n\t\t(layer \"B.Cu\"\n\t\t\t(shape circle)\n\t\t\t(size 2 2)\n\t\t)\n\t)\n)",
+   "(pad \"3\" smd custom\n\t(at 0 -2)\n\t(size 1 1)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n\t(options\n\t\t(clearance outline)\n\t\t(anchor rect)\n\t)\n\t(primitives\n\t\t(gr_poly\n\t\t\t(pts\n\t\t\t\t(xy 0.5 -0.5) (xy 1.5 0) (xy 0.5 0.5)\n\t\t\t)\n\t\t\t(width 0)\n\t\t\t(fill yes)\n\t\t)\n\t\t(gr_circle\n\t\t\t(center -0.5 0)\n\t\t\t(end -0.1 0)\n\t\t\t(width 0)\n\t\t\t(fill yes)\n\t\t)\n\t)\n)"
+  ]
+ },
+ "st-cust0": {
+  "pads": [
+   "(pad \"1\" smd rect\n\t(at -4 0)\n\t(size 1.6 1.2)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n)",
+   "(pad \"2\" thru_hole circle\n\t(at 4 2)\n\t(size 1.6 1.6)\n\t(drill 0.8)\n\t(layers \"*.Cu\" \"*.Mask\")\n\t(remove_unused_layers no)\n\t(padstack\n\t\t(mode custom)\n\t\t(layer \"B.Cu\"\n\t\t\t(shape circle)\n\t\t\t(size 1.6 1.6)\n\t\t\t(zone_connect -1)\n\t\t)\n\t)\n)",
+   "(pad \"3\" smd custom\n\t(at 0 -2)\n\t(size 1 1)\n\t(layers \"F.Cu\" \"F.Mask\" \"F.Paste\")\n\t(options\n\t\t(clearance outline)\n\t\t(anchor rect)\n\t)\n\t(primitives\n\t\t(gr_poly\n\t\t\t(pts\n\t\t\t\t(xy 0.5 -0.5) (xy 1.5 0) (xy 0.5 0.5)\n\t\t\t)\n\t\t\t(width 0)\n\t\t\t(fill yes)\n\t\t)\n\t\t(gr_circle\n\t\t\t(center -0.5 0)\n\t\t\t(end -0.1 0)\n\t\t\t(width 0)\n\t\t\t(fill yes)\n\t\t)\n\t)\n)"
+  ]
+ }
+}

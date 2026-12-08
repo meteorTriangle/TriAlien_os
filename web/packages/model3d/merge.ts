@@ -1,7 +1,8 @@
 // 把同一節點底下材質相同的 mesh 合併成一個（大幅減少 draw call；KiCad 的 .wrl 每個 Shape 都是獨立 mesh）。
-import type { Material3D, MeshPart, Model3D, SceneNode } from './mesh';
+import type { MeshPart, Model3D, SceneNode } from './mesh';
 
-const keyOf = (m: Material3D) => `${m.baseColor.join(',')}|${m.metallic ?? 0}|${m.roughness ?? 0.6}|${m.name ?? ''}`;
+// 有法線與沒有法線（平面著色）的不合併：合併後只能全有或全無。
+const keyOf = (p: MeshPart) => `${p.material.baseColor.join(',')}|${p.material.metallic ?? 0}|${p.material.roughness ?? 0.6}|${p.material.name ?? ''}|${p.normals ? 'n' : 'flat'}`;
 
 function concat(parts: MeshPart[], name: string): MeshPart {
   let v = 0;
@@ -44,7 +45,7 @@ export function mergeByMaterial(model: Model3D): Model3D {
     }
     const groups = new Map<string, MeshPart[]>();
     for (const p of own) {
-      const k = keyOf(p.material);
+      const k = keyOf(p);
       const g = groups.get(k);
       if (g) g.push(p);
       else groups.set(k, [p]);

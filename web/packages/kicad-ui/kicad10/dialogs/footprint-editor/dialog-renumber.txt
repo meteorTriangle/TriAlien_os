@@ -1,0 +1,12 @@
+# frame 'Pad Enumeration Settings' 407x248 @497,338
+filler @1,20 405x223
+  panel @1,20 405x223
+    label 'Pad names are restricted to 4 characters (including number).' @6,25 395x17
+    label 'Pad name prefix:' @11,75 110x17
+    text [focused,editable] @136,67 260x34
+    label 'First pad number:' @11,119 115x17
+    spin button text='1' value=1 [editable] @136,111 260x34
+    label 'Numbering step:' @11,163 109x17
+    spin button text='1' value=1 [editable] @136,155 260x34
+    button 'OK' @304,204 85x34
+    button 'Cancel' @213,204 85x34

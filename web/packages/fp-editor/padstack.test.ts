@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { FootprintDoc } from '@webos/eda-core';
 import {
   buildPadstackNode,
-  checkFootprint,
   diffFootprint,
   generateCourtyard,
   getJumperPadGroups,
@@ -32,17 +31,12 @@ describe('fp-editor padstack, net tie, jumper, courtyard & checker', () => {
     expect(getJumperPadGroups(doc)).toEqual([['1', '2']]);
   });
 
-  it('checks missing courtyard, duplicate pads, and diffs footprints', () => {
+  it('generates a courtyard and diffs footprints', () => {
     const doc = FootprintDoc.create({ name: 'TestFP' });
     doc.addPad({ number: '1', type: 'thru_hole', shape: 'circle', at: { x: 0, y: 0 }, size: { x: 1.6, y: 1.6 } });
     doc.addPad({ number: '1', type: 'smd', shape: 'rect', at: { x: 2, y: 0 }, size: { x: 1, y: 1 } });
-    const issues = checkFootprint(doc);
-    expect(issues.some((i) => i.code === 'missing_courtyard')).toBe(true);
-    expect(issues.some((i) => i.code === 'duplicate_pad')).toBe(true);
-    expect(issues.some((i) => i.code === 'missing_drill')).toBe(true);
-
-    generateCourtyard(doc, 0.25);
-    expect(checkFootprint(doc).some((i) => i.code === 'missing_courtyard')).toBe(false);
+    expect(generateCourtyard(doc, 0.25)).toEqual({ minX: -1.05, minY: -1.05, maxX: 2.75, maxY: 1.05 });
+    expect(doc.root.children('fp_rect').some((r) => r.child('layer')?.argText(0) === 'F.CrtYd')).toBe(true);
 
     const a = wizardChip('0603').shape();
     const b = wizardChip('0805').shape();

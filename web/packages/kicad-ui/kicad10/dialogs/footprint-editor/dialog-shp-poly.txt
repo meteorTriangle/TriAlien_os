@@ -1,0 +1,66 @@
+# frame 'Polygon Properties' 381x323 @511,321
+filler @1,20 379x298
+  panel @1,20 379x298
+    page tab list [hidden] @-2147484159,-2147483969 1x1
+    check box 'Locked' [hidden] @-2147484159,-2147483969 1x1
+    check box 'Rounded rectangle' [hidden] @-2147484159,-2147483969 1x1
+    label 'Corner radius:' [hidden] @-2147484159,-2147483969 1x1
+    text text='0' [editable,hidden] @-2147484159,-2147483969 1x1
+    label 'mm' [hidden] @-2147484159,-2147483969 1x1
+    label 'Line width:' @11,38 72x17
+    text text='0.1' [focused,editable] @88,30 212x34
+    label 'mm' @305,38 27x17
+    label 'Line style:' @11,74 68x17
+    combo box 'Solid' @88,66 282x34
+      menu [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Solid' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Dashed' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Dotted' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Dash-Dot' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Dash-Dot-Dot' [hidden] @-2147484159,-2147483969 1x1
+    label 'Fill:' @11,110 24x17
+    combo box 'None' @88,102 282x34
+      menu [hidden] @-2147484159,-2147483969 1x1
+        menu item 'None' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Solid' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Hatch' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Reverse Hatch' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Cross-hatch' [hidden] @-2147484159,-2147483969 1x1
+    label 'Net:' [disabled,hidden] @-2147484159,-2147483969 1x1
+    panel [disabled,hidden] @-2147484159,-2147483969 1x1
+    label 'Layer:' @11,170 41x17
+    combo box 'F.Fab' @88,162 282x34
+      menu [hidden] @-2147484159,-2147483969 1x1
+        menu item 'F.Cu' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Inner layers' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'B.Cu' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'F.Adhesive' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'B.Adhesive' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'F.Paste' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'B.Paste' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'F.Silkscreen' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'B.Silkscreen' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'F.Mask' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'B.Mask' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'User.Drawings' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'User.Comments' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'User.Eco1' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'User.Eco2' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Edge.Cuts' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'Margin' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'F.Courtyard' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'B.Courtyard' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'F.Fab' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'B.Fab' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'User.1' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'User.2' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'User.3' [hidden] @-2147484159,-2147483969 1x1
+        menu item 'User.4' [hidden] @-2147484159,-2147483969 1x1
+    label 'Technical Layers' [disabled] @11,206 91x13
+    separator @111,219 260x2
+    check box 'Solder mask' [disabled] @11,241 109x21
+    label 'Expansion:' [disabled] @140,243 72x17
+    text [editable,disabled] @217,235 121x34
+    label 'mm' [disabled] @343,243 27x17
+    button 'OK' @278,279 85x34
+    button 'Cancel' @187,279 85x34

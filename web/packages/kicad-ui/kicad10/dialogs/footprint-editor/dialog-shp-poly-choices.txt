@@ -1,0 +1,4 @@
+# main
+Polygon Properties | 'Solid' @740,404 -> ['Solid', 'Dashed', 'Dotted', 'Dash-Dot', 'Dash-Dot-Dot']
+Polygon Properties | 'None' @740,440 -> ['None', 'Solid', 'Hatch', 'Reverse Hatch', 'Cross-hatch']
+Polygon Properties | 'F.Fab' @740,500 -> ['F.Cu', 'Inner layers', 'B.Cu', 'F.Adhesive', 'B.Adhesive', 'F.Paste', 'B.Paste', 'F.Silkscreen', 'B.Silkscreen', 'F.Mask', 'B.Mask', 'User.Drawings', 'User.Comments', 'User.Eco1', 'User.Eco2', 'Edge.Cuts', 'Margin', 'F.Courtyard', 'B.Courtyard', 'F.Fab', 'B.Fab', 'User.1', 'User.2', 'User.3', 'User.4']

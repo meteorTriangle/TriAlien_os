@@ -232,6 +232,25 @@
   border-bottom: 0;
 }
 
+/* 同一側相鄰面板之間的分隔條（wxAUI sash）：上下拖曳分配高度 */
+.kui-dock-sash {
+  flex: none;
+  height: 5px;
+  margin: -2px 0;
+  position: relative;
+  z-index: 1;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.kui-dock-sash:hover,
+.kui-dock-sash.active,
+.kui-dock-sash:focus-visible {
+  background: var(--accent, #3584e4);
+  opacity: 0.5;
+  outline: none;
+}
+
 .kui-dock-head {
   flex: none;
   display: flex;
@@ -1213,6 +1232,12 @@
   display: none;
 }
 
+/* 分頁本身是橫排的盒子時維持橫排 */
+.kd-page.kd-hbox {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
 .kd-fields {
   display: flex;
   flex-direction: column;
@@ -1309,6 +1334,10 @@
 
 .kd-fbar-gap {
   width: 20px;
+}
+
+.kd-fbar-fill {
+  flex: 1;
 }
 
 .kd-grow {

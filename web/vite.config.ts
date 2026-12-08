@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import { clipperNoEval } from './packages/geom/vite-plugin';
+import { model3d } from './packages/model3d/vite-plugin';
 
 // 開發時 Gateway 的位址（scripts/dev-run.sh 預設 127.0.0.1:3056）。
 const gateway = process.env.WEBOS_GATEWAY ?? 'http://127.0.0.1:3056';
@@ -10,7 +11,8 @@ const APP_PAGES = ['about', 'files', 'editor', 'viewer', 'monitor', 'terminal', 
 
 export default defineConfig({
   // clipper2-wasm 的 embind 用 new Function；Gateway 的 CSP 不允許 unsafe-eval，建置時改成閉包版本。
-  plugins: [clipperNoEval()],
+  // model3d()：STEP 轉檔（occt-import-js）同樣去掉 eval、Worker 用 ES 格式、附 LGPL 授權檔（D14M-1～3，14-F 啟用）。
+  plugins: [clipperNoEval(), model3d()],
   resolve: {
     // 共用套件：web/packages/<名稱>/index.ts → @webos/<名稱>
     alias: { '@webos': new URL('./packages', import.meta.url).pathname },

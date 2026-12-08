@@ -1,5 +1,6 @@
 // KiCad 式可停靠面板（wxAUI 的簡化版）：面板停在畫布左側或右側，可關閉（View → Panels 重新開啟）、
-// 移到另一側、拖曳邊界調整寬度；同一側的多個面板上下堆疊。拖曳面板標題列可以拉出來變成浮動面板
+// 移到另一側、拖曳邊界調整寬度；同一側的多個面板上下堆疊，面板之間的分隔條可以上下拖曳分配高度
+// （wxAUI 的 sash；比例依面板記住）。拖曳面板標題列可以拉出來變成浮動面板
 // （可移動、調整大小，雙擊標題列或拖回左右兩側貼邊處就停靠回去）。版面依編輯器記在 localStorage（讀不到時用預設）。
 
 export type DockSide = 'left' | 'right';
@@ -29,10 +30,14 @@ interface PanelState {
   box: HTMLElement;
   /** 有值＝浮動中。 */
   float?: FloatRect;
+  /** 與同一側其他面板分配高度的比例（flex-grow）。 */
+  weight: number;
+  /** 依內容高度的面板被使用者拖曳分隔條後的固定高度（px）；沒有值＝依內容。 */
+  height?: number;
 }
 
 interface SavedLayout {
-  panels: Record<string, { side: DockSide; visible: boolean; float?: FloatRect }>;
+  panels: Record<string, { side: DockSide; visible: boolean; float?: FloatRect; weight?: number; height?: number }>;
   width: Record<DockSide, number>;
 }
 
@@ -59,10 +64,12 @@ export function dropSide(x: number, areas: Record<DockSide, { left: number; righ
 export const DOCK_MIN_WIDTH = 160;
 export const DOCK_MAX_WIDTH = 640;
 const DEFAULT_WIDTH = 260;
+/** 拖曳後的固定高度上限（px；讀回的設定不可信）。 */
+const MAX_FIXED_HEIGHT = 2000;
 
-/** 讀回的版面（不可信）：只接受已知面板、合法的邊與寬度。 */
-export function parseDockLayout(raw: string | null, known: readonly string[]): SavedLayout {
-  const out: SavedLayout = { panels: {}, width: { left: DEFAULT_WIDTH, right: DEFAULT_WIDTH } };
+/** 讀回的版面（不可信）：只接受已知面板、合法的邊與寬度；沒記錄的寬度用 `defaults`（各編輯器的預設）。 */
+export function parseDockLayout(raw: string | null, known: readonly string[], defaults: Partial<Record<DockSide, number>> = {}): SavedLayout {
+  const out: SavedLayout = { panels: {}, width: { left: clampWidth(defaults.left ?? DEFAULT_WIDTH), right: clampWidth(defaults.right ?? DEFAULT_WIDTH) } };
   let v: unknown;
   try {
     v = JSON.parse(raw ?? 'null');
@@ -80,6 +87,10 @@ export function parseDockLayout(raw: string | null, known: readonly string[]): S
         out.panels[id] = { side, visible };
         const f = float as Partial<Record<keyof FloatRect, unknown>> | undefined;
         if (typeof f === 'object' && f !== null && [f.x, f.y, f.w, f.h].every((n) => typeof n === 'number' && Number.isFinite(n))) out.panels[id]!.float = { x: f.x as number, y: f.y as number, w: f.w as number, h: f.h as number };
+        const w = (p as { weight?: unknown }).weight;
+        if (typeof w === 'number' && Number.isFinite(w) && w > 0) out.panels[id]!.weight = clampWeight(w);
+        const h = (p as { height?: unknown }).height;
+        if (typeof h === 'number' && Number.isFinite(h)) out.panels[id]!.height = clampFixedHeight(h);
       }
     }
   }
@@ -94,6 +105,36 @@ export function parseDockLayout(raw: string | null, known: readonly string[]): S
 
 export const clampWidth = (w: number): number => Math.round(Math.min(DOCK_MAX_WIDTH, Math.max(DOCK_MIN_WIDTH, w)));
 
+/** 面板高度比例的範圍（讀回的設定不可信）。 */
+export const clampWeight = (w: number): number => Math.round(Math.min(50, Math.max(0.02, w)) * 1000) / 1000;
+
+/** 面板最小高度（px；與 CSS 的 .kui-dock-panel min-height 相同）。 */
+export const DOCK_MIN_PANEL_HEIGHT = 80;
+
+export const clampFixedHeight = (h: number): number => Math.round(Math.min(MAX_FIXED_HEIGHT, Math.max(DOCK_MIN_PANEL_HEIGHT, h)));
+
+/**
+ * 拖曳可伸縮面板與其下方依內容高度面板（Selection Filter）之間的分隔條：下面的面板高度 `hb`，
+ * 上面所有可伸縮面板合計 `flexTotal`（共 `flexCount` 個），指標移動 `dy`。下面的面板改用固定高度，
+ * 可伸縮面板依比例分剩下的空間，各自不小於 `min`。回傳新的固定高度。
+ */
+export function fixedSashHeight(hb: number, flexTotal: number, flexCount: number, dy: number, min = DOCK_MIN_PANEL_HEIGHT): number {
+  const hi = Math.max(hb, hb + flexTotal - min * flexCount);
+  return Math.round(Math.min(Math.max(hb - dy, Math.min(min, hb)), hi));
+}
+
+/**
+ * 拖曳兩個相鄰面板之間的分隔條：上面的面板高度 `ha`、下面的 `hb`（px），比例 `wa`、`wb`，指標移動 `dy`。
+ * 兩者的總高度與總比例不變，各自不小於 `min`；回傳新的比例。
+ */
+export function sashWeights(ha: number, hb: number, wa: number, wb: number, dy: number, min = DOCK_MIN_PANEL_HEIGHT): [number, number] {
+  const total = ha + hb;
+  const lo = Math.min(min, total / 2);
+  const na = Math.min(Math.max(ha + dy, lo), total - lo);
+  const sum = wa + wb;
+  return [clampWeight((sum * na) / total), clampWeight((sum * (total - na)) / total)];
+}
+
 export class Dock {
   /** 放在畫布（與工具列）左右兩側的容器。 */
   readonly left: HTMLElement;
@@ -107,8 +148,10 @@ export class Dock {
   constructor(
     private storageKey: string,
     specs: DockPanelSpec[],
+    /** 各側的預設寬度（px；KiCad 各編輯器不同，例如原理圖編輯器左側 302）。 */
+    opts: { width?: Partial<Record<DockSide, number>> } = {},
   ) {
-    const saved = parseDockLayout(this.load(), specs.map((s) => s.id));
+    const saved = parseDockLayout(this.load(), specs.map((s) => s.id), opts.width);
     this.width = saved.width;
     this.left = this.area('left');
     this.right = this.area('right');
@@ -117,7 +160,7 @@ export class Dock {
     document.body.append(this.floating);
     for (const spec of specs) {
       const st = saved.panels[spec.id];
-      this.panels.set(spec.id, { spec, side: st?.side ?? spec.side, visible: st?.visible ?? spec.visible ?? true, box: this.panelBox(spec), float: st?.float });
+      this.panels.set(spec.id, { spec, side: st?.side ?? spec.side, visible: st?.visible ?? spec.visible ?? true, box: this.panelBox(spec), float: st?.float, weight: st?.weight ?? 1, height: spec.fixed ? st?.height : undefined });
     }
     for (const p of this.panels.values()) this.watchResize(p);
     this.layout();
@@ -286,8 +329,20 @@ export class Dock {
       const area = side === 'left' ? this.left : this.right;
       const stack = area.querySelector('.kui-dock-stack')!;
       const shown = [...this.panels.values()].filter((p) => p.side === side && p.visible && !p.float);
-      // 依內容高度的面板固定在該側最下方（KiCad 的預設位置）
-      stack.replaceChildren(...[...shown.filter((p) => !p.spec.fixed), ...shown.filter((p) => p.spec.fixed)].map((p) => p.box));
+      // 依內容高度的面板固定在該側最下方（KiCad 的預設位置）；可伸縮的相鄰面板之間放分隔條
+      // 依內容高度的面板上方也有分隔條（KiCad 可以把 Selection Filter 拉高），拖曳後改用固定高度
+      const flex = shown.filter((p) => !p.spec.fixed);
+      const nodes: HTMLElement[] = [];
+      flex.forEach((p, i) => {
+        if (i > 0) nodes.push(this.sash(flex[i - 1]!, p));
+        p.box.style.flexGrow = String(p.weight);
+        nodes.push(p.box);
+      });
+      for (const p of shown.filter((q) => q.spec.fixed)) {
+        if (flex.length) nodes.push(this.fixedSash(flex, p));
+        nodes.push(p.box);
+      }
+      stack.replaceChildren(...nodes);
       for (const p of shown) {
         const btn = p.box.querySelector('.kui-dock-btn') as HTMLButtonElement;
         const other = side === 'left' ? '右側' : '左側';
@@ -304,6 +359,106 @@ export class Dock {
       this.setBoxFloating(p, true);
     }
     this.floating.replaceChildren(...floats.map((p) => p.box));
+  }
+
+  /** 兩個相鄰面板之間的分隔條：上下拖曳（或聚焦後按 ↑ ↓，Shift 一次 40 px）分配兩者的高度。 */
+  private sash(a: PanelState, b: PanelState): HTMLElement {
+    const el = document.createElement('div');
+    el.className = 'kui-dock-sash';
+    el.setAttribute('role', 'separator');
+    el.setAttribute('aria-orientation', 'horizontal');
+    el.setAttribute('aria-label', `調整 ${a.spec.title} 與 ${b.spec.title} 的高度`);
+    el.tabIndex = 0;
+    const apply = (dy: number, ha: number, hb: number, wa: number, wb: number): void => {
+      [a.weight, b.weight] = sashWeights(ha, hb, wa, wb, dy);
+      a.box.style.flexGrow = String(a.weight);
+      b.box.style.flexGrow = String(b.weight);
+    };
+    el.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      el.setPointerCapture(ev.pointerId);
+      el.classList.add('active');
+      const y0 = ev.clientY;
+      const ha = a.box.getBoundingClientRect().height;
+      const hb = b.box.getBoundingClientRect().height;
+      const wa = a.weight;
+      const wb = b.weight;
+      const move = (e: PointerEvent): void => apply(e.clientY - y0, ha, hb, wa, wb);
+      const up = (): void => {
+        el.classList.remove('active');
+        el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', up);
+        el.removeEventListener('pointercancel', up);
+        this.save();
+        this.emit();
+      };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const step = (ev.shiftKey ? 40 : 10) * (ev.key === 'ArrowUp' ? -1 : 1);
+      apply(step, a.box.getBoundingClientRect().height, b.box.getBoundingClientRect().height, a.weight, b.weight);
+      this.save();
+      this.emit();
+    });
+    return el;
+  }
+
+  /** 可伸縮面板與下方依內容高度面板之間的分隔條：拖曳（或 ↑ ↓）改變下方面板的高度；雙擊恢復依內容。 */
+  private fixedSash(flex: PanelState[], b: PanelState): HTMLElement {
+    const el = document.createElement('div');
+    el.className = 'kui-dock-sash';
+    el.setAttribute('role', 'separator');
+    el.setAttribute('aria-orientation', 'horizontal');
+    el.setAttribute('aria-label', `調整 ${b.spec.title} 的高度`);
+    el.tabIndex = 0;
+    const flexTotal = (): number => flex.reduce((t, p) => t + p.box.getBoundingClientRect().height, 0);
+    const apply = (h: number): void => {
+      b.height = h;
+      b.box.style.height = `${h}px`;
+    };
+    el.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      el.setPointerCapture(ev.pointerId);
+      el.classList.add('active');
+      const y0 = ev.clientY;
+      const hb = b.box.getBoundingClientRect().height;
+      const ft = flexTotal();
+      const move = (e: PointerEvent): void => apply(fixedSashHeight(hb, ft, flex.length, e.clientY - y0));
+      const up = (): void => {
+        el.classList.remove('active');
+        el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', up);
+        el.removeEventListener('pointercancel', up);
+        this.save();
+        this.emit();
+      };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('dblclick', () => {
+      b.height = undefined;
+      b.box.style.height = '';
+      this.save();
+      this.emit();
+    });
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const step = (ev.shiftKey ? 40 : 10) * (ev.key === 'ArrowUp' ? -1 : 1);
+      apply(fixedSashHeight(b.box.getBoundingClientRect().height, flexTotal(), flex.length, step));
+      this.save();
+      this.emit();
+    });
+    return el;
   }
 
   /** 浮動面板被使用者拉大縮小（CSS resize）時記下新的大小。 */
@@ -332,10 +487,13 @@ export class Dock {
       box.style.top = `${f.y}px`;
       box.style.width = `${f.w}px`;
       box.style.height = `${f.h}px`;
+      box.style.flexGrow = '';
       btn.title = `停靠回${p.side === 'left' ? '左側' : '右側'}`;
       btn.setAttribute('aria-label', `把 ${p.spec.title} 停靠回${p.side === 'left' ? '左側' : '右側'}`);
     } else {
       for (const k of ['left', 'top', 'width', 'height'] as const) box.style[k] = '';
+      box.style.flexGrow = p.spec.fixed ? '' : String(p.weight);
+      if (p.spec.fixed && p.height) box.style.height = `${p.height}px`;
     }
   }
 
@@ -401,7 +559,7 @@ export class Dock {
 
   private save(): void {
     const panels: SavedLayout['panels'] = {};
-    for (const [id, p] of this.panels) panels[id] = { side: p.side, visible: p.visible, ...(p.float ? { float: p.float } : {}) };
+    for (const [id, p] of this.panels) panels[id] = { side: p.side, visible: p.visible, ...(p.float ? { float: p.float } : {}), ...(p.weight !== 1 ? { weight: p.weight } : {}), ...(p.height ? { height: p.height } : {}) };
     try {
       localStorage.setItem(this.storageKey, JSON.stringify({ panels, width: this.width }));
     } catch {

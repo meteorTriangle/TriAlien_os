@@ -1,0 +1,10 @@
+# tab 1: General
+Footprint Properties | 'Unspecified' @1039,653 -> ['Through hole', 'SMD', 'Unspecified']
+# tab 1: General
+Footprint Properties | 'Unspecified' @1039,653 -> ['Through hole', 'SMD', 'Unspecified']
+# tab 2: Layers
+# tab 3: Clearance Overrides
+# tab 4: Pad Connections
+Footprint Properties | 'Use zone setting' @549,223 -> ['Use zone setting', 'Solid', 'Thermal relief', 'None']
+# tab 5: 3D Models
+# tab 6: Embedded Files

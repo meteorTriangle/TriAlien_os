@@ -102,8 +102,15 @@ export class GlbCache {
 
   async key(source: Uint8Array, kind: SourceKind, opts: ConvertOptions = {}, sourceHash?: string): Promise<string> {
     const h = sourceHash ?? (await sha256Hex(source));
-    const sig = (await sha256Hex(new TextEncoder().encode(`${converterVersion(kind)}|${stableOptions(opts)}`))).slice(0, 12);
+    // 只取影響結果的轉換選項：呼叫層的欄位（signal、transferSource、sourceHash…）不能進鍵，否則 lookup 與 getOrConvert 對不上
+    const conv: ConvertOptions = { quality: opts.quality, unitScale: opts.unitScale, merge: opts.merge };
+    const sig = (await sha256Hex(new TextEncoder().encode(`${converterVersion(kind)}|${stableOptions(conv)}`))).slice(0, 12);
     return `${h}.${kind}.${sig}.glb`;
+  }
+
+  /** 只查快取、不轉檔（呼叫端已知來源雜湊，例如記下的「檔案大小＋修改時間 → 雜湊」）；沒有時 undefined。 */
+  async lookup(sourceHash: string, kind: SourceKind, opts: ConvertOptions = {}): Promise<Uint8Array | undefined> {
+    return this.read(await this.key(new Uint8Array(0), kind, opts, sourceHash));
   }
 
   async getOrConvert(source: Uint8Array, kind: SourceKind, opts: GetOrConvertCall = {}): Promise<CacheOutcome> {

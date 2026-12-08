@@ -239,7 +239,7 @@ const statusCursor = h('span', { class: 'muted kui-status-field' }, '');
 const statusRel = h('span', { class: 'muted kui-status-field' }, '');
 const statusGrid = h('span', { class: 'muted kui-status-field' }, '');
 const statusMsg = h('span', { class: 'grow' }, '');
-const hierBox = h('div', { class: 'sch-hier' });
+const hierBox = h('div', { class: 'sch-hier', role: 'tree', 'aria-label': 'Schematic Hierarchy' });
 const ercBox = h('div', { class: 'sch-erc' });
 const statusZoom = h('span', { class: 'muted kui-status-field' }, '');
 const statusUnits = h('span', { class: 'muted kui-status-field' }, '');
@@ -931,15 +931,41 @@ function updateTitle(): void {
 
 // ───────────── 階層導覽 ─────────────
 
+/** 階層樹中收合的圖紙（依圖紙路徑記住；重新載入設計時沿用）。 */
+const hierCollapsed = new Set<string>();
+
 function renderHier(): void {
   clear(hierBox);
-  state.design.sheets.forEach((s, i) => {
-    // 與 KiCad 的 Hierarchy Navigator 相同：根圖紙用檔名（不含副檔名）、子圖紙用圖紙名稱，後面加「(page N)」
+  const sheets = state.design.sheets;
+  let hideBelow = Infinity; // 收合的圖紙底下（depth 大於這個值）的列不顯示
+  sheets.forEach((s, i) => {
+    if (s.depth > hideBelow) return;
+    hideBelow = Infinity;
+    // 與 KiCad 的 Schematic Hierarchy 相同（錄製 schpanes2）：根圖紙用檔名（不含副檔名）、子圖紙用圖紙名稱，
+    // 後面加「(page N)」；目前的圖紙粗體並反白、圓點變藍；有子圖紙的列前面有展開箭頭
     const name = s.depth === 0 ? baseName(state.rootPath).replace(/\.kicad_sch$/i, '') : (s.namePath.split('/').filter(Boolean).pop() ?? '');
-    const row = h('div', { class: `sch-hier-row${i === state.currentIndex ? ' cur' : ''}`, tabindex: 0, title: s.file }, `${'　'.repeat(s.depth)}${s.depth === 0 ? '📄' : '📑'} ${name} (page ${s.page})`);
-    const go = (): void => gotoSheet(i);
-    row.addEventListener('click', go);
-    row.addEventListener('keydown', (e) => (e.key === 'Enter' ? go() : undefined));
+    const hasKids = (sheets[i + 1]?.depth ?? -1) > s.depth;
+    const closed = hasKids && hierCollapsed.has(s.namePath);
+    if (closed) hideBelow = s.depth;
+    const twist = h('span', { class: `sch-hier-twist${hasKids ? '' : ' leaf'}`, 'aria-hidden': 'true' }, hasKids ? (closed ? '▸' : '▾') : '');
+    const label = h('span', { class: 'sch-hier-name' }, `${name} (page ${s.page})`);
+    const row = h('div', { class: `sch-hier-row${i === state.currentIndex ? ' cur' : ''}`, tabindex: 0, title: s.file, role: 'treeitem', 'aria-level': String(s.depth + 1), ...(hasKids ? { 'aria-expanded': String(!closed) } : {}) }, twist, h('span', { class: 'sch-hier-dot', 'aria-hidden': 'true' }), label);
+    row.style.paddingLeft = `${4 + s.depth * 16}px`;
+    const toggle = (): void => {
+      if (closed) hierCollapsed.delete(s.namePath);
+      else hierCollapsed.add(s.namePath);
+      renderHier();
+    };
+    twist.addEventListener('click', (e) => {
+      if (!hasKids) return;
+      e.stopPropagation();
+      toggle();
+    });
+    row.addEventListener('click', () => gotoSheet(i));
+    row.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') gotoSheet(i);
+      else if (hasKids && ((e.key === 'ArrowLeft' && !closed) || (e.key === 'ArrowRight' && closed))) toggle();
+    });
     hierBox.append(row);
   });
   if (state.dirty) hierBox.append(h('div', { class: 'muted sch-small' }, `未儲存：${state.dirtyDocs().length} 個檔案`));
@@ -2847,7 +2873,7 @@ function buildUi(): void {
     { id: 'netnav', title: 'Net Navigator', el: netNav.el, side: 'left', visible: false },
     { id: 'hierarchy', title: 'Schematic Hierarchy', el: hierBox, side: 'left' },
     { id: 'selfilter', title: 'Selection Filter', el: selFilter.el, side: 'left', fixed: true },
-  ]);
+  ], { width: { left: 302 } }); // KiCad 10.0.8 在 1400×900 視窗的預設左側寬度（錄製 schpanes-0）
   dock.onChange(() => {
     if (dock.isVisible('netnav')) netNav.refresh();
     actions.notify();

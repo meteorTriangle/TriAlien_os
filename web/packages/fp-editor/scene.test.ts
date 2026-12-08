@@ -26,6 +26,30 @@ describe('footprint scene', () => {
     expect(expandPadLayers(['In1.Cu', 'F.Cu'])).toEqual(['F.Cu']);
   });
 
+  it('padstack front_inner_back: B.Cu and B.Mask use the back shape, inner copper sits between B.Cu and F.Cu (rec-fpstack st-fib)', () => {
+    const doc = fpText(`(pad "2" thru_hole circle (at 4 2) (size 1.6 1.6) (drill 0.8) (layers "*.Cu" "*.Mask") (remove_unused_layers no)
+      (padstack (mode front_inner_back) (layer "Inner" (shape rect) (size 1.2 1.6)) (layer "B.Cu" (shape roundrect) (size 2 2) (roundrect_rratio 0.15625))))`);
+    const prims = buildScene(doc.shape(), { palette: pal, showPadNumbers: false }).prims.filter((p) => p.kind === 'pad');
+    expect(prims.map((p) => p.layer)).toEqual(['B.Mask', 'B.Cu', 'Inner', 'F.Mask', 'F.Cu']);
+    const shape = (l: string): string => {
+      const p = prims.find((x) => x.layer === l);
+      return p?.kind === 'pad' ? `${p.geom.shape} ${p.geom.size.x}×${p.geom.size.y}` : '';
+    };
+    expect([shape('F.Cu'), shape('Inner'), shape('B.Cu')]).toEqual(['circle 1.6×1.6', 'rect 1.2×1.6', 'roundrect 2×2']);
+    expect(bboxOf(doc, 'pad', 'B.Mask')).toEqual([3, 1, 5, 3]);
+    expect(layersOf(doc, { layerVisible: (l: string) => l !== 'Inner' })).not.toContain('pad:Inner');
+    // Normal 模式沒有內層圖元（和 kicad-cli 的 SVG 一致）
+    expect(layersOf(fpText('(pad "2" thru_hole circle (at 4 2) (size 1.6 1.6) (drill 0.8) (layers "*.Cu" "*.Mask"))'))).not.toContain('pad:Inner');
+  });
+
+  it('pad numbers follow the long side: tall pads read bottom-to-top (rec-fpwiz2 SOIC 0.6×2.2)', () => {
+    const doc = fpText('(pad "1" smd rect (at 0 0) (size 0.6 2.2) (layers "F.Cu"))\n(pad "2" smd rect (at 3 0) (size 2.2 0.6) (layers "F.Cu"))\n(pad "3" smd rect (at 6 0 90) (size 0.6 2.2) (layers "F.Cu"))\n(pad "4" smd rect (at 9 0 180) (size 0.6 2.2) (layers "F.Cu"))');
+    const ang = buildScene(doc.shape(), { palette: pal })
+      .prims.filter((p) => p.kind === 'text' && p.layer === 'padnum')
+      .map((p) => (p.kind === 'text' ? `${p.text}:${p.angle}` : ''));
+    expect(ang).toEqual(['1:90', '2:0', '3:0', '4:90']); // 不倒著寫
+  });
+
   it('draws mask and paste beneath copper, silkscreen on top, holes above everything', () => {
     const doc = fpText('(pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu" "F.Mask" "F.Paste"))\n(fp_line (start -1 -1) (end 1 -1) (stroke (width 0.12) (type solid)) (layer "F.SilkS"))');
     const order = layersOf(doc, { showPadNumbers: false });

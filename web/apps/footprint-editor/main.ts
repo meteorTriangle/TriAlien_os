@@ -1,7 +1,7 @@
 // 封裝編輯器（Phase 14）：2D 焊盤／圖形／Courtyard 檢視與編輯、IPC-7351 封裝精靈、封裝檢查器、3D 模型管理與 @webos/model3d 預覽。
 import '@webos/kicad-ui/style.css';
 import './style.css';
-import { FootprintDoc } from '@webos/eda-core';
+import { FootprintDoc, SList, yesNo } from '@webos/eda-core';
 import { fpMessageRows, fpSelectionProps } from './props';
 import {
   FpLibraries,
@@ -16,29 +16,41 @@ import {
   applyLayerPreset,
   boardPalette,
   buildScene,
-  checkFootprint,
+  footprintChecks,
+  type CheckerMarker,
   defaultAppearance,
+  duplicateUuidItems,
+  repairMessage,
+  replaceDuplicateUuids,
   drawFootprint,
   editPoints,
   fitView,
+  footprintSaveText,
   kicadZoom,
   matchingPreset,
   normalizeAppearance,
+  readModels,
   scaleFromKicadZoom,
   screenToWorld,
-  wizardChip,
   zoomAt,
   type AppearanceData,
   type FpItem,
   type Scene,
   type View,
+  addPrimitives,
+  canExplodePad,
+  cleanupGraphics,
+  clearPrimitives,
+  padEditLayer,
+  padShapes,
+  recombinePlan,
+  shapeInsertIndex,
 } from '@webos/fp-editor';
 import {
   ActionManager,
   BoardAppearance,
   fpEditingStore,
   graphicDefaultsStore,
-  ChoiceCtrl,
   ContextMenu,
   Dock,
   FPEDIT_MENUS,
@@ -70,19 +82,34 @@ import {
   resolveTheme,
   type FileFilter,
 } from '@webos/kicad-ui';
-import { Viewer3D } from '@webos/model3d';
+import { FootprintPreview3D } from './preview3d';
+import { ModelLoader } from './models3d';
+import { configurePaths, readUserPathVars } from '../kicad-project/libmgr';
 import { FpController, type DrawTool } from './controller';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
 import { baseName, parentOf } from '../../src/lib/paths';
 import { WebOS } from '../../src/sdk/client';
 import { openUserSettings } from '../shared/user-settings';
-import { textDialog } from './text-dialog';
+import { applyTextSpec, textDialog, textSpecOf } from './text-dialog';
+import { footprintInfoLine, shapeDialog, type ItemDialogCtx } from './item-dialogs';
+import { footprintPropertiesDialog } from './fp-props-dialog';
+import { gridOriginDialog, padEnumerationDialog } from './edit-dialogs';
+import { padTableDialog } from './pad-table';
+import { editTextAndGraphicsDialog } from './global-edit';
+import { padDialog } from './pad-dialog';
+import { cleanupGraphicsDialog } from './cleanup-dialog';
+import { closeFootprintChecker, footprintCheckerDialog } from './checker-dialog';
+import { openFootprintWizard } from './fp-wizard';
 import { LibraryPanel } from './libpanel';
 import { cleanName, titleOf } from './fpnames';
-import { confirmFpDialog, errorDialog, revertDialog, saveAsDialog, saveChangesDialog } from './libdialogs';
+import { confirmFpDialog, errorDialog, infoDialog, revertDialog, saveAsDialog, saveChangesDialog } from './libdialogs';
 
 const MOD_FILTER: FileFilter = { label: 'KiCad Footprint (*.kicad_mod)', patterns: ['*.kicad_mod'] };
+const MODEL_FILTERS: FileFilter[] = [
+  { label: 'All supported 3D files (*.step;*.stp;*.stpz;*.wrl;*.wrz)', patterns: ['*.step', '*.stp', '*.stpz', '*.wrl', '*.wrz'] },
+  { label: 'All Files (*)', patterns: ['*'] },
+];
 
 const webos = new WebOS();
 const app = document.getElementById('app')!;
@@ -104,7 +131,10 @@ let fpClip: { lib: string; name: string; cut: boolean } | null = null;
 let treeMenu: ContextMenu | null = null;
 let view: View = { scale: 40, cx: 0, cy: 0 };
 let dialogOpen = false;
-let viewer3d: Viewer3D | null = null;
+let viewer3d: FootprintPreview3D | null = null;
+/** 3D 模型載入（STEP／WRL → GLB，Worker 轉檔、使用者磁碟快取）；第一次用到時建立。 */
+let modelLoader: ModelLoader | null = null;
+let userPathVars: Record<string, string> = {};
 let saveSettings: (v: AppearanceData) => void = () => {};
 let palette = boardPalette(KICAD_DEFAULT_THEME.board as Record<string, unknown>);
 let appearance: AppearanceData = defaultAppearance();
@@ -135,7 +165,25 @@ const layerChip = h('span', { class: 'fp-layer-chip' });
 /** 唯讀庫的提示列（KiCad 10.0.8：Editing footprint from read-only library X. · Save as editable copy · ✕）。 */
 const infoBar = h('div', { class: 'fp-infobar', hidden: true });
 let infoDismissed = false;
+/**
+ * Pad Edit Mode（D14-14，Ctrl+E）：拆開中的自訂焊盤。進出模式各是一步復原，復原／重做時依歷史上最近一步的名稱同步
+ * （復原了拆開就離開模式；復原了合回就回到模式）。
+ */
+const EXPLODE_PAD = 'Edit pad as graphic shapes';
+const RECOMBINE_PAD = 'Finish pad edit';
+let padEdit: SList | null = null;
+let padEditLast: SList | null = null;
+// Footprint Checker 的標記：關掉對話框後仍留在畫布上，直到重跑、刪除或換封裝（錄製 ck-run）
+let markers: CheckerMarker[] = [];
+let markerSel: CheckerMarker | null = null;
 function syncInfoBar(): void {
+  if (padEdit) {
+    // KiCad 10.0.8 實測（st-explode-1）：只有一行字，沒有關閉鈕
+    const key = actionsRef?.keyText('pcbnew.PadTool.recombinePad') || 'Ctrl+E';
+    infoBar.hidden = false;
+    infoBar.replaceChildren(h('span', { class: 'fp-infobar-icon' }, '💡'), h('span', { class: 'fp-infobar-text' }, `Pad Edit Mode.  Press ${key} again to exit.`));
+    return;
+  }
   const lib = loaded && cur && libs?.info(cur.lib)?.writable === false ? cur.lib : null;
   infoBar.hidden = !lib || infoDismissed;
   if (!lib) return;
@@ -199,7 +247,8 @@ function rebuildScene(): void {
   for (const p of sc.prims) {
     if (p.kind === 'pad') p.alpha *= padAlpha;
     else if ((p.kind === 'poly' || p.kind === 'circle') && p.fill) p.alpha *= shapeAlpha;
-    if (a.inactive === 'dim' && p.layer !== a.active && p.layer !== 'hole') p.alpha *= 0.35;
+    // Pad Edit Mode 時作用層以外都暗下來（st-explode-1：文字與絲印變暗，焊盤編號照常）
+    if ((a.inactive === 'dim' || (padEdit && p.layer !== 'padnum')) && p.layer !== a.active && p.layer !== 'hole') p.alpha *= 0.35;
   }
   scene = sc;
 }
@@ -220,8 +269,25 @@ function fitBox() {
  * 填色把底色混入 9.3% 白再加 (0,0,30) 的藍（背景 #001023 → #172655）。
  * 單選時畫編輯點（8×8 px 白色方塊）；選到的文字或欄位從封裝原點拉一條錨點色的細線到文字錨點。
  */
+/** 檢查標記：尖端在標記位置、往右下的箭頭（警告黃色、錯誤紅色；形狀與大小是推測，KiCad 的標記在 ck-run 的截圖上約 0.9 mm）。 */
+const MARKER_SHAPE: readonly [number, number][] = [[0, 0], [0.22, 0.82], [0.42, 0.58], [0.72, 0.9], [0.9, 0.72], [0.58, 0.42], [0.82, 0.22]];
+
+function drawMarkers(c: CanvasRenderingContext2D, hair: number): void {
+  for (const m of markers) {
+    c.beginPath();
+    for (const [x, y] of MARKER_SHAPE) c.lineTo(m.at.x + x, m.at.y + y);
+    c.closePath();
+    c.fillStyle = m.severity === 'error' ? '#ff3c3c' : '#f2d64b';
+    c.fill();
+    c.strokeStyle = m === markerSel ? '#ffffff' : 'rgba(0,0,0,0.75)';
+    c.lineWidth = (m === markerSel ? 2.5 : 1) * hair;
+    c.stroke();
+  }
+}
+
 function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
   const hair = 1 / scale;
+  drawMarkers(c, hair);
   const sel = controller?.selected() ?? [];
   if (sel.length === 1 && !controller?.boxOverlay()) {
     const it = sel[0]!;
@@ -297,6 +363,7 @@ function draw(): void {
   drawFootprint(ctx, scene, appearance.flip ? { ...view } : view, w, hh, dpr, {
     palette,
     grid: appearance.objects.grid === false ? null : gridStep,
+    gridOrigin,
     showAxes: true,
     showAnchor: appearance.objects.points !== false,
     selection: controller?.selection,
@@ -372,11 +439,77 @@ function reload(fit: boolean): void {
   draw();
 }
 
+/** 復原／重做後的 Pad Edit Mode：最近一步是拆開（或下一步重做是合回）就在模式裡，反過來就不在。 */
+function syncPadEdit(): void {
+  const hist = controller.editor.history;
+  const before = padEdit;
+  if (hist.undoName === EXPLODE_PAD || hist.redoName === RECOMBINE_PAD) padEdit = padEditLast && doc.padNodes().includes(padEditLast) ? padEditLast : null;
+  else if (hist.redoName === EXPLODE_PAD || hist.undoName === RECOMBINE_PAD) padEdit = null;
+  if (padEdit !== before) {
+    syncInfoBar();
+    rebuildScene();
+    draw();
+  }
+}
+
+/** 單選的自訂焊盤（Edit Pad as Graphic Shapes 的對象）。 */
+function selectedCustomPad(): SList | null {
+  const sel = controller.selected();
+  const it = sel.length === 1 ? sel[0] : undefined;
+  return it && it.kind === 'pad' && canExplodePad(it.node) ? it.node : null;
+}
+
+/** Edit Pad as Graphic Shapes：圖元拆成焊盤層上的圖形，作用層換到那一層，清掉選取（st-explode-1 的屬性面板是 Footprint）。 */
+function explodeSelectedPad(): void {
+  const pad = selectedCustomPad();
+  if (!pad) return;
+  const shapes = padShapes(pad);
+  const ed = controller.editor;
+  padEditLast = pad;
+  ed.history.begin(EXPLODE_PAD);
+  ed.edit(EXPLODE_PAD, [pad], () => clearPrimitives(pad));
+  const at = shapeInsertIndex(doc.root);
+  shapes.forEach((s, i) => ed.insert(s, doc.root, at + i, EXPLODE_PAD));
+  ed.history.commit();
+  controller.unselectAll();
+  setActiveLayer(padEditLayer(pad));
+  reload(false);
+}
+
+/** Finish Pad Edit：和焊盤重疊的圖形合回焊盤（也在存檔前執行：st-explode-save 存出來的是合回後的樣子）。 */
+function finishPadEdit(): void {
+  const pad = padEdit;
+  if (!pad) return;
+  const { nodes, prims } = recombinePlan(doc.root, pad);
+  const ed = controller.editor;
+  ed.history.begin(RECOMBINE_PAD);
+  ed.edit(RECOMBINE_PAD, [pad], () => addPrimitives(pad, prims));
+  if (nodes.length > 0) ed.remove(nodes, doc.root, RECOMBINE_PAD);
+  ed.history.commit();
+  controller.unselectAll();
+  reload(false);
+}
+
+/** Tools › Cleanup Graphics…：按 Update Footprint 後一步復原地刪掉／合併（D14-11）。 */
+async function runCleanup(): Promise<void> {
+  const o = await modal(() => cleanupGraphicsDialog(doc.root));
+  if (!o || cleanupGraphics(doc.root.clone(), o).length === 0) return;
+  controller.unselectAll();
+  controller.editor.edit('Cleanup graphics', [doc.root], () => void cleanupGraphics(doc.root, o, true));
+  reload(false);
+}
+
 /** 換文件（開檔、精靈、新建）：重建編輯器與復原歷史，標題與工具列狀態跟著歷史更新。 */
 function setDoc(d: FootprintDoc): void {
   doc = d;
   controller.reset();
+  padEdit = null;
+  padEditLast = null;
+  markers = [];
+  markerSel = null;
+  closeFootprintChecker();
   controller.editor.history.on(() => {
+    syncPadEdit();
     updateTitle();
     actionsRef?.notify();
   });
@@ -406,38 +539,221 @@ function acceptsItem(it: FpItem): boolean {
 
 let actionsRef: ActionManager | undefined;
 
+/** File › Create Footprint…：Footprint Wizard 視窗（fp-wizard.ts，D14-13）；Export 時才問要不要離開目前的封裝。 */
 async function openWizard(): Promise<void> {
   dialogOpen = true;
   try {
-    const d = new KiDialog({ title: 'Footprint Wizard (IPC-7351)', ok: 'Generate', cancel: 'Cancel' });
-    const preset = new ChoiceCtrl(d, ['0402', '0603', '0805', '1206', '2512'], '0603');
-    const nameCtrl = new TextCtrl(d, '');
-    d.body.append(formGrid('auto 1fr', kdLabel('Chip Preset:'), preset.el, kdLabel('Custom Name:'), nameCtrl.el));
-    if (!(await d.show())) return;
-    if (!(await confirmLeave())) return;
-    startUnsaved(wizardChip(preset.value ?? '0603', nameCtrl.value?.trim() ? { name: nameCtrl.value.trim() } : undefined));
-    setStatus(`已產生封裝 ${doc.name}`);
+    await openFootprintWizard({
+      palette,
+      exportFootprint: async (fp) => {
+        if (!(await confirmLeave())) return false;
+        startUnsaved(new FootprintDoc(fp));
+        setStatus(`已產生封裝 ${doc.name}`);
+        return true;
+      },
+    });
   } finally {
     dialogOpen = false;
   }
 }
 
+/** 模型路徑的變數：內建（KICAD10_3DMODEL_DIR…）＋ kicad_common.json 的自訂值 ＋ KIPRJMOD。 */
+function modelVars(): Record<string, string> {
+  return { ...userPathVars, ...(libs.projectDir ? { KIPRJMOD: libs.projectDir.replace(/\/+$/, '') } : {}) };
+}
+
+function loader(): ModelLoader {
+  // kicad-embed:// 從目前的封裝（含未存的修改）找內嵌檔案
+  return (modelLoader ??= new ModelLoader(webos.fs, modelVars, undefined, () => [doc.root]));
+}
+
+function makePreview(host: HTMLElement, onStatus: (text: string, error: boolean) => void, initialView: 'top' | 'iso'): FootprintPreview3D {
+  const l = loader();
+  return new FootprintPreview3D(host, { palette, load: (path) => l.load(path), onStatus, forget: () => l.forget(), initialView });
+}
+
+/** 檔案對話框選到的模型：在 3D 模型庫或專案底下時改寫成變數路徑（KiCad 的 FILENAME_RESOLVER::ShortenPath）。 */
+function shortenModelPath(path: string): string {
+  const vars: Record<string, string> = { KICAD10_3DMODEL_DIR: 'kicad:/3dmodels', ...modelVars() };
+  for (const k of ['KIPRJMOD', ...Object.keys(vars).filter((n) => n !== 'KIPRJMOD')]) {
+    const base = vars[k]?.replace(/\/+$/, '');
+    if (base && path.startsWith(`${base}/`)) return `\${${k}}${path.slice(base.length)}`;
+  }
+  return path;
+}
+
+async function browseModel(): Promise<string | null> {
+  const p = await fileDialog({ title: 'Select 3D Model', mode: 'open', fs: webos.fs, dir: libs.projectDir ?? 'kicad:/3dmodels', filters: MODEL_FILTERS, places: [...placesFor(), { label: '3D Models', path: 'kicad:/3dmodels' }] });
+  return p === null ? null : shortenModelPath(p);
+}
+
+async function configureModelPaths(): Promise<boolean> {
+  const changed = await configurePaths(webos.fs);
+  if (changed) userPathVars = await readUserPathVars(webos.fs);
+  return changed;
+}
+
+/** View › 3D Viewer（Alt+3）：目前封裝（含未存的修改）與它的 3D 模型。 */
 async function open3DViewer(): Promise<void> {
   dialogOpen = true;
   const host = h('div', { class: 'fp-3d' });
+  const status = h('div', { class: 'fp-3d-status' });
   try {
-    const d = new KiDialog({ title: `3D Viewer — ${doc.name}`, ok: 'Close', cancel: false });
+    const d = new KiDialog({ title: `3D Viewer — ${doc.name}`, ok: 'Close', cancel: false, className: 'fp-3d-dialog' });
+    host.append(status);
     d.body.append(host);
     const showPromise = d.show();
-    viewer3d = new Viewer3D(host);
-    const s = doc.shape();
-    setStatus(`3D 檢視器已開啟（${s.models.length} 個模型參考）`);
+    const refs = readModels(doc.root);
+    viewer3d = makePreview(host, (text, error) => {
+      status.append(h('div', { class: error ? 'error' : '' }, text));
+    }, 'iso');
+    viewer3d.setFootprint(doc.shape());
+    viewer3d.setModels(refs);
+    setStatus(refs.length ? `3D 檢視器：${refs.length} 個模型` : '3D 檢視器：這個封裝沒有 3D 模型');
     await showPromise;
   } finally {
     viewer3d?.dispose();
     viewer3d = null;
     clear(host);
     dialogOpen = false;
+  }
+}
+
+// ───────────── 物件與封裝的 Properties 對話框（D14-10） ─────────────
+
+const layerColor = (id: string): string | undefined => palette.layers[id]?.hex ?? (id.startsWith('In') ? palette.innerCopper.hex : undefined);
+
+function itemCtx(digits = 0): ItemDialogCtx {
+  const s = doc.shape();
+  return { editor: controller.editor, layerColor, footprintInfo: footprintInfoLine(s.reference, s.name, undefined, digits) };
+}
+
+/** Pad Properties 右下的預覽：只有這個焊盤（位置歸零）的封裝，縮放到焊盤約佔一半寬。 */
+function drawPadPreview(c: HTMLCanvasElement, pad: SList, sketch: boolean): void {
+  const root = doc.root.clone();
+  root.items.splice(0, root.items.length, ...root.items.filter((x) => !(x instanceof SList) || x.head === 'layer'));
+  root.push(pad);
+  const sc = buildScene(new FootprintDoc(root).shape(), { palette, sketchPads: sketch, showReferences: false, showValues: false });
+  const dpr = window.devicePixelRatio || 1;
+  const w = Number(c.dataset.w ?? (c.dataset.w = String(c.width)));
+  const hh = Number(c.dataset.h ?? (c.dataset.h = String(c.height)));
+  if (c.width !== Math.round(w * dpr)) {
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(hh * dpr);
+    c.style.width = `${w}px`;
+    c.style.height = `${hh}px`;
+  }
+  const cx = c.getContext('2d');
+  if (cx) drawFootprint(cx, sc, fitView(sc.bbox, w, hh, 0.63), w, hh, dpr, { palette, grid: null, showAxes: true });
+}
+
+/** E：單選時開該物件的對話框；沒有選取時開 Footprint Properties（實測 10.0.8）。 */
+async function editSelection(): Promise<void> {
+  const sel = controller.selected();
+  if (sel.length === 1) await editItem(sel[0]!);
+  else if (sel.length === 0) await editFootprintProperties();
+}
+
+/** 格點原點（KiCad 存在板子的設計設定裡，不寫進封裝檔；這裡在工作階段內保留）。 */
+let gridOrigin = { x: 0, y: 0 };
+
+function setGridOrigin(p: { x: number; y: number }): void {
+  gridOrigin = { x: p.x, y: p.y };
+  draw();
+}
+
+/** 游標旁的提示框（KiCad 的 STATUS_TEXT_POPUP）。 */
+let popup: HTMLElement | null = null;
+function showPopup(text: string, x: number, y: number): void {
+  if (!popup) {
+    popup = document.createElement('div');
+    popup.className = 'fp-status-popup';
+    document.body.append(popup);
+  }
+  popup.textContent = text;
+  popup.style.left = `${x + 18}px`;
+  popup.style.top = `${y + 18}px`;
+  popup.hidden = false;
+}
+function hidePopup(): void {
+  if (popup) popup.hidden = true;
+}
+
+/** Edit › Renumber Pads…：設定後依序點焊盤；游標旁顯示下一個編號（KiCad 的 status popup）。 */
+async function renumberPads(): Promise<void> {
+  const r = await modal(() => padEnumerationDialog());
+  if (!r) return;
+  controller.beginRenumber(r.first, r.step, r.prefix);
+  setStatus(controller.renumberHint()?.replace('\n', ' — ') ?? '');
+}
+
+/** Edit › Default Pad Properties…：Add Pad 用的主焊盤（不進復原記錄，KiCad 也一樣）。 */
+async function editDefaultPad(): Promise<void> {
+  const master = controller.masterPad;
+  await modal(() =>
+    padDialog(master, {
+      ...itemCtx(),
+      drawPadPreview,
+      title: 'Default Pad Properties for Add Pad Tool',
+      commit: (write) => write(),
+    }),
+  );
+}
+
+/** File › Footprint Properties…（也是沒有選取時的 E）：整個封裝的欄位、屬性與覆寫值，一步復原。 */
+async function editFootprintProperties(): Promise<void> {
+  if (!loaded) return;
+  const ok = await modal(() =>
+    footprintPropertiesDialog({
+      editor: controller.editor,
+      doc,
+      error: (msg) => errorDialog(msg),
+      models3d: { preview: (host, onStatus) => makePreview(host, onStatus, 'top'), browse: browseModel, configurePaths: configureModelPaths },
+    }),
+  );
+  if (ok) {
+    reload(false);
+    updateTitle();
+    actionsRef?.notify();
+  }
+}
+
+/** 物件的 Properties 對話框（E、雙擊）。按 OK 寫回成一步復原。 */
+async function editItem(it: FpItem): Promise<void> {
+  const ok = await modal(async () => {
+    switch (it.kind) {
+      case 'text':
+      case 'field': {
+        const before = textSpecOf(it.node);
+        const name = it.kind === 'field' ? (it.node.argText(0) ?? '') : '';
+        const hidden = (): boolean => it.node.child('hide')?.argText(0) === 'yes' || it.node.flag('hide');
+        const r = await textDialog(before, itemCtx(1).footprintInfo, { layerColor, ...(name ? { field: { name, show: !hidden() } } : {}) });
+        if (!r) return false;
+        controller.editor.edit('Edit text', [it.node], () => {
+          applyTextSpec(it.node, before, r);
+          if (r.show !== undefined && r.show === hidden()) {
+            if (r.show) it.node.removeChild('hide');
+            else it.node.set('hide', [yesNo(true)], ['layer', 'unlocked', 'at']);
+          }
+        });
+        return true;
+      }
+      case 'pad':
+        return padDialog(it.node, { ...itemCtx(), drawPadPreview });
+      case 'line':
+      case 'rect':
+      case 'circle':
+      case 'arc':
+      case 'poly':
+      case 'bezier':
+        return shapeDialog(it, itemCtx());
+      default:
+        return false;
+    }
+  });
+  if (ok) {
+    reload(false);
+    actionsRef?.notify();
   }
 }
 
@@ -566,6 +882,7 @@ async function newFootprintAction(): Promise<void> {
 
 /** 把目前的封裝寫進庫（`stampHeader` 後存檔）。回傳是否成功。 */
 async function writeToLibrary(lib: string, name: string): Promise<boolean> {
+  finishPadEdit();
   const l = libs.library(lib);
   const info = libs.info(lib);
   if (!l || !l.writable) {
@@ -594,9 +911,10 @@ async function writeToLibrary(lib: string, name: string): Promise<boolean> {
 async function saveFootprint(): Promise<boolean> {
   if (!loaded) return false;
   if (filePath && !cur) {
+    finishPadEdit();
     try {
       stampHeader(doc);
-      await webos.fs.write(filePath, doc.serialize(), true);
+      await webos.fs.write(filePath, footprintSaveText(doc), true);
       controller.editor.history.markSaved();
       updateTitle();
       setStatus(`已儲存 ${baseName(filePath)}`);
@@ -759,7 +1077,7 @@ async function exportFootprint(): Promise<void> {
   if (!path) return;
   try {
     stampHeader(doc);
-    await webos.fs.write(path, doc.serialize(), true);
+    await webos.fs.write(path, footprintSaveText(doc), true);
     setStatus(`已匯出 ${baseName(path)}`);
     await modal(() => errorDialog(`Footprint exported to file '${path}'.`, 'Information')); // KiCad 匯出後跳出 Information
   } catch (e) {
@@ -940,6 +1258,7 @@ async function main(): Promise<void> {
   const startArgs = await webos.args().catch(() => ({}) as Record<string, string>);
   libs = new FpLibraries(webos.fs, { projectDir: startArgs.project ?? (startArgs.path ? projectDirOf(startArgs.path) : undefined) });
   await libs.load().catch(() => undefined);
+  userPathVars = await readUserPathVars(webos.fs).catch(() => ({}));
   const colors = colorThemeStore(settings);
   palette = boardPalette(resolveTheme(colors.get(), colors.get().theme).board as Record<string, unknown>);
   const actions = new ActionManager({
@@ -960,6 +1279,7 @@ async function main(): Promise<void> {
       return { w, h: hh };
     },
     grid: () => gridStep,
+    gridOrigin: () => gridOrigin,
     accepts: (it) => loaded && acceptsItem(it),
     changed: (what) => {
       if (what === 'doc') reload(false);
@@ -982,7 +1302,7 @@ async function main(): Promise<void> {
       dialogOpen = true;
       try {
         const s = doc.shape();
-        return await textDialog(initial, `Footprint ${s.reference} (${s.name}), front side, rotated 0.0 deg`);
+        return await textDialog(initial, `Footprint ${s.reference} (${s.name}), front side, rotated 0.0 deg`, { layerColor });
       } finally {
         dialogOpen = false;
         canvas.focus();
@@ -1069,11 +1389,46 @@ async function main(): Promise<void> {
   a('common.Control.showProperties', () => dock.toggle('properties'), undefined, () => dock.isVisible('properties'));
   a('pcbnew.Control.showLayersManager', () => dock.toggle('appearance'), undefined, () => dock.isVisible('appearance'));
   a('common.Control.show3DViewer', () => void open3DViewer());
-  a('pcbnew.ModuleEditor.checkFootprint', () => {
-    if (!loaded) return;
-    const issues = checkFootprint(doc);
-    setStatus(issues.length === 0 ? 'Footprint Checker：無問題' : `Footprint Checker：${issues.map((i) => i.message).join(' | ')}`, issues.length > 0);
-  });
+  // Tools › Repair Footprint：重複的 uuid 換新（一步復原），之後跳出 KiCad 的訊息
+  a(
+    'pcbnew.ModuleEditor.repairFootprint',
+    () =>
+      void (async () => {
+        const dup = duplicateUuidItems(doc.root);
+        if (dup.length) {
+          controller.editor.edit('Repair footprint', dup, () => replaceDuplicateUuids(dup));
+          reload(false);
+          updateTitle();
+        }
+        const m = repairMessage(dup.length);
+        await modal(() => infoDialog(m.text, m.details));
+      })(),
+    () => loaded,
+  );
+  a('pcbnew.GlobalEdit.cleanupGraphics', () => void runCleanup(), () => loaded && controller.activeTool === null);
+  a(
+    'pcbnew.ModuleEditor.checkFootprint',
+    () =>
+      footprintCheckerDialog({
+        markers: () => markers,
+        run: () => {
+          markers = footprintChecks(doc.root);
+          markerSel = null;
+          draw();
+          return markers;
+        },
+        remove: (m) => {
+          markers = m ? markers.filter((x) => x !== m) : [];
+          if (!m || markerSel === m) markerSel = null;
+          draw();
+        },
+        select: (m) => {
+          markerSel = m;
+          draw();
+        },
+      }),
+    () => loaded,
+  );
   // 繪圖工具：工具列按鈕要等第一次點擊；快捷鍵從游標位置立刻開始
   // 熱鍵撞鍵時 KiCad 先登錄的 common 動作勝出：實測 10.0.8 封裝編輯器按 Ctrl+Shift+A 不會啟動弧工具（那是 Unselect All），
   // 按 Ctrl+Shift+C 也不會啟動圓工具（那是 Copy as Text）；工具列與選單照常。`onKey` 是熱鍵實際執行的事。
@@ -1101,11 +1456,35 @@ async function main(): Promise<void> {
 
   // 編輯：選取、旋轉、翻面、鏡射、刪除、複製貼上、復原重做
   const hasSel = (): boolean => controller.selection.size > 0;
+  a('pcbnew.InteractiveEdit.properties', () => void editSelection(), () => loaded && controller.activeTool === null);
+  a('pcbnew.ModuleEditor.footprintProperties', () => void editFootprintProperties(), () => loaded);
+  a('pcbnew.PadTool.defaultPadProperties', () => void editDefaultPad(), () => loaded);
+  a('pcbnew.GlobalEdit.editTextAndGraphics', () => {
+    void modal(() => editTextAndGraphicsDialog({ editor: controller.editor, doc, selection: controller.selection, defaults: gfxStore.get() })).then((ok) => {
+      if (ok) {
+        reload(false);
+        actionsRef?.notify();
+      }
+    });
+  }, () => loaded);
+  a('pcbnew.ModuleEditor.padTable', () => void modal(() => padTableDialog(controller.editor, doc.padNodes())).then((ok) => ok && (reload(false), actionsRef?.notify())), () => loaded && doc.padNodes().length > 0);
+  a('pcbnew.PadTool.enumeratePads', () => void renumberPads(), () => loaded && doc.padNodes().length > 0);
+  // 兩個動作都是 Ctrl+E：在 Pad Edit Mode 裡合回，否則拆開選到的自訂焊盤
+  const padEditToggle = (): void => (padEdit ? finishPadEdit() : explodeSelectedPad());
+  const padEditEnabled = (): boolean => loaded && controller.activeTool === null && (padEdit !== null || selectedCustomPad() !== null);
+  a('pcbnew.PadTool.explodePad', padEditToggle, padEditEnabled);
+  a('pcbnew.PadTool.recombinePad', padEditToggle, padEditEnabled);
+  a('common.Control.editGridOrigin', () => void modal(() => gridOriginDialog(gridOrigin)).then((p) => p && setGridOrigin(p)), () => loaded);
+  a('common.Control.gridSetOrigin', () => controller.pickPoint((p) => setGridOrigin(p)), () => loaded);
+  a('common.Control.gridResetOrigin', () => setGridOrigin({ x: 0, y: 0 }), () => loaded);
   a('common.Interactive.undo', () => controller.undo(), () => controller.editor.history.canUndo || controller.moving);
   a('common.Interactive.redo', () => controller.redo(), () => controller.editor.history.canRedo);
   a('common.Interactive.selectAll', () => controller.selectAll(), () => loaded);
   a('common.Interactive.unselectAll', () => controller.unselectAll(), hasSel);
-  a('common.Interactive.cancel', () => controller.cancel());
+  a('common.Interactive.cancel', () => {
+    controller.cancel();
+    if (!controller.renumbering) hidePopup();
+  });
   a('common.Interactive.delete', () => controller.deleteSelection(), hasSel);
   a('common.Interactive.copy', () => void controller.copy(), hasSel);
   a('common.Interactive.cut', () => void controller.cut(), hasSel);
@@ -1222,10 +1601,25 @@ function attachMouse(): void {
     }
     const q = screenToWorld(view, w, hh, p);
     statusCoords.textContent = `X ${q.x.toFixed(4)}  Y ${q.y.toFixed(4)} mm`;
+    const hint = controller.renumberHint();
+    if (hint) showPopup(hint, e.clientX, e.clientY);
+    else hidePopup();
   });
   canvas.addEventListener('pointerup', (e) => {
     if (drag) drag = null;
     else if (e.button === 0) controller.pointerUp();
+  });
+  canvas.addEventListener('dblclick', (e) => {
+    if (e.button !== 0 || !loaded || dialogOpen) return;
+    if (controller.renumbering) {
+      controller.finishRenumber();
+      hidePopup();
+      setStatus('');
+      return;
+    }
+    const p = pos(e);
+    const it = controller.itemAt(p.x, p.y);
+    if (it) void editItem(it);
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('keydown', (e) => {

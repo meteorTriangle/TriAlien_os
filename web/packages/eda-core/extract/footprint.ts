@@ -81,7 +81,8 @@ export function readNetName(n: SList, netTable?: Map<number, string>): string | 
 }
 
 export function readGraphic(n: SList): BoardGraphic | undefined {
-  const base = { layer: n.text('layer') ?? '', stroke: readStroke(n), fill: readFill(n), uuid: uuidOf(n), node: n };
+  // 銅層圖形開了防焊時 KiCad 10 寫 (layers "F.Cu" "F.Mask")：主層是第一個
+  const base = { layer: n.text('layer') ?? n.child('layers')?.argText(0) ?? '', stroke: readStroke(n), fill: readFill(n), uuid: uuidOf(n), node: n };
   const h = n.head.replace(/^(fp_|gr_)/, '');
   switch (h) {
     case 'line':

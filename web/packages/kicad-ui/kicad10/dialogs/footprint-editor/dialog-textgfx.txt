@@ -1,0 +1,118 @@
+# frame 'Edit Text and Graphic Properties' 863x761 @270,102
+filler @1,20 861x736
+  panel @1,20 861x736
+    panel 'Scope' @11,30 216x175
+      panel @12,48 214x156
+        check box 'Reference designators' [focused] @17,48 174x21
+        check box 'PCB graphic items' [hidden] @-2147483918,-2147483750 1x1
+        check box 'Values' @17,74 71x21
+        check box 'PCB text items' [hidden] @-2147483918,-2147483750 1x1
+        check box 'Other footprint fields' @17,100 163x21
+        check box 'PCB dimensions' [hidden] @-2147483918,-2147483750 1x1
+        check box 'Graphic items' @17,131 119x21
+        check box 'Text items' @17,157 96x21
+        check box 'Dimension items' @17,183 139x21
+      label 'Scope' @11,30 39x17
+    panel 'Filter Items' @247,30 605x175
+      panel @248,48 603x156
+        check box 'By layer:' @253,54 86x21
+        combo box @420,48 426x34
+          menu [hidden] @-2147483918,-2147483750 1x1
+            menu item 'F.Cu' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'Inner layers' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'B.Cu' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'F.Adhesive' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'B.Adhesive' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'F.Paste' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'B.Paste' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'F.Silkscreen' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'B.Silkscreen' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'F.Mask' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'B.Mask' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'User.Drawings' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'User.Comments' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'User.Eco1' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'User.Eco2' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'Edge.Cuts' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'Margin' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'F.Courtyard' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'B.Courtyard' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'F.Fab' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'B.Fab' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'User.1' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'User.2' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'User.3' [hidden] @-2147483918,-2147483750 1x1
+            menu item 'User.4' [hidden] @-2147483918,-2147483750 1x1
+        check box 'By parent reference designator:' [hidden] @-2147483918,-2147483750 1x1
+        text [editable,hidden] @-2147483918,-2147483750 1x1
+        check box 'By parent footprint library link:' [hidden] @-2147483918,-2147483750 1x1
+        text [editable,hidden] @-2147483918,-2147483750 1x1
+        check box 'Selected items only' @253,97 157x21
+      label 'Filter Items' @247,30 74x17
+    panel 'Action' @11,215 841x497
+      panel @12,233 839x478
+        radio button 'Set to specified values:' [checked] @12,233 179x21
+        panel @30,254 821x230
+          label 'Layer:' @35,264 41x17
+          combo box '-- leave unchanged --' @143,256 204x34
+            menu [hidden] @-2147483918,-2147483750 1x1
+              menu item 'F.Cu' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'Inner layers' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'B.Cu' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'F.Adhesive' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'B.Adhesive' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'F.Paste' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'B.Paste' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'F.Silkscreen' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'B.Silkscreen' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'F.Mask' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'B.Mask' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'User.Drawings' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'User.Comments' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'User.Eco1' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'User.Eco2' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'Edge.Cuts' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'Margin' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'F.Courtyard' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'B.Courtyard' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'F.Fab' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'B.Fab' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'User.1' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'User.2' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'User.3' [hidden] @-2147483918,-2147483750 1x1
+              menu item 'User.4' [hidden] @-2147483918,-2147483750 1x1
+              menu item '-- leave unchanged --' [hidden] @-2147483918,-2147483750 1x1
+          check box 'Visible  (fields only)' @580,262 157x21
+          label 'Line thickness:' @35,300 98x17
+          text text='-- leave unchanged --' [editable] @143,292 204x34
+          label 'mm' @352,300 27x17
+          label 'Font:' @35,348 33x17
+          panel @143,340 204x34
+            text text='-- leave unchanged --' [editable] @143,340 181x34
+          check box 'Bold' @580,344 57x21
+          label 'Text width:' @35,384 72x17
+          text text='-- leave unchanged --' [editable] @143,376 204x34
+          label 'mm' @352,384 27x17
+          check box 'Italic' @580,382 60x21
+          label 'Text height:' @35,420 77x17
+          text text='-- leave unchanged --' [editable] @143,412 204x34
+          label 'mm' @352,420 27x17
+          check box 'Keep upright' @580,418 110x21
+          label 'Text thickness:' @35,456 98x17
+          text text='-- leave unchanged --' [editable] @143,448 204x34
+          label 'mm' @352,456 27x17
+          panel @389,452 26x26
+          check box 'Center on footprint' @580,454 151x21
+        radio button 'Set to layer default values:' @12,505 839x21
+        scroll pane [disabled] @35,529 816x177
+          panel [disabled] @35,529 816x177
+            panel [disabled,hidden] @-2147483918,-2147483750 1x1
+            panel [disabled,hidden] @-2147483918,-2147483750 1x1
+            panel [disabled,hidden] @-2147483918,-2147483750 1x1
+            panel [disabled] @36,530 814x175
+          scroll bar value=0 [disabled,hidden] @-2147483918,-2147483750 1x1
+          scroll bar value=0 [disabled,hidden] @-2147483918,-2147483750 1x1
+      label 'Action' @11,215 41x17
+    button 'Apply and Close' @706,717 139x34
+    button 'Apply' @524,717 85x34
+    button 'Close' @615,717 85x34

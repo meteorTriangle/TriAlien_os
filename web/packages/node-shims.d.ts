@@ -4,4 +4,6 @@ declare module 'node:events' {
 }
 declare module 'node:fs' {
   export function readFileSync(path: URL | string, encoding: 'utf8'): string;
+  export function existsSync(path: URL | string): boolean;
+  export function readdirSync(path: URL | string): string[];
 }

@@ -1,0 +1,16 @@
+# tab 1: General
+Default Pad Properties for Add Pad Tool | 'Through-hole' @467,128 -> ['Through-hole', 'SMD', 'Edge Connector', 'NPTH, Mechanical', 'SMD Aperture']
+Default Pad Properties for Add Pad Tool | 'Normal' @401,288 -> ['Normal', 'Front/Inner/Back', 'Custom']
+Default Pad Properties for Add Pad Tool | 'Rounded rectangle' @461,327 -> ['Circular', 'Oval', 'Rectangular', 'Trapezoidal', 'Rounded rectangle', 'Chamfered rectangle', 'Chamfered with other corners rounded', 'Custom (circular base)', 'Custom (rectangular base)']
+Default Pad Properties for Add Pad Tool | '0' @352,479 -> []
+Default Pad Properties for Add Pad Tool | 'Round' @465,606 -> ['Round', 'Oblong']
+Default Pad Properties for Add Pad Tool | 'All copper layers' @780,165 -> ['All copper layers', 'F.Cu, B.Cu and connected layers', 'Connected layers only', 'None']
+Default Pad Properties for Add Pad Tool | 'None' @780,550 -> ['None', 'BGA pad', 'Fiducial, local to footprint', 'Fiducial, global to board', 'Test point pad', 'Heatsink pad', 'Mechanical', 'Castellated pad (TH only)', 'Press-fit (round TH only)']
+# tab 2: Connections
+Default Pad Properties for Add Pad Tool | 'From parent footprint' @418,478 -> ['From parent footprint', 'Solid', 'Thermal relief', 'None']
+Default Pad Properties for Add Pad Tool | 'Pad shape' @418,517 -> ['Pad shape', 'Pad convex hull']
+# tab 3: Clearance Overrides
+# tab 4: Backdrill
+Default Pad Properties for Add Pad Tool | 'None' @333,141 -> ['None', 'Countersink', 'Counterbore']
+Default Pad Properties for Add Pad Tool | 'None' @702,141 -> ['None', 'Countersink', 'Counterbore']
+Default Pad Properties for Add Pad Tool | 'None' @274,282 -> ['None', 'Top', 'Bottom', 'Top & bottom']

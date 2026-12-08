@@ -182,6 +182,11 @@ export const ICONS: Readonly<Record<string, Svg>> = {
   'pcbnew.ModuleEditor.footprintProperties': page() + rect(8, 12, 8, 5, O, '#ffd27a', 1.5) + dot(12, 14.5, 1.2, K),
   'pcbnew.ModuleEditor.padTable': rect(3, 4, 18, 16) + line(3, 9, 21, 9, K, 1.5) + line(3, 14, 21, 14, K, 1.5) + rect(5, 5.5, 4, 2, R, '#f7baba', 1) + rect(5, 10.5, 4, 2, R, '#f7baba', 1) + rect(5, 15.5, 4, 2, R, '#f7baba', 1),
   'pcbnew.PadTool.defaultPadProperties': rect(3, 7, 14, 9, R, '#f7baba', 2, 2) + circ(10, 11.5, 2, K, '#fff', 1.5) + circ(18, 18, 3.5, B, '#fff', 1.5),
+  // ─── Footprint Wizard 視窗（14-E） ───
+  'pcbnew.FootprintWizard.resetWizardPrms': path('M5 8 A8 8 0 1 1 4 14') + path('M4 3 V8 H9') + dot(12, 12, 2, O),
+  'pcbnew.FootprintWizard.previousPage': rect(9, 3, 12, 16, K, 'none', 1.8, 1) + path('M12 8 H18 M12 11 H18 M12 14 H16', K, 1.2) + path('M8 12 H1 M4 9 L1 12 L4 15', R, 2),
+  'pcbnew.FootprintWizard.nextPage': rect(3, 3, 12, 16, K, 'none', 1.8, 1) + path('M6 8 H12 M6 11 H12 M6 14 H10', K, 1.2) + path('M16 12 H23 M20 9 L23 12 L20 15', R, 2),
+  'pcbnew.FootprintWizard.exportFootprint': page() + rect(8, 13, 8, 5, O, '#ffd27a', 1.5) + path('M12 11 V3 M9 6 L12 3 L15 6', R, 2),
   'pcbnew.ModuleEditor.loadFootprintFromBoard': rect(8, 3, 14, 11, G, '#d8efd9', 2, 2) + path('M2 16 H14 M10 12 L14 16 L10 20', B, 2) + rect(3, 6, 4, 3, O, '#ffd27a', 1.2),
   'pcbnew.ModuleEditor.saveFootprintToBoard': rect(8, 3, 14, 11, G, '#d8efd9', 2, 2) + path('M14 18 H2 M6 14 L2 18 L6 22', B, 2) + rect(11, 6, 4, 3, O, '#ffd27a', 1.2),
 };

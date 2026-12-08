@@ -1,0 +1,85 @@
+# frame 'Footprint Text Properties' 755x401 @288,179
+filler @1,20 753x376
+  panel @1,20 753x376
+    label 'Text:' [hidden] @-2147483936,-2147483827 1x1
+    scroll pane [hidden] @-2147483936,-2147483827 1x1
+      panel [hidden] @-2147483936,-2147483827 1x1
+      scroll bar value=0 [hidden] @-2147483936,-2147483827 1x1
+      scroll bar value=0 [hidden] @-2147483936,-2147483827 1x1
+    label 'Text:' @16,38 32x17
+    text text='HELLO' [focused,editable] @53,30 686x34
+    check box 'Locked' [hidden] @-2147483936,-2147483827 1x1
+    label 'Layer:' @16,107 41x17
+    combo box 'F.Fab' @89,98 173x34
+      menu [hidden] @-2147483936,-2147483827 1x1
+        menu item 'F.Cu' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'Inner layers' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'B.Cu' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'F.Adhesive' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'B.Adhesive' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'F.Paste' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'B.Paste' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'F.Silkscreen' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'B.Silkscreen' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'F.Mask' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'B.Mask' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'User.Drawings' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'User.Comments' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'User.Eco1' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'User.Eco2' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'Edge.Cuts' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'Margin' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'F.Courtyard' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'B.Courtyard' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'F.Fab' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'B.Fab' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'User.1' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'User.2' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'User.3' [hidden] @-2147483936,-2147483827 1x1
+        menu item 'User.4' [hidden] @-2147483936,-2147483827 1x1
+    check box 'Knockout' @295,105 88x21
+    check box 'Keep upright' [checked] @516,105 110x21
+    check box 'Show' [hidden] @-2147483936,-2147483827 1x1
+    label 'Font:' @16,166 33x17
+    panel @89,158 173x34
+      text text='KiCad Font' [editable] @89,158 150x34
+    panel @280,162 26x26
+    panel @306,162 26x26
+    panel [disabled] @332,161 10x27
+    panel @342,162 26x26
+    panel @368,162 26x26
+    panel @394,162 26x26
+    panel [disabled] @420,161 10x27
+    panel @430,162 26x26
+    panel @456,162 26x26
+    panel @482,162 26x26
+    panel [disabled] @508,161 10x27
+    panel @518,162 26x26
+    label 'Width:' @16,207 43x17
+    text text='1' [editable] @89,199 121x34
+    label 'mm' @213,207 27x17
+    label 'Height:' @16,243 48x17
+    text text='1' [editable] @89,235 121x34
+    label 'mm' @213,243 27x17
+    label 'mm' @213,279 27x17
+    panel @243,275 26x26
+    label 'Offset X:' @295,207 57x17
+    text text='2.5' [editable] @376,199 121x34
+    label 'mm' @500,207 27x17
+    label 'Offset Y:' @295,243 54x17
+    text text='4.5' [editable] @376,235 121x34
+    label 'mm' @500,243 27x17
+    label 'Orientation:' @295,279 78x17
+    combo box @376,271 121x34
+      menu [hidden] @-2147483936,-2147483827 1x1
+        menu item '0.0' [hidden] @-2147483936,-2147483827 1x1
+        menu item '90.0' [hidden] @-2147483936,-2147483827 1x1
+        menu item '-90.0' [hidden] @-2147483936,-2147483827 1x1
+        menu item '180.0' [hidden] @-2147483936,-2147483827 1x1
+      text text='0' [editable] @376,271 85x34
+    label 'Thickness:' @16,279 70x17
+    text text='0.15' [editable] @89,271 121x34
+    label 'Footprint REF** (T), front side, rotated 0.0 deg' @16,322 723x15
+    button 'OK' @652,357 85x34
+    button 'Cancel' @561,357 85x34
+    button 'Syntax help' [hidden] @-2147483936,-2147483827 1x1

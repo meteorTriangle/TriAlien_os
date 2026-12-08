@@ -1,0 +1,3 @@
+# main
+Edit Text and Graphic Properties | '' @903,167 -> ['F.Cu', 'Inner layers', 'B.Cu', 'F.Adhesive', 'B.Adhesive', 'F.Paste', 'B.Paste', 'F.Silkscreen', 'B.Silkscreen', 'F.Mask', 'B.Mask', 'User.Drawings', 'User.Comments', 'User.Eco1', 'User.Eco2', 'Edge.Cuts', 'Margin', 'F.Courtyard', 'B.Courtyard', 'F.Fab', 'B.Fab', 'User.1', 'User.2', 'User.3', 'User.4']
+Edit Text and Graphic Properties | '-- leave unchanged --' @515,375 -> []

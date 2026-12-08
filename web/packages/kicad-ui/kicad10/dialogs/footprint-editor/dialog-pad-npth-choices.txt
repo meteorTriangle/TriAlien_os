@@ -1,0 +1,12 @@
+# tab 1: General
+Pad Properties | 'None' @333,141 -> ['None', 'Countersink', 'Counterbore']
+Pad Properties | 'None' @692,141 -> ['None', 'Countersink', 'Counterbore']
+Pad Properties | 'None' @274,282 -> ['None', 'Top', 'Bottom', 'Top & bottom']
+# tab 2: Connections
+Pad Properties | 'From parent footprint' @418,478 -> ['From parent footprint', 'Solid', 'Thermal relief', 'None']
+Pad Properties | 'Pad shape' @418,517 -> ['Pad shape', 'Pad convex hull']
+# tab 3: Clearance Overrides
+# tab 4: Backdrill
+Pad Properties | 'None' @333,141 -> ['None', 'Countersink', 'Counterbore']
+Pad Properties | 'None' @692,141 -> ['None', 'Countersink', 'Counterbore']
+Pad Properties | 'None' @274,282 -> ['None', 'Top', 'Bottom', 'Top & bottom']
