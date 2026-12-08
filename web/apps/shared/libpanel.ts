@@ -1,7 +1,8 @@
-// 封裝編輯器左側的 Libraries 面板（D14-8，14-C）：搜尋列＋齒輪選單＋函式庫樹（虛擬捲動）。
-// 資料由外面提供（`libs()` 回傳目前的庫，`items()` 載入某個庫的封裝）；樹的模型與搜尋在 `libtree.ts`。
+// Libraries 面板（D14-8，14-C；符號編輯器共用，D14-16）：搜尋列＋齒輪選單＋函式庫樹（虛擬捲動）。
+// 資料由外面提供（`libs()` 回傳目前的庫，`load()` 載入某個庫的項目）；樹的模型與搜尋在 `libtree.ts`。
 // KiCad 10.0.8 錄製：搜尋時有符合封裝的庫自動展開、選最符合的封裝；雙擊或 Enter 開啟封裝、雙擊庫列展開收合；
 // 目前開啟的封裝所在列用粗體。
+import './libpanel.css';
 import { clear, h } from '../../src/dom';
 import { buildFpTree, expandedForSearch, flatten, type FlatRow, type FpNode, type FpTreeItem, type FpTreeLib, type SortMode } from './libtree';
 
@@ -24,13 +25,19 @@ export interface LibPanelOptions {
   onContextMenu: (ev: MouseEvent, node: FpNode) => void;
   /** 目前開啟的封裝：所在的庫用粗體；有未儲存的變更時封裝名稱後面加 ` *`（KiCad 10.0.8 截圖）。 */
   current: () => { key: string; lib: string; dirty: boolean } | undefined;
+  /** 符號編輯器：庫有未儲存的修改時庫名後面加 ` *`（WebOS 以庫為單位記錄修改）。 */
+  modified?: (lib: string) => boolean;
+  /** 符號編輯器（WebOS）：把項目拖到另一個庫的列上；按著 Shift 是移動，否則複製。 */
+  drop?: (src: { lib: string; name: string }, dstLib: string, move: boolean) => void;
 }
+
+const DRAG_TYPE = 'application/x-webos-libitem';
 
 function magnifier(): SVGSVGElement {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('class', 'fp-lib-mag');
+  svg.setAttribute('class', 'klib-mag');
   const c = document.createElementNS(NS, 'circle');
   for (const [k, v] of Object.entries({ cx: '6.5', cy: '6.5', r: '4.5' })) c.setAttribute(k, v);
   const l = document.createElementNS(NS, 'line');
@@ -59,16 +66,16 @@ export class LibraryPanel {
   private loading = new Set<string>();
 
   constructor(private readonly o: LibPanelOptions) {
-    this.search = h('input', { type: 'text', class: 'fp-lib-search', 'aria-label': 'Search', spellcheck: false }) as HTMLInputElement;
-    this.clearBtn = h('button', { type: 'button', class: 'fp-lib-clear', title: 'Clear', tabindex: -1, hidden: true }, '✕');
-    const gear = h('button', { type: 'button', class: 'fp-lib-gear', title: 'Settings', tabindex: -1 }, '⚙');
-    this.spacer = h('div', { class: 'fp-lib-spacer' });
-    this.viewport = h('div', { class: 'fp-lib-viewport', tabindex: 0 }, this.spacer);
+    this.search = h('input', { type: 'text', class: 'klib-search', 'aria-label': 'Search', spellcheck: false }) as HTMLInputElement;
+    this.clearBtn = h('button', { type: 'button', class: 'klib-clear', title: 'Clear', tabindex: -1, hidden: true }, '✕');
+    const gear = h('button', { type: 'button', class: 'klib-gear', title: 'Settings', tabindex: -1 }, '⚙');
+    this.spacer = h('div', { class: 'klib-spacer' });
+    this.viewport = h('div', { class: 'klib-viewport', tabindex: 0 }, this.spacer);
     this.el = h(
       'div',
-      { class: 'fp-lib-panel' },
-      h('div', { class: 'fp-lib-searchrow' }, h('div', { class: 'fp-lib-searchbox' }, magnifier(), this.search, this.clearBtn), gear),
-      h('div', { class: 'fp-lib-tree' }, h('div', { class: 'fp-lib-head' }, 'Item'), this.viewport),
+      { class: 'klib-panel' },
+      h('div', { class: 'klib-searchrow' }, h('div', { class: 'klib-searchbox' }, magnifier(), this.search, this.clearBtn), gear),
+      h('div', { class: 'klib-tree' }, h('div', { class: 'klib-head' }, 'Item'), this.viewport),
     );
     this.viewport.addEventListener('scroll', () => this.paint());
     new ResizeObserver(() => this.paint()).observe(this.viewport);
@@ -181,16 +188,17 @@ export class LibraryPanel {
     for (let i = first; i < last; i++) {
       const { node, depth } = this.rows[i]!;
       const open = this.expanded.has(node.key);
-      const exp = h('span', { class: 'fp-lib-exp' }, node.kind === 'lib' ? (open ? '⌄' : '›') : '');
+      const exp = h('span', { class: 'klib-exp' }, node.kind === 'lib' ? (open ? '⌄' : '›') : '');
       exp.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (node.kind === 'lib') this.toggle(node);
       });
       const isCur = node.kind === 'fp' && node.key === current?.key;
-      const label = h('span', { class: `fp-lib-label${node.kind === 'lib' && node.key === current?.lib ? ' current' : ''}${node.pinned ? ' pinned' : ''}`, title: node.desc }, isCur && current?.dirty ? `${node.label} *` : node.label);
-      const item = h('span', { class: 'fp-lib-item' }, exp, node.pinned ? h('span', { class: 'fp-lib-star', title: 'Pinned' }, '☆') : null, label);
+      const mark = (isCur && current?.dirty) || (node.kind === 'lib' && this.o.modified?.(node.key)) ? ' *' : '';
+      const label = h('span', { class: `klib-label${node.kind === 'lib' && node.key === current?.lib ? ' current' : ''}${node.pinned ? ' pinned' : ''}${node.derived ? ' derived' : ''}`, title: node.desc }, `${node.label}${mark}`);
+      const item = h('span', { class: 'klib-item' }, exp, node.pinned ? h('span', { class: 'klib-star', title: 'Pinned' }, '☆') : null, label);
       item.style.paddingLeft = `${depth * INDENT}px`;
-      const row = h('div', { class: `fp-lib-row${node.key === this.selected ? ' selected' : ''}`, role: 'treeitem', 'data-key': node.key }, item);
+      const row = h('div', { class: `klib-row${node.key === this.selected ? ' selected' : ''}`, role: 'treeitem', 'data-key': node.key }, item);
       row.style.top = `${i * ROW_H}px`;
       row.addEventListener('click', () => this.select(node.key));
       row.addEventListener('dblclick', () => this.activate(node));
@@ -199,8 +207,33 @@ export class LibraryPanel {
         this.select(node.key);
         this.o.onContextMenu(ev, node);
       });
+      if (this.o.drop) this.dragAndDrop(row, node);
       this.spacer.append(row);
     }
+  }
+
+  /** 庫與項目重畫（目前項目、修改標記），不重建樹。 */
+  repaint(): void {
+    this.paint();
+  }
+
+  private dragAndDrop(row: HTMLElement, node: FpNode): void {
+    if (node.kind === 'fp') {
+      row.draggable = true;
+      row.addEventListener('dragstart', (ev) => {
+        ev.dataTransfer?.setData(DRAG_TYPE, `${node.lib}\t${node.label}`);
+        if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copyMove';
+      });
+      return;
+    }
+    row.addEventListener('dragover', (ev) => {
+      if (ev.dataTransfer?.types.includes(DRAG_TYPE)) ev.preventDefault();
+    });
+    row.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      const [lib, name] = (ev.dataTransfer?.getData(DRAG_TYPE) ?? '').split('\t');
+      if (lib && name) this.o.drop!({ lib, name }, node.key, ev.shiftKey);
+    });
   }
 
   private select(key: string | undefined): void {
@@ -269,7 +302,7 @@ export class LibraryPanel {
 
   private openMenu(anchor: HTMLElement): void {
     const item = (label: string, run: () => void, check?: boolean): HTMLElement => {
-      const b = h('button', { type: 'button', class: 'fp-lib-menuitem' }, h('span', { class: 'fp-lib-check' }, check === undefined ? '' : check ? '☑' : '☐'), label);
+      const b = h('button', { type: 'button', class: 'klib-menuitem' }, h('span', { class: 'klib-check' }, check === undefined ? '' : check ? '☑' : '☐'), label);
       b.addEventListener('click', () => {
         this.closeMenu();
         run();
@@ -278,7 +311,7 @@ export class LibraryPanel {
     };
     this.menu = h(
       'div',
-      { class: 'fp-lib-menu' },
+      { class: 'klib-menu' },
       item('Sort by Best Match', () => ((this.sort = 'best'), this.rebuild(true)), this.sort === 'best'),
       item('Sort Alphabetically', () => ((this.sort = 'alpha'), this.rebuild(true)), this.sort === 'alpha'),
       h('hr', {}),

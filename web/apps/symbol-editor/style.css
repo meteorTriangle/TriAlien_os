@@ -2,77 +2,9 @@
 @import '../shared/base.css';
 @import '../../packages/kicad-ui/style.css';
 
-/* Libraries 面板（停靠面板的內容） */
-.side-left {
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 8px;
-}
-
 .grow {
   flex: 1;
 }
-
-.side-left > input[type='search'] {
-  margin: 0 8px 6px;
-}
-
-.tree {
-  flex: 1;
-  overflow: auto;
-  padding: 0 4px 8px;
-}
-
-.tree .lib {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px 6px;
-  font-weight: 600;
-  border-radius: 4px;
-}
-
-.tree .lib.current {
-  background: var(--hover);
-}
-
-.tree .lib.table {
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.tree .sym {
-  padding: 2px 6px 2px 22px;
-  border-radius: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tree .sym.derived {
-  padding-left: 34px;
-  color: var(--muted);
-}
-
-.tree .sym:hover {
-  background: var(--hover);
-}
-
-.tree .sym.current {
-  background: var(--sel);
-}
-
-
-
 
 label.inline {
   display: inline-flex;

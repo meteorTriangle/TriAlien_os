@@ -17,7 +17,10 @@ import { LibrarySet, SIDE_ANGLE, PIN_STYLES, PIN_TYPES, SymbolEditor, transformS
 import { mcuPinList } from '../../packages/sym-editor/sample';
 import { POINT_EDITABLE, movePoint, pointHandles } from '../../packages/sch-tools/point-edit';
 import { attachedPinMoves, normalizeRect } from '../../packages/sym-editor/point-edit';
-import { SList, translateT } from '@webos/eda-core';
+import { GLOBAL_SYM_LIB_TABLE, KICAD_PATH_VARS, SYMBOL_INDEX_PATH, SList, USER_SYM_LIB_TABLE, libUriToPath, parseSymbolIndex, translateT, type SymbolIndexLib } from '@webos/eda-core';
+import { LibraryPanel, type PanelLib } from '../shared/libpanel';
+import { mergeSymLibTables, type TableLib } from './libtables';
+import type { FpTreeItem } from '../shared/libtree';
 import { MessagePanel, autoPanDelta, canDragItem, dragZoomFactor, motionPans, mousePrefsStore, traceCrosshair, trackCtrlKey, wheelAction, type CrosshairMode, type MousePrefsStore, SYM_FILTER_LAYOUT, SelectionFilter, clarifySelection, ActionManager, ContextMenu, Dock, KiDialog, RadioCtrl, KICAD10_HOTKEYS, MenuBar, PropertyGrid, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYM_TOOLBAR_DEFAULTS, SYMEDIT_TREE_ACTIONS, SYMEDIT_TREE_MENUS, Toolbar, actionLabel, implementHotkeyDialogs, effectiveToolbar, toolbarPrefsStore, toolbarsPageSpec, drawGrid, formStore, formPageSpec, gridPrefsStore, gridsPageSpec, overrideFor, incrementLabel, colorThemeStore, symbolColorsPageSpec, schPalette, symbolTheme, type ColorThemeStore, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC, type FormStore, type FormValues, type GridPrefsStore, type GridStyle, type OverrideKey, type ToolbarName, type ToolbarPrefsStore, kicadLengthFormat, onReadOnlyVolume, symbolEditorTitle, symeditIncludes, type PropGroup } from '@webos/kicad-ui';
 import { itemTitle, symSelectionProps } from './props';
 import { editItemDialog, symbolPropertiesDialog, type SymDialogContext } from './dialogs';
@@ -56,11 +59,15 @@ let sortDir: 1 | -1 = 1;
 let pinFilter = '';
 let bottomTab: 'pins' | 'lint' = 'pins';
 let message = '';
-let libFilter = '';
 const drafter = new Drafter();
 let cursor: Vec2 = { x: 0, y: 0 };
 const MAX_TABLE_ROWS = 600;
-const tableLibs = new Map<string, string>(); // 庫表項目名稱 → 庫檔路徑
+/** 庫表中的庫（D14-16）：全域庫表（使用者的，沒有時用官方範本）＋專案庫表，專案的同名項目優先、停用的不列。 */
+const tableLibs = new Map<string, TableLib>();
+/** 官方庫的符號索引（kicad-libs 部署時產生），以庫檔路徑為鍵：沒載入的官方庫用它列出符號，不必解析整個庫檔。 */
+const symIndex = new Map<string, SymbolIndexLib['symbols']>();
+/** 庫樹的內容有變（編輯、載入、關閉）時加一；Libraries 面板只在它改變時重建。 */
+let treeRev = 0;
 
 const drawStyle = { width: 0, textSize: 1.27, fill: 'none' as 'none' | 'outline' | 'background' };
 
@@ -68,8 +75,6 @@ const drawStyle = { width: 0, textSize: 1.27, fill: 'none' as 'none' | 'outline'
 
 const btn = (label: string, title: string, onclick: () => void, cls = ''): HTMLButtonElement => h('button', { type: 'button', title, class: cls, onclick }, label);
 const banner = h('div', { class: 'banner error', hidden: true });
-const tree = h('div', { class: 'tree', role: 'tree' });
-const treeFilter = h('input', { type: 'search', placeholder: 'Filter', 'aria-label': '搜尋符號' });
 const canvas = h('canvas', { class: 'canvas', tabindex: '0', 'aria-label': '符號畫布' });
 const unitSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Unit', title: 'Unit' });
 const styleSel = h('select', { class: 'kui-tb-control', 'aria-label': 'Body Style', title: 'Body Style' });
@@ -94,7 +99,7 @@ const messagePanel = new MessagePanel();
 let relOrigin: Vec2 = { x: 0, y: 0 };
 const statusUnits = h('span', { class: 'muted' });
 const bottom = h('div', { class: 'bottom' });
-const libPanel = h('div', { class: 'side-left' });
+let libTree: LibraryPanel;
 
 let actions: ActionManager;
 let menubar: MenuBar | undefined;
@@ -107,10 +112,25 @@ const display = { grid: true, units: 'mils' as 'mm' | 'mils' | 'in', hiddenField
 const propGrid = new PropertyGrid(kicadLengthFormat(() => display.units));
 
 function build(): void {
-  libPanel.append(h('div', { class: 'panel-head' }, h('span', { class: 'grow' }), btn('＋庫', 'New Library…', () => void newLibrary()), btn('開啟…', 'Add Library…（.kicad_sym 或 sym-lib-table）', () => void addLibrary())), treeFilter, tree);
+  libTree = new LibraryPanel({
+    libs: panelLibs,
+    load: async (name) => void (await libByName(name)),
+    pinned: () => NO_PINS,
+    onOpen: (lib, name) => void openTreeSymbol(lib, name),
+    onContextMenu: (ev, node) => void libByName(node.lib).then((l) => l && openTreeMenu(ev, l, node.kind === 'fp' ? node.label : null), showError),
+    // WebOS 以整個庫記錄修改：`*` 只標在庫名後面
+    current: () => (curLib && curSym ? { key: `${curLib.name}:${curSym}`, lib: curLib.name, dirty: false } : undefined),
+    modified: (lib) => !!open.get(lib)?.ed.dirty,
+    drop: (src, dst, move) =>
+      void (async () => {
+        const a = await libByName(src.lib);
+        const b = await libByName(dst);
+        if (a && b) dropSymbol(a.name, src.name, b.name, move);
+      })().catch(showError),
+  });
   selFilter = new SelectionFilter({ layout: SYM_FILTER_LAYOUT, storageKey: 'webos.symbol-editor.selfilter', unsupported: ['other'] });
   dock = new Dock('webos.symbol-editor.dock', [
-    { id: 'libtree', title: 'Libraries', el: libPanel, side: 'left' },
+    { id: 'libtree', title: 'Libraries', el: libTree.el, side: 'left' },
     { id: 'properties', title: 'Properties', el: propGrid.el, side: 'left' },
     { id: 'selfilter', title: 'Selection Filter', el: selFilter.el, side: 'left', fixed: true },
   ]);
@@ -134,10 +154,6 @@ function build(): void {
     messagePanel.el,
     h('div', { class: 'statusbar' }, statusL, ...statusFields, h('label', { class: 'inline muted' }, 'Grid ', gridSel), statusUnits),
   );
-  treeFilter.addEventListener('input', () => {
-    libFilter = treeFilter.value.trim().toLowerCase();
-    renderTree();
-  });
   unitSel.addEventListener('change', () => {
     unit = Number(unitSel.value);
     selection = [];
@@ -177,10 +193,12 @@ function run<T>(fn: () => T): T | undefined {
   try {
     banner.hidden = true;
     const r = fn();
+    treeRev++;
     refresh();
     return r;
   } catch (e) {
     showError(e);
+    treeRev++;
     refresh();
     return undefined;
   }
@@ -211,8 +229,11 @@ function redo(): void {
 const decode = (b: ArrayBuffer): string => new TextDecoder('utf-8').decode(b);
 
 function addLib(name: string, path: string | null, ed: SymbolEditor, mtime: string, fresh: boolean): OpenLib {
+  // 名稱不可與其他開啟的庫或庫表中別的庫重複（Libraries 面板以庫名為鍵）
+  const taken = (n: string): boolean => open.has(n) || (tableLibs.has(n) && tableLibs.get(n)!.path !== path);
   let n = name;
-  for (let i = 2; open.has(n); i++) n = `${name}_${i}`;
+  for (let i = 2; taken(n); i++) n = `${name}_${i}`;
+  treeRev++;
   const l: OpenLib = { name: n, path, ed, mtime, fresh };
   libs.adopt(n, ed);
   open.set(n, l);
@@ -309,21 +330,72 @@ async function addToProjectTable(name: string, libPath: string): Promise<void> {
   const rel = libPath.startsWith(`${projectDir}/`) ? `\${KIPRJMOD}/${libPath.slice(projectDir.length + 1)}` : libPath;
   registerLibrary(t, name, rel);
   await files.write(tablePath, t.serialize());
-  tableLibs.set(name, libPath);
+  tableLibs.set(name, { name, descr: '', path: libPath, source: 'project' });
+  treeRev++;
 }
 
+/** 開啟庫檔並選第一個符號（File → Add Library、啟動參數 path）。 */
 async function openFile(path: string): Promise<OpenLib> {
-  const known = [...open.values()].find((l) => l.path === path);
-  if (known) {
-    selectSymbol(known, known.ed.names()[0] ?? '');
-    return known;
-  }
-  const st = await files.stat(path);
-  const text = await files.read(path);
-  const l = addLib(libraryNameFromFile(path), path, SymbolEditor.parse(text), st.mod_time, false);
-  if (webos.embedded) await guard.watcher.track(path);
+  const l = await loadLib(path);
   selectSymbol(l, l.ed.names()[0] ?? '');
   return l;
+}
+
+const loadingLibs = new Map<string, Promise<OpenLib>>();
+const tableEntryFor = (path: string): TableLib | undefined => [...tableLibs.values()].find((t) => t.path === path);
+
+/** 載入庫檔（已開啟就直接回傳）；庫表中的庫用庫表的暱稱，其他用檔名。 */
+function loadLib(path: string): Promise<OpenLib> {
+  const known = [...open.values()].find((l) => l.path === path);
+  if (known) return Promise.resolve(known);
+  let p = loadingLibs.get(path);
+  if (!p) {
+    p = (async () => {
+      const st = await files.stat(path);
+      const text = await files.read(path);
+      const l = addLib(tableEntryFor(path)?.name ?? libraryNameFromFile(path), path, SymbolEditor.parse(text), st.mod_time, false);
+      if (webos.embedded) await guard.watcher.track(path);
+      return l;
+    })().finally(() => loadingLibs.delete(path));
+    loadingLibs.set(path, p);
+  }
+  return p;
+}
+
+/** Libraries 面板的庫名 → 開啟的庫（庫表中還沒載入的先載入）。 */
+async function libByName(name: string): Promise<OpenLib | undefined> {
+  const t = tableLibs.get(name);
+  return t ? loadLib(t.path) : open.get(name);
+}
+
+/** 在 Libraries 面板雙擊（或 Enter）符號：載入所在的庫並開啟該符號（KiCad 的 LIB_TREE）。 */
+async function openTreeSymbol(lib: string, name: string): Promise<void> {
+  try {
+    const l = await libByName(lib);
+    if (!l) return;
+    if (!l.ed.has(name)) return showError(`「${lib}」中沒有符號「${name}」`);
+    selectSymbol(l, name);
+    canvas.focus();
+  } catch (e) {
+    showError(`無法開啟「${lib}」：${errorText(e)}`);
+  }
+}
+
+/**
+ * 開啟時列出的預設庫（KiCad 的符號編輯器一開啟就列出全域與專案庫表中的庫）：全域庫表用使用者的
+ * `~/.config/kicad/10.0/sym-lib-table`，沒有時用 KiCad 官方範本；專案庫表的同名項目優先，停用的項目不列。
+ * 官方庫的符號清單來自部署時的索引，點開符號時才載入整個庫檔。
+ */
+async function loadLibTables(): Promise<void> {
+  const read = (path: string) => files.read(path).then((t) => readSymLibTable(t).entries(), () => null);
+  const global = (await read(USER_SYM_LIB_TABLE)) ?? (await read(GLOBAL_SYM_LIB_TABLE)) ?? [];
+  const project = projectDir ? ((await read(joinPath(projectDir, 'sym-lib-table'))) ?? []) : [];
+  tableLibs.clear();
+  for (const t of mergeSymLibTables(project, global, projectDir)) tableLibs.set(t.name, t);
+  symIndex.clear();
+  const idx = await files.read(SYMBOL_INDEX_PATH).then(parseSymbolIndex, () => []);
+  for (const l of idx) symIndex.set(`${KICAD_PATH_VARS.KICAD10_SYMBOL_DIR}/${l.name}.kicad_sym`, l.symbols);
+  treeRev++;
 }
 
 /** File → New Library（KiCad：存檔對話框 New Symbol Library，按 Save 立即建立空的庫檔）。 */
@@ -417,7 +489,11 @@ async function addLibrary(): Promise<void> {
 async function openLibTable(path: string): Promise<void> {
   const t = readSymLibTable(await files.read(path));
   const dir = parentOf(path);
-  for (const e of t.entries()) tableLibs.set(e.name, expandLibUri(e.uri, { KIPRJMOD: dir }));
+  for (const e of t.entries()) {
+    const p = libUriToPath(e.uri, dir) ?? expandLibUri(e.uri, { KIPRJMOD: dir });
+    if (!e.disabled && !tableLibs.has(e.name)) tableLibs.set(e.name, { name: e.name, descr: e.descr, path: p, source: 'project' });
+  }
+  treeRev++;
   message = `庫表 ${baseName(path)}：${t.entries().length} 個庫`;
   renderTree();
   refreshStatus();
@@ -433,41 +509,45 @@ function selectSymbol(l: OpenLib, name: string): void {
   unit = 1;
   bodyStyle = 1;
   refresh();
+  libTree.reveal(l.name, name || undefined);
   fit();
 }
 
+const NO_PINS: ReadonlySet<string> = new Set();
+/** 開啟的庫的符號清單（含說明、關鍵字、衍生），在庫樹重建時才重算。 */
+const itemCache = new WeakMap<SymbolEditor, { rev: number; items: FpTreeItem[] }>();
+
+function openItems(l: OpenLib): FpTreeItem[] {
+  const c = itemCache.get(l.ed);
+  if (c && c.rev === treeRev) return c.items;
+  const e = l.ed;
+  const items = e.names().map((n) => ({ name: n, desc: e.field(n, 'Description')?.value ?? '', tags: e.field(n, 'ki_keywords')?.value ?? '', derived: !!e.parentOf(n) }));
+  itemCache.set(e, { rev: treeRev, items });
+  return items;
+}
+
+/** Libraries 面板的庫：庫表中的庫（已開啟的列出實際內容，官方庫用索引，其餘點開才載入），再加上不在庫表中的開啟的庫。 */
+function panelLibs(): PanelLib[] {
+  const out: PanelLib[] = [];
+  const listed = new Set<OpenLib>();
+  for (const t of tableLibs.values()) {
+    const l = [...open.values()].find((x) => x.path === t.path);
+    if (l) listed.add(l);
+    const idx = symIndex.get(t.path);
+    out.push({ name: l?.name ?? t.name, desc: t.descr, items: l ? openItems(l) : idx?.map((x) => ({ name: x.n, desc: x.d ?? '', tags: x.k ?? '', derived: !!x.e })) });
+  }
+  for (const l of open.values()) if (!listed.has(l)) out.push({ name: l.name, desc: l.path ?? '', items: openItems(l) });
+  return out;
+}
+
+let shownRev = -1;
+/** 庫樹的內容有變才重建（虛擬捲動，官方庫兩萬多個符號），否則只重畫目前符號與修改標記。 */
 function renderTree(): void {
-  clear(tree);
-  for (const [name, path] of tableLibs) {
-    if (![...open.values()].some((l) => l.path === path) && !libFilter) {
-      tree.append(h('div', { class: 'lib table', title: path }, h('span', { class: 'grow' }, `📚 ${name}`), btn('開啟', `開啟 ${path}`, () => void openFile(path).catch((e) => showError(e)))));
-    }
-  }
-  for (const l of open.values()) {
-    const e = l.ed;
-    const head = h('div', { class: `lib${l === curLib ? ' current' : ''}`, draggable: 'false' }, h('span', { class: 'grow' }, `📘 ${l.name}${e.dirty ? ' *' : ''}`), btn('＋', '在這個庫新增符號', () => void newSymbol(l), 'icon'), btn('✕', '關閉這個庫', () => void closeLib(l), 'icon'));
-    head.addEventListener('contextmenu', (ev) => openTreeMenu(ev, l, null));
-    head.addEventListener('dragover', (ev) => ev.preventDefault());
-    head.addEventListener('drop', (ev) => {
-      ev.preventDefault();
-      const data = ev.dataTransfer?.getData('application/x-webos-symbol') ?? '';
-      const [src, name] = data.split('\t');
-      if (src && name) dropSymbol(src, name, l.name, ev.shiftKey);
-    });
-    tree.append(head);
-    for (const n of e.names()) {
-      if (libFilter && !n.toLowerCase().includes(libFilter)) continue;
-      const parent = e.parentOf(n);
-      const row = h('div', { class: `sym${l === curLib && n === curSym ? ' current' : ''}${parent ? ' derived' : ''}`, role: 'treeitem', draggable: 'true', title: parent ? `衍生自 ${parent}` : n, onclick: () => selectSymbol(l, n) }, parent ? `↳ ${n}` : n);
-      row.addEventListener('contextmenu', (ev) => openTreeMenu(ev, l, n));
-      row.addEventListener('dragstart', (ev) => {
-        ev.dataTransfer?.setData('application/x-webos-symbol', `${l.name}\t${n}`);
-        if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'copyMove';
-      });
-      tree.append(row);
-    }
-  }
-  if (open.size === 0 && tableLibs.size === 0) tree.append(h('div', { class: 'empty' }, '沒有開啟的符號庫'));
+  const rev = treeRev * 2 + (curLib?.ed.dirty ? 1 : 0);
+  if (rev !== shownRev) {
+    shownRev = rev;
+    libTree.refresh();
+  } else libTree.repaint();
 }
 
 function dropSymbol(srcLib: string, name: string, dstLib: string, move: boolean): void {
@@ -478,17 +558,6 @@ function dropSymbol(srcLib: string, name: string, dstLib: string, move: boolean)
     selectSymbol(l, dst);
     message = `${move ? '已移動' : '已複製'}到 ${dstLib}：${dst}`;
   });
-}
-
-async function closeLib(l: OpenLib): Promise<void> {
-  if (l.ed.dirty && !(await confirmDialog('尚未儲存', `「${l.name}」有未儲存的修改，仍要關閉嗎？`, '關閉', true))) return;
-  open.delete(l.name);
-  libs.close(l.name);
-  if (curLib === l) {
-    curLib = [...open.values()][0] ?? null;
-    curSym = curLib?.ed.names()[0] ?? '';
-  }
-  refresh();
 }
 
 async function newSymbol(l: OpenLib): Promise<void> {
@@ -1444,6 +1513,7 @@ async function reloadLib(l: OpenLib): Promise<void> {
     const fresh = SymbolEditor.parse(await files.read(l.path));
     l.ed = fresh;
     l.mtime = st.mod_time;
+    treeRev++;
     if (webos.embedded) await guard.watcher.track(l.path);
     drafter.cancel();
     libs.close(l.name);
@@ -2018,6 +2088,7 @@ async function boot(): Promise<void> {
   // 專案資料夾：參數 project，或開啟的庫檔所在資料夾有 .kicad_pro
   const base = args.project ?? (args.path ? parentOf(args.path) : '');
   if (base) projectDir = args.project ?? (await files.list(base).then((es) => (es.some((e) => !e.is_dir && e.name.endsWith('.kicad_pro')) ? base : null)).catch(() => null));
+  await loadLibTables();
   if (args.path) {
     try {
       await openFile(args.path);
@@ -2025,7 +2096,8 @@ async function boot(): Promise<void> {
       showError(`無法開啟「${args.path}」：${errorText(e)}`);
     }
   }
-  if (open.size === 0) {
+  // 沒有任何庫可列（WebOS 外的開發預覽、沒有部署官方庫）時才建一個空的新庫；有庫表時與 KiCad 相同，開啟後沒有載入符號
+  if (open.size === 0 && tableLibs.size === 0) {
     const l = addLib('新符號庫', null, SymbolEditor.create(), '', true);
     selectSymbol(l, '');
   }

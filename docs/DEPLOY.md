@@ -37,7 +37,7 @@ docker compose down                     # 停止（資料目錄保留）
 | `WEBOS_GATEWAY_MEM`／`WEBOS_MANAGER_MEM` | `256m`／`1536m` | 容器記憶體上限 |
 | `WEBOS_GATEWAY_TRUST_PROXY`／`…_CIDRS` | `false`／空 | 信任哪些代理傳來的標頭，見 §5 |
 | `WEBOS_COOKIE_SECURE` | `false` | 經 HTTPS 時設 `true` |
-| `WEBOS_KICAD_LIBS` | 空（＝`symbols,footprints`） | 部署時下載的 KiCad 官方函式庫：`all` 另含 3D 模型（數 GB）、`none` 不下載，見 §2.1 |
+| `WEBOS_KICAD_LIBS` | 空（＝`symbols,footprints`） | 部署時下載的 KiCad 官方函式庫：`all` 另含 3D 模型（10.0.8：7,256 個 STEP，下載 663 MB、解開 3.4 GB，安裝時另需約 0.7 GB 暫存放壓縮檔）、`none` 不下載，見 §2.1 |
 | `WEBOS_KICAD_LIBS_VERSION` | `10.0.8` | 函式庫版本（GitLab 的 tag），預設與映像中的 kicad-cli 相同 |
 
 其餘進階設定（volume、上傳上限、任務保留、記憶體預算…）用 YAML：把檔案掛進兩個容器並以 `-config` 指定，欄位見 [`config.example.yaml`](./config.example.yaml)。
@@ -52,7 +52,7 @@ docker compose down                     # 停止（資料目錄保留）
 |---|---|
 | `symbols/*.kicad_sym` | 符號庫（repo 中每個符號一個檔，依 KiCad 安裝時的規則合併，與官方安裝的檔案逐位元組相同） |
 | `footprints/*.pretty/` | 封裝庫 |
-| `3dmodels/*.3dshapes/` | 3D 模型（`all` 才有） |
+| `3dmodels/*.3dshapes/` | 3D 模型（`all` 才有；KiCad 10 的模型庫只有 STEP，沒有 WRL）。沒裝時封裝編輯器的 3D 預覽會說明「沒有安裝 KiCad 官方 3D 模型庫」 |
 | `template/sym-lib-table`、`template/fp-lib-table` | 預設的全域庫表（`${KICAD10_SYMBOL_DIR}`、`${KICAD10_FOOTPRINT_DIR}`） |
 | `.webos/manifest.json`、`.webos/symbols-index.json` | 已安裝的版本與 SHA-256、符號索引（原理圖編輯器的符號選擇器用） |
 

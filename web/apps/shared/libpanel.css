@@ -1,0 +1,167 @@
+/* 函式庫樹面板（Libraries）：封裝編輯器與符號編輯器共用（KiCad 10.0.8 的 LIB_TREE，D14-8） */
+.klib-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  padding: 3px;
+  gap: 4px;
+  box-sizing: border-box;
+}
+.klib-searchrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  flex: none;
+}
+.klib-searchbox {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid #b6b6b3;
+  border-radius: 5px;
+  background: var(--k-ffffff, #fff);
+  padding: 0 6px;
+  gap: 6px;
+  box-sizing: border-box;
+}
+.klib-searchbox:focus-within {
+  border: 2px solid #3584e4;
+  padding: 0 5px;
+}
+.klib-mag {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: #2e3436;
+}
+.klib-search {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+  background: transparent;
+}
+.klib-clear,
+.klib-gear {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 15px;
+  color: #444;
+}
+.klib-gear {
+  width: 26px;
+  height: 26px;
+}
+.klib-menu {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 4px 0;
+  background: var(--k-ffffff, #fff);
+  border: 1px solid #b6b6b3;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+.klib-menu hr {
+  width: 100%;
+  margin: 3px 0;
+  border: none;
+  border-top: 1px solid var(--k-dddddd, #ddd);
+}
+.klib-menuitem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 4px 12px 4px 6px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.klib-menuitem:hover {
+  background: #3584e4;
+  color: #fff;
+}
+.klib-check {
+  width: 16px;
+}
+.klib-tree {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--k-cdc7c2, #cdc7c2);
+  background: var(--k-ffffff, #fff);
+  font-size: 13px;
+}
+.klib-head {
+  height: 25px;
+  flex: none;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  border-bottom: 1px solid #e1dedb;
+  color: #8a8a8a;
+  font-weight: bold;
+}
+.klib-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+.klib-spacer {
+  position: relative;
+  min-width: 100%;
+}
+.klib-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 25px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  cursor: default;
+}
+.klib-row.selected {
+  background: #3584e4;
+  color: #fff;
+}
+.klib-item {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.klib-exp {
+  width: 21px;
+  flex: none;
+  text-align: center;
+  font-size: 14px;
+}
+.klib-label.current {
+  font-weight: bold;
+}
+.klib-star {
+  margin-right: 4px;
+  color: #5e5c64;
+}
+.klib-row.selected .klib-star {
+  color: #fff;
+}
+.klib-label.derived {
+  font-style: italic;
+}

@@ -183,3 +183,30 @@ export function libUriToPath(uri: string, projectDir: string): string | undefine
   }
   return `${m[1]}:/${segs.join('/')}`;
 }
+
+// ───────────── 符號庫表與索引（原理圖與符號編輯器共用） ─────────────
+
+/** 全域庫表（KiCad 第一次執行時從 template 複製的那份；目前所有使用者共用、唯讀）。 */
+export const GLOBAL_SYM_LIB_TABLE = 'kicad:/template/sym-lib-table';
+/** 使用者自己的全域庫表（對應 KiCad 的 ~/.config/kicad/10.0/sym-lib-table）；存在時取代官方範本。 */
+export const USER_SYM_LIB_TABLE = 'user:/.config/kicad/10.0/sym-lib-table';
+/** kicad-libs 產生的符號索引（不必下載整個庫就能列出與搜尋）。 */
+export const SYMBOL_INDEX_PATH = 'kicad:/.webos/symbols-index.json';
+
+/** 符號索引中的一個庫：`n` 名稱、`d` 說明、`k` 關鍵字、`u` 單元數、`p` 電源符號、`e` 衍生來源（format 2）。 */
+export interface SymbolIndexLib {
+  name: string;
+  symbols: { n: string; d?: string; k?: string; u?: number; p?: boolean; e?: string }[];
+}
+
+/** 解析 symbols-index.json（format 1、2；2 多了衍生來源 `e`）；格式不對回傳空陣列。 */
+export function parseSymbolIndex(text: string): SymbolIndexLib[] {
+  const j = JSON.parse(text) as { format?: unknown; libraries?: unknown };
+  if ((j.format !== 1 && j.format !== 2) || !Array.isArray(j.libraries)) return [];
+  const out: SymbolIndexLib[] = [];
+  for (const l of j.libraries as { name?: unknown; symbols?: unknown }[]) {
+    if (typeof l?.name !== 'string' || !Array.isArray(l.symbols)) continue;
+    out.push({ name: l.name, symbols: (l.symbols as SymbolIndexLib['symbols']).filter((x) => typeof x?.n === 'string') });
+  }
+  return out;
+}

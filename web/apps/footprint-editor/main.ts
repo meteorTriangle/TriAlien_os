@@ -101,7 +101,7 @@ import { padDialog } from './pad-dialog';
 import { cleanupGraphicsDialog } from './cleanup-dialog';
 import { closeFootprintChecker, footprintCheckerDialog } from './checker-dialog';
 import { openFootprintWizard } from './fp-wizard';
-import { LibraryPanel } from './libpanel';
+import { LibraryPanel } from '../shared/libpanel';
 import { cleanName, titleOf } from './fpnames';
 import { confirmFpDialog, errorDialog, infoDialog, revertDialog, saveAsDialog, saveChangesDialog } from './libdialogs';
 

@@ -1,7 +1,7 @@
 // 原理圖編輯器的邏輯層（不依賴 DOM，可在 Node 測試）：專案載入／儲存、檢視座標、命中測試、工具互動。
 import { Selection } from '@webos/cmd';
 import { incrementLabel, overrideFor, type FilterKey, type GridPrefs, type OverrideKey } from '@webos/kicad-ui';
-import { KICAD_PATH_VARS, LibTable, libUriToPath, ProjectDoc, SchematicDoc, SList, SymbolLibDoc, getAt, readPts, readSheet, type Vec2 } from '@webos/eda-core';
+import { GLOBAL_SYM_LIB_TABLE, USER_SYM_LIB_TABLE, SYMBOL_INDEX_PATH, parseSymbolIndex, type SymbolIndexLib, KICAD_PATH_VARS, LibTable, libUriToPath, ProjectDoc, SchematicDoc, SList, SymbolLibDoc, getAt, readPts, readSheet, type Vec2 } from '@webos/eda-core';
 import {
   SchEditor,
   applyAnnotation,
@@ -48,14 +48,8 @@ export const joinPath = (dir: string, name: string): string => (dir.endsWith('/'
 
 // ───────────── KiCad 官方函式庫 ─────────────
 
-/** 全域庫表（KiCad 第一次執行時從 template 複製的那份；目前所有使用者共用、唯讀）。 */
-export const GLOBAL_SYM_LIB_TABLE = 'kicad:/template/sym-lib-table';
-/** 使用者自己的全域庫表（對應 KiCad 的 ~/.config/kicad/10.0/sym-lib-table）；存在時取代官方範本。 */
-export const USER_SYM_LIB_TABLE = 'user:/.config/kicad/10.0/sym-lib-table';
-export { KICAD_PATH_VARS, libUriToPath };
+export { GLOBAL_SYM_LIB_TABLE, USER_SYM_LIB_TABLE, SYMBOL_INDEX_PATH, parseSymbolIndex, KICAD_PATH_VARS, libUriToPath };
 export const GLOBAL_FP_LIB_TABLE = 'kicad:/template/fp-lib-table';
-/** kicad-libs 產生的符號索引（不必下載整個庫就能列出與搜尋）。 */
-export const SYMBOL_INDEX_PATH = 'kicad:/.webos/symbols-index.json';
 export const kicadSymbolLibPath = (name: string): string => `${KICAD_PATH_VARS.KICAD10_SYMBOL_DIR}/${name}.kicad_sym`;
 
 export interface SymbolLibInfo {
@@ -76,23 +70,6 @@ export interface IndexedSymbol {
   power: boolean;
   /** 衍生符號的父符號（索引 format 2 起）。 */
   extends?: string;
-}
-
-interface SymbolIndexLib {
-  name: string;
-  symbols: { n: string; d?: string; k?: string; u?: number; p?: boolean; e?: string }[];
-}
-
-/** 解析 symbols-index.json（format 1、2；2 多了衍生來源 `e`）；格式不對回傳空陣列。 */
-export function parseSymbolIndex(text: string): SymbolIndexLib[] {
-  const j = JSON.parse(text) as { format?: unknown; libraries?: unknown };
-  if ((j.format !== 1 && j.format !== 2) || !Array.isArray(j.libraries)) return [];
-  const out: SymbolIndexLib[] = [];
-  for (const l of j.libraries as { name?: unknown; symbols?: unknown }[]) {
-    if (typeof l?.name !== 'string' || !Array.isArray(l.symbols)) continue;
-    out.push({ name: l.name, symbols: (l.symbols as SymbolIndexLib['symbols']).filter((x) => typeof x?.n === 'string') });
-  }
-  return out;
 }
 
 async function readLibTable(io: FileIO, path: string): Promise<ReturnType<LibTable['entries']>> {
