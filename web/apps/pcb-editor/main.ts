@@ -10,6 +10,9 @@ import { BoardDoc, EdaEditor, SList, atomText, list, serialize, sym, unescapeLab
 import { drawEditHandles, fitView, kicadZoom, parseBoardColor, scaleFromKicadZoom, screenToWorld, zoomAt, type View } from '@webos/fp-editor';
 import {
   DEFAULT_CONSTRAINTS,
+  applyBlockLayout,
+  blockAnchor,
+  blockCopies,
   boardLayers,
   boardMargins,
   boardTextVars,
@@ -79,6 +82,7 @@ import {
   groupLeaves,
   groupLibId,
   groupMembers,
+  linkSelectionGroup,
   groupTree,
   isItemLocked,
   setItemLocked,
@@ -173,6 +177,8 @@ import { teardropDialog } from './teardrop-dialog';
 import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
+import { DesignBlockUi } from './design-block-ui';
+import type { BlockRef, PlaceOptions } from './design-blocks';
 import { generateRuleAreasDialog, repeatLayoutDialog } from './multichannel-dialogs';
 import { align, centerOf, createArray, distribute, duplicateNodes, moveExact, packPlan, positionRelative, setLock, swap, type PlacementHost } from './placement-ui';
 
@@ -289,6 +295,8 @@ let moving: {
   delta: { x: number; y: number };
   base: CompiledBoard;
   moved: CompiledBoard;
+  /** 放下（true）或取消（false）之後（設計區塊的連續放置）。 */
+  after?: (commit: boolean) => void;
 } | null = null;
 
 const model: AppearanceModel = {
@@ -920,6 +928,7 @@ function setBoard(d: BoardDoc, path: string, proj: unknown, files: { text: strin
   rebuildScene();
   selectionChanged();
   updateTitle();
+  dbUi?.projectChanged();
 }
 
 /** 板子旁邊的 `.kicad_pro`（預先定義的線寬、過孔、網路類別、文字變數）；先列目錄，沒有就不讀（不留 404）。 */
@@ -1564,7 +1573,7 @@ function moveAnchor(items: readonly Pickable[], cursor: { x: number; y: number }
  * 所以 M 是讓錨點直接跳到游標（位置關係與 KiCad 相同）；拖曳時錨點保持與游標的相對位置再吸附格點
  * （KiCad 的拖曳沒有錄到，推定）。
  */
-function startMove(mode: 'key' | 'drag' | 'follow', cursorRaw: { x: number; y: number }, opts: { tx?: boolean; anchor?: { x: number; y: number }; defer?: boolean } = {}): void {
+function startMove(mode: 'key' | 'drag' | 'follow', cursorRaw: { x: number; y: number }, opts: { tx?: boolean; anchor?: { x: number; y: number }; defer?: boolean; after?: (commit: boolean) => void } = {}): void {
   if (!selected.length) return;
   if (selected.some((it) => it.node.head === 'table_cell')) setSelection(promoteCells(selected));
   const items = expandGroups(selected.filter((it) => !it.fp || !selected.some((t) => t.node === it.fp)));
@@ -1579,6 +1588,7 @@ function startMove(mode: 'key' | 'drag' | 'follow', cursorRaw: { x: number; y: n
     delta: { x: 0, y: 0 },
     base: compileBoard(scene.prims.filter((p) => !set.has(p)), () => new Path2D()),
     moved: highlight(movedPrims),
+    after: opts.after,
   };
   setStatus('Move：點左鍵放下，Esc 取消');
   // defer：第一次移動滑鼠才讓錨點跳到游標（Pack：KiCad 按 P 後版面先停在原選取的左上角，沒動滑鼠就點也放在那裡）
@@ -1607,10 +1617,12 @@ function finishMove(commit: boolean): void {
       editor.history.commit();
     } else editor.history.rollback();
     docChanged();
+    m.after?.(commit);
     return;
   }
   if (commit && (d.x || d.y)) applyOp('move', m.items, { k: 'move', d });
   else requestDraw();
+  m.after?.(commit);
 }
 
 /** 點選：Shift 加選，Ctrl 切換；多個同級候選時跳 Clarify Selection（KiCad 的行為）。 */
@@ -2436,6 +2448,18 @@ const placementHost: PlacementHost = {
 /** 開對話框的放置動作：同一時間只開一個，移動中不開。 */
 let lastClient: { x: number; y: number } | null = null;
 
+/** 從面板或選單開的對話框（設計區塊）：同一時間只開一個。 */
+async function modalRun<T>(fn: () => Promise<T>): Promise<T | undefined> {
+  if (dialogOpen) return undefined;
+  dialogOpen = true;
+  try {
+    return await fn();
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
 async function withDialog(fn: () => Promise<void>): Promise<void> {
   if (dialogOpen || moving || picking) return;
   dialogOpen = true;
@@ -2510,7 +2534,7 @@ function contextKindOf(it: Pickable): PcbItemKind {
     case 'fptext':
       return 'text';
     case 'group':
-      return 'group';
+      return groupLibId(it.node) ? 'group-linked' : 'group';
     default:
       return null;
   }
@@ -2579,6 +2603,100 @@ function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
     };
   }
   ctxMenu.open(menu, e.clientX, e.clientY, dyn);
+}
+
+// ── 設計區塊（15-H3b） ──────────────────────────────────────────────────
+
+let dbUi: DesignBlockUi | null = null;
+
+/** Design Blocks 面板的預覽：區塊的板子縮放到整個畫布（四周留 10%，rec-pcb42 found：25 mm 寬的板框畫成 250 px），所有層都畫。 */
+function drawBlockPreview(cv: HTMLCanvasElement, text: string | undefined): void {
+  const r = cv.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(r.width));
+  const hh = Math.max(1, Math.round(r.height));
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(hh * dpr);
+  const c = cv.getContext('2d');
+  if (!c) return;
+  let d: BoardDoc | undefined;
+  try {
+    d = text ? BoardDoc.parse(text) : undefined;
+  } catch {
+    d = undefined;
+  }
+  if (!d) {
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = palette.background.hex;
+    c.fillRect(0, 0, cv.width, cv.height);
+    return;
+  }
+  const sc = buildBoardScene(d.shape(), {
+    palette,
+    activeLayer: 'F.Cu',
+    root: d.root,
+    ...boardMargins(d.root),
+    textVars: boardTextVars(d.root),
+    ratsnestNet: () => false,
+    objects: { ratsnest: false, anchors: false },
+    // KiCad 的區塊預覽焊盤上只有編號、沒有網路名稱（rec-pcb42 bprops、rec-pcb44 anchor-found）
+    padNetNames: false,
+  });
+  const v = fitView(sc.bbox, w, hh);
+  drawBoard(c, compileBoard(sc.prims, () => new Path2D()), v, w, hh, dpr, { background: palette.background.hex, grid: null, boardArea: null });
+}
+
+/**
+ * 放置區塊的複本：uuid 換新、加進板子，選取後跟著游標移動（參考點見 blockAnchor），點左鍵放下；放下與加入是一步復原，
+ * Esc 取消時複本拿掉（推定，同 Duplicate）。
+ */
+function placeBlockCopies(blockRoot: SList, ref: BlockRef, opts: PlaceOptions, done: (placed: boolean) => void): void {
+  if (moving || picking || tool !== 'select') return done(false);
+  const copies = blockCopies(blockRoot, { asGroup: opts.group, libId: `${ref.lib}:${ref.name}`, name: ref.name });
+  const anchor = blockAnchor(copies.nodes);
+  if (!copies.nodes.length || !anchor) return done(false);
+  const cursor = hoverRaw ?? hover ?? { x: view.cx, y: view.cy };
+  editor.history.begin('Place Design Block');
+  for (const n of copies.nodes) editor.insert(n, doc.root, undefined, 'Place Design Block');
+  docChanged();
+  setSelection(copies.top.map((n) => pickOfNode(n)).filter((x): x is Pickable => !!x));
+  startMove('key', cursor, { tx: true, anchor: { x: anchor.x / 1e6, y: anchor.y / 1e6 }, after: done });
+  canvas.focus();
+}
+
+/** Save Selection as Design Block 之後：選取變成連結到區塊的群組（rec-pcb41 savesel），一步復原。 */
+function linkSelectionToBlock(items: SList[], libId: string, name: string): void {
+  const inside = enteredGroup;
+  let group: SList | undefined;
+  editor.history.transaction('Save Selection as Design Block', () => {
+    if (items.length === 1 && items[0]!.head === 'group') {
+      editor.edit('Save Selection as Design Block', [items[0]!], () => void linkSelectionGroup(items, libId, name));
+      group = items[0];
+      return;
+    }
+    const g = linkSelectionGroup(items, libId, name).group;
+    const moved = new Set(items.map((n) => uuidOf(n) ?? ''));
+    for (const pg of new Set(items.map((n) => gidx.parentOf.get(uuidOf(n) ?? '')).filter((x): x is SList => !!x))) {
+      editor.edit('Save Selection as Design Block', [pg], () => setGroupMembers(pg, [...groupMembers(pg).filter((u) => !moved.has(u)), ...(pg === inside ? [uuidOf(g)!] : [])]));
+    }
+    editor.insert(g, doc.root, undefined, 'Save Selection as Design Block');
+    group = g;
+  });
+  docChanged();
+  const gp = group ? pickOfNode(group) : undefined;
+  setSelection(gp ? [gp] : []);
+}
+
+/** Apply Design Block Layout（rec-pcb45）：每個群組套用連結的區塊，一步復原；套用後不選任何物件（apply1-done：No objects selected）。 */
+function applyBlockLayouts(jobs: { group: SList; block: SList }[]): (string | undefined)[] {
+  const name = 'Apply Design Block Layout';
+  const res: (string | undefined)[] = [];
+  editor.history.transaction(name, () => {
+    for (const j of jobs) res.push(applyBlockLayout(doc.root, j.group, j.block, ectx, mcOps(name)));
+  });
+  docChanged();
+  setSelection([]);
+  return res;
 }
 
 /** 放置與排列的動作（15-H1）。 */
@@ -2941,6 +3059,25 @@ async function main(): Promise<void> {
   }, hasSel);
   implementPlacement(a);
   implementGroups(a);
+  dbUi = new DesignBlockUi({
+    fs: webos.fs,
+    settings,
+    actions,
+    root: () => doc.root,
+    nets: () => netsAtLoad,
+    boardName: () => (filePath ? baseName(filePath).replace(/\.kicad_pcb$/, '') : 'untitled'),
+    projectDir: () => (filePath ? parentOf(filePath) : null),
+    selectionNodes: () => selectionTops().map((it) => it.node),
+    soleGroup: () => (soleGroup() ? selected[0]!.node : undefined),
+    modal: (fn) => modalRun(fn),
+    setStatus,
+    preview: drawBlockPreview,
+    place: placeBlockCopies,
+    linkSelection: linkSelectionToBlock,
+    applyLayouts: applyBlockLayouts,
+    layoutChanged: () => requestDraw(),
+  });
+  dbUi.implement(a);
   a('pcbnew.InteractiveEdit.properties', () => {
     if (selected.length === 1) void openItemDialog(selected[0]!).then((done) => !done && !dock.isVisible('properties') && dock.toggle('properties'));
     else if (!dock.isVisible('properties')) dock.toggle('properties');
@@ -2994,7 +3131,7 @@ async function main(): Promise<void> {
     menubar.el,
     tbTop.el,
     tbAux.el,
-    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-center' }, h('div', { class: 'pcb-stage' }, canvas, infoBarEl), netPane.el), tbRight.el, dock.right),
+    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-center' }, h('div', { class: 'pcb-stage' }, canvas, infoBarEl), netPane.el), tbRight.el, dock.right, dbUi.pane.el),
     msgPanel.el,
     h('div', { class: 'statusbar pcb-statusbar' }, h('span', { class: 'pcb-st-lead' }), statusZoom, statusXY, statusDelta, statusGrid, statusUnits, statusMsg),
   );

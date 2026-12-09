@@ -1,4 +1,8 @@
 // PCB 編輯器選單（kicad10/pcb-editor.md）的項目 → KiCad 10 動作名稱（kicad10/default.hotkeys）。
+import dblockBlockSelMd from './kicad10/dialogs/pcb-editor/dblock-block-sel.md?raw';
+import dblockBlockMd from './kicad10/dialogs/pcb-editor/dblock-block.md?raw';
+import dblockLibrarySelMd from './kicad10/dialogs/pcb-editor/dblock-library-sel.md?raw';
+import dblockLibraryMd from './kicad10/dialogs/pcb-editor/dblock-library.md?raw';
 import pcbnewMenuMd from './kicad10/pcb-editor.md?raw';
 import pcbnewToolbars from './kicad10/toolbars/pcbnew-toolbars.json?raw';
 import { registerMenuLabels } from './labels';
@@ -6,6 +10,22 @@ import { parseMenuMarkdown } from './menu-data';
 import { parseToolbars, toolbarActions } from './toolbar-data';
 
 export const PCBNEW_MENUS = parseMenuMarkdown(pcbnewMenuMd);
+
+/**
+ * Design Blocks 面板的右鍵選單（15-H3b，rec-pcb41／42）：函式庫列（板上有選取時多 Save Selection as Design Block...）、區塊列。
+ * Pin／Unpin Library 依釘選狀態換一項（App 處理）；Recently Used 列用函式庫的選單。
+ */
+export const PCB_DBLOCK_MENUS = { library: parseMenuMarkdown(dblockLibraryMd), librarySel: parseMenuMarkdown(dblockLibrarySelMd), block: parseMenuMarkdown(dblockBlockMd), blockSel: parseMenuMarkdown(dblockBlockSelMd) };
+
+export const PCB_DBLOCK_ACTIONS: Readonly<Record<string, string>> = {
+  'Place Design Block': 'pcbnew.InteractiveDrawing.placeDesignBlock',
+  Properties: 'pcbnew.PcbDesignBlockControl.editDesignBlockProperties',
+  'Save Board as Design Block': 'pcbnew.PcbDesignBlockControl.saveBoardAsDesignBlock',
+  'Save Selection as Design Block': 'pcbnew.PcbDesignBlockControl.saveSelectionAsDesignBlock',
+  'Update Design Block from Board': 'pcbnew.PcbDesignBlockControl.updateDesignBlockFromBoard',
+  'Update Design Block from Selection': 'pcbnew.PcbDesignBlockControl.updateDesignBlockFromSelection',
+  'Delete Design Block': 'pcbnew.PcbDesignBlockControl.deleteDesignBlock',
+};
 
 /**
  * KiCad 10 PCB 編輯器的預設工具列（`rec-pcb2.sh` 讓 KiCad 寫出的 JSON）：TOP_MAIN 41 項、TOP_AUX 13 項（線寬、過孔、
@@ -232,6 +252,9 @@ const PCBNEW_CONTEXT_ONLY = [
   'pcbnew.InteractiveEdit.swap',
   ...['alignLeft', 'alignCenterX', 'alignRight', 'alignTop', 'alignCenterY', 'alignBottom'].map((x) => `pcbnew.AlignAndDistribute.${x}`),
   ...['HorizontallyCenters', 'HorizontallyGaps', 'VerticallyCenters', 'VerticallyGaps'].map((x) => `pcbnew.AlignAndDistribute.distribute${x}`),
+  // 設計區塊（15-H3b）：群組的右鍵、Design Blocks 面板的右鍵與 Shift+B
+  ...['placeDesignBlock', 'placeLinkedDesignBlock', 'saveToLinkedDesignBlock', 'applyDesignBlockLayout'].map((x) => `pcbnew.InteractiveDrawing.${x}`),
+  ...['saveBoardAsDesignBlock', 'saveSelectionAsDesignBlock', 'editDesignBlockProperties', 'deleteDesignBlock', 'updateDesignBlockFromBoard', 'updateDesignBlockFromSelection'].map((x) => `pcbnew.PcbDesignBlockControl.${x}`),
 ];
 
 const PCBNEW_KNOWN = new Set([

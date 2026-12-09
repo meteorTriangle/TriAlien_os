@@ -162,6 +162,7 @@ export const KICAD_PATH_VARS: Readonly<Record<string, string>> = {
   KICAD10_FOOTPRINT_DIR: 'kicad:/footprints',
   KICAD10_3DMODEL_DIR: 'kicad:/3dmodels',
   KICAD10_TEMPLATE_DIR: 'kicad:/template',
+  KICAD10_DESIGN_BLOCK_DIR: 'kicad:/blocks',
 };
 
 /**

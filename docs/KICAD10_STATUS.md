@@ -21,7 +21,7 @@
 | 工具列（按鈕、群組、控制項、提示） | 12A | ✅ | `kicad-ui.test.ts`（工具列動作與圖示） | 原理圖、符號編輯器 |
 | 【v10】可自訂工具列 | 12A | 🔶 | `kicad-ui/toolbar-custom.ts` + `toolbar-custom.test.ts` | 模型與持久化完成；設定頁 UI 待接 |
 | 右鍵選單依選取內容組成 | 12A | ✅ | 14 種物件與記錄相同（D12A-20～24） | 原理圖；其他編輯器隨各 Phase |
-| 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面；拖出標題列成為浮動面板（可移動、調整大小、重載後還原）、雙擊或拖到左右邊緣放回停靠 | 12A | 🔶 | D12A-19、D12A-71，瀏覽器實測 | 浮動樣式與停靠提示是近似（沒有錄製 wxAUI 浮動畫面）；設計區塊面板未做 |
+| 可停靠面板：移到另一側、調整寬度、關閉與重開、依編輯器記憶版面；拖出標題列成為浮動面板（可移動、調整大小、重載後還原）、雙擊或拖到左右邊緣放回停靠 | 12A | 🔶 | D12A-19、D12A-71，瀏覽器實測 | 浮動樣式與停靠提示是近似（沒有錄製 wxAUI 浮動畫面）；原理圖的設計區塊面板未做（PCB 的見 D15-28） |
 | 訊息面板與狀態列欄位（縮放、X／Y、dx／dy／dist、格點、單位、工具提示） | 12A | ✅ | `kicad10/panels/messages.md`；`apps/schematic/msg-panel.test.ts`、`kicad-ui/canvas-ops.test.ts`；瀏覽器實測 | 原理圖、符號編輯器。圓、弧、接點的訊息欄位沒有記錄到；符號編輯器選取單一圖元時仍顯示符號資料；專案有自訂網路類別時不顯示 Resolved Netclass；狀態列最左另有操作訊息（KiCad 沒有） |
 | 視窗標題（KiCad 10.0.8 的格式：`*ampli_ht [complex_hierarchy/ampli_ht_vertical] — Schematic Editor`、`complex_hierarchy:7805 — Symbol Editor`、`complex_hierarchy — KiCad 10.0`，含 `[Read Only]`、`[Unsaved]`） | 12A | ✅ | `title.test.ts` 對照 KiCad 讀出的 `kicad10/titles.tsv`（D12A-33） | 符號編輯器的 `*` 依整個庫是否修改（KiCad 依目前符號） |
 | 對話框框架：KiCad 的分頁與欄位、數值欄位算式與單位、多選 `<...>`、【v10】對話框內復原 | 12A | 🔶 | D12A-41；`kicad-ui/dialog.test.ts`（29 種算式與 KiCad 比對、復原順序）；瀏覽器實測 | 框架完成；原理圖（D12A-42）與符號編輯器（D12A-44）的屬性對話框已改用。其他 App 的對話框還沒改 |
@@ -193,7 +193,7 @@
 | 電路板檢視 | 10、15 | 🔶 | D15-1、D15-4；`pcb-core/scene.oracle.test.ts`（closeup 與 6 個變化、14 塊示範板、vme-wren、jetson 與 `kicad-cli pcb export svg` 逐層比對）、`board-canvas.test.ts`；Chromium 對照 rec-pcb 截圖 | `apps/pcb-editor` 的畫布（Canvas 2D 分批）；字型是 Helvetica 不是 Newstroke；小於 1.5 px 的文字不畫 |
 | 選取與基本編輯（點選、框選、Selection Filter、移動、旋轉、翻面、刪除、復原、Properties、訊息面板、存檔順序） | 15 | 🔶 | D15-5、D15-6；`pcb-core/board-edit.oracle.test.ts`（67 個運算結果與 KiCad 逐位元組相同）、`board-select.test.ts`（錄製的點選、框選、旋轉中心與 11 個 GUI 操作的存檔）、`save-order.test.ts`；Chromium `pcb15c.cjs` | 拖曳走線是平移（KiCad 是佈線器的 45° 拖曳，Phase 16）；標註的旋轉與翻面在 15-D；Properties 的 Net 不能改；移動中不能旋轉；復原後 uuid 不換（KiCad 會換） |
 | 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | 🔶 | D15-22；`pcb-core/stackup.test.ts`（2／4／6 層預設疊層與 KiCad 逐位元組相同）、`apps/pcb-editor/project-file.test.ts`；Chromium 照 rec-pcb20／21 操作 23 個實驗並存檔，22 個與 KiCad 逐位元組相同，另一個是刻意差異 | 15-G1：18 頁讀寫（只寫開過的頁、疊層、銅層數、Text Variables 寫進板子、網路類別、自訂規則檢查）。尚未支援的按鈕先停用：Add User Defined Layer、增刪介電層、材料清單、Import Settings、Import colors、調校設定檔與元件類別的新增；圖形化規則編輯器未做 |
-| 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | D15-25、D15-26、D15-27；`apps/pcb-editor/placement.oracle.test.ts`（31 項，與 KiCad 10.0.8 存出的檔相同）、`pcb-core/multichannel.oracle.test.ts`（10 項）、`pcb-core/net-propagate.test.ts`、`eda-core/geom/stroke-font.test.ts`（文字排版外框 66 筆）；Chromium 照錄製操作 70 個實驗 | 15-H1：右鍵選單、Move Exactly、Position Relative To、Create Array、Align／Distribute、Lock、Duplicate、Swap、Pack and Move；15-H2：群組（建立、解散、加入、移出、進入／離開、巢狀、Group Properties、命名群組的標題列）、移動後走線與過孔跟著焊盤改網路、焊盤的 M 與拖曳、多選的訊息面板；15-H3a：多通道（產生規則區、Repeat Layout、規則區 Placement 頁，規則區的顯示、點選、Properties 與訊息面板）。設計區塊（15-H3b）未做 |
+| 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | D15-25、D15-26、D15-27、D15-28；`apps/pcb-editor/placement.oracle.test.ts`（31 項，與 KiCad 10.0.8 存出的檔相同）、`pcb-core/multichannel.oracle.test.ts`（10 項）、`pcb-core/design-block.oracle.test.ts`（16 項）、`pcb-core/net-propagate.test.ts`、`eda-core/geom/stroke-font.test.ts`（文字排版外框 66 筆）；Chromium 照錄製操作 81 個實驗 | 15-H1：右鍵選單、Move Exactly、Position Relative To、Create Array、Align／Distribute、Lock、Duplicate、Swap、Pack and Move；15-H2：群組（建立、解散、加入、移出、進入／離開、巢狀、Group Properties、命名群組的標題列）、移動後走線與過孔跟著焊盤改網路、焊盤的 M 與拖曳、多選的訊息面板；15-H3a：多通道（產生規則區、Repeat Layout、規則區 Placement 頁，規則區的顯示、點選、Properties 與訊息面板）；15-H3b：設計區塊（面板、存成區塊、放置、連結群組的 Place／Save to Linked／Apply Design Block Layout、Properties／刪除／新庫／釘選，PCB 的 Preferences 有路徑與庫表管理）。預覽沒有格點 |
 | 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | 🔶 | D15-7～D15-11；`apps/pcb-editor/draw.gui.test.ts` 59 項（rec-pcb9～pcb12 的 59 個 KiCad 存檔）、`pcb-core/board-edit.oracle.test.ts`（dimlab 9 個運算）、`dimension.test.ts`、`barcode/kicad.test.ts`（205 個 kicad-cli 條碼符號）、`barcode.oracle.test.ts`、`table.test.ts`；Chromium `pcb15d.cjs`、`pcb15d2.cjs`（App 裡畫完存檔與 KiCad 相同） | 線、弧、矩形（含圓角）、圓、多邊形、貝茲、文字、文字方塊、覆銅／規則區域／非銅區、五種標註、點、條碼（五種碼制）、表格與它們的屬性對話框；Data Matrix 4/62 個符號內容不同（大小相同）；表格加減欄列與合併格子、匯入圖形、拖曳編輯點改形狀未做 |
 | 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | 🔶 | D15-12～D15-15；`pcb-core/zone-fill.test.ts`（17 塊實驗板 298 個覆銅逐層對 pcbnew 重新填充的面積：每格 < 0.1%；closeup 與 14 塊範例板整塊 < 0.1%，最大 0.033%）、`eda-core/geom/stroke-font.test.ts`（570 個文字外框量測） | 填充（實心與網格、熱焊盤輻條、優先權、孤島、修角）與 Fill All／Unfill All（B／Ctrl+B，可復原、寫進檔案）完成；覆銅管理器、合併、Draft Fill／Unfill Selected、自動重新填充未做；很小的 zone（< 0.2 mm²）殘差到 2%，0.007 mm² 的淚滴 −19% |
 | DRC（全部檢查、【v10】建議修正、排除） | 15 | 🔶 | `pcb-core/drc/` + `drc/drc.test.ts` + `apps/pcb-editor/drc-dialog.ts` | 15-F2b：DRC 對話框、畫布標記（位置與 KiCad 的排除鍵到 nm 相同，D15-21）、排除與嚴重度讀寫 .kicad_pro、報告的規則行；15-F1／F2a：23 種檢查（短路、走線交叉、間距、覆銅相交、未連接、懸空、環寬、孔徑、孔重疊、padstack、文字、封裝類型、銅與絲印對板邊、封裝外框重疊、孔在外框內）與排除清單，42 塊板逐筆對 kicad-cli（已知差異見 D15-18、D15-19）；絲印重疊、絲印壓銅、阻焊橋、連線寬度、長度與差動對、函式庫比對等類型，以及建議修正、Schematic Parity 還沒做 |
@@ -272,8 +272,8 @@
 | 2.7 封裝編輯器 | 14 | 130 | 47 | 83 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 58 | 147 |
-| 2.11 PCB 編輯器右鍵選單（13 種選取的聯集） | 15 | 147 | 78 | 69 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 62 | 143 |
+| 2.11 PCB 編輯器右鍵選單（13 種選取的聯集） | 15 | 148 | 81 | 67 |
 | 2.12 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.13 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.14 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1223,7 +1223,7 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | View › Panels › Search | `Ctrl+G` | ❌ | `common.Interactive.search` | 尚未實作 |
 | View › Panels › Appearance |  | 🔶 | `pcbnew.Control.showLayersManager` |  |
 | View › Panels › Net Inspector |  | 🔶 | `pcbnew.Control.showNetInspector` |  |
-| View › Panels › Design Blocks |  | ❌ | `pcbnew.PcbDesignBlockControl.showDesignBlockPanel` | 尚未實作 |
+| View › Panels › Design Blocks |  | 🔶 | `pcbnew.PcbDesignBlockControl.showDesignBlockPanel` |  |
 | View › Footprint Library Browser |  | ❌ | `common.Control.showFootprintBrowser` | 尚未實作 |
 | View › 3D Viewer | `Alt+3` | 🔶 | `common.Control.show3DViewer` |  |
 | View › Zoom In |  | 🔶 | `common.Control.zoomInCenter` |  |
@@ -1315,9 +1315,9 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Tools › Multi-Channel › Repeat Layout... |  | 🔶 | `pcbnew.Multichannel.repeatLayout` |  |
 | Tools › External Plugins › Refresh Plugins |  | ❌ | `common.API.pluginsReload` | 尚未實作 |
 | Tools › External Plugins › Open Plugin Directory |  | ❌ | `pcbnew.ScriptingTool.pluginsShowFolder` | 尚未實作 |
-| Preferences › Configure Paths… |  | ❌ | `common.SuiteControl.configurePaths` | 尚未實作 |
-| Preferences › Manage Footprint Libraries... |  | ❌ | `common.SuiteControl.showFootprintLibTable` | 尚未實作 |
-| Preferences › Manage Design Block Libraries... |  | ❌ | `common.SuiteControl.showDesignBLockLibTable` | 尚未實作 |
+| Preferences › Configure Paths… |  | 🔶 | `common.SuiteControl.configurePaths` |  |
+| Preferences › Manage Footprint Libraries... |  | 🔶 | `common.SuiteControl.showFootprintLibTable` |  |
+| Preferences › Manage Design Block Libraries... |  | 🔶 | `common.SuiteControl.showDesignBLockLibTable` |  |
 | Preferences › Preferences... | `Ctrl+,` | 🔶 | `common.SuiteControl.openPreferences` |  |
 | Preferences › Set Language › Default |  | ❌ |  | 尚未對應動作 |
 | Preferences › Set Language › العربية |  | ❌ |  | 尚未對應動作 |
@@ -1379,90 +1379,90 @@ Phase 15；記錄：`kicad10/pcbnew-context-*.md`。已遷移到 KiCad 框架（
 | 選單項目 | 鍵 | 狀態 | 動作名稱 | 備註 |
 |---|---|---|---|---|
 | Get and Move Footprint | `T` | ❌ | `pcbnew.InteractiveEdit.FindMove` | 尚未實作；1 種物件 |
-| Paste | `Ctrl+V` | ❌ | `common.Interactive.paste` | 尚未實作；17 種物件 |
-| Paste Special... | `Ctrl+Shift+V` | ❌ | `common.Interactive.pasteSpecial` | 尚未實作；17 種物件 |
-| Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` | 17 種物件 |
-| Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` | 17 種物件 |
-| Zoom › Zoom: 0.13 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 0.22 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 0.35 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 0.60 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 1.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 1.50 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 2.20 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 3.50 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 5.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 8.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 13.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 20.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 35.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 50.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 80.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 130.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 220.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Zoom › Zoom: 300.00 |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › Grid Origin... |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 25.4000 mm (1000.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 12.7000 mm (500.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 6.3500 mm (250.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 5.0800 mm (200.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 2.5400 mm (100.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 1.2700 mm (50.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.6350 mm (25.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.5080 mm (20.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.2540 mm (10.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.1270 mm (5.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.0508 mm (2.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.0254 mm (1.00 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 5.0000 mm (196.85 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 2.5000 mm (98.43 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 1.0000 mm (39.37 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.5000 mm (19.69 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.2500 mm (9.84 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.2000 mm (7.87 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.1000 mm (3.94 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.0500 mm (1.97 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.0250 mm (0.98 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Grid › 0.0100 mm (0.39 mils) |  | 🔶 |  | 依目前狀態產生；17 種物件 |
-| Select › Filter Selected Items... |  | ❌ | `pcbnew.InteractiveSelection.FilterSelection` | 尚未實作；16 種物件 |
-| Select › Select/Expand Connection | `U` | ❌ | `pcbnew.InteractiveSelection.SelectConnection` | 尚未實作；16 種物件 |
-| Select › Select All Tracks in Net |  | ❌ | `pcbnew.InteractiveSelection.SelectNet` | 尚未實作；16 種物件 |
-| Select › Items in Same Hierarchical Sheet |  | ❌ | `pcbnew.InteractiveSelection.SelectSameSheet` | 尚未實作；16 種物件 |
-| Select › Select on Schematic |  | ❌ | `pcbnew.InteractiveSelection.SelectOnSchematic` | 尚未實作；16 種物件 |
-| Select › Select All Unconnected Footprints | `O` | ❌ | `pcbnew.InteractiveSelection.SelectUnconnected` | 尚未實作；16 種物件 |
-| Select › Grab Nearest Unconnected Footprints | `Shift+O` | ❌ | `pcbnew.InteractiveSelection.GrabUnconnected` | 尚未實作；16 種物件 |
-| Move | `M` | 🔶 | `pcbnew.InteractiveMove.move` | 16 種物件 |
-| Move with Reference... |  | ❌ | `pcbnew.InteractiveMove.moveWithReference` | 尚未實作；16 種物件 |
+| Paste | `Ctrl+V` | ❌ | `common.Interactive.paste` | 尚未實作；18 種物件 |
+| Paste Special... | `Ctrl+Shift+V` | ❌ | `common.Interactive.pasteSpecial` | 尚未實作；18 種物件 |
+| Select All | `Ctrl+A` | 🔶 | `common.Interactive.selectAll` | 18 種物件 |
+| Unselect All | `Ctrl+Shift+A` | 🔶 | `common.Interactive.unselectAll` | 18 種物件 |
+| Zoom › Zoom: 0.13 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.22 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.35 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 0.60 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 1.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 1.50 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 2.20 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 3.50 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 5.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 8.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 13.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 20.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 35.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 50.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 80.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 130.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 220.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Zoom › Zoom: 300.00 |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › Grid Origin... |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 25.4000 mm (1000.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 12.7000 mm (500.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 6.3500 mm (250.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 5.0800 mm (200.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 2.5400 mm (100.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 1.2700 mm (50.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.6350 mm (25.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.5080 mm (20.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.2540 mm (10.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.1270 mm (5.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.0508 mm (2.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.0254 mm (1.00 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 5.0000 mm (196.85 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 2.5000 mm (98.43 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 1.0000 mm (39.37 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.5000 mm (19.69 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.2500 mm (9.84 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.2000 mm (7.87 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.1000 mm (3.94 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.0500 mm (1.97 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.0250 mm (0.98 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Grid › 0.0100 mm (0.39 mils) |  | 🔶 |  | 依目前狀態產生；18 種物件 |
+| Select › Filter Selected Items... |  | ❌ | `pcbnew.InteractiveSelection.FilterSelection` | 尚未實作；17 種物件 |
+| Select › Select/Expand Connection | `U` | ❌ | `pcbnew.InteractiveSelection.SelectConnection` | 尚未實作；17 種物件 |
+| Select › Select All Tracks in Net |  | ❌ | `pcbnew.InteractiveSelection.SelectNet` | 尚未實作；17 種物件 |
+| Select › Items in Same Hierarchical Sheet |  | ❌ | `pcbnew.InteractiveSelection.SelectSameSheet` | 尚未實作；17 種物件 |
+| Select › Select on Schematic |  | ❌ | `pcbnew.InteractiveSelection.SelectOnSchematic` | 尚未實作；17 種物件 |
+| Select › Select All Unconnected Footprints | `O` | ❌ | `pcbnew.InteractiveSelection.SelectUnconnected` | 尚未實作；17 種物件 |
+| Select › Grab Nearest Unconnected Footprints | `Shift+O` | ❌ | `pcbnew.InteractiveSelection.GrabUnconnected` | 尚未實作；17 種物件 |
+| Move | `M` | 🔶 | `pcbnew.InteractiveMove.move` | 17 種物件 |
+| Move with Reference... |  | ❌ | `pcbnew.InteractiveMove.moveWithReference` | 尚未實作；17 種物件 |
 | Route Selected | `Shift+X` | ❌ | `pcbnew.InteractiveRouter.RouteSelected` | 尚未實作；12 種物件 |
 | Route Selected From Other End | `Shift+E` | ❌ | `pcbnew.InteractiveRouter.RouteSelectedFromEnd` | 尚未實作；12 種物件 |
 | Unroute Selected |  | ❌ | `pcbnew.InteractiveSelection.unrouteSelected` | 尚未實作；12 種物件 |
 | Unroute Segment | `Back` | ❌ | `pcbnew.InteractiveSelection.unrouteSegment` | 尚未實作；12 種物件 |
 | Attempt Finish Selected (Autoroute) | `Shift+F` | ❌ | `pcbnew.InteractiveRouter.Autoroute` | 尚未實作；12 種物件 |
 | Drag 45 Degree Mode | `D` | ❌ | `pcbnew.InteractiveRouter.Drag45Degree` | 尚未實作；4 種物件 |
-| Rotate Counterclockwise | `R` | 🔶 | `pcbnew.InteractiveEdit.rotateCcw` | 16 種物件 |
-| Rotate Clockwise | `Shift+R` | 🔶 | `pcbnew.InteractiveEdit.rotateCw` | 16 種物件 |
-| Change Side / Flip | `F` | 🔶 | `pcbnew.InteractiveEdit.flip` | 16 種物件 |
-| Properties… | `E` | 🔶 | `pcbnew.InteractiveEdit.properties` | 10 種物件 |
+| Rotate Counterclockwise | `R` | 🔶 | `pcbnew.InteractiveEdit.rotateCcw` | 17 種物件 |
+| Rotate Clockwise | `Shift+R` | 🔶 | `pcbnew.InteractiveEdit.rotateCw` | 17 種物件 |
+| Change Side / Flip | `F` | 🔶 | `pcbnew.InteractiveEdit.flip` | 17 種物件 |
+| Properties… | `E` | 🔶 | `pcbnew.InteractiveEdit.properties` | 11 種物件 |
 | Open in Footprint Editor | `Ctrl+E` | ❌ | `pcbnew.EditorControl.EditFpInFpEditor` | 尚未實作；2 種物件 |
 | Update Footprint… |  | ❌ | `pcbnew.GlobalEdit.updateFootprint` | 尚未實作；2 種物件 |
 | Change Footprint… |  | ❌ | `pcbnew.GlobalEdit.changeFootprint` | 尚未實作；2 種物件 |
 | Attributes › Exclude from Bill of Materials |  | 🔶 |  | 依目前狀態產生；5 種物件 |
 | Attributes › Exclude from Position Files |  | 🔶 |  | 依目前狀態產生；5 種物件 |
-| Position › Move Exactly… | `Shift+M` | 🔶 | `pcbnew.InteractiveEdit.moveExact` | 16 種物件 |
-| Position › Position Relative To… | `Shift+P` | 🔶 | `pcbnew.PositionRelative.positionRelative` | 16 種物件 |
-| Position › Interactive Offset Tool |  | ❌ | `pcbnew.PositionRelative.interactiveOffsetTool` | 尚未實作；16 種物件 |
-| Locking › Lock |  | 🔶 |  | 依目前狀態產生；16 種物件 |
-| Locking › Toggle Lock | `L` | 🔶 | `pcbnew.EditorControl.toggleLock` | 16 種物件 |
-| Create from Selection › Create Array… | `Ctrl+T` | 🔶 | `pcbnew.Array.createArray` | 16 種物件 |
-| Grouping › Group Items |  | 🔶 | `common.Interactive.group` | 16 種物件 |
-| Grouping › Ungroup Items |  | 🔶 | `common.Interactive.ungroup` | 16 種物件 |
-| Grouping › Add Items |  | 🔶 | `common.Interactive.addToGroup` | 16 種物件 |
-| Grouping › Remove Items |  | 🔶 | `common.Interactive.removeFromGroup` | 16 種物件 |
-| Cut | `Ctrl+X` | ❌ | `common.Interactive.cut` | 尚未實作；16 種物件 |
-| Copy | `Ctrl+C` | ❌ | `common.Interactive.copy` | 尚未實作；16 種物件 |
-| Copy with Reference... |  | ❌ | `pcbnew.InteractiveMove.copyWithReference` | 尚未實作；16 種物件 |
-| Duplicate | `Ctrl+D` | 🔶 | `common.Interactive.duplicate` | 16 種物件 |
-| Delete | `Del` | 🔶 | `common.Interactive.delete` | 16 種物件 |
+| Position › Move Exactly… | `Shift+M` | 🔶 | `pcbnew.InteractiveEdit.moveExact` | 17 種物件 |
+| Position › Position Relative To… | `Shift+P` | 🔶 | `pcbnew.PositionRelative.positionRelative` | 17 種物件 |
+| Position › Interactive Offset Tool |  | ❌ | `pcbnew.PositionRelative.interactiveOffsetTool` | 尚未實作；17 種物件 |
+| Locking › Lock |  | 🔶 |  | 依目前狀態產生；17 種物件 |
+| Locking › Toggle Lock | `L` | 🔶 | `pcbnew.EditorControl.toggleLock` | 17 種物件 |
+| Create from Selection › Create Array… | `Ctrl+T` | 🔶 | `pcbnew.Array.createArray` | 17 種物件 |
+| Grouping › Group Items |  | 🔶 | `common.Interactive.group` | 17 種物件 |
+| Grouping › Ungroup Items |  | 🔶 | `common.Interactive.ungroup` | 17 種物件 |
+| Grouping › Add Items |  | 🔶 | `common.Interactive.addToGroup` | 17 種物件 |
+| Grouping › Remove Items |  | 🔶 | `common.Interactive.removeFromGroup` | 17 種物件 |
+| Cut | `Ctrl+X` | ❌ | `common.Interactive.cut` | 尚未實作；17 種物件 |
+| Copy | `Ctrl+C` | ❌ | `common.Interactive.copy` | 尚未實作；17 種物件 |
+| Copy with Reference... |  | ❌ | `pcbnew.InteractiveMove.copyWithReference` | 尚未實作；17 種物件 |
+| Duplicate | `Ctrl+D` | 🔶 | `common.Interactive.duplicate` | 17 種物件 |
+| Delete | `Del` | 🔶 | `common.Interactive.delete` | 17 種物件 |
 | Move Individually | `Ctrl+M` | ❌ | `pcbnew.InteractiveMove.moveIndividually` | 尚未實作；7 種物件 |
 | Swap | `Alt+S` | 🔶 | `pcbnew.InteractiveEdit.swap` | 7 種物件 |
 | Pack and Move Footprints | `P` | 🔶 | `pcbnew.InteractiveEdit.packAndMoveFootprints` | 5 種物件 |
@@ -1498,9 +1498,10 @@ Phase 15；記錄：`kicad10/pcbnew-context-*.md`。已遷移到 KiCad 框架（
 | Create from Selection › Create Rule Area from Selection... |  | ❌ | `pcbnew.Convert.convertToKeepout` | 尚未實作；5 種物件 |
 | Create from Selection › Create Arc from Selection |  | ❌ | `pcbnew.Convert.convertToArc` | 尚未實作；1 種物件 |
 | Copy as Text | `Ctrl+Shift+C` | ❌ | `common.Interactive.copyAsText` | 尚未實作；1 種物件 |
-| Enter Group |  | 🔶 | `common.Interactive.groupEnter` | 1 種物件 |
-| Place Linked Design Block |  | ❌ | `pcbnew.InteractiveDrawing.placeLinkedDesignBlock` | 尚未實作；1 種物件 |
-| Save to Linked Design Block |  | ❌ | `pcbnew.InteractiveDrawing.saveToLinkedDesignBlock` | 尚未實作；1 種物件 |
+| Enter Group |  | 🔶 | `common.Interactive.groupEnter` | 2 種物件 |
+| Place Linked Design Block |  | 🔶 | `pcbnew.InteractiveDrawing.placeLinkedDesignBlock` | 2 種物件 |
+| Save to Linked Design Block |  | 🔶 | `pcbnew.InteractiveDrawing.saveToLinkedDesignBlock` | 2 種物件 |
+| Apply Design Block Layout |  | 🔶 | `pcbnew.InteractiveDrawing.applyDesignBlockLayout` | 1 種物件 |
 | Leave Group |  | 🔶 | `common.Interactive.groupLeave` | 2 種物件 |
 | Shape Modification › Simplify Polygons |  | ❌ | `pcbnew.InteractiveEdit.simplifyPolygons` | 尚未實作；1 種物件 |
 | Shape Modification › Move Midpoint To... |  | ❌ | `pcbnew.InteractiveEdit.moveMidpoint` | 尚未實作；2 種物件 |

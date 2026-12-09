@@ -120,6 +120,9 @@ const TRACK_TYPE: Record<string, number> = { segment: 0, via: 1, arc: 2 };
 const DIM_TYPE: Record<string, number> = { aligned: 0, leader: 1, center: 2, radial: 3, orthogonal: 4 };
 
 /** 頂層節點的類別（0 封裝、1 圖形、2 走線、3 覆銅區），其他回傳 -1。 */
+/** 存檔時會排序的頂層物件（封裝、板面圖形、走線、覆銅、群組）；表頭（general、layers、setup…）不算。 */
+export const isBoardItem = (n: SList): boolean => topClass(n) >= 0;
+
 function topClass(n: SList): number {
   if (n.head === 'footprint') return 0;
   if (SHAPES.has(n.head) || n.head in DRAW_RANK) return 1;

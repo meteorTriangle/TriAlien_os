@@ -9,6 +9,7 @@ import groupEnteredMd from './kicad10/pcbnew-context-group-entered.md?raw';
 import groupFootprintMd from './kicad10/pcbnew-context-group-footprint.md?raw';
 import groupMemberMd from './kicad10/pcbnew-context-group-member.md?raw';
 import groupPadMd from './kicad10/pcbnew-context-group-pad.md?raw';
+import groupLinkedMd from './kicad10/pcbnew-context-group-linked.md?raw';
 import groupMd from './kicad10/pcbnew-context-group.md?raw';
 import noneMd from './kicad10/pcbnew-context-none.md?raw';
 import padFootprintMd from './kicad10/pcbnew-context-pad-footprint.md?raw';
@@ -40,6 +41,7 @@ export type PcbContextKind =
   | 'via'
   | 'text'
   | 'group'
+  | 'group-linked'
   | 'group-footprint'
   | 'group-member'
   | 'group-entered'
@@ -59,6 +61,7 @@ export const PCB_CONTEXT_MENUS: Readonly<Record<PcbContextKind, MenuEntry[]>> = 
   via: parseMenuMarkdown(viaMd),
   text: parseMenuMarkdown(textMd),
   group: parseMenuMarkdown(groupMd),
+  'group-linked': parseMenuMarkdown(groupLinkedMd),
   'group-footprint': parseMenuMarkdown(groupFootprintMd),
   'group-member': parseMenuMarkdown(groupMemberMd),
   'group-entered': parseMenuMarkdown(groupEnteredMd),
@@ -125,6 +128,7 @@ export const PCB_CONTEXT_ACTIONS: Readonly<Record<string, string>> = {
   'Align/Distribute/Distribute Vertically with Even Gaps': 'pcbnew.AlignAndDistribute.distributeVerticallyGaps',
   'Enter Group': 'common.Interactive.groupEnter',
   'Leave Group': 'common.Interactive.groupLeave',
+  'Apply Design Block Layout': 'pcbnew.InteractiveDrawing.applyDesignBlockLayout',
   'Place Linked Design Block': 'pcbnew.InteractiveDrawing.placeLinkedDesignBlock',
   'Save to Linked Design Block': 'pcbnew.InteractiveDrawing.saveToLinkedDesignBlock',
   'Shape Modification/Simplify Polygons': 'pcbnew.InteractiveEdit.simplifyPolygons',
@@ -180,7 +184,7 @@ export const PCB_CONTEXT_ACTIONS: Readonly<Record<string, string>> = {
 registerMenuLabels(PCB_CONTEXT_ACTIONS);
 
 /** 選取中的一個物件的種類（App 依節點判斷）；`null` 是沒有記錄的物件（標註、表格、條碼、圖片…）。 */
-export type PcbItemKind = 'footprint' | 'pad' | 'track' | 'via' | 'text' | 'group' | 'zone' | 'shape' | null;
+export type PcbItemKind = 'footprint' | 'pad' | 'track' | 'via' | 'text' | 'group' | 'group-linked' | 'zone' | 'shape' | null;
 
 const SINGLE: readonly PcbContextKind[] = ['footprint', 'pad', 'track', 'via', 'text', 'zone', 'shape'];
 
@@ -223,6 +227,8 @@ export function composePcbContextMenu(kinds: readonly PcbItemKind[]): MenuEntry[
   if (kinds.length === 0) return PCB_CONTEXT_MENUS.none;
   const n = kinds.length;
   if (n === 1) return kinds[0] ? PCB_CONTEXT_MENUS[kinds[0]] : PCB_CONTEXT_GENERIC;
+  // 連結到設計區塊的群組和其他物件一起選：當成一般群組（rec-pcb42 只錄到單選）
+  if (kinds.includes('group-linked')) return composePcbContextMenu(kinds.map((k) => (k === 'group-linked' ? 'group' : k)));
   // 群組與其他物件一起選：群組當成封裝組合，但只給全部是封裝時才有的項目（Update Footprints from Library...、
   // Change Footprints...、Attributes）拿掉，沒有直接選到封裝時也沒有 Pack and Move Footprints（rec-pcb29 ctx-grpadd：
   // 群組＋焊盤；rec-pcb31 ctx-grpfp：群組＋封裝）。群組與走線等的組合沒有錄到，照同一規則推定。

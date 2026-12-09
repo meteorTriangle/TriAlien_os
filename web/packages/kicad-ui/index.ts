@@ -8,7 +8,7 @@ export { ACTION_EVENT, ActionManager, FIXED_KEYS, parseHotkeys, type ActionEvent
 export type { ActionImpl, ActionManagerOptions } from './actions';
 export { EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, eeschemaIncludes } from './eeschema';
 export { FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, FPEDIT_SCOPES, FPEDIT_TOOLBARS, FPEDIT_TREE_ACTIONS, FPEDIT_TREE_MENUS, fpeditIncludes } from './fpedit';
-export { PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, PCBNEW_SCOPES, PCBNEW_TOOLBARS, pcbnewIncludes } from './pcbnew';
+export { PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, PCBNEW_SCOPES, PCBNEW_TOOLBARS, PCB_DBLOCK_ACTIONS, PCB_DBLOCK_MENUS, pcbnewIncludes } from './pcbnew';
 export {
   BUILTIN_COLOR_THEMES,
   BUILTIN_THEME_NAMES,

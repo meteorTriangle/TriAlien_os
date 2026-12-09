@@ -292,7 +292,7 @@ export function anchorOffset(anchor: SList, match: SList): Pt {
 const inside = (p: Pt, poly: readonly Pt[]): boolean => pointInPolygon(p, poly);
 
 /** 走線兩端（弧形含中點）都在多邊形內；過孔是中心在內（rec-pcb36 repick：135 條被換掉的走線兩端都在同一個目標區內，跨區的保留）。 */
-function trackInside(n: SList, poly: readonly Pt[]): boolean {
+export function trackInside(n: SList, poly: readonly Pt[]): boolean {
   if (n.head === 'via') {
     const at = n.child('at');
     return !!at && inside({ x: nm(at.argNum(0)), y: nm(at.argNum(1)) }, poly);
@@ -319,7 +319,7 @@ function otherInside(n: SList, poly: readonly Pt[]): boolean {
 }
 
 /** 網路名稱（新格式 `(net "名稱")`、舊格式 `(net 3 "名稱")` 或 `(net 3)`）。 */
-function netOf(root: SList, n: SList): string {
+export function netOf(root: SList, n: SList): string {
   const c = n.child('net');
   if (!c) return '';
   const a = c.arg(0);
@@ -328,7 +328,7 @@ function netOf(root: SList, n: SList): string {
 }
 
 /** 參考封裝焊盤的網路 → 目標封裝同編號焊盤的網路（第一次出現的為準）。 */
-function netMap(root: SList, pairs: Map<SList, SList>): Map<string, string> {
+export function netMap(root: SList, pairs: Map<SList, SList>): Map<string, string> {
   const m = new Map<string, string>();
   for (const [r, t] of pairs) {
     const tp = new Map<string, string>();

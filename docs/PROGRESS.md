@@ -14,6 +14,15 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-09**：**15-H3b 設計區塊**（D15-28）。
+  - **Design Blocks 面板**（View › Panels › Design Blocks）：搜尋、函式庫樹（最上面是 Recently Used）、說明、預覽與三個放置選項，版面和 KiCad 相同；面板開關會記住。
+  - **存成區塊**：Save Board／Save Selection as Design Block、Save to Linked Design Block、Update Design Block from Board／Selection，寫出的 .kicad_pcb 與 .json 和 KiCad 相同；存選取之後選取變成連結到區塊的群組。區塊的 Properties…、Delete Design Block、New Library…、Pin／Unpin Library 都有。
+  - **放置**：Place Design Block（Shift+B）跟著游標放，參考點、群組、重複放置都和 KiCad 一樣；連結群組的右鍵選單有 Place／Save to Linked Design Block。
+  - **套用版面**（Apply Design Block Layout）：把區塊的擺放套回板上的連結群組，封裝、走線、過孔的結果和 KiCad 存檔相同；群組不符時開和 KiCad 一樣的報告。
+  - **Preferences 選單**：PCB 編輯器也有 Configure Paths…、Manage Footprint Libraries...、Manage Design Block Libraries...。
+  - **錄製**：rec-pcb37～45 共 9 輪。
+  - **驗證**：新增 16 項 oracle 測試（存整塊板逐字相同；存選取只差 KiCad 每次新產生的欄位 uuid；放置 4 種、套用 4 種與 KiCad 存檔相同）；Chromium 照錄製操作 11 個實驗，放置、存選取（區塊檔與 .json）、套用 4 種的存檔都和 KiCad 相同，面板、4 種右鍵選單、Properties 與報告對話框和 KiCad 截圖對照；15-H2 的 38 個瀏覽器實驗結果不變；tsc、vitest 全部（2086 項）通過。
+  - **與 KiCad 不同／還沒做**：預覽沒有格點；面板的樹比 KiCad 矮（WebOS 視窗較小）；不是 KiCad 存過的板子存成區塊時，表頭不會像 KiCad 那樣補齊。幾個沒錄到的細節是推定的（見 D15-28）。原理圖的設計區塊（13B）還沒做。
 - **2026-12-09**：**15-H3a 多通道**（D15-27）。
   - **產生規則區**（Tools › Multi-Channel › Generate Placement Rule Areas）：可以依子圖紙、元件類別或群組產生放置規則區，外框、名稱、設定和存檔格式都和 KiCad 相同；可選擇取代既有的規則區、把封裝和規則區組成群組。
   - **Repeat Layout**：先選參考規則區，或在畫布上點（游標旁顯示 KiCad 的提示），對話框可選錨點封裝、要複製到哪些目標通道、要不要複製走線與其他物件、要不要組成群組。目標通道的封裝位置、欄位、走線與過孔、規則區外框都照 KiCad 複製。
@@ -22,7 +31,7 @@
   - **網路**：沒接東西的過孔碰到覆銅時，改成覆銅的網路（KiCad 的行為）。
   - **錄製**：rec-pcb34～36 共 3 輪，14 個實驗。
   - **驗證**：新增 10 項 oracle 測試，9 個 KiCad 存檔的摘要（封裝、規則區、走線、群組）全部相同；Chromium 照錄製操作 12 個實驗，存檔摘要都和 KiCad 相同，兩個對話框、挑選提示、Properties、訊息面板與 KiCad 截圖逐一對照；15-H1、15-H2 的瀏覽器實驗結果不變；console 沒有錯誤；tsc、vitest 全部（2070 項）通過。
-  - **與 KiCad 不同／還沒做**：KiCad 在一個特殊情況（目標區原本在群組裡、在進入的群組裡選參考區）會把群組換掉並把複本加進進入的群組，這裡刻意不跟。幾個沒錄到的細節是推定的（見 D15-27）。設計區塊（15-H3b）還沒做。
+  - **與 KiCad 不同／還沒做**：KiCad 在一個特殊情況（目標區原本在群組裡、在進入的群組裡選參考區）會把群組換掉並把複本加進進入的群組，這裡刻意不跟。幾個沒錄到的細節是推定的（見 D15-27）。設計區塊見 15-H3b。
 - **2026-12-09**：**15-H2 群組與移動後的網路**（D15-26）。
   - **群組**：右鍵 Grouping › Group Items／Ungroup Items／Add Items／Remove Items。點群組的任何成員（包括成員封裝的焊盤與文字）或框選碰到它，選到的是整個群組，畫洋紅色外框；拖曳、R、F、M、Shift+M、Delete、L、Ctrl+D 都作用在整個群組，旋轉中心和存檔結果與 KiCad 相同。巢狀群組也可以。有名稱的群組在外框上方顯示名稱。
   - **進入群組**：雙擊進入，裡面可以單獨選成員、移出成員；Esc 先清選取、再按一次離開；右鍵選單多一項 Leave Group。

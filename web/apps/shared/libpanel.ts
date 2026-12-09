@@ -29,6 +29,10 @@ export interface LibPanelOptions {
   modified?: (lib: string) => boolean;
   /** 符號編輯器（WebOS）：把項目拖到另一個庫的列上；按著 Shift 是移動，否則複製。 */
   drop?: (src: { lib: string; name: string }, dstLib: string, move: boolean) => void;
+  /** 選取的列改變（點選、鍵盤、搜尋自動選最符合的）；設計區塊面板用來顯示說明與預覽。 */
+  onSelect?: (node: FpNode | undefined) => void;
+  /** 固定在第一列的庫（設計區塊的 `-- Recently Used --`，釘選的庫排在它後面）；它沒有項目時不畫展開箭頭。 */
+  topLib?: string;
 }
 
 const DRAG_TYPE = 'application/x-webos-libitem';
@@ -64,6 +68,7 @@ export class LibraryPanel {
   private selected: string | undefined;
   private menu: HTMLElement | null = null;
   private loading = new Set<string>();
+  private notified: string | undefined;
 
   constructor(private readonly o: LibPanelOptions) {
     this.search = h('input', { type: 'text', class: 'klib-search', 'aria-label': 'Search', spellcheck: false }) as HTMLInputElement;
@@ -139,6 +144,8 @@ export class LibraryPanel {
     // 搜尋要看到每個庫的封裝：把還沒載入的庫都載入（官方庫有索引，一次讀完）
     if (q.trim()) this.loadMissing(this.o.libs().filter((l) => !l.items).map((l) => l.name));
     this.roots = buildFpTree(this.treeLibs(), this.o.pinned(), q, this.sort);
+    const top = this.o.topLib === undefined ? -1 : this.roots.findIndex((r) => r.key === this.o.topLib);
+    if (top > 0) this.roots.unshift(...this.roots.splice(top, 1));
     if (q.trim()) {
       this.expanded = expandedForSearch(this.roots);
       this.reflow();
@@ -188,7 +195,8 @@ export class LibraryPanel {
     for (let i = first; i < last; i++) {
       const { node, depth } = this.rows[i]!;
       const open = this.expanded.has(node.key);
-      const exp = h('span', { class: 'klib-exp' }, node.kind === 'lib' ? (open ? '⌄' : '›') : '');
+      const bare = node.kind === 'lib' && node.key === this.o.topLib && node.children.length === 0;
+      const exp = h('span', { class: 'klib-exp' }, node.kind === 'lib' && !bare ? (open ? '⌄' : '›') : '');
       exp.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (node.kind === 'lib') this.toggle(node);
@@ -209,6 +217,10 @@ export class LibraryPanel {
       });
       if (this.o.drop) this.dragAndDrop(row, node);
       this.spacer.append(row);
+    }
+    if (this.selected !== this.notified) {
+      this.notified = this.selected;
+      this.o.onSelect?.(this.selectedNode());
     }
   }
 

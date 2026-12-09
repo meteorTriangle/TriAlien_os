@@ -17,6 +17,7 @@ export const BUILTIN_PATH_VARS: Readonly<Record<string, string>> = {
   KICAD10_FOOTPRINT_DIR: 'kicad:/footprints',
   KICAD10_3DMODEL_DIR: 'kicad:/3dmodels',
   KICAD10_TEMPLATE_DIR: 'kicad:/template',
+  KICAD10_DESIGN_BLOCK_DIR: 'kicad:/blocks',
 };
 
 interface Kind {
@@ -32,7 +33,7 @@ interface Kind {
 export const LIB_KINDS: Readonly<Record<'sym' | 'fp' | 'dblock', Kind>> = {
   sym: { kind: 'sym', file: 'sym-lib-table', title: 'Symbol Libraries', ext: '.kicad_sym', filter: 'KiCad symbol library files (*.kicad_sym)', formats: ['KiCad', 'Legacy', 'Table'], vars: ['KICAD10_SYMBOL_DIR'] },
   fp: { kind: 'fp', file: 'fp-lib-table', title: 'Footprint Libraries', ext: '.pretty', filter: 'KiCad footprint library folders (*.pretty)', formats: ['KiCad', 'Legacy', 'Table'], vars: ['KICAD10_FOOTPRINT_DIR', 'KICAD10_3DMODEL_DIR'] },
-  dblock: { kind: 'dblock', file: 'design-block-lib-table', title: 'Design Block Libraries', ext: '.kicad_blocks', filter: 'KiCad design block library folders (*.kicad_blocks)', formats: ['KiCad', 'Table'], vars: ['KICAD10_TEMPLATE_DIR'] },
+  dblock: { kind: 'dblock', file: 'design-block-lib-table', title: 'Design Block Libraries', ext: '.kicad_blocks', filter: 'KiCad design block library folders (*.kicad_blocks)', formats: ['KiCad', 'Table'], vars: ['KICAD10_3DMODEL_DIR', 'KICAD10_DESIGN_BLOCK_DIR'] },
 };
 
 async function mkdirs(fs: MgrFs, path: string): Promise<void> {
