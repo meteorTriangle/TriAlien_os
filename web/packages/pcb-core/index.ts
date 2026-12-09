@@ -14,4 +14,5 @@ export * from './board-select';
 export * from './dimension';
 export * from './barcode';
 export * from './table';
+export * from './net-inspector';
 export * from './drc/index';

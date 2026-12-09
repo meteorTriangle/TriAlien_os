@@ -14,6 +14,14 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-09**：**15-G3 Net Inspector**（D15-24）。
+  - **面板**：View › Panels › Net Inspector 打開，位置照 KiCad 10.0.8 停在畫布下方、左右工具列之間；Filter 搜尋框、齒輪選單、可排序與調欄寬的表格，欄寬、列高與 KiCad 相同。大板只畫看得到的列。
+  - **數值**：每個網路的 Total／Via Count／Via Length／Track Length／Die Length／Pad Count 與每個銅層的長度，規則全從 KiCad 的表格歸納：走線伸進焊盤與過孔的部分怎麼算、過孔長度怎麼取疊層高度、網路類別的萬用字元與正規表示式。13 塊範例板 3492/3572 個網路完全相同。
+  - **選單**：齒輪（Filter by Net Name／Netclass、Group by Netclass、自訂群組、Show Zero Pad Nets、Show Unconnected Nets、Show Time Domain Details、Save Net Inspector Report...、Show / Hide Columns）、欄位標題右鍵（Auto-fit）、列右鍵（Highlight／Clear Net Highlighting、Rename／Delete Selected Net、Add Net...）。報告檔與 KiCad 逐字相同。
+  - **網路高亮**：列右鍵或在畫布上按 ` 高亮游標下物件的網路（同一個再按一次清除），~ 清除。
+  - **順便修正**：網路類別的樣式也接受正規表示式（淚滴也用到），tiny_tapeout 的 cinc／out3 因此分到正確的類別。
+  - **驗證**：tsc、pcb-core／PCB 編輯器／kicad-ui 測試 525 項通過；Chromium 在 pic_programmer 上照錄製操作：三個選單的項目與勾選狀態、分組、排序、Time Domain、篩選與 KiCad 相同；改名與刪除網路後存檔、Ctrl+Z 後存檔回到原檔；console 沒有錯誤。
+  - **與 KiCad 不同／還沒做**：5 塊板共 10 個網路的長度不同（D15-24 列出）；自訂群組、改名／刪除／新增網路的對話框與網路高亮的樣子沒有錄到，是自己設計的；最大的板（vme-wren）重算約 1.2 秒，面板開著時編輯後會延後重算。
 - **2026-12-09**：**15-G2 淚滴與 Set Teardrops 對話框**（D15-23）。
   - **對話框**：Edit › Edit Teardrops… 開 Set Teardrops，版面照 KiCad 10.0.8：Scope（PTH pads、SMD pads、Vias、Track to track）、Filter Items（網路、網路類別、層、Round pads only、Existing teardrops only、Selected items only）、Action（Remove teardrops、Remove all teardrops、Add teardrops with default values for shape、Add teardrops with specified values:）。「Edit default values in Board Setup」開 Board Setup 的 Teardrops 頁。Apply 套用但視窗留著，每次 Apply 是一個復原步驟。
   - **產生淚滴**：全部規則從 KiCad 存出的檔量出（3 次錄製、2 塊實驗板、8 塊範例板），包括多邊形化、尺寸、跨兩段、焊盤上的點、碰撞與間距、穿過焊盤的走線、Prefer zone connection、走線對走線。寫進檔案的格式與 KiCad 相同。

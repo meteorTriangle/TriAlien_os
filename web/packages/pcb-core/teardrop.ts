@@ -849,6 +849,18 @@ export function teardropsOfAnchor(board: BoardShape, zones: readonly SList[], an
 
 // ───────────── Set Teardrops 對話框的動作 ─────────────
 
+/** 網路類別樣式：萬用字元（`*`、`?`）或正規表示式，都要整個名稱符合（rec-pcb25：tt 的 `.*out\\d+`、`in\\d+`）。 */
+function patternTest(pattern: string): (net: string) => boolean {
+  const wild = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
+  let re: RegExp | undefined;
+  try {
+    re = new RegExp(`^(?:${pattern})$`);
+  } catch {
+    re = undefined;
+  }
+  return (net) => wild.test(net) || !!re?.test(net);
+}
+
 /** 網路類別（`.kicad_pro`：明確指定優先，再看樣式；多個樣式符合時優先權數字小的；都沒有是 Default）。 */
 export function netclassResolver(project: unknown): (net: string) => string {
   const ns = ((project as { net_settings?: Record<string, unknown> } | undefined)?.net_settings ?? {}) as Record<string, unknown>;
@@ -858,13 +870,13 @@ export function netclassResolver(project: unknown): (net: string) => string {
   const assign = (ns.netclass_assignments ?? {}) as Record<string, string | string[]>;
   const pats = ((Array.isArray(ns.netclass_patterns) ? ns.netclass_patterns : []) as { netclass?: unknown; pattern?: unknown }[])
     .filter((q): q is { netclass: string; pattern: string } => typeof q.netclass === 'string' && typeof q.pattern === 'string')
-    .map((q) => ({ cls: q.netclass, re: new RegExp(`^${q.pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`) }));
+    .map((q) => ({ cls: q.netclass, test: patternTest(q.pattern) }));
   return (net) => {
     const a = assign[net];
     const direct = Array.isArray(a) ? a[0] : a;
     if (direct) return direct;
     let best: { cls: string; p: number } | undefined;
-    for (const q of pats) if (q.re.test(net)) {
+    for (const q of pats) if (q.test(net)) {
       const p = prio.get(q.cls) ?? Number.MAX_SAFE_INTEGER;
       if (!best || p < best.p) best = { cls: q.cls, p };
     }

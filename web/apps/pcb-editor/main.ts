@@ -51,7 +51,11 @@ import {
   type TeardropDialogState,
   zoneNodes,
   graphicPrims,
-  inspectNets,
+  inspectBoardNets,
+  netRefs,
+  netclassResolver,
+  unescapeNetName,
+  type NetInspectorData,
   pcbPalette,
   routeCorner,
   routeDiffPair,
@@ -87,6 +91,7 @@ import {
   PropertyGrid,
   SelectionFilter,
   Toolbar,
+  askText,
   clarifySelection,
   colorThemeStore,
   fileDialog,
@@ -127,6 +132,7 @@ import { DrcDialog, type DrcHost, type DrcResults } from './drc-dialog';
 import { boardSetupDialog } from './board-setup';
 import { teardropDialog } from './teardrop-dialog';
 import { designSettings, projectText } from './project-file';
+import { NetInspectorPane } from './net-inspector-pane';
 
 const PCB_FILTER: FileFilter = { label: 'KiCad PCB (*.kicad_pcb)', patterns: ['*.kicad_pcb'] };
 /** 和封裝編輯器相同的格點清單（KiCad 預設）。 */
@@ -217,6 +223,8 @@ let picks: PickIndex = { items: [], byNode: new Map(), parent: new Map() };
 let selected: Pickable[] = [];
 /** 選取的物件高亮後的批次（選取改變或場景重建時重編）。 */
 let selCompiled: CompiledBoard | null = null;
+/** Net Inspector 的 Add Net... 加的網路（還沒有物件用到；KiCad 10 的檔案不寫沒用到的網路，所以不存檔）。 */
+const addedNets = new Set<string>();
 /** 框選中：起點、目前點（世界座標）與方向（右→左＝碰到就選）。 */
 let dragBox: { a: { x: number; y: number }; b: { x: number; y: number }; crossing: boolean } | null = null;
 /** 移動中（M 或拖曳）：被移動物件以外的畫面、移動中物件的高亮批次、錨點與目前位移（mm）。 */
@@ -242,6 +250,7 @@ const nets: AppearanceNets = {
   // KiCad 依檔案內（跳脫過）的名稱逐字元排序，大寫在小寫前：/VPP_ON、/VPP{slash}MCLR、/pic_sockets/VCC_PIC、GND（rec-pcb）
   nets: () =>
     [...new Set(board.footprints.flatMap((f) => f.pads.map((p) => p.net)).concat(board.tracks.map((t) => t.net), board.vias.map((v) => v.net)).filter((n): n is string => !!n))]
+      .concat([...addedNets])
       .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
       .map((name) => ({ name, label: unescapeLabel(name) })),
   classes: () => netClassNames().map((name) => ({ name, noSwatch: name === 'Default' })),
@@ -259,7 +268,30 @@ const ctx = canvas.getContext('2d')!;
 setLengthDigits({ mm: 6 });
 const propGrid = new PropertyGrid(kicadLengthFormat(() => 'mm', { mm: 6 }));
 const msgPanel = new MessagePanel();
-const netEl = h('div', { class: 'pcb-panel-list' });
+// ─── Net Inspector（15-G3，D15-24） ───
+/** 網路統計（板子改了就作廢，面板開著時重算）。 */
+let netData: NetInspectorData | null = null;
+/** 高亮的網路（檔案內的名稱）與它的圖元批次。 */
+let netHi: string | null = null;
+let netHiCompiled: CompiledBoard | null = null;
+const netPane = new NetInspectorPane({
+  get actions() {
+    return actionsRef!;
+  },
+  data: () => (netData ??= netInspectorData()),
+  units: () => units,
+  highlighted: () => netHi,
+  highlight: (raw) => setNetHighlight(raw),
+  rename: (raw) => void renameNet(raw),
+  remove: (raw) => deleteNet(raw),
+  addNet: () => void addNet(),
+  saveReport: (text) => void saveNetReport(text),
+  askGroup: () => modalText('Add Custom Group', '', 'Group name or pattern (* ? wildcards, or a regular expression):'),
+  close: () => {
+    netPane.show(false);
+    actionsRef?.notify();
+  },
+});
 const statusZoom = h('span', { class: 'pcb-st-zoom' }, '');
 const statusXY = h('span', { class: 'pcb-st-xy' }, '');
 const statusDelta = h('span', { class: 'pcb-st-delta' }, '');
@@ -347,6 +379,7 @@ function rebuildScene(): void {
   }
   picks = buildPickIndex(scene.prims, doc.root);
   resolveSelection();
+  if (netHi !== null) netHiCompiled = highlight(netPrims(netHi));
   // 場景變了：互動中暫用的舊點陣圖作廢
   snapshot = null;
   const ms = performance.now() - t0;
@@ -450,12 +483,24 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
     c.translate(moving.delta.x, moving.delta.y);
     drawItems(c, moving.moved.items, scale, undefined, la);
     c.restore();
-  } else if (selCompiled) {
-    drawItems(c, selCompiled.items, scale, visibleBoxOf(w, hh), la);
-    // 單選時的編輯點（rec-pcb10 pn-*）；封裝裡的子物件沒有錄到，不畫
-    const one = selected.length === 1 && !dragBox ? selected[0] : undefined;
-    const hs = one && !one.fp ? boardEditHandles(one.node) : null;
-    if (hs) drawEditHandles(c, hs, 1 / scale);
+  } else {
+    if (netHiCompiled) {
+      // 網路高亮：其他物件蓋一層半透明的背景色，網路的物件再畫一次（提亮）
+      const box = visibleBoxOf(w, hh);
+      c.save();
+      c.globalAlpha = 0.6;
+      c.fillStyle = palette.background.hex;
+      c.fillRect(box.minX, box.minY, box.maxX - box.minX, box.maxY - box.minY);
+      c.restore();
+      drawItems(c, netHiCompiled.items, scale, box, la);
+    }
+    if (selCompiled) {
+      drawItems(c, selCompiled.items, scale, visibleBoxOf(w, hh), la);
+      // 單選時的編輯點（rec-pcb10 pn-*）；封裝裡的子物件沒有錄到，不畫
+      const one = selected.length === 1 && !dragBox ? selected[0] : undefined;
+      const hs = one && !one.fp ? boardEditHandles(one.node) : null;
+      if (hs) drawEditHandles(c, hs, 1 / scale);
+    }
   }
   if (dragBox) {
     // KiCad：左→右（框住才選）黃框，右→左（碰到就選）藍框，裡面半透明藍（rec-pcb8 的 inside-live、cross-live）
@@ -578,10 +623,126 @@ function setActiveLayer(id: string): void {
   actionsRef?.notify();
 }
 
+/** 板子改了：Net Inspector 的統計作廢（面板開著才重算），高亮的網路重編。 */
 function refreshNetInspector(): void {
-  clear(netEl);
-  for (const ns of inspectNets(board)) {
-    netEl.append(h('div', { class: 'pcb-layer-row' }, h('span', { class: 'grow' }, ns.name || '(unconnected)'), h('span', { class: 'muted' }, `${ns.padCount}p ${ns.trackLengthMm.toFixed(1)}mm`)));
+  netData = null;
+  netPane.invalidate();
+}
+
+/** Net Inspector 的資料：板上的網路，加上 Add Net... 加的（全是 0）。 */
+function netInspectorData(): NetInspectorData {
+  const d = inspectBoardNets(doc.root, project, board);
+  const have = new Set(d.rows.map((r) => r.raw));
+  const classOf = netclassResolver(project);
+  for (const raw of addedNets) {
+    if (have.has(raw)) continue;
+    const name = unescapeNetName(raw);
+    d.rows.push({ name, raw, netclass: classOf(name), totalLength: 0, viaCount: 0, viaLength: 0, trackLength: 0, dieLength: 0, padCount: 0, layers: {}, order: d.rows.length });
+  }
+  return d;
+}
+
+/** 網路的圖元（走線、過孔、覆銅與焊盤）。 */
+function netPrims(raw: string): Prim[] {
+  const nodes = new Set<SList>();
+  for (const t of board.tracks) if (t.net === raw) nodes.add(t.node);
+  for (const v of board.vias) if (v.net === raw) nodes.add(v.node);
+  for (const z of board.zones) if (z.net === raw && z.node) nodes.add(z.node);
+  return scene.prims.filter((p) => (p.kind === 'pad' ? p.pad.net === raw : !!p.node && nodes.has(p.node)));
+}
+
+/** 高亮網路（null＝清除）：其他物件變暗，網路的物件提亮（外觀沒有錄到，自行設計，D15-24）。 */
+function setNetHighlight(raw: string | null): void {
+  netHi = raw;
+  netHiCompiled = raw === null ? null : highlight(netPrims(raw));
+  netPane.repaint();
+  requestDraw();
+  actionsRef?.notify();
+}
+
+/** 物件的網路（檔案內的名稱）：KiCad 10 的 (net "名稱")，或舊格式的 (net N "名稱")／(net N)＋(net_name "名稱")。 */
+function netOfNode(n: SList): string | null {
+  const c = n.child('net');
+  if (!c) return null;
+  const a = c.arg(0);
+  const name = typeof a === 'number' ? (c.argText(1) ?? n.child('net_name')?.argText(0) ?? netNameOfCode(a)) : c.argText(0);
+  return name || null;
+}
+
+function netNameOfCode(code: number): string | undefined {
+  for (const [name, c] of netsAtLoad) if (c === code) return name;
+  return undefined;
+}
+
+/** 兩個對話框都是單行文字（沒有錄到 KiCad 的對話框，自行設計）。 */
+async function modalText(title: string, initial: string, label: string): Promise<string | null> {
+  dialogOpen = true;
+  try {
+    return (await askText(title, initial, label, ''))?.trim() || null;
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
+const netInUse = (raw: string): boolean => allNets().includes(raw);
+
+async function renameNet(raw: string): Promise<void> {
+  const name = unescapeNetName(raw);
+  const to = await modalText('Rename Net', name, 'Net name:');
+  if (!to || to === name) return;
+  if (netInUse(to)) return setStatus(`網路「${to}」已經存在`, true);
+  if (addedNets.delete(raw)) {
+    addedNets.add(to);
+    refreshNetInspector();
+  } else {
+    const refs = netRefs(doc.root, raw).filter((r) => r.kind !== 'code');
+    editNodes('Rename Net', refs.map((r) => r.ref), () => {
+      for (const r of refs) r.ref.items[r.kind === 'coded' ? 2 : 1] = to;
+    });
+  }
+  if (netHi === raw) setNetHighlight(to);
+  setStatus(`網路「${name}」改名為「${to}」`);
+}
+
+function deleteNet(raw: string): void {
+  if (!addedNets.delete(raw)) {
+    const refs = netRefs(doc.root, raw);
+    editNodes('Delete Net', refs.map((r) => r.owner), () => {
+      for (const r of refs) {
+        if (r.kind === 'zoneName') r.ref.items[1] = '';
+        else r.owner.items.splice(r.owner.items.indexOf(r.ref), 1);
+      }
+    });
+  } else refreshNetInspector();
+  if (netHi === raw) setNetHighlight(null);
+  setStatus(`已刪除網路「${unescapeNetName(raw)}」`);
+}
+
+async function addNet(): Promise<void> {
+  const to = await modalText('Add Net', '', 'Net name:');
+  if (!to) return;
+  if (netInUse(to)) return setStatus(`網路「${to}」已經存在`, true);
+  addedNets.add(to);
+  refreshNetInspector();
+  appearancePanel?.refresh();
+  setStatus(`已新增網路「${to}」（沒有焊盤，要勾 Show Zero Pad Nets 才看得到）`);
+}
+
+async function saveNetReport(text: string): Promise<void> {
+  dialogOpen = true;
+  try {
+    // KiCad 的檔名欄預設是空的（rec-pcb25 report-dlg）
+    let picked = await fileDialog({ title: 'Save Net Inspector Report File', mode: 'save', fs: webos.fs, dir: filePath ? parentOf(filePath) : 'user:/', name: '', filters: [{ label: 'Report file (*.csv)', patterns: ['*.csv'] }], places: [{ label: 'Home', path: 'user:/' }] });
+    if (!picked) return;
+    if (!/\.[^/.]+$/.test(picked)) picked += '.csv';
+    await webos.fs.write(picked, text, true);
+    setStatus(`已儲存 ${baseName(picked)}`);
+  } catch (e) {
+    setStatus(errorText(e), true);
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
   }
 }
 
@@ -623,6 +784,9 @@ function setBoard(d: BoardDoc, path: string, proj: unknown, files: { text: strin
   if (!isBoardLayer(model.active)) model.active = board.copperLayers[0] ?? 'F.Cu';
   fitted = false;
   fillCombos();
+  addedNets.clear();
+  netHi = null;
+  netHiCompiled = null;
   appearancePanel?.el.replaceWith((appearancePanel = buildAppearance()).el);
   refreshNetInspector();
   rebuildScene();
@@ -1716,7 +1880,6 @@ async function main(): Promise<void> {
       { id: 'properties', title: 'Properties', el: propGrid.el, side: 'left', visible: true },
       { id: 'appearance', title: 'Appearance', el: appearancePanel.el, side: 'right', visible: true },
       { id: 'selection-filter', title: 'Selection Filter', el: selFilter.el, side: 'right', visible: true, fixed: true },
-      { id: 'nets', title: 'Net Inspector', el: netEl, side: 'left', visible: false },
     ],
     // KiCad 10.0.8（1400×900）：左側 Properties 300 px、右側 Appearance 239 px
     { width: { left: 300, right: 239 } },
@@ -1757,7 +1920,15 @@ async function main(): Promise<void> {
   });
   a('common.Control.showProperties', () => dock.toggle('properties'), undefined, () => dock.isVisible('properties'));
   a('pcbnew.Control.showLayersManager', () => dock.toggle('appearance'), undefined, () => dock.isVisible('appearance'));
-  a('pcbnew.Control.showNetInspector', () => dock.toggle('nets'), undefined, () => dock.isVisible('nets'));
+  // Net Inspector 停在畫布下方（KiCad 的位置，rec-pcb25 open），不在左右的 Dock
+  a('pcbnew.Control.showNetInspector', () => (netPane.show(!netPane.visible), actions.notify()), undefined, () => netPane.visible);
+  // ` 高亮游標下物件的網路（同一個網路再按一次清除）；~ 清除
+  a('pcbnew.EditorControl.highlightNet', () => {
+    const hit = hover ? pickAt(picks, hover, 4 / view.scale, accepts)[0] : undefined;
+    const raw = hit ? netOfNode(hit.node) : null;
+    setNetHighlight(raw !== null && raw !== netHi ? raw : null);
+  });
+  a('pcbnew.EditorControl.clearHighlight', () => setNetHighlight(null), () => netHi !== null);
   a('common.Control.show3DViewer', () => void open3DViewer());
   toggle('common.Control.highContrastMode', () => display.highContrast, (v) => (display.highContrast = v), requestDraw);
   a('pcbnew.Control.layerAlphaDec', () => ((layerAlpha = Math.max(0.2, layerAlpha - 0.1)), requestDraw()));
@@ -2015,7 +2186,7 @@ async function main(): Promise<void> {
     menubar.el,
     tbTop.el,
     tbAux.el,
-    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-stage' }, canvas), tbRight.el, dock.right),
+    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-center' }, h('div', { class: 'pcb-stage' }, canvas), netPane.el), tbRight.el, dock.right),
     msgPanel.el,
     h('div', { class: 'statusbar pcb-statusbar' }, h('span', { class: 'pcb-st-lead' }), statusZoom, statusXY, statusDelta, statusGrid, statusUnits, statusMsg),
   );

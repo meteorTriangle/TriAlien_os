@@ -85,7 +85,7 @@ export { MenuBar, UNSUPPORTED_TITLE } from './menubar';
 export { ContextMenu } from './context-menu';
 export { GRID_DEFAULTS, OVERRIDE_KEYS, gridLabel, gridPrefsStore, gridsPage, normalizeGridPrefs, overrideFor, parseGridSize } from './grid-prefs';
 export type { GridPrefs, GridPrefsStore, OverrideKey } from './grid-prefs';
-export { SCH_TOOLBAR_DEFAULTS, SYM_TOOLBAR_DEFAULTS, colorsPageSpec, fieldTemplatesPageSpec, formPageSpec, gridsPageSpec, pickColor, sharedEditorPages, symbolColorsPageSpec, toolbarsPageSpec } from './preferences';
+export { SCH_TOOLBAR_DEFAULTS, SYM_TOOLBAR_DEFAULTS, askText, colorsPageSpec, fieldTemplatesPageSpec, formPageSpec, gridsPageSpec, pickColor, sharedEditorPages, symbolColorsPageSpec, toolbarsPageSpec } from './preferences';
 export { NEW_TEMPLATE_NAME, fieldTemplatesPage, fieldTemplatesStore, missingTemplates, moveTemplate, normalizeFieldTemplates } from './field-templates';
 export type { FieldTemplate, FieldTemplatesPage, FieldTemplatesStore } from './field-templates';
 export { colorPreview } from './colors-preview';
