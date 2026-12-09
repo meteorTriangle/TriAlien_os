@@ -34,6 +34,8 @@ interface OpenLevel {
 export interface PopupHost {
   /** 關閉整個選單（選了項目、按 Esc 等）。 */
   close(): void;
+  /** 選了一個項目（在 close 與執行之前通知）。 */
+  chose?(path: string): void;
   /** 該路徑的動態項目（沒有時用動作對照）。 */
   dynamic?(path: string): DynamicItem | undefined;
   /** 動態子選單項目（例如 Open Recent）；回傳 undefined 時使用靜態定義。 */
@@ -202,6 +204,7 @@ export class MenuPopups {
     const path = row.dataset.path ?? '';
     const dyn = this.host.dynamic?.(path);
     const id = this.map[path];
+    this.host.chose?.(path);
     this.host.close();
     if (dyn) dyn.run();
     else if (id) this.actions.run(id);

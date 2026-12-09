@@ -28,6 +28,29 @@ function makeModel() {
 }
 
 describe('History', () => {
+  it('amends the last undo step instead of adding one', () => {
+    const { state, push } = makeModel();
+    const h = new History();
+    h.execute(push(1));
+    h.transaction('two', () => {
+      h.execute(push(2));
+      h.execute(push(3));
+    });
+    h.amend(push(4));
+    expect(state.list).toEqual([1, 2, 3, 4]);
+    expect(h.undoDepth).toBe(2);
+    expect(h.undoName).toBe('two');
+    h.undo();
+    expect(state.list).toEqual([1]);
+    h.redo();
+    expect(state.list).toEqual([1, 2, 3, 4]);
+    // 剛復原時沒有可併入的步驟：照一般命令記錄
+    h.undo();
+    h.amend(push(5));
+    expect(state.list).toEqual([1, 5]);
+    expect(h.undoDepth).toBe(2);
+  });
+
   it('executes, undoes and redoes', () => {
     const { state, push } = makeModel();
     const h = new History();

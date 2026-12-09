@@ -4,7 +4,7 @@
 // 可編輯的列寫回檔案的方式：數值四捨五入到 nm；`(locked yes)` 的位置照語料庫（走線在 width 後、封裝在名稱後），
 // 過孔的位置沒看過，放在 layers 後（推定）。
 import { SList, sym, yesNo, type BoardShape } from '@webos/eda-core';
-import { childPosition, relayoutTable, dimFormat, dimType, dimensionValue, formatDimension, itemPosition, mm, nm, opMm, polyPoints, transformChild, transformItem, updateDimensionText, type EditCtx, type Pickable, type Pt } from '@webos/pcb-core';
+import { childPosition, groupMembers, groupName, relayoutTable, setGroupName, dimFormat, dimType, dimensionValue, formatDimension, itemPosition, mm, nm, opMm, polyPoints, transformChild, transformItem, updateDimensionText, type EditCtx, type Pickable, type Pt } from '@webos/pcb-core';
 import type { FpItem } from '@webos/fp-editor';
 import { shapeGroups, shapeMessage } from '../footprint-editor/props';
 import { LINE_STYLES, rowMaker, roRow, type Row, type RowGroup } from '../shared/kicad-props';
@@ -384,6 +384,24 @@ function pointRows(it: Pickable, host: PropsHost): RowGroup[] {
         }, { choices: host.layers.map((l) => host.layerName(l)) }),
         roRow('Locked', 'bool', isLocked(n)),
         row('Size', 'length', n.num('size', 1), (v) => (Number(v) > 0 ? set('set Size', () => void n.set('size', [r6(Number(v))], ['at'])) : undefined)),
+      ],
+    },
+  ];
+}
+
+/** 群組（rec-pcb29 grpsel-p2）：Basic Properties（Locked）與 Group Properties（Name）。 */
+function groupRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const g = it.node;
+  const row = rowMaker(noop);
+  return [
+    { name: 'Basic Properties', rows: [roRow('Locked', 'bool', isLocked(g))] },
+    {
+      name: 'Group Properties',
+      rows: [
+        row('Name', 'text', groupName(g), (v) => {
+          const s = String(v ?? '');
+          if (s !== groupName(g)) host.edit('set Name', [g], () => setGroupName(g, s));
+        }),
       ],
     },
   ];
@@ -816,6 +834,8 @@ export function kindTitle(it: Pickable): string {
       return { line: 'Segment', rect: 'Rectangle', circle: 'Circle', arc: 'Arc', poly: 'Polygon', curve: 'Curve' }[it.node.head.replace(/^(gr|fp)_/, '')] ?? 'Graphic Shape';
     case 'dimension':
       return 'Dimension';
+    case 'group':
+      return 'Group';
     case 'other':
       return it.node.head === 'point' ? 'Point' : it.node.head === 'barcode' ? 'Barcode' : it.node.head === 'table_cell' ? 'Table Cell' : it.node.head === 'table' ? 'Table' : 'Item';
     default:
@@ -856,6 +876,8 @@ function baseRows(it: Pickable, host: PropsHost): RowGroup[] {
       break;
     case 'dimension':
       return dimRows(it, host);
+    case 'group':
+      return groupRows(it, host);
     case 'other':
       if (it.node.head === 'point') return pointRows(it, host);
       if (it.node.head === 'barcode') return barcodeRows(it, host);
@@ -955,6 +977,9 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
     case 'dimension':
       if (['aligned', 'orthogonal'].includes(dimType(n))) return dimMessage(n, host);
       break;
+    case 'group':
+      // rec-pcb29 grpsel-p2：Group <unnamed>｜Members 2
+      return [['Group', groupName(n) || '<unnamed>'], ['Members', String(groupMembers(n).length)]];
     case 'other':
       if (n.head === 'point')
         return [['PCB Point', ''], ['Position X', f4(num(n, 'at'))], ['Position Y', f4(num(n, 'at', 1))], ['Size', f4(n.num('size', 1))], ['Layer', host.layerName(n.text('layer') ?? '')]];

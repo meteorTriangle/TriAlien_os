@@ -53,6 +53,8 @@ run() {
   if [ -n "${ONLY:-}" ] && ! echo " $ONLY " | grep -q " $name "; then return 0; fi
   rm -rf "/tmp/cu/$name"; mkdir -p "/tmp/cu/$name"
   python3 /rec/pcbdemo.py "/tmp/cu/$name" >/dev/null
+  # PREP：產生板子之後再改（例如 pcbpatch.py 插入特製的走線）；檔案在 /tmp/cu/$name/closeup.kicad_pcb
+  [ -n "${PREP:-}" ] && eval "$PREP"
   [ -f "/out/$P-orig.kicad_pcb" ] || cp "/tmp/cu/$name/closeup.kicad_pcb" "/out/$P-orig.kicad_pcb"
   pcbnew "/tmp/cu/$name/closeup.kicad_pcb" >/dev/null 2>&1 &
   for _ in $(seq 90); do setup_wizard; $M list 2>/dev/null | grep -q -- " — PCB Editor" && break; sleep 1; done

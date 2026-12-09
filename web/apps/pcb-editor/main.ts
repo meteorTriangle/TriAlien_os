@@ -73,6 +73,25 @@ import {
   type BoardScene,
   type CompiledBoard,
   type PcbPalette,
+  detachPlan,
+  childPosition,
+  groupIndex,
+  groupLeaves,
+  groupLibId,
+  groupMembers,
+  groupTree,
+  isItemLocked,
+  setItemLocked,
+  makeGroup,
+  removeFromGroup,
+  selectableGroupOf,
+  selectionBox,
+  selectionItemBox,
+  setTrackNet,
+  trackNetChanges,
+  setGroupLibId,
+  setGroupMembers,
+  type GroupIndex,
 } from '@webos/pcb-core';
 import {
   ActionManager,
@@ -97,6 +116,7 @@ import {
   clarifySelection,
   colorThemeStore,
   composePcbContextMenu,
+  withLeaveGroup,
   fileDialog,
   implementHotkeyDialogs,
   kicadLengthFormat,
@@ -140,7 +160,8 @@ import { boardSetupDialog } from './board-setup';
 import { teardropDialog } from './teardrop-dialog';
 import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
-import { align, createArray, distribute, duplicateNodes, moveExact, packPlan, positionRelative, setLock, swap, type PlacementHost } from './placement-ui';
+import { groupPropertiesDialog } from './group-dialog';
+import { align, centerOf, createArray, distribute, duplicateNodes, moveExact, packPlan, positionRelative, setLock, swap, type PlacementHost } from './placement-ui';
 
 const PCB_FILTER: FileFilter = { label: 'KiCad PCB (*.kicad_pcb)', patterns: ['*.kicad_pcb'] };
 /** 和封裝編輯器相同的格點清單（KiCad 預設）。 */
@@ -229,6 +250,13 @@ let ectx: EditCtx = editCtx(doc.root);
 let netsAtLoad = netCodes(doc.root);
 let picks: PickIndex = { items: [], byNode: new Map(), parent: new Map() };
 let selected: Pickable[] = [];
+/**
+ * 群組（15-H2）：板上的群組關係、每個群組的可選取物件（外框是成員外框的聯集，沒有自己的幾何：點到成員時換成群組），
+ * 與雙擊進入的群組（進入後點選的是群組底下那一層）。
+ */
+let gidx: GroupIndex = { groups: [], parentOf: new Map(), byUuid: new Map() };
+let groupPicks = new Map<SList, Pickable>();
+let enteredGroup: SList | null = null;
 /** 選取的物件高亮後的批次（選取改變或場景重建時重編）。 */
 let selCompiled: CompiledBoard | null = null;
 /** Net Inspector 的 Add Net... 加的網路（還沒有物件用到；KiCad 10 的檔案不寫沒用到的網路，所以不存檔）。 */
@@ -275,6 +303,19 @@ const nets: AppearanceNets = {
 const display = { grid: true, ratsnest: true, zoneFill: true, sketchPads: false, sketchVias: false, sketchTracks: false, highContrast: false };
 
 const canvas = h('canvas', { class: 'pcb-canvas', tabindex: 0 });
+/** 畫布上方的資訊列（KiCad 的警告，例如 Add Items 選到焊盤時）：幾秒後自動收起（推定）。 */
+const infoBarEl = h('div', { class: 'pcb-infobar', role: 'status', hidden: true });
+let infoBarTimer = 0;
+function infobar(text: string): void {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 16 16');
+  icon.setAttribute('class', 'pcb-infobar-icon');
+  icon.innerHTML = '<path d="M8 1.5 15 14.5H1Z" fill="#f2a516" stroke="#8a5a00" stroke-width="1" stroke-linejoin="round"/><path d="M8 6v4.2M8 12v.6" stroke="#2b2b2b" stroke-width="1.6" stroke-linecap="round"/>';
+  infoBarEl.replaceChildren(icon, h('span', {}, text));
+  infoBarEl.hidden = false;
+  clearTimeout(infoBarTimer);
+  infoBarTimer = window.setTimeout(() => (infoBarEl.hidden = true), 8000);
+}
 const ctx = canvas.getContext('2d')!;
 // 內部單位是 nm：面板與對話框的 mm 都顯示到 6 位（rec-pcb10 pn-dim、dim-orth-dlg 的 0.58642）
 setLengthDigits({ mm: 6 });
@@ -390,6 +431,7 @@ function rebuildScene(): void {
     }
   }
   picks = buildPickIndex(scene.prims, doc.root);
+  rebuildGroups();
   resolveSelection();
   if (netHi !== null) netHiCompiled = highlight(netPrims(netHi));
   // 場景變了：互動中暫用的舊點陣圖作廢
@@ -513,6 +555,7 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
       const hs = one && !one.fp ? boardEditHandles(one.node) : null;
       if (hs) drawEditHandles(c, hs, 1 / scale);
     }
+    drawGroupBoxes(c);
   }
   if (dragBox) {
     // KiCad：左→右（框住才選）黃框，右→左（碰到就選）藍框，裡面半透明藍（rec-pcb8 的 inside-live、cross-live）
@@ -537,6 +580,62 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
     c.stroke();
     c.globalAlpha = 1;
   }
+}
+
+/**
+ * 群組的外框：選到的群組與進入的群組畫一個 1 px 的框，比成員外框（selectionItemBox）的聯集各邊大 0.25 mm（rec-pcb31 grpzoom：
+ * Zoom 7.91、20 與縮小後都是 0.25 mm，不是固定像素）。選到的群組是亮的 #ff90f0（rec-pcb29 grpsel-p2），只是進入的群組是
+ * #ff26e2（grpenter-in、rec-pcb30 grpleave-esc1）。有名稱的群組上方多一條標題列，名稱置中（rec-pcb31 grpname-sel）。
+ */
+const GROUP_BOX_SELECTED = '#ff90f0';
+const GROUP_BOX_ENTERED = '#ff26e2';
+const GROUP_BOX_MARGIN = 0.25;
+function drawGroupBoxes(c: CanvasRenderingContext2D): void {
+  const sel = new Set<SList>(selected.filter((it) => it.kind === 'group').map((it) => it.node));
+  const gs = new Set<SList>(sel);
+  if (enteredGroup) gs.add(enteredGroup);
+  if (!gs.size) return;
+  // 1 像素的線畫在裝置像素中心（世界座標直接畫會落在半格上，變成兩格各半亮）
+  const t = c.getTransform();
+  const lw = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  const off = lw % 2 ? 0.5 : 0;
+  const px = (x: number, y: number): [number, number] => [Math.round(t.a * x + t.c * y + t.e) + off, Math.round(t.b * x + t.d * y + t.f) + off];
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 1;
+  c.lineWidth = lw;
+  for (const g of gs) {
+    const b = groupPicks.get(g)?.box;
+    if (!b || !Number.isFinite(b.minX) || b.maxX <= b.minX) continue;
+    c.strokeStyle = sel.has(g) ? GROUP_BOX_SELECTED : GROUP_BOX_ENTERED;
+    const m = GROUP_BOX_MARGIN;
+    const [x1, y1] = px(b.minX - m, b.minY - m);
+    const [x2, y2] = px(b.maxX + m, b.maxY + m);
+    const l = Math.min(x1, x2);
+    const top = Math.min(y1, y2);
+    const w = Math.abs(x2 - x1);
+    c.strokeRect(l, top, w, Math.abs(y2 - y1));
+    const name = g.argText(0) ?? '';
+    if (name) drawGroupTitle(c, name, l, top, w, Math.hypot(t.a, t.b) / lw, lw);
+  }
+  c.restore();
+}
+
+/**
+ * 命名群組的標題列：框的上緣再往上一條，名稱用斜體、左右置中（rec-pcb31 grpname-sel、rec-pcb32 grpnamezoom）。
+ * 三個縮放（Zoom 3.5／7.91／20，12.49／28.29／71.53 px/mm）量到的列高 13／19／37 px、字的墨跡高 8／11／20 px，
+ * 都不是固定像素也不是固定 mm，取直線：列高 ≈ 7.2 px ＋ 0.416 mm、字高 ≈ 5.1 px ＋ 0.208 mm（誤差 ±1 px）；
+ * 字的中心比列的中心高 4%。KiCad 用筆畫字型，這裡用瀏覽器的斜體字（字形不同）。
+ */
+function drawGroupTitle(c: CanvasRenderingContext2D, name: string, l: number, top: number, w: number, pxPerMm: number, lw: number): void {
+  const h = Math.round(7.2 + 0.416 * pxPerMm) * lw;
+  c.strokeRect(l, top - h, w, h);
+  const ink = (5.1 + 0.208 * pxPerMm) * lw;
+  c.fillStyle = c.strokeStyle;
+  c.font = `italic ${Math.max(6, Math.round(ink / 0.72))}px sans-serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.fillText(name, l + w / 2, top - h / 2 - 0.04 * h + ink / 2, Math.max(0, w - 4));
 }
 
 function visibleBoxOf(w: number, hh: number): { minX: number; minY: number; maxX: number; maxY: number } {
@@ -777,8 +876,12 @@ function setBoard(d: BoardDoc, path: string, proj: unknown, files: { text: strin
   netsAtLoad = netCodes(d.root);
   ectx = editCtx(d.root);
   normalizeLoaded(d.root, ectx);
+  // KiCad 讀檔時就依銅箔的連接改走線網路（rec-pcb30 netload：不改就存，碰到 N3 焊盤的 N1 走線也變成 N3）
+  for (const c of trackNetChanges(d.root)) setTrackNet(d.root, c.node, c.net);
   editor = new EdaEditor(d);
-  editor.history.on(() => {
+  netFixPending = false;
+  editor.history.on((ev) => {
+    if (ev.type === 'execute' || ev.type === 'commit') netFixPending = true;
     updateTitle();
     actionsRef?.notify();
   });
@@ -1010,8 +1113,28 @@ const proZoneDefaults = (): unknown => (project as { board?: { design_settings?:
 /** 層的名稱、類型（Board Setup 改了、復原時要重建層的清單）。 */
 const layerSignature = (): string => board.layers.map((l) => `${l.name}:${l.userName ?? ''}:${l.type}`).join('|');
 
+/** 有新的修改、還沒重算走線網路（undo／redo 不算：還原的狀態本來就算過）。 */
+let netFixPending = false;
+
+/**
+ * 每次修改之後依銅箔的連接重算走線與過孔的網路（net-propagate.ts；rec-pcb28 netpad、rec-pcb30 netchain…），
+ * 改動併入同一步復原（KiCad 復原移動時網路也一起回去）。交易中不算，等交易結束。
+ */
+function fixTrackNets(): void {
+  if (!netFixPending || editor.history.inTransaction) return;
+  netFixPending = false;
+  const ch = trackNetChanges(doc.root, board);
+  if (!ch.length) return;
+  editor.amend(ch.map((c) => c.node), () => {
+    for (const c of ch) setTrackNet(doc.root, c.node, c.net);
+  }, 'Update Nets');
+  netFixPending = false;
+  board = doc.shape();
+}
+
 function docChanged(): void {
   board = doc.shape();
+  fixTrackNets();
   uuidCache = null;
   const sig = layerSignature();
   if (sig !== layerSig) {
@@ -1045,10 +1168,10 @@ function brighten(hex: string, layer: string): string {
 }
 
 /** 選取物件在畫面上的圖元（封裝：它所有子物件的圖元，含欄位）。 */
-function primsOf(items: readonly Pickable[]): Prim[] {
+function primsOf(items0: readonly Pickable[]): Prim[] {
   const nodes = new Set<SList>();
   const fps = new Set<SList>();
-  for (const it of items) {
+  for (const it of expandGroups(items0)) {
     (it.kind === 'footprint' ? fps : nodes).add(it.node);
     // 整張表格：框線之外還有每一格的底色與文字
     if (it.node.head === 'table') for (const c of tableCellNodes(it.node)) nodes.add(c);
@@ -1077,12 +1200,12 @@ const highlight = (ps: readonly Prim[]): CompiledBoard =>
 function resolveSelection(): void {
   if (!selected.length) return;
   const byUuid = new Map<string, Pickable>();
-  for (const it of picks.items) {
+  for (const it of [...picks.items, ...groupPicks.values()]) {
     const u = uuidOf(it.node);
     if (u) byUuid.set(u, it);
   }
   selected = selected
-    .map((s) => picks.byNode.get(s.node) ?? (uuidOf(s.node) ? byUuid.get(uuidOf(s.node)!) : undefined))
+    .map((s) => pickOfNode(s.node) ?? (uuidOf(s.node) ? byUuid.get(uuidOf(s.node)!) : undefined))
     .filter((x): x is Pickable => !!x);
   selCompiled = selected.length ? highlight(primsOf(selected)) : null;
 }
@@ -1121,10 +1244,59 @@ function selectionChanged(): void {
     const kinds = new Set(selected.map(kindTitle));
     const groups = kinds.size === 1 ? mergeRowGroups(selected.map((it) => rowsFor(it, host)), (name, fn) => editor.history.transaction(name, fn), () => docChanged()) : [];
     propGrid.show(`${selected.length} objects selected`, groups);
-    msgPanel.set([['Selected Items', String(selected.length)]]);
+    msgPanel.set(multiMessage(selected));
   }
   actionsRef?.notify();
   requestDraw();
+}
+
+/**
+ * 多選時的訊息面板：兩個物件時上面是後選的、下面是先選的物件描述（rec-pcb28 two-sel：P2 再 Shift 加選 B1 →「Footprint B1」
+ * 「Footprint P2」；rec-pcb6 shift：兩條走線；rec-pcb30 grpadd2：「Unnamed Group, 2 members」「Pad 1 [N3] of P1 on F.Cu」）。
+ * 三個以上同種物件是種類與數量（rec-pcb28 three-sel：Footprint｜3）。種類不同時見下面（rec-pcb31 msgmix）。
+ * 兩條走線時 KiCad 另有 Selected 2D Length、Selected 2D Copper Area 兩欄，還沒做。
+ */
+function multiMessage(items: readonly Pickable[]): [string, string][] {
+  const n = items.length;
+  if (n === 2) return [[selectionDescription(items[1]!), selectionDescription(items[0]!)]];
+  const counts = new Map<string, number>();
+  for (const it of items) counts.set(kindTitle(it), (counts.get(kindTitle(it)) ?? 0) + 1);
+  if (counts.size === 1) return [[kindTitle(items[0]!), String(n)]];
+  // 種類不同：「3 (Text: 1, Track: 1, Via: 1)」，有網路的物件都在同一個網路時加 Net 與 Resolved Netclass
+  // （rec-pcb31 msgmix-sel；種類依字母排是推定，KiCad 另有 Selected 2D Total Area 沒做）
+  const kinds = [...counts].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, c]) => `${k}: ${c}`);
+  const out: [string, string][] = [['Selected Items', `${n} (${kinds.join(', ')})`]];
+  const nets = new Set(items.map((it) => netNameOf(it.node)).filter((x) => x));
+  if (nets.size === 1) out.push(['Net', unescapeNetName([...nets][0]!)], ['Resolved Netclass', 'Default']);
+  return out;
+}
+
+/** 物件的網路名稱（`(net "N1")` 或舊格式 `(net 3 "N1")`）；沒有網路是空字串。 */
+function netNameOf(node: SList): string {
+  const c = node.child('net');
+  return c ? (c.atoms().map(String).find((a) => Number.isNaN(Number(a))) ?? '') : '';
+}
+
+/** 訊息面板上的物件描述（KiCad 的 GetItemDescription）。焊盤：「Pad 1 [N3] of P1 on F.Cu」；群組：「Unnamed Group, 2 members」。 */
+function selectionDescription(it: Pickable): string {
+  const n = it.node;
+  if (it.kind === 'group') {
+    const name = n.argText(0) ?? '';
+    // 有名稱的群組的寫法沒有錄到（推定）
+    return `${name ? `Group ${name}` : 'Unnamed Group'}, ${groupMembers(n).length} members`;
+  }
+  if (it.kind === 'pad') {
+    const ref = it.fp?.children('property').find((x) => x.argText(0) === 'Reference')?.argText(1) ?? '';
+    const net = netNameOf(n);
+    const layers = (n.child('layers')?.atoms() ?? []).map(String);
+    const cu = layers.find((l) => /^[FB]\.Cu$/.test(l)) ?? (layers.includes('*.Cu') ? 'F.Cu' : (layers[0] ?? ''));
+    // 通孔焊盤沒有層：「PTH pad 1 [N3] of P2」（rec-pcb31 fpdragpad）；NPTH 的寫法是推定
+    const type = n.argText(1) ?? '';
+    const netText = net ? ` [${unescapeNetName(net)}]` : '';
+    if (type === 'thru_hole' || type === 'np_thru_hole') return `${type === 'thru_hole' ? 'PTH' : 'NPTH'} pad ${n.argText(0) ?? ''}${netText} of ${ref}`;
+    return `Pad ${n.argText(0) ?? ''}${netText} of ${ref} on ${layerDisplay(cu)}`;
+  }
+  return describe(it);
 }
 
 function setSelection(items: Pickable[]): void {
@@ -1141,6 +1313,61 @@ function editNodes(name: string, targets: SList[], fn: () => void): void {
 }
 
 const topOf = (it: Pickable): SList => it.fp ?? it.node;
+
+/** 群組的可選取物件與進入的群組跟著場景重建（復原後群組節點換成複本，用 uuid 找回進入的群組）。 */
+function rebuildGroups(): void {
+  gidx = groupIndex(doc.root);
+  groupPicks = new Map();
+  for (const g of gidx.groups) {
+    const ls = groupLeaves(gidx, g)
+      .map((n) => picks.byNode.get(n))
+      .filter((x): x is Pickable => !!x);
+    // 外框：成員的 KiCad 外框（封裝含顯示的欄位文字）的聯集；算不出來的物件用畫面圖元的外框
+    const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    for (const it of ls) {
+      const k = selectionItemBox(it.node);
+      const x = k ? { minX: k.minX / 1e6, minY: k.minY / 1e6, maxX: k.maxX / 1e6, maxY: k.maxY / 1e6 } : it.box;
+      b.minX = Math.min(b.minX, x.minX);
+      b.minY = Math.min(b.minY, x.minY);
+      b.maxX = Math.max(b.maxX, x.maxX);
+      b.maxY = Math.max(b.maxY, x.maxY);
+    }
+    groupPicks.set(g, { node: g, kind: 'group', strokes: [], fills: [], box: Number.isFinite(b.minX) ? b : (selectionBox(ls) ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 }), locked: isItemLocked(g) });
+  }
+  if (enteredGroup && !groupPicks.has(enteredGroup)) {
+    const u = uuidOf(enteredGroup);
+    const g = u ? gidx.byUuid.get(u) : undefined;
+    enteredGroup = g?.head === 'group' ? g : null;
+  }
+}
+
+const pickOfNode = (n: SList): Pickable | undefined => picks.byNode.get(n) ?? groupPicks.get(n);
+
+/**
+ * 點到（或框到）群組的成員：換成群組；進入群組後換成群組底下那一層（rec-pcb29 grpsel：點 P2 選到群組；grpbox：框住一個成員
+ * 也選到群組；grpenter：進入後點 P2 選到 P2）。封裝的子物件（焊盤、欄位）不換（推定，沒有錄到）。
+ */
+function promote(it: Pickable): Pickable {
+  // 群組裡封裝的焊盤也選到群組（rec-pcb31 grppad-sel：點 P2 的焊盤是 Group，grpdragpad：從焊盤拖曳整個群組）
+  const g = selectableGroupOf(gidx, it.fp ?? it.node, enteredGroup);
+  return (g && groupPicks.get(g)) || it;
+}
+
+/** 群組換成它所有的成員（運算、高亮用），其他物件不變。 */
+function expandGroups(items: readonly Pickable[]): Pickable[] {
+  const out = new Set<Pickable>();
+  for (const it of items) {
+    if (it.kind !== 'group') {
+      out.add(it);
+      continue;
+    }
+    for (const n of groupLeaves(gidx, it.node)) {
+      const p = picks.byNode.get(n);
+      if (p) out.add(p);
+    }
+  }
+  return [...out];
+}
 
 /** Selection Filter：鎖住的物件要勾 Locked items 才選得到（KiCad 預設不勾）。 */
 function accepts(it: Pickable): boolean {
@@ -1167,7 +1394,8 @@ function promoteCells(items: readonly Pickable[]): Pickable[] {
 }
 
 /** 對選取的物件做運算；封裝的子物件不能翻面（回報）。 */
-function applyOp(name: string, items: readonly Pickable[], op: BoardOp): void {
+function applyOp(name: string, items0: readonly Pickable[], op: BoardOp): void {
+  const items = expandGroups(items0);
   const tops = items.filter((it) => !it.fp);
   const kids = items.filter((it) => it.fp && !tops.some((t) => t.node === it.fp));
   if (op.k === 'flip' && kids.length && !tops.length) {
@@ -1183,12 +1411,95 @@ function applyOp(name: string, items: readonly Pickable[], op: BoardOp): void {
   });
 }
 
+/** 選取的是單一個群組。 */
+const soleGroup = (): boolean => selected.length === 1 && selected[0]!.kind === 'group';
+
+/**
+ * 雙擊群組：進入群組，群組的成員全部成為選取（rec-pcb30 ctx-grpleave：雙擊 P2 進入群組（P2、B1）後 Properties 顯示
+ * 「2 objects selected」，訊息面板 Footprint P2／Footprint B1）。進入後畫面上一直畫群組的外框。
+ */
+function enterGroup(g: SList): void {
+  enteredGroup = g;
+  // 選取的順序與 KiCad 的訊息面板相同（上面 P2、下面 B1：後選的在上，所以 B1 先選，推定）
+  setSelection(groupMembers(g).reverse().map((u) => gidx.byUuid.get(u)).map((n) => (n ? pickOfNode(n) : undefined)).filter((x): x is Pickable => !!x));
+}
+
+function leaveGroup(): void {
+  if (!enteredGroup) return;
+  enteredGroup = null;
+  setSelection([]);
+}
+
+/** Group Items：選取的物件（群組照原樣當成員）組成新群組；在進入的群組裡做時新群組放進那個群組（推定）。 */
+function groupSelection(): void {
+  const units = selectionTops();
+  if (units.length < 2) return;
+  const g = makeGroup(units.map((it) => uuidOf(it.node) ?? '').filter((u) => u));
+  const inside = enteredGroup;
+  editor.history.transaction('Group Items', () => {
+    // 成員原本所屬的群組：拿掉它們（一個物件只能在一個群組）
+    const moved = new Set(units.map((it) => uuidOf(it.node) ?? ''));
+    for (const pg of new Set(units.map((it) => gidx.parentOf.get(uuidOf(it.node) ?? '')).filter((x): x is SList => !!x))) {
+      editor.edit('Group Items', [pg], () => setGroupMembers(pg, [...groupMembers(pg).filter((u) => !moved.has(u)), ...(pg === inside ? [uuidOf(g)!] : [])]));
+    }
+    editor.insert(g, doc.root, undefined, 'Group Items');
+  });
+  docChanged();
+  const gp = groupPicks.get(g) ?? [...groupPicks.values()].find((x) => uuidOf(x.node) === uuidOf(g));
+  setSelection(gp ? [gp] : []);
+}
+
+/** Ungroup Items：拿掉選取的群組本身，成員留在板上（rec-pcb28 ungroup；rec-pcb30 grpungnest：解散外層後內層的群組還在）。 */
+function ungroupSelection(): void {
+  const gs = selectionTops().filter((it) => it.kind === 'group');
+  if (!gs.length) return;
+  const nodes = gs.map((it) => it.node);
+  const members = nodes.flatMap((g) => groupMembers(g).map((u) => gidx.byUuid.get(u)).filter((n): n is SList => !!n));
+  editor.history.transaction('Ungroup Items', () => editor.remove(nodes, doc.root, 'Ungroup Items'));
+  docChanged();
+  setSelection(members.map((n) => pickOfNode(n)).filter((x): x is Pickable => !!x));
+}
+
+/**
+ * Add Items：選取中唯一的群組加入其他選取的物件。選到焊盤等封裝子物件時 KiCad 不加入，資訊列顯示警告
+ * （rec-pcb30 grpadd2：「Footprint items cannot be grouped separately from their parent footprint.」，存檔沒變）。
+ */
+function addToGroup(): void {
+  const units = selected;
+  const gs = units.filter((it) => it.kind === 'group');
+  if (gs.length !== 1) return;
+  if (units.some((it) => it.fp)) return void infobar('Footprint items cannot be grouped separately from their parent footprint.');
+  const g = gs[0]!.node;
+  const add = units.filter((it) => it !== gs[0]).map((it) => uuidOf(it.node) ?? '').filter((u) => u);
+  if (!add.length) return;
+  editNodes('Add Items', [g], () => setGroupMembers(g, [...groupMembers(g), ...add]));
+  const gp = pickOfNode(g) ?? [...groupPicks.values()].find((x) => uuidOf(x.node) === uuidOf(g));
+  setSelection(gp ? [gp] : []);
+}
+
+/**
+ * Remove Items：進入群組後選取的成員移出群組；剩不到兩個成員的群組整個拿掉（rec-pcb29 grpenter：兩個成員的群組移出 P2 後
+ * 沒有群組；rec-pcb30 grprem3：三個成員移出 P2 剩 P1、B1）。
+ */
+function removeFromEntered(): void {
+  const g = enteredGroup;
+  if (!g) return;
+  const out = new Set(selectionTops().map((it) => uuidOf(it.node) ?? '').filter((u) => groupMembers(g).includes(u)));
+  if (!out.size) return;
+  editor.history.transaction('Remove Items', () => {
+    if (groupMembers(g).length - out.size < 2) editor.remove([g], doc.root, 'Remove Items');
+    else editor.edit('Remove Items', [g], () => void removeFromGroup(doc.root, g, out));
+  });
+  docChanged();
+}
+
 /** R／Shift+R：逆時針／順時針 90°（KiCad 預設的旋轉角度）。 */
 function rotateSelection(deg: number): void {
   if (!selected.length) return;
   if (selected.some((it) => it.node.head === 'table_cell')) setSelection(promoteCells(selected));
   if (moving) return void setStatus('移動中旋轉尚未支援');
-  const c = rotatePivot(selected, gridStep, ectx);
+  // 群組：繞群組外框的中心，不吸附格點（rec-pcb29 grprot）；群組與其他物件一起選時照多選（推定）
+  const c = soleGroup() ? centerOf(expandGroups(selected)) : rotatePivot(expandGroups(selected), gridStep, ectx);
   if (!c) return;
   applyOp('rotate', selected, { k: 'rotate', c, deg });
 }
@@ -1197,7 +1508,8 @@ function rotateSelection(deg: number): void {
 function flipSelection(): void {
   if (!selected.length || moving) return;
   if (selected.some((it) => it.node.head === 'table_cell')) setSelection(promoteCells(selected));
-  const c = flipPivot(selected, ectx);
+  // 群組：以群組外框的中心左右翻面（rec-pcb30 grpflip：P2 99 → 108.05432、B1 108 → 99.05432，中心 103.52716）
+  const c = soleGroup() ? centerOf(expandGroups(selected)) : flipPivot(expandGroups(selected), ectx);
   if (!c) return;
   applyOp('flip', selected, { k: 'flip', c, dir: 'lr' });
 }
@@ -1206,11 +1518,17 @@ function flipSelection(): void {
 function deleteSelection(): void {
   if (!selected.length || moving) return;
   if (selected.some((it) => it.node.head === 'table_cell')) selected = promoteCells(selected);
-  const tops = selected.filter((it) => !it.fp).map((it) => it.node);
+  const units = selected.filter((it) => !it.fp);
+  // 群組：成員與群組（含巢狀的子群組）一起刪除（rec-pcb29 grpdel）；刪掉的物件從所屬的群組拿掉（推定，見 detachPlan）
+  const groupNodes = units.filter((it) => it.kind === 'group').flatMap((it) => groupTree(gidx, it.node));
+  const tops = [...new Set([...expandGroups(units).map((it) => it.node), ...groupNodes])];
   const kids = selected.filter((it) => it.fp && it.node.head === 'fp_text');
   if (!tops.length && !kids.length) return void setStatus('封裝的欄位與焊盤不能在板上刪除');
+  const plan = detachPlan(gidx, new Set(tops.map((n) => uuidOf(n) ?? '').filter((u) => u)));
   editor.history.transaction('delete', () => {
-    if (tops.length) editor.remove(tops, doc.root, 'delete');
+    const all = [...new Set([...tops, ...plan.drop])];
+    if (all.length) editor.remove(all, doc.root, 'delete');
+    for (const [g, left] of plan.edit) editor.edit('delete', [g], () => setGroupMembers(g, left));
     for (const k of kids) editor.remove(k.node, k.fp!, 'delete');
   });
   selected = [];
@@ -1236,7 +1554,7 @@ function moveAnchor(items: readonly Pickable[], cursor: { x: number; y: number }
 function startMove(mode: 'key' | 'drag' | 'follow', cursorRaw: { x: number; y: number }, opts: { tx?: boolean; anchor?: { x: number; y: number }; defer?: boolean } = {}): void {
   if (!selected.length) return;
   if (selected.some((it) => it.node.head === 'table_cell')) setSelection(promoteCells(selected));
-  const items = selected.filter((it) => !it.fp || !selected.some((t) => t.node === it.fp));
+  const items = expandGroups(selected.filter((it) => !it.fp || !selected.some((t) => t.node === it.fp)));
   const movedPrims = primsOf(items);
   const set = new Set(movedPrims);
   moving = {
@@ -1307,6 +1625,7 @@ async function clickSelect(p: { x: number; y: number }, ev: { shiftKey: boolean;
     if (!add && !toggle) setSelection([]);
     return;
   }
+  hit = promote(hit);
   if (toggle) setSelection(selected.includes(hit) ? selected.filter((x) => x !== hit) : [...selected, hit]);
   else if (add) setSelection(selected.includes(hit) ? selected : [...selected, hit]);
   else setSelection([hit]);
@@ -1565,7 +1884,71 @@ async function startZone(at: { x: number; y: number }): Promise<void> {
 }
 
 /** E（或雙擊）：圖形、文字、文字框開屬性對話框；其他物件顯示 Properties 面板。 */
+/**
+ * 群組的 Group Properties（rec-pcb30 grpname-dlg）：名稱、Locked（群組與成員一起，與 L 相同）、成員（+ 在畫布上點選加入、
+ * 刪除移出；剩不到兩個成員時群組拿掉，推定）。Library link 的存檔格式還沒有錄到，先不寫入。
+ */
+async function openGroupDialog(g: SList): Promise<void> {
+  const desc = (n: SList): string => {
+    const p = pickOfNode(n);
+    return p ? (p.kind === 'group' ? selectionDescription(p) : describe(p)) : n.head;
+  };
+  const members = groupMembers(g)
+    .map((u) => ({ uuid: u, node: gidx.byUuid.get(u) }))
+    .filter((m): m is { uuid: string; node: SList } => !!m.node)
+    .map((m) => ({ uuid: m.uuid, label: desc(m.node) }));
+  const v = await groupPropertiesDialog(
+    { name: g.argText(0) ?? '', libLink: groupLibId(g), locked: isItemLocked(g) },
+    {
+      members,
+      pickItem: async () => {
+        const r = await pickOnCanvas('item');
+        if (!r || !('node' in r)) return null;
+        const top = promote(r.fp ? (picks.byNode.get(r.fp) ?? r) : r);
+        const u = uuidOf(top.node);
+        return u && top.node !== g ? { uuid: u, label: desc(top.node) } : null;
+      },
+    },
+  );
+  if (!v) return;
+  const name = g.argText(0) ?? '';
+  const before = groupMembers(g);
+  const same = v.members.length === before.length && v.members.every((u) => before.includes(u));
+  const lockNodes = v.locked !== isItemLocked(g) ? [g, ...groupLeaves(gidx, g)] : [];
+  const lib = v.libLink.trim();
+  if (v.name === name && same && !lockNodes.length && lib === groupLibId(g)) return;
+  editor.history.transaction('Group Properties', () => {
+    if (v.members.length < 2) {
+      editor.remove([g], doc.root, 'Group Properties');
+      return;
+    }
+    editor.edit('Group Properties', [g, ...lockNodes], () => {
+      if (v.name !== name) g.items[1] = v.name;
+      if (lib !== groupLibId(g)) setGroupLibId(g, lib);
+      if (!same) setGroupMembers(g, v.members);
+      for (const n of lockNodes) setItemLocked(n, v.locked);
+    });
+    // 加入的物件原本若在別的群組，從那裡拿掉
+    for (const u of v.members.filter((x) => !before.includes(x))) {
+      const pg = gidx.parentOf.get(u);
+      if (pg && pg !== g) editor.edit('Group Properties', [pg], () => setGroupMembers(pg, groupMembers(pg).filter((x) => x !== u)));
+    }
+  });
+  docChanged();
+}
+
 async function openItemDialog(it: Pickable): Promise<boolean> {
+  if (it.kind === 'group') {
+    if (dialogOpen) return true;
+    dialogOpen = true;
+    try {
+      await openGroupDialog(it.node);
+    } finally {
+      dialogOpen = false;
+      canvas.focus();
+    }
+    return true;
+  }
   const n = it.node;
   const unitsFn = () => (units === 'mils' ? 'mils' : units) as 'mm' | 'in' | 'mils';
   dialogOpen = true;
@@ -1900,7 +2283,7 @@ function selectedUnder(p: { x: number; y: number } | null): Pickable | undefined
   if (!p) return undefined;
   const tops = selectionTops();
   for (const hit of pickAt(picks, p, 4 / view.scale, accepts)) {
-    const t = hit.fp ? picks.byNode.get(hit.fp) : hit;
+    const t = hit.fp ? picks.byNode.get(hit.fp) : promote(hit);
     if (t && tops.includes(t)) return t;
   }
   return undefined;
@@ -1926,7 +2309,9 @@ const placementHost: PlacementHost = {
   root: () => doc.root,
   ectx: () => ectx,
   tops: selectionTops,
-  pickOf: (n) => picks.byNode.get(n),
+  leaves: (xs) => expandGroups(xs),
+  groups: () => gidx,
+  pickOf: (n) => pickOfNode(n),
   setSelection: (items) => setSelection(items),
   units: () => units,
   edit: (name, targets, fn) => editNodes(name, targets, fn),
@@ -1975,12 +2360,12 @@ function duplicateSelection(): void {
   const cursor = hoverRaw ?? hover;
   editor.history.begin('Duplicate');
   const copies = duplicateNodes({ ...placementHost, transaction: (_name, fn) => fn({ insert: (nodes) => nodes.forEach((n) => editor.insert(n, doc.root, undefined, 'Duplicate')), edit: (nodes, f) => editor.edit('Duplicate', nodes, f) }) });
-  if (!copies.length) {
+  if (!copies.nodes.length) {
     editor.history.rollback();
     return;
   }
   docChanged();
-  setSelection(copies.map((n) => picks.byNode.get(n)).filter((x): x is Pickable => !!x));
+  setSelection(copies.selected.map((n) => pickOfNode(n)).filter((x): x is Pickable => !!x));
   if (cursor) startMove('follow', cursor, { tx: true });
   else editor.history.commit();
 }
@@ -1995,7 +2380,7 @@ function packAndMove(): void {
   if (moving) return;
   const cursor = hover ?? hoverRaw;
   if (!cursor) return;
-  const items = selectionTops().filter((it) => it.node.head === 'footprint');
+  const items = expandGroups(selectionTops()).filter((it) => it.node.head === 'footprint');
   const plan = packPlan(items, { x: nm(cursor.x), y: nm(cursor.y) });
   if (!plan) return;
   editor.history.begin('Pack and Move Footprints');
@@ -2028,6 +2413,8 @@ function contextKindOf(it: Pickable): PcbItemKind {
     case 'field':
     case 'fptext':
       return 'text';
+    case 'group':
+      return 'group';
     default:
       return null;
   }
@@ -2039,20 +2426,26 @@ const attrFlag = (fp: SList, flag: string): boolean => (fp.child('attr')?.atoms(
  * KiCad 的右鍵：游標下的物件不在選取中就改選它，空白處清除選取；再依選取物件組合 KiCad 10 記錄的選單（kicad-ui 的
  * PCB_CONTEXT_MENUS）。繪圖工具中與移動中不開（KiCad 這時是工具自己的選單，尚未記錄）。
  */
+let ctxClearOnCancel = false;
 function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
   if (!ctxMenu || tool !== 'select' || moving || picking) return;
+  ctxClearOnCancel = false;
   const tol = 4 / view.scale;
   // 游標在選取中的物件上：保留選取（剛按 L 鎖住的物件不受 Selection Filter 影響，rec-pcb27 locked 顯示 Unlock）
-  const inSel = (it: Pickable): boolean => selected.includes(it) || (!!it.fp && selected.some((s) => s.node === it.fp));
+  const inSel = (it: Pickable): boolean => selected.includes(it) || selected.includes(promote(it)) || (!!it.fp && selected.some((s) => s.node === it.fp));
   if (!pickAt(picks, p, tol, inSel).length) {
     const hit = pickAt(picks, p, tol, accepts)[0];
-    if (hit) setSelection([hit]);
-    else if (selected.length) setSelection([]);
+    // 進入群組時在空白處按右鍵保留選取（rec-pcb30 ctx-grpleave：雙擊進入後在 (104, 92.5) 按右鍵仍是 2 objects selected）
+    if (hit) setSelection([promote(hit)]);
+    else if (selected.length && !enteredGroup) setSelection([]);
+    // 選單取消（Esc）後選取才清掉，仍在群組裡（rec-pcb30 grpleave-esc1：No objects selected，群組框還在）
+    else if (selected.length) ctxClearOnCancel = true;
   }
   ctxUnder = selectedUnder(p);
   const tops = selectionTops();
   let menu: MenuEntry[] = composePcbContextMenu(selected.map(contextKindOf));
   menu = lockingSubmenu(menu, tops.length > 0 && tops.every((it) => it.locked));
+  if (enteredGroup) menu = withLeaveGroup(menu);
   const dyn: Record<string, DynamicItem> = {};
   dyn['Locking/Lock'] = { run: () => setLock(placementHost, 'lock') };
   dyn['Locking/Unlock'] = { run: () => setLock(placementHost, 'unlock') };
@@ -2122,6 +2515,26 @@ function implementPlacement(a: (id: string, run: () => void, enabled?: () => boo
   a('common.Interactive.duplicate', () => duplicateSelection(), sel);
   a('pcbnew.InteractiveEdit.packAndMoveFootprints', () => packAndMove(), () => selectionTops().some((it) => it.node.head === 'footprint'));
   a('pcbnew.InteractiveEdit.swap', () => swap(placementHost), many(2));
+}
+
+/**
+ * 群組的動作（15-H2）。可用的條件照 KiCad 的右鍵選單（rec-pcb28 ctx-group：選群組時只有 Ungroup Items 可用；rec-pcb29 ctx-grpadd：
+ * 群組＋其他物件時 Group Items、Ungroup Items、Add Items 可用；ctx-grpin：進入群組後選成員時 Remove Items 可用）。
+ */
+function implementGroups(a: (id: string, run: () => void, enabled?: () => boolean) => void): void {
+  const groupsIn = (): Pickable[] => selectionTops().filter((it) => it.kind === 'group');
+  a('common.Interactive.group', () => groupSelection(), () => selectionTops().length >= 2);
+  a('common.Interactive.ungroup', () => ungroupSelection(), () => groupsIn().length > 0);
+  a('common.Interactive.addToGroup', () => addToGroup(), () => groupsIn().length === 1 && selected.length >= 2);
+  a('common.Interactive.removeFromGroup', () => removeFromEntered(), () => {
+    const g = enteredGroup;
+    return !!g && selectionTops().some((it) => groupMembers(g).includes(uuidOf(it.node) ?? ''));
+  });
+  a('common.Interactive.groupEnter', () => {
+    const g = groupsIn()[0];
+    if (g) enterGroup(g.node);
+  }, () => soleGroup());
+  a('common.Interactive.groupLeave', () => leaveGroup(), () => !!enteredGroup);
 }
 
 async function main(): Promise<void> {
@@ -2303,8 +2716,11 @@ async function main(): Promise<void> {
     } else if (tool === 'table' && tableStart) {
       tableStart = null;
       updatePreview();
-    } else if (tool === 'select') setSelection([]);
-    else endTools();
+    } else if (tool === 'select') {
+      // 進入群組時：第一次 Esc 清除選取，沒有選取時再按才離開群組（rec-pcb30 grpleave-esc1、grpleave-sel）
+      if (!selected.length && enteredGroup) leaveGroup();
+      else setSelection([]);
+    } else endTools();
     setStatus('');
     requestDraw();
     actions.notify();
@@ -2405,16 +2821,27 @@ async function main(): Promise<void> {
     if (moving) finishMove(false);
     if (editor.redo()) docChanged();
   }, () => editor.history.canRedo);
-  a('common.Interactive.selectAll', () => setSelection(picks.items.filter((it) => !it.fp && accepts(it))));
+  a('common.Interactive.selectAll', () => setSelection([...new Set(picks.items.filter((it) => !it.fp && accepts(it)).map(promote))]));
   a('common.Interactive.unselectAll', () => setSelection([]), hasSel);
   a('common.Interactive.delete', () => deleteSelection(), hasSel);
   a('pcbnew.InteractiveEdit.rotateCcw', () => rotateSelection(90), hasSel);
   a('pcbnew.InteractiveEdit.rotateCw', () => rotateSelection(-90), hasSel);
   a('pcbnew.InteractiveEdit.flip', () => flipSelection(), hasSel);
   a('pcbnew.InteractiveMove.move', () => {
-    if (!moving && hover) startMove('key', hoverRaw ?? hover);
+    if (moving || !hover) return;
+    // 選了焊盤按 M：改成選它的封裝、移動整個封裝，參考點是焊盤中心（rec-pcb33 padm：Properties 變成 Footprint，
+    // 游標從 (99, 108) 的焊盤移到 (101, 110) 時 P2 從 (99, 107) 到 (101, 109)）
+    const pad = selected.find((it) => it.kind === 'pad' && it.fp);
+    if (pad) {
+      const next = selected.map((it) => (it.kind === 'pad' && it.fp ? (picks.byNode.get(it.fp) ?? it) : it)).map(promote);
+      setSelection([...new Set(next)]);
+      const c = childPosition(pad.fp!, pad.node);
+      if (c) return startMove('key', hoverRaw ?? hover, { anchor: { x: c.x / 1e6, y: c.y / 1e6 } });
+    }
+    startMove('key', hoverRaw ?? hover);
   }, hasSel);
   implementPlacement(a);
+  implementGroups(a);
   a('pcbnew.InteractiveEdit.properties', () => {
     if (selected.length === 1) void openItemDialog(selected[0]!).then((done) => !done && !dock.isVisible('properties') && dock.toggle('properties'));
     else if (!dock.isVisible('properties')) dock.toggle('properties');
@@ -2430,7 +2857,9 @@ async function main(): Promise<void> {
   });
   actions.attach(window);
   ctxMenu = new ContextMenu(actions, PCB_CONTEXT_ACTIONS);
-  ctxMenu.onClose(() => {
+  ctxMenu.onClose((chosen) => {
+    if (ctxClearOnCancel && !chosen) setSelection([]);
+    ctxClearOnCancel = false;
     if (!document.querySelector('dialog:modal')) canvas.focus();
     requestDraw();
   });
@@ -2466,7 +2895,7 @@ async function main(): Promise<void> {
     menubar.el,
     tbTop.el,
     tbAux.el,
-    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-center' }, h('div', { class: 'pcb-stage' }, canvas), netPane.el), tbRight.el, dock.right),
+    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-center' }, h('div', { class: 'pcb-stage' }, canvas, infoBarEl), netPane.el), tbRight.el, dock.right),
     msgPanel.el,
     h('div', { class: 'statusbar pcb-statusbar' }, h('span', { class: 'pcb-st-lead' }), statusZoom, statusXY, statusDelta, statusGrid, statusUnits, statusMsg),
   );
@@ -2614,8 +3043,14 @@ function attachMouse(): void {
     if (press && !press.started && Math.hypot(p.x - press.screen.x, p.y - press.screen.y) > 4) {
       press.started = true;
       // 按下的地方有物件（且沒按 Shift／Ctrl）：拖曳移動它（沒選到就先選它）；否則框選
-      const hit = press.shift || press.ctrl ? undefined : pickAt(picks, press.raw, 4 / view.scale, accepts)[0];
-      if (hit) {
+      const hit0 = press.shift || press.ctrl ? undefined : pickAt(picks, press.raw, 4 / view.scale, accepts)[0];
+      const hit = hit0 && promote(hit0);
+      if (hit?.kind === 'pad') {
+        // 從焊盤拖曳：KiCad 選到焊盤與它的封裝、什麼都不動（rec-pcb31 fpdragpad、rec-pcb33 paddrag、padseldrag、smddrag：
+        // 不論焊盤原本有沒有選取；訊息面板上面是焊盤、下面是封裝）。群組裡的封裝的焊盤已經換成群組，會移動整個群組。
+        const fpPick = hit.fp ? picks.byNode.get(hit.fp) : undefined;
+        setSelection(fpPick ? [fpPick, hit] : [hit]);
+      } else if (hit) {
         if (!selected.includes(hit) && !(hit.fp && selected.some((s) => s.node === hit.fp))) setSelection([hit]);
         startMove('drag', press.raw);
       } else dragBox = { a: press.raw, b: press.raw, crossing: false };
@@ -2660,7 +3095,7 @@ function attachMouse(): void {
         const box = { minX: Math.min(b.a.x, b.b.x), minY: Math.min(b.a.y, b.b.y), maxX: Math.max(b.a.x, b.b.x), maxY: Math.max(b.a.y, b.b.y) };
         // 框選的順序是文件順序（KiCad 的 Swap 依選取順序兩兩交換，rec-pcb28 swap3 的 P1 經過背面）
         const order = new Map(doc.root.items.map((n, i) => [n, i] as const));
-        const got = pickBox(picks, box, b.crossing, accepts).sort((x, y) => (order.get(topOf(x)) ?? 0) - (order.get(topOf(y)) ?? 0));
+        const got = [...new Set(pickBox(picks, box, b.crossing, accepts).sort((x, y) => (order.get(topOf(x)) ?? 0) - (order.get(topOf(y)) ?? 0)).map(promote))];
         if (pr.ctrl) setSelection(selected.filter((x) => !got.includes(x)));
         else if (pr.shift) setSelection([...selected, ...got.filter((x) => !selected.includes(x))]);
         else setSelection(got);
@@ -2672,9 +3107,11 @@ function attachMouse(): void {
     if (e.button !== 0) return;
     if (tool === 'draw' || tool === 'zone') drawTool.dblclick(world(pos(e)), { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
     else if (tool === 'select' && !moving) {
-      // KiCad：雙擊物件開它的屬性對話框
-      const hit = pickAt(picks, world(pos(e)), 4 / view.scale, accepts)[0];
-      if (hit) void openItemDialog(hit);
+      // KiCad：雙擊物件開它的屬性對話框；雙擊群組的成員是進入群組（rec-pcb29 grpenter）
+      const hit0 = pickAt(picks, world(pos(e)), 4 / view.scale, accepts)[0];
+      const hit = hit0 && promote(hit0);
+      if (hit?.kind === 'group') enterGroup(hit.node);
+      else if (hit) void openItemDialog(hit);
     }
   });
   canvas.addEventListener('keydown', (e) => {

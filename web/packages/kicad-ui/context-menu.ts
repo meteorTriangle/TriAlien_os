@@ -7,14 +7,15 @@ export class ContextMenu {
   private popups: MenuPopups;
   private dyn: Readonly<Record<string, DynamicItem>> = {};
   private off: (() => void) | null = null;
-  private closeListeners = new Set<() => void>();
+  private closeListeners = new Set<(chosen: boolean) => void>();
+  private chosen = false;
 
   /**
    * @param map 正規化路徑（例如 'Transform Selection/Rotate Clockwise'）→ KiCad 動作名稱
    * @param parent 放選單的元素（modal 對話框中的選單要放進對話框）
    */
   constructor(actions: ActionManager, map: Readonly<Record<string, string>>, parent?: () => HTMLElement) {
-    this.popups = new MenuPopups(actions, map, { close: () => this.close(), dynamic: (p) => this.dyn[p], parent });
+    this.popups = new MenuPopups(actions, map, { close: () => this.close(), chose: () => (this.chosen = true), dynamic: (p) => this.dyn[p], parent });
   }
 
   get isOpen(): boolean {
@@ -29,6 +30,7 @@ export class ContextMenu {
     this.close();
     if (items.length === 0) return;
     this.dyn = dynamic;
+    this.chosen = false;
     const box = this.popups.open(items, '', x, y, null);
     box.focus();
     // 與 GTK 相同：在選單外按一下只關閉選單，不會同時作用在底下的畫布
@@ -60,11 +62,13 @@ export class ContextMenu {
     this.off();
     this.off = null;
     this.dyn = {};
-    for (const fn of [...this.closeListeners]) fn();
+    const chosen = this.chosen;
+    this.chosen = false;
+    for (const fn of [...this.closeListeners]) fn(chosen);
   }
 
-  /** 選單關閉時通知（App 據此把焦點還給畫布）。 */
-  onClose(fn: () => void): () => void {
+  /** 選單關閉時通知（App 據此把焦點還給畫布）；chosen：是選了項目才關閉（否則是 Esc、點外面等取消）。 */
+  onClose(fn: (chosen: boolean) => void): () => void {
     this.closeListeners.add(fn);
     return () => this.closeListeners.delete(fn);
   }

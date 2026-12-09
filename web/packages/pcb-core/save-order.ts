@@ -125,6 +125,8 @@ function topClass(n: SList): number {
   if (SHAPES.has(n.head) || n.head in DRAW_RANK) return 1;
   if (n.head in TRACK_TYPE) return 2;
   if (n.head === 'zone') return 3;
+  // 群組在所有物件之後、依 uuid 排序（rec-pcb29 grpdup：0936…、3096… 兩個群組）
+  if (n.head === 'group') return 4;
   return -1;
 }
 
@@ -155,6 +157,7 @@ function topKey(n: SList, L: BoardLayers, nets: Map<string, number>): Key {
     const layer = n.head === 'via' ? (L.ids.get(n.child('layers')?.argText(0) ?? '') ?? 999) : layerId(L, n);
     return [2, nets.get(name) ?? nets.size, layer, TRACK_TYPE[n.head]!, u];
   }
+  if (cls === 4) return [4, u];
   const names = n.child('layers')?.items.slice(1).filter((a): a is string => typeof a === 'string') ?? [n.text('layer') ?? ''];
   return [3, names.map((x) => L.ids.get(x) ?? 999).sort((a, b) => a - b), u];
 }

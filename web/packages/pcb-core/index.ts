@@ -17,3 +17,5 @@ export * from './table';
 export * from './net-inspector';
 export * from './drc/index';
 export * from './placement';
+export * from './groups';
+export * from './net-propagate';

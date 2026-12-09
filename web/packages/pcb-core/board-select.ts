@@ -32,6 +32,8 @@ export type SelKind =
   | 'text'
   | 'textbox'
   | 'dimension'
+  /** 群組（15-H2）：不在 PickIndex.items 裡，點到成員時由 App 換成群組（見 groups.ts 的 selectableGroupOf）。 */
+  | 'group'
   | 'other';
 
 /** Selection Filter 的類別（`FP_FILTER_LAYOUT` 的鍵）。 */
@@ -246,7 +248,7 @@ function hitGeom(it: Pickable, p: Vec2, tol: number): boolean {
  * 點選的優先順序（數字小的優先）。封裝分兩種：直接點到它的圖形線（絲印、Fab…）排在焊盤之後、文字之前
  * （rec-pcb6 sel-b1：點在 B1 的絲印線上、也在 B1 文字框裡，KiCad 選了封裝）；只落在凸包內的空白處排在走線之後。
  */
-const RANK: Record<SelKind, number> = { via: 0, pad: 1, field: 2, fptext: 2, text: 2, textbox: 2, track: 3, arc: 3, dimension: 4, shape: 4, other: 4, footprint: 5, zone: 6 };
+const RANK: Record<SelKind, number> = { via: 0, pad: 1, field: 2, fptext: 2, text: 2, textbox: 2, track: 3, arc: 3, dimension: 4, shape: 4, other: 4, group: 4, footprint: 5, zone: 6 };
 const FP_DIRECT = 1.5;
 
 const area = (b: BBox): number => (b.maxX - b.minX) * (b.maxY - b.minY);

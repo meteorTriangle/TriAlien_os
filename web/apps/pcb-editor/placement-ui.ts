@@ -36,6 +36,8 @@ import {
   type Pickable,
   type Placement,
   type Pt,
+  cloneGroupTree,
+  type GroupIndex,
 } from '@webos/pcb-core';
 import type { LengthUnits } from '@webos/kicad-ui';
 import {
@@ -53,8 +55,12 @@ import {
 export interface PlacementHost {
   root(): SList;
   ectx(): EditCtx;
-  /** 選取中的頂層物件（封裝的子物件換成封裝，表格格子換成表格）。 */
+  /** 選取中的頂層物件（封裝的子物件換成封裝，表格格子換成表格；群組保持是群組）。 */
   tops(): Pickable[];
+  /** 群組換成它所有的成員物件（巢狀的也展開），其他物件不變。 */
+  leaves(items: readonly Pickable[]): Pickable[];
+  /** 板上的群組關係（Duplicate 複製群組用）。 */
+  groups(): GroupIndex;
   pickOf(n: SList): Pickable | undefined;
   setSelection(items: Pickable[]): void;
   units(): LengthUnits;
@@ -100,8 +106,16 @@ export function boxOf(it: Pickable): NmBox {
  * （selectionItemBox：封裝含顯示的欄位文字，過孔、走線右下多 1 nm）聯集的中心，(min+max)/2 向零截斷（rec-pcb27 mxmulti、
  * rec-pcb29 mxvias／mxtrk2／mxp1p2／mxp1via：五組都與 KiCad 相同）。
  */
-function pivotOf(items: readonly Pickable[], ctx: EditCtx): Pt | undefined {
-  if (items.length === 1) return itemPosition(items[0]!.node, ctx);
+function pivotOf(host: PlacementHost, items: readonly Pickable[]): Pt | undefined {
+  if (items.length === 1 && items[0]!.kind !== 'group') return itemPosition(items[0]!.node, host.ectx());
+  return centerOf(host.leaves(items));
+}
+
+/**
+ * 物件 KiCad 外框聯集的中心（nm，向零截斷）。群組的位置也是它（成員外框的聯集）的中心：rec-pcb29 grprot 群組（P2、B1）
+ * 按 R 繞 (103.52716, 105.107976) 轉，等於兩個封裝含欄位文字的外框聯集的中心，不吸附格點；grpflip 翻面的 x 也相同。
+ */
+export function centerOf(items: readonly Pickable[]): Pt | undefined {
   const b = emptyNmBox();
   for (const it of items) unionNm(b, it.fp ? boxOf(it) : (selectionItemBox(it.node) ?? boxOf(it)));
   return Number.isFinite(b.minX) ? { x: Math.trunc((b.minX + b.maxX) / 2), y: Math.trunc((b.minY + b.maxY) / 2) } : undefined;
@@ -124,13 +138,14 @@ export function applyMoveExact(host: PlacementHost, items: readonly Pickable[], 
   const ctx = host.ectx();
   const root = host.root();
   // 旋轉中心：item anchor 用平移後的錨點（rec-pcb27 mxrot），local／drill-place 原點不動
-  const pivot0 = v.around === 'anchor' ? pivotOf(items, ctx) : v.around === 'origin' ? originOf(root, 'aux_axis_origin') : P(host.localOrigin().x, host.localOrigin().y);
+  const pivot0 = v.around === 'anchor' ? pivotOf(host, items) : v.around === 'origin' ? originOf(root, 'aux_axis_origin') : P(host.localOrigin().x, host.localOrigin().y);
   const ops: BoardOp[] = [];
   if (d.x || d.y) ops.push({ k: 'move', d });
   if (v.rot && pivot0) ops.push({ k: 'rotate', c: v.around === 'anchor' ? { x: pivot0.x + d.x, y: pivot0.y + d.y } : pivot0, deg: v.rot });
   if (!ops.length) return;
-  host.edit('Move Exactly', items.map((it) => it.node), () => {
-    for (const it of items) applyOps(it.node, ops, ctx);
+  const all = host.leaves(items);
+  host.edit('Move Exactly', all.map((it) => it.node), () => {
+    for (const it of all) applyOps(it.node, ops, ctx);
   });
 }
 
@@ -163,13 +178,14 @@ export function applyPositionRelative(host: PlacementHost, items: readonly Picka
     v.ref.kind === 'grid' ? originOf(root, 'grid_origin') : v.ref.kind === 'local' ? P(host.localOrigin().x, host.localOrigin().y) : v.ref.kind === 'item' || v.ref.kind === 'point' ? P(v.ref.x, v.ref.y) : { x: 0, y: 0 };
   const off = v.polar ? polarToDelta(v.a, v.b) : P(v.a, v.b);
   const ctx = host.ectx();
-  const anchor = pivotOf(items, ctx);
+  const anchor = pivotOf(host, items);
   if (!anchor) return;
   // 選取的錨點放到「參考點＋位移」（rec-pcb27 pr：B1 (108,104) 距離 3、角度 90 → P2 在 (108,101)；prgrid：格點原點＋(100,100)）
   const d = { x: ref.x + off.x - anchor.x, y: ref.y + off.y - anchor.y };
   if (!d.x && !d.y) return;
-  host.edit('Position Relative', items.map((it) => it.node), () => {
-    for (const it of items) transformItem(it.node, { k: 'move', d }, ctx);
+  const all = host.leaves(items);
+  host.edit('Position Relative', all.map((it) => it.node), () => {
+    for (const it of all) transformItem(it.node, { k: 'move', d }, ctx);
   });
 }
 
@@ -205,7 +221,7 @@ export async function createArray(host: PlacementHost): Promise<void> {
 export function applyArray(host: PlacementHost, items: readonly Pickable[], v: ArrayDialogValues): void {
   const ctx = host.ectx();
   const root = host.root();
-  const source = pivotOf(items, ctx);
+  const source = pivotOf(host, items);
   if (!source) return;
   const steps: ArrayStep[] = v.circular ? circularArraySteps(v.circ, source) : gridArraySteps(v.grid);
   if (steps.length < 1) return;
@@ -218,7 +234,8 @@ export function applyArray(host: PlacementHost, items: readonly Pickable[], v: A
     }
     return ops;
   };
-  const nodes = items.map((it) => it.node);
+  // 群組在陣列中的行為沒有錄到：展開成成員各自複製（推定，複本不成群組）
+  const nodes = host.leaves(items).map((it) => it.node);
   if (v.arrange) {
     host.edit('Create Array', nodes, () => {
       nodes.forEach((n, i) => {
@@ -269,7 +286,7 @@ export function applyArray(host: PlacementHost, items: readonly Pickable[], v: A
 export function align(host: PlacementHost, kind: AlignKind, under: Pickable | undefined): void {
   const items = host.tops();
   if (items.length < 2) return;
-  const boxes = items.map(boxOf);
+  const boxes = items.map((it) => unitBox(host, it));
   const ref = under ? items.indexOf(under) : -1;
   const ds = alignDeltas(boxes, kind, ref >= 0 ? ref : undefined);
   moveEach(host, 'Align', items, ds);
@@ -278,17 +295,25 @@ export function align(host: PlacementHost, kind: AlignKind, under: Pickable | un
 export function distribute(host: PlacementHost, kind: DistributeKind): void {
   const items = host.tops();
   if (items.length < 3) return;
-  moveEach(host, 'Distribute', items, distributeDeltas(items.map(boxOf), kind));
+  moveEach(host, 'Distribute', items, distributeDeltas(items.map((it) => unitBox(host, it)), kind));
+}
+
+/** 對齊與分佈的單位外框：群組是成員外框的聯集（群組整個一起移動，推定）。 */
+function unitBox(host: PlacementHost, it: Pickable): NmBox {
+  if (it.kind !== 'group') return boxOf(it);
+  const b = emptyNmBox();
+  for (const x of host.leaves([it])) unionNm(b, boxOf(x));
+  return b;
 }
 
 function moveEach(host: PlacementHost, name: string, items: readonly Pickable[], ds: readonly Pt[]): void {
   const moved = items.filter((_, i) => ds[i]!.x || ds[i]!.y);
   if (!moved.length) return;
   const ctx = host.ectx();
-  host.edit(name, moved.map((it) => it.node), () => {
+  host.edit(name, host.leaves(moved).map((it) => it.node), () => {
     items.forEach((it, i) => {
       const d = ds[i]!;
-      if (d.x || d.y) transformItem(it.node, { k: 'move', d }, ctx);
+      if (d.x || d.y) for (const x of host.leaves([it])) transformItem(x.node, { k: 'move', d }, ctx);
     });
   });
 }
@@ -300,7 +325,9 @@ export function setLock(host: PlacementHost, mode: 'lock' | 'unlock' | 'toggle')
   const items = host.tops();
   if (!items.length) return;
   const on = mode === 'lock' ? true : mode === 'unlock' ? false : items.some((it) => !isItemLocked(it.node));
-  const nodes = items.map((it) => it.node).filter((n) => isItemLocked(n) !== on);
+  // 群組：群組本身與所有成員一起鎖（rec-pcb29 grplock：群組、P2、B1 都寫 (locked yes)）
+  const all = [...items.filter((it) => it.kind === 'group'), ...host.leaves(items)];
+  const nodes = [...new Set(all.map((it) => it.node))].filter((n) => isItemLocked(n) !== on);
   if (!nodes.length) return;
   host.edit(on ? 'Lock' : 'Unlock', nodes, () => {
     for (const n of nodes) setItemLocked(n, on);
@@ -313,12 +340,26 @@ export function setLock(host: PlacementHost, mode: 'lock' | 'unlock' | 'toggle')
  * Duplicate（Ctrl+D）：每個選取的頂層物件複製一份（全部 uuid 換新，封裝保留原編號，rec-pcb26 dup：P1 的複本仍是 P1），
  * 複本成為選取並開始移動（游標的位移就是複本的位移）。回傳複本（呼叫端開始移動）。
  */
-export function duplicateNodes(host: PlacementHost): SList[] {
+export function duplicateNodes(host: PlacementHost): { nodes: SList[]; selected: SList[] } {
   const items = host.tops();
-  if (!items.length) return [];
-  const copies = items.map((it) => cloneWithNewUuids(it.node));
-  host.transaction('Duplicate', (t) => t.insert(copies));
-  return copies;
+  if (!items.length) return { nodes: [], selected: [] };
+  const nodes: SList[] = [];
+  const selected: SList[] = [];
+  const idx = host.groups();
+  for (const it of items) {
+    if (it.kind === 'group') {
+      // 群組：成員各複製一份，再組成新群組（rec-pcb29 grpdup），選取的是新群組
+      const t = cloneGroupTree(idx, it.node, (n) => cloneWithNewUuids(n));
+      nodes.push(...t.nodes);
+      selected.push(t.group);
+    } else {
+      const c = cloneWithNewUuids(it.node);
+      nodes.push(c);
+      selected.push(c);
+    }
+  }
+  host.transaction('Duplicate', (t) => t.insert(nodes));
+  return { nodes, selected };
 }
 
 // ── Swap ──────────────────────────────────────────────────────────────

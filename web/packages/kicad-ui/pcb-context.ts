@@ -1,10 +1,14 @@
 // PCB 編輯器的右鍵（情境）選單：kicad10/pcbnew-context-*.md 是 record.sh 在 KiCad 10.0.8 中對 closeup 示範板
-// （scripts/kicad10-ui/dialogs/pcbdemo.py）的各種物件按右鍵時記錄的選單（rec-pcb26、rec-pcb27、rec-pcb28）。
+// （scripts/kicad10-ui/dialogs/pcbdemo.py）的各種物件按右鍵時記錄的選單（rec-pcb26、rec-pcb27、rec-pcb28；群組 rec-pcb29、rec-pcb30）。
 // 項目 → 動作名稱的對照只列能確定的；測試確認每個路徑都在某個記錄的選單中、每個動作都在動作清單中、
 // 選單上顯示的鍵等於動作的預設鍵。
 import footprintPairMd from './kicad10/pcbnew-context-footprint-pair.md?raw';
 import footprintMd from './kicad10/pcbnew-context-footprint.md?raw';
 import footprintsMd from './kicad10/pcbnew-context-footprints.md?raw';
+import groupEnteredMd from './kicad10/pcbnew-context-group-entered.md?raw';
+import groupFootprintMd from './kicad10/pcbnew-context-group-footprint.md?raw';
+import groupMemberMd from './kicad10/pcbnew-context-group-member.md?raw';
+import groupPadMd from './kicad10/pcbnew-context-group-pad.md?raw';
 import groupMd from './kicad10/pcbnew-context-group.md?raw';
 import noneMd from './kicad10/pcbnew-context-none.md?raw';
 import padFootprintMd from './kicad10/pcbnew-context-pad-footprint.md?raw';
@@ -36,6 +40,10 @@ export type PcbContextKind =
   | 'via'
   | 'text'
   | 'group'
+  | 'group-footprint'
+  | 'group-member'
+  | 'group-entered'
+  | 'group-pad'
   | 'zone'
   | 'shape';
 
@@ -51,6 +59,10 @@ export const PCB_CONTEXT_MENUS: Readonly<Record<PcbContextKind, MenuEntry[]>> = 
   via: parseMenuMarkdown(viaMd),
   text: parseMenuMarkdown(textMd),
   group: parseMenuMarkdown(groupMd),
+  'group-footprint': parseMenuMarkdown(groupFootprintMd),
+  'group-member': parseMenuMarkdown(groupMemberMd),
+  'group-entered': parseMenuMarkdown(groupEnteredMd),
+  'group-pad': parseMenuMarkdown(groupPadMd),
   zone: parseMenuMarkdown(zoneMd),
   shape: parseMenuMarkdown(shapeMd),
 };
@@ -112,6 +124,7 @@ export const PCB_CONTEXT_ACTIONS: Readonly<Record<string, string>> = {
   'Align/Distribute/Distribute Vertically by Centers': 'pcbnew.AlignAndDistribute.distributeVerticallyCenters',
   'Align/Distribute/Distribute Vertically with Even Gaps': 'pcbnew.AlignAndDistribute.distributeVerticallyGaps',
   'Enter Group': 'common.Interactive.groupEnter',
+  'Leave Group': 'common.Interactive.groupLeave',
   'Place Linked Design Block': 'pcbnew.InteractiveDrawing.placeLinkedDesignBlock',
   'Save to Linked Design Block': 'pcbnew.InteractiveDrawing.saveToLinkedDesignBlock',
   'Shape Modification/Simplify Polygons': 'pcbnew.InteractiveEdit.simplifyPolygons',
@@ -210,6 +223,15 @@ export function composePcbContextMenu(kinds: readonly PcbItemKind[]): MenuEntry[
   if (kinds.length === 0) return PCB_CONTEXT_MENUS.none;
   const n = kinds.length;
   if (n === 1) return kinds[0] ? PCB_CONTEXT_MENUS[kinds[0]] : PCB_CONTEXT_GENERIC;
+  // 群組與其他物件一起選：群組當成封裝組合，但只給全部是封裝時才有的項目（Update Footprints from Library...、
+  // Change Footprints...、Attributes）拿掉，沒有直接選到封裝時也沒有 Pack and Move Footprints（rec-pcb29 ctx-grpadd：
+  // 群組＋焊盤；rec-pcb31 ctx-grpfp：群組＋封裝）。群組與走線等的組合沒有錄到，照同一規則推定。
+  if (kinds.includes('group')) {
+    const m = composePcbContextMenu(kinds.map((k) => (k === 'group' ? 'footprint' : k)));
+    const fpOnly = new Set(['Update Footprints from Library', 'Change Footprints']);
+    const hasFp = kinds.includes('footprint');
+    return filterPaths(m, '', (p) => !fpOnly.has(p) && !p.startsWith('Attributes/') && (hasFp || p !== 'Pack and Move Footprints'));
+  }
   const uniq = [...new Set(kinds)];
   if (uniq.length === 1 && uniq[0] === 'footprint') return n === 2 ? PCB_CONTEXT_MENUS['footprint-pair'] : PCB_CONTEXT_MENUS.footprints;
   if (uniq.length === 1 && uniq[0] === 'track') return forCount(PCB_CONTEXT_MENUS.tracks, n);
@@ -254,6 +276,18 @@ export function lockingSubmenu(items: MenuEntry[], allLocked: boolean): MenuEntr
       ? { ...e, items: e.items.map((x) => (x.type === 'item' && (x.label === 'Lock' || x.label === 'Unlock') ? { ...x, label: allLocked ? 'Unlock' : 'Lock' } : x)) }
       : e,
   );
+}
+
+/**
+ * 進入群組時：Select 子選單之後多一項 Leave Group（rec-pcb29 ctx-grpin：進入後選 P2 是封裝的選單加上這一項；
+ * rec-pcb30 ctx-grpleave：成員全選時是兩個封裝的選單加上這一項）。
+ */
+export function withLeaveGroup(items: MenuEntry[]): MenuEntry[] {
+  if (items.some((e) => e.type === 'item' && e.label === 'Leave Group')) return items;
+  const i = items.findIndex((e) => e.type === 'menu' && e.label === 'Select');
+  const out = [...items];
+  out.splice(i + 1, 0, { type: 'item', label: 'Leave Group', key: '', checkable: false });
+  return out;
 }
 
 /** PCB 編輯器 Grid 子選單的格點（KiCad 10 預設的格點清單，取自記錄）：選單文字與 mm。 */

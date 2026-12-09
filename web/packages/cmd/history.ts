@@ -122,6 +122,20 @@ export class History {
     this.emit({ type: 'execute', command: cmd });
   }
 
+  /**
+   * 執行命令並併入最近一個復原步驟（不另成一步）：例如編輯之後自動跟著的連帶修改（PCB 移動後重算走線網路）。
+   * 交易中時加入交易；沒有可併入的步驟（剛復原、清除過）時照一般命令記錄。
+   */
+  amend(cmd: Command): void {
+    const tx = this.txs[this.txs.length - 1];
+    const top = this.undoStack[this.undoStack.length - 1];
+    if (tx || !top || this.redoStack.length) return this.execute(cmd);
+    cmd.do();
+    this.undoStack[this.undoStack.length - 1] = top instanceof CompositeCommand ? new CompositeCommand(top.name, [...top.commands, cmd]) : new CompositeCommand(top.name, [top, cmd]);
+    this.mergeable = false;
+    this.emit({ type: 'execute', command: cmd });
+  }
+
   /** 開始交易；交易中執行的命令在 commit() 時合成一個復原步驟。可以巢狀。 */
   begin(name = 'transaction'): void {
     this.txs.push({ name, commands: [] });

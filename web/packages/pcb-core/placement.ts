@@ -36,8 +36,14 @@ export function setItemLocked(n: SList, on: boolean): void {
   }
   if (n.child('locked')) return void n.set('locked', [yesNo(true)]);
   const c = list('locked', yesNo(true));
-  if (n.head === 'footprint' || n.head === 'gr_text' || n.head === 'group') {
-    // 名稱、文字（字串）之後（rec-pcb28 lock：封裝與板上文字都是緊接在字串後；群組是推定）
+  if (n.head === 'group') {
+    // 群組：uuid 之後（rec-pcb29 grplock：(group "" (uuid …) (locked yes) (members …))）
+    const u = n.child('uuid');
+    n.items.splice(u ? n.items.indexOf(u) + 1 : 2, 0, c);
+    return;
+  }
+  if (n.head === 'footprint' || n.head === 'gr_text') {
+    // 名稱、文字（字串）之後（rec-pcb28 lock：封裝與板上文字都是緊接在字串後）
     n.items.splice(2, 0, c);
     return;
   }

@@ -141,6 +141,7 @@ export {
   PCB_GRID_PRESETS,
   composePcbContextMenu,
   lockingSubmenu,
+  withLeaveGroup,
 } from './pcb-context';
 export type { PcbContextKind, PcbItemKind } from './pcb-context';
 export { menuPaths, normLabel, parseMenuMarkdown } from './menu-data';

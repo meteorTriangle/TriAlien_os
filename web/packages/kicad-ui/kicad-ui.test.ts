@@ -6,6 +6,7 @@ import {
   PCB_CONTEXT_ACTIONS,
   PCB_CONTEXT_GENERIC,
   PCB_CONTEXT_MENUS,
+  withLeaveGroup,
   PCB_GRID_PRESETS,
   SCH_CONTEXT_ACTIONS,
   SCH_CONTEXT_GENERIC,
@@ -497,6 +498,15 @@ describe('PCB editor context menus (recorded from KiCad 10)', () => {
     expect(composePcbContextMenu([null])).toBe(PCB_CONTEXT_GENERIC);
     expect(paths(PCB_CONTEXT_GENERIC)).toEqual(expect.arrayContaining(['Move', 'Cut', 'Delete', 'Select All']));
     expect(PCB_CONTEXT_GENERIC[0]!.type).not.toBe('separator');
+  });
+
+  it('composes the group menus recorded in KiCad 10.0.8 (rec-pcb29, rec-pcb30, rec-pcb31)', () => {
+    // 群組＋焊盤；群組＋封裝；進入群組後選一個成員；進入群組（成員全選）後在空白處
+    expect(paths(composePcbContextMenu(['group', 'pad']))).toEqual(paths(PCB_CONTEXT_MENUS['group-pad']));
+    expect(paths(composePcbContextMenu(['footprint', 'group']))).toEqual(paths(PCB_CONTEXT_MENUS['group-footprint']));
+    expect(paths(withLeaveGroup(composePcbContextMenu(['footprint'])))).toEqual(paths(PCB_CONTEXT_MENUS['group-member']));
+    expect(paths(withLeaveGroup(composePcbContextMenu(['footprint', 'footprint'])))).toEqual(paths(PCB_CONTEXT_MENUS['group-entered']));
+    expect(withLeaveGroup(withLeaveGroup(PCB_CONTEXT_MENUS.footprint))).toEqual(withLeaveGroup(PCB_CONTEXT_MENUS.footprint));
   });
 
   it('shows Unlock when the selection is locked, and reads the grid list from the recording', () => {

@@ -413,3 +413,37 @@
 .ni-expander { width: 16px; text-align: center; font-size: 17px; line-height: 1; cursor: pointer; color: var(--fg); }
 .ni-tr.selected .ni-expander { color: inherit; }
 .ni-cell-text { overflow: hidden; }
+
+/* 畫布上方的資訊列（KiCad 的 WX_INFOBAR：rec-pcb30 grpadd2 的警告，高 30 px、#f1e6d9、下緣一條灰線，蓋在畫布上） */
+.pcb-infobar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 30px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  background: #f1e6d9;
+  border-bottom: 1px solid #a5a5a3;
+  color: #1e1e1e;
+  font-size: 13px;
+  z-index: 2;
+}
+.pcb-infobar[hidden] { display: none; }
+.pcb-infobar-icon { flex: none; width: 16px; height: 16px; }
+
+/* Group Properties（rec-pcb30 grpname-dlg：392×464，成員清單 360×200、每列 23 px） */
+.pcb-group-props .kd-body { width: 380px; display: flex; flex-direction: column; gap: 10px; }
+.pcb-group-members {
+  height: 200px;
+  overflow: auto;
+  border: 1px solid var(--line, #b8b8b8);
+  background: #fff;
+  color: #1e1e1e;
+}
+.pcb-group-member { height: 23px; line-height: 23px; padding: 0 4px; white-space: nowrap; cursor: default; }
+.pcb-group-member[aria-selected='true'] { background: var(--accent, #3584e4); color: #fff; }
+.pcb-group-bar { display: flex; gap: 30px; }

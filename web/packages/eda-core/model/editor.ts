@@ -116,6 +116,11 @@ export class EdaEditor {
     this.history.execute(new EditCommand(name, Array.isArray(targets) ? targets : [targets], fn));
   }
 
+  /** 像 `edit`，但併入最近一個復原步驟（見 History.amend）。 */
+  amend(targets: SList | SList[], fn: () => void, name = 'amend'): void {
+    this.history.amend(new EditCommand(name, Array.isArray(targets) ? targets : [targets], fn));
+  }
+
   /** 平移一組頂層物件。 */
   move(nodes: SList[], dx: number, dy: number): void {
     this.edit('move', nodes, () => nodes.forEach((n) => translateNode(this.doc.kind, n, dx, dy)));
