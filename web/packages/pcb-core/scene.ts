@@ -163,10 +163,10 @@ export function buildBoardScene(board: BoardShape, o: BoardSceneOptions): BoardS
     bb.maxY = Math.max(bb.maxY, b.maxY);
   };
 
-  // 覆銅：填充在同層所有物件之下；外框與斜線邊
+  // 覆銅：填充在同層所有物件之下；外框與斜線邊。規則區（keepout）沒有填充，只畫外框與斜線邊
+  // （rec-pcb36：多通道的 auto-placement 規則區是 hatch none，KiCad 畫成各層顏色的細外框，可以點選）
   for (const zn of board.zones) {
-    if (zn.keepout) continue;
-    for (const f of zn.filled) {
+    for (const f of zn.keepout ? [] : zn.filled) {
       if (!vis(f.layer) || f.pts.length < 3) continue;
       push({ kind: 'poly', layer: f.layer, ...paint(col(f.layer), obj.zones), pts: f.pts, width: 0, fill: true, closed: true, node: zn.node }, zOf(f.layer) - 0.4);
     }

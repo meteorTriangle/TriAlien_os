@@ -92,6 +92,18 @@ import {
   setGroupLibId,
   setGroupMembers,
   type GroupIndex,
+  areaName,
+  areaSource,
+  generateRuleAreas,
+  matchFootprints,
+  mcClasses,
+  mcGroups,
+  mcSheets,
+  placementAreas,
+  refOf,
+  repeatLayout,
+  sourceFootprints,
+  type McOps,
 } from '@webos/pcb-core';
 import {
   ActionManager,
@@ -161,6 +173,7 @@ import { teardropDialog } from './teardrop-dialog';
 import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
+import { generateRuleAreasDialog, repeatLayoutDialog } from './multichannel-dialogs';
 import { align, centerOf, createArray, distribute, duplicateNodes, moveExact, packPlan, positionRelative, setLock, swap, type PlacementHost } from './placement-ui';
 
 const PCB_FILTER: FileFilter = { label: 'KiCad PCB (*.kicad_pcb)', patterns: ['*.kicad_pcb'] };
@@ -1873,7 +1886,7 @@ async function startZone(at: { x: number; y: number }): Promise<void> {
   const kind: ZoneKind = zoneKind === 'rule' ? 'rule' : /\.Cu$/.test(model.active) ? 'copper' : 'noncopper';
   dialogOpen = true;
   try {
-    const r = await zoneDialog(newZoneSpec(kind, model.active, doc.root, zoneDefaultsFromPro(proZoneDefaults())), { units: () => (units === 'mils' ? 'mils' : units), layers: zoneLayerChoices(kind), layerColor: layerColorOf, nets: allNets() });
+    const r = await zoneDialog(newZoneSpec(kind, model.active, doc.root, zoneDefaultsFromPro(proZoneDefaults())), { units: () => (units === 'mils' ? 'mils' : units), layers: zoneLayerChoices(kind), layerColor: layerColorOf, nets: allNets(), placementChoices: placementChoices() });
     if (!r || tool !== 'zone') return;
     pendingZone = r;
     drawTool.start('poly', at);
@@ -1996,7 +2009,7 @@ async function openItemDialog(it: Pickable): Promise<boolean> {
     if (it.kind === 'zone') {
       const before = zoneSpecOf(n);
       const kind = zoneKindOf(n);
-      const r = await zoneDialog(before, { units: unitsFn, layers: zoneLayerChoices(kind), layerColor: layerColorOf, nets: allNets(), existing: true });
+      const r = await zoneDialog(before, { units: unitsFn, layers: zoneLayerChoices(kind), layerColor: layerColorOf, nets: allNets(), existing: true, placementChoices: placementChoices() });
       if (r) editNodes(kind === 'rule' ? 'Rule Area Properties' : 'Zone Properties', [n], () => applyZone(n, before, r));
       return true;
     }
@@ -2266,7 +2279,17 @@ let ctxMenu: ContextMenu | undefined;
 /** 右鍵選單打開時游標下的選取物件（對齊的參考物件）。 */
 let ctxUnder: Pickable | undefined;
 /** Select Item…／Select Point…：對話框暫時關著，下一次左鍵回傳物件或吸附後的點，Esc 取消。 */
-let picking: { kind: 'item' | 'point'; resolve: (v: Pickable | { x: number; y: number } | null) => void } | null = null;
+let picking: { kind: 'item' | 'point'; filter?: (it: Pickable) => boolean; resolve: (v: Pickable | { x: number; y: number } | null) => void } | null = null;
+/** 挑選時跟著游標的提示（KiCad 的狀態彈出框：rec-pcb36 repick-hover，游標右 20、上 50 px，底色 #f1f0ee、沒有框線）。 */
+const pickTip = document.createElement('div');
+pickTip.className = 'pcb-pick-tip';
+pickTip.hidden = true;
+document.body.append(pickTip);
+function movePickTip(clientX: number, clientY: number): void {
+  if (pickTip.hidden) return;
+  pickTip.style.left = `${clientX + 20}px`;
+  pickTip.style.top = `${clientY - 50}px`;
+}
 
 /** 選取換成頂層物件：封裝的子物件換成封裝，表格格子換成表格。 */
 function selectionTops(): Pickable[] {
@@ -2289,20 +2312,91 @@ function selectedUnder(p: { x: number; y: number } | null): Pickable | undefined
   return undefined;
 }
 
-function pickOnCanvas(kind: 'item' | 'point'): Promise<Pickable | { x: number; y: number } | null> {
+/**
+ * 在畫布上點選物件或點。`tip`：跟著游標的提示文字；`filter`：只接受符合的物件（點到其他地方時繼續挑選）。
+ */
+function pickOnCanvas(kind: 'item' | 'point', opts: { tip?: string; filter?: (it: Pickable) => boolean } = {}): Promise<Pickable | { x: number; y: number } | null> {
   const was = dialogOpen;
   dialogOpen = false;
-  setStatus(kind === 'item' ? 'Select Item：點選參考物件，Esc 取消' : 'Select Point：點選參考點，Esc 取消');
+  if (opts.tip) {
+    pickTip.textContent = opts.tip;
+    pickTip.hidden = false;
+    if (lastClient) movePickTip(lastClient.x, lastClient.y);
+  } else setStatus(kind === 'item' ? 'Select Item：點選參考物件，Esc 取消' : 'Select Point：點選參考點，Esc 取消');
   return new Promise((resolve) => {
     picking = {
       kind,
+      filter: opts.filter,
       resolve: (v) => {
         dialogOpen = was;
+        pickTip.hidden = true;
         setStatus('');
         resolve(v);
       },
     };
   });
+}
+
+// ── 多通道（15-H3）──────────────────────────────────────────────────
+
+/** 規則區 Placement 頁三個下拉的選項（rec-pcb36 rpsheet-popup：/、/CH1/…/CH4/）。 */
+const placementChoices = (): { sheets: string[]; classes: string[]; groups: string[] } => ({
+  sheets: mcSheets(doc.root).map((s) => s.path),
+  classes: mcClasses(doc.root),
+  groups: mcGroups(doc.root),
+});
+
+const mcOps = (name: string): McOps => ({
+  insert: (n) => editor.insert(n, doc.root, undefined, name),
+  remove: (n) => editor.remove([n], doc.root, name),
+  edit: (n, fn) => editor.edit(name, [n], fn),
+});
+
+/** Tools › Multi-Channel › Generate Placement Rule Areas（rec-pcb35 genall／gench1／gengrp）。 */
+async function generatePlacementAreas(): Promise<void> {
+  const root = doc.root;
+  const v = await generateRuleAreasDialog({ sheets: mcSheets(root), classes: mcClasses(root), groups: mcGroups(root) });
+  if (!v || !v.sources.length) return;
+  const name = 'Generate Placement Rule Areas';
+  editor.history.transaction(name, () => void generateRuleAreas(root, v.sources, v, mcOps(name)));
+  docChanged();
+}
+
+/** 可以當 Repeat Layout 參考的規則區：啟用了 placement、而且不在（沒有進入的）群組裡（rec-pcb35：點到群組裡的規則區時選到群組，不接受）。 */
+const isRepeatArea = (it: Pickable): boolean => !it.fp && !!areaSource(it.node) && !selectableGroupOf(gidx, it.node, enteredGroup);
+
+/**
+ * Tools › Multi-Channel › Repeat Layout：選取中只有一個啟用 placement 的規則區時直接開對話框，否則先在畫布上點選
+ * （rec-pcb36 repick：游標旁顯示「Select a reference Rule Area to copy from...」，點規則區的邊之後開對話框）。
+ */
+async function repeatMultichannelLayout(): Promise<void> {
+  const tops = selectionTops();
+  let ref = tops.length === 1 && isRepeatArea(tops[0]!) ? tops[0]!.node : undefined;
+  if (!ref) {
+    const v = await pickOnCanvas('item', { tip: 'Select a reference Rule Area to copy from...', filter: isRepeatArea });
+    if (!v || !('node' in v)) return;
+    ref = v.node;
+    // 點到的規則區變成選取（rec-pcb36 repick-dlg：Properties 顯示 Rule Area、外框有控制點）
+    setSelection([v]);
+  }
+  const root = doc.root;
+  const refSrc = areaSource(ref)!;
+  const refFps = sourceFootprints(root, refSrc);
+  const targets = placementAreas(root)
+    .filter((z) => z !== ref)
+    .sort((a, b) => (areaName(a) < areaName(b) ? -1 : areaName(a) > areaName(b) ? 1 : 0));
+  const rows = targets.map((z) => {
+    const fps = sourceFootprints(root, areaSource(z)!);
+    const n = matchFootprints(refFps, fps).size;
+    // 封裝對不起來時的狀態文字沒有錄到（推定）
+    return n === refFps.length && fps.length === refFps.length ? { name: areaName(z), status: 'OK', details: '' } : { name: areaName(z), status: 'Mismatch', details: `${n}/${refFps.length}` };
+  });
+  const refs = refFps.map((fp) => refOf(fp) ?? '').filter((r) => r).sort();
+  const v = await repeatLayoutDialog({ refName: areaName(ref), refs, targets: rows });
+  if (!v || !v.targets.length) return;
+  const name = 'Repeat Layout';
+  editor.history.transaction(name, () => void repeatLayout(root, ref, v.targets.map((i) => targets[i]!), v, ectx, mcOps(name)));
+  docChanged();
 }
 
 const placementHost: PlacementHost = {
@@ -2340,6 +2434,8 @@ const placementHost: PlacementHost = {
 };
 
 /** 開對話框的放置動作：同一時間只開一個，移動中不開。 */
+let lastClient: { x: number; y: number } | null = null;
+
 async function withDialog(fn: () => Promise<void>): Promise<void> {
   if (dialogOpen || moving || picking) return;
   dialogOpen = true;
@@ -2515,6 +2611,9 @@ function implementPlacement(a: (id: string, run: () => void, enabled?: () => boo
   a('common.Interactive.duplicate', () => duplicateSelection(), sel);
   a('pcbnew.InteractiveEdit.packAndMoveFootprints', () => packAndMove(), () => selectionTops().some((it) => it.node.head === 'footprint'));
   a('pcbnew.InteractiveEdit.swap', () => swap(placementHost), many(2));
+  // Tools › Multi-Channel（15-H3）
+  a('pcbnew.Multichannel.generatePlacementRuleAreas', () => void withDialog(generatePlacementAreas));
+  a('pcbnew.Multichannel.repeatLayout', () => void withDialog(repeatMultichannelLayout));
 }
 
 /**
@@ -3003,9 +3102,17 @@ function attachMouse(): void {
       const raw = world(pos(e));
       if (picking) {
         const pk = picking;
+        if (pk.kind === 'point') {
+          picking = null;
+          pk.resolve(snap(raw));
+          return;
+        }
+        const hits = pickAt(picks, raw, 4 / view.scale, accepts);
+        const hit = pk.filter ? hits.find(pk.filter) : hits[0];
+        // 有篩選時點到不符合的地方：繼續挑選（推定）
+        if (pk.filter && !hit) return;
         picking = null;
-        if (pk.kind === 'point') pk.resolve(snap(raw));
-        else pk.resolve(pickAt(picks, raw, 4 / view.scale, accepts)[0] ?? null);
+        pk.resolve(hit ?? null);
         return;
       }
       if (moving) {
@@ -3037,6 +3144,8 @@ function attachMouse(): void {
     }
   });
   canvas.addEventListener('pointermove', (e) => {
+    lastClient = { x: e.clientX, y: e.clientY };
+    movePickTip(e.clientX, e.clientY);
     const p = pos(e);
     mouseAt = model.flip ? { x: canvasSize().w - p.x, y: p.y } : p;
     hoverRaw = world(p);

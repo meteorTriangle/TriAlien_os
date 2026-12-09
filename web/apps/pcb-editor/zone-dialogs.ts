@@ -13,6 +13,7 @@ import {
   CheckCtrl,
   ChoiceCtrl,
   KiDialog,
+  RadioCtrl,
   SpinCtrl,
   TextCtrl,
   UnitCtrl,
@@ -70,8 +71,13 @@ export interface ZoneSpec {
   hatchSmoothValue: number;
   keepout: Keepouts;
   placement: boolean;
+  /** 放置來源的種類與名稱：`(placement (enabled …) (sheetname|component_class|group "名稱"))`（rec-pcb36 rpsheet／rpcc／rpgrp）。 */
+  placementKind: 'sheet' | 'class' | 'group';
   sheetname: string;
 }
+
+/** `(placement …)` 裡來源的欄位名稱。 */
+const PLACEMENT_FIELD = { sheet: 'sheetname', class: 'component_class', group: 'group' } as const;
 
 const isCu = (l: string): boolean => /\.Cu$/.test(l);
 const allowed = (n: SList | undefined, k: string, d: boolean): boolean => {
@@ -82,7 +88,11 @@ const allowed = (n: SList | undefined, k: string, d: boolean): boolean => {
 export function zoneLayers(n: SList): string[] {
   const one = n.child('layer')?.argText(0);
   if (one) return [one];
-  return (n.child('layers')?.atoms() ?? []).map((a) => String(a instanceof Sym ? a.text : a));
+  // 舊格式的「F&B.Cu」是正反兩面（multichannel_mixer-unrouted；KiCad 存檔寫成 (layers "F.Cu" "B.Cu")）
+  return (n.child('layers')?.atoms() ?? []).flatMap((a) => {
+    const l = String(a instanceof Sym ? a.text : a);
+    return l === 'F&B.Cu' ? ['F.Cu', 'B.Cu'] : [l];
+  });
 }
 
 export function zoneKindOf(n: SList): ZoneKind {
@@ -132,7 +142,8 @@ export function zoneSpecOf(n: SList): ZoneSpec {
       footprints: allowed(ko, 'footprints', false),
     },
     placement: pl?.child('enabled')?.argText(0) === 'yes',
-    sheetname: pl?.text('sheetname') ?? '',
+    placementKind: pl?.child('component_class') ? 'class' : pl?.child('group') ? 'group' : 'sheet',
+    sheetname: pl?.text('sheetname') ?? pl?.text('component_class') ?? pl?.text('group') ?? '',
   };
 }
 
@@ -228,6 +239,7 @@ export function newZoneSpec(kind: ZoneKind, layer: string, root: SList, defaults
     hatchSmoothValue: 0.1,
     keepout: { tracks: true, vias: true, pads: true, copperpour: false, footprints: false },
     placement: false,
+    placementKind: 'sheet',
     sheetname: '',
     ...(kind === 'rule' ? {} : defaults),
   };
@@ -274,7 +286,7 @@ export function zoneNode(s: ZoneSpec, pts: readonly Vec2[], uuid = true): SList 
     const na = (b: boolean) => sym(b ? 'not_allowed' : 'allowed');
     z.push(
       list('keepout', list('tracks', na(s.keepout.tracks)), list('vias', na(s.keepout.vias)), list('pads', na(s.keepout.pads)), list('copperpour', na(s.keepout.copperpour)), list('footprints', na(s.keepout.footprints))),
-      list('placement', list('enabled', yesNo(s.placement)), list('sheetname', s.sheetname)),
+      list('placement', list('enabled', yesNo(s.placement)), list(PLACEMENT_FIELD[s.placementKind], s.sheetname)),
     );
   }
   z.push(fillNode(s, false), list('polygon', list('pts', ...pts.map((p) => list('xy', round6(p.x), round6(p.y))))));
@@ -314,6 +326,8 @@ export interface ZoneDialogCtx {
   nets: readonly string[];
   /** 已存在的區域才有 Open Zone Manager... 按鈕。 */
   existing?: boolean;
+  /** 規則區 Placement 頁三個下拉的選項：板上的工作表路徑、元件類別、有名稱的群組（rec-pcb36 rpsheet-popup：/、/CH1/…/CH4/）。 */
+  placementChoices?: { sheets: readonly string[]; classes: readonly string[]; groups: readonly string[] };
 }
 
 /** 左側的層清單：勾選框＋色塊＋名稱（KiCad 的 wxDataViewListCtrl）。 */
@@ -585,6 +599,26 @@ export async function copperZoneDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise
   return { ...panel.read(), layers: layers.value.length ? layers.value : s.layers };
 }
 
+/** 第 2–4 個單選後面各接一個下拉（縮排 20 px：rule-placement 的單選在 x 275、下拉在 x 295）。 */
+function placementPage(radio: RadioCtrl<'none' | 'sheet' | 'class' | 'group'>, combos: HTMLElement[]): HTMLElement {
+  combos.forEach((c, i) => {
+    c.classList.add('pcb-rule-pl-combo');
+    radio.option(i + 1).after(c);
+  });
+  radio.el.classList.add('pcb-rule-placement');
+  return radio.el;
+}
+
+/**
+ * Placement 頁的結果：No placement 時 enabled no、來源保留原本的（rpnone：(placement (enabled no) (sheetname "/CH1/"))）；其他時 enabled yes、來源是那一列的下拉
+ * （rpsheet：/CH2/ → (sheetname "/CH2/")；rpcc／rpgrp：沒有選項時 (component_class "")、(group "")）。
+ */
+function placementResult(s: ZoneSpec, kind: 'none' | 'sheet' | 'class' | 'group' | null, names: Record<'sheet' | 'class' | 'group', string | null>): Pick<ZoneSpec, 'placement' | 'placementKind' | 'sheetname'> {
+  if (!kind) return { placement: s.placement, placementKind: s.placementKind, sheetname: s.sheetname };
+  if (kind === 'none') return { placement: false, placementKind: s.placementKind, sheetname: s.sheetname };
+  return { placement: true, placementKind: kind, sheetname: names[kind] ?? '' };
+}
+
 export async function ruleAreaDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise<ZoneSpec | null> {
   const d = new KiDialog({ title: 'Rule Area Properties', ok: 'OK', cancel: 'Cancel', units: ctx.units, className: 'pcb-zone-dialog pcb-rule-dialog' });
   const layers = new LayerChecklist(d, ctx.layers, s.layers, ctx.layerColor);
@@ -596,8 +630,28 @@ export async function ruleAreaDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise<Z
   const pads = new CheckCtrl(d, 'Keep out pads', k.pads);
   const pour = new CheckCtrl(d, 'Keep out zone fills', k.copperpour);
   const fps = new CheckCtrl(d, 'Keep out footprints', k.footprints);
-  const placement = new CheckCtrl(d, 'Enable placement', s.placement);
-  const sheet = new TextCtrl(d, s.sheetname);
+  // Placement 頁（rec-pcb10 rule-placement、rec-pcb36 rpsheet-tab）：No placement／Place items from sheet:／Place items matching
+  // component class:／Place items in group: 四個單選，後三個下面各有一個下拉（選項是板上現有的；rpcc／rpgrp 打字沒有作用，推定唯讀）
+  type PlKind = 'none' | 'sheet' | 'class' | 'group';
+  const pc = ctx.placementChoices ?? { sheets: [], classes: [], groups: [] };
+  const plRadio = new RadioCtrl<PlKind>(
+    d,
+    [
+      { value: 'none', label: 'No placement' },
+      { value: 'sheet', label: 'Place items from sheet:' },
+      { value: 'class', label: 'Place items matching component class:' },
+      { value: 'group', label: 'Place items in group:' },
+    ],
+    s.placement ? s.placementKind : 'none',
+  );
+  const plChoice = (kind: 'sheet' | 'class' | 'group', items: readonly string[]): ChoiceCtrl<string> => {
+    const cur = s.placementKind === kind ? s.sheetname : '';
+    const opts = [...new Set([...(cur && !items.includes(cur) ? [cur] : []), ...items])];
+    return new ChoiceCtrl<string>(d, opts.length ? opts : [''], cur || (opts[0] ?? ''));
+  };
+  const plSheet = plChoice('sheet', pc.sheets);
+  const plClass = plChoice('class', pc.classes);
+  const plGroup = plChoice('group', pc.groups);
   const hatch = new ChoiceCtrl(d, OUTLINE, s.hatch);
   const pitch = new UnitCtrl(d, s.hatchPitch);
   const right = vbox(
@@ -606,7 +660,7 @@ export async function ruleAreaDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise<Z
     locked.el,
     notebook([
       { title: 'Keepouts', el: vbox(tracks.el, vias.el, pads.el, pour.el, fps.el) },
-      { title: 'Placement', el: vbox(placement.el, formGrid('auto 1fr', kdLabel('Sheet name:'), sheet.el)) },
+      { title: 'Placement', el: placementPage(plRadio, [plSheet.el, plClass.el, plGroup.el]) },
     ]),
     formGrid('auto auto auto', kdLabel('Outline display:'), hatch.el, kdLabel(''), kdLabel('Outline hatch pitch:'), pitch.el, pitch.unitEl),
   );
@@ -619,8 +673,7 @@ export async function ruleAreaDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise<Z
     name: name.value ?? s.name,
     locked: locked.value === true,
     keepout: { tracks: tracks.value === true, vias: vias.value === true, pads: pads.value === true, copperpour: pour.value === true, footprints: fps.value === true },
-    placement: placement.value === true,
-    sheetname: sheet.value ?? s.sheetname,
+    ...placementResult(s, plRadio.value, { sheet: plSheet.value, class: plClass.value, group: plGroup.value }),
     hatch: hatch.value ?? s.hatch,
     hatchPitch: pitch.value ?? s.hatchPitch,
   };

@@ -213,8 +213,13 @@ export function buildPickIndex(prims: readonly Prim[], root: SList): PickIndex {
     const own = kindOf(n, !!fp);
     const target = fp && own === 'footprint' ? fp : n;
     const it = get(target, own, fp && own !== 'footprint' ? fp : undefined);
-    it.strokes.push(...g.strokes);
-    it.fills.push(...g.fills);
+    // 封裝的 courtyard 線只算進凸包，不算直接點到封裝（rec-pcb36：點在 RV4 courtyard 外 0.125 mm、CH1 規則區的邊上，
+    // KiCad 選了規則區）
+    const crtyd = own === 'footprint' && /CrtYd|Courtyard/.test(p.layer);
+    if (!crtyd) {
+      it.strokes.push(...g.strokes);
+      it.fills.push(...g.fills);
+    }
     for (const s of g.strokes) for (const q of s.pts) grow(it.box, q, s.width / 2);
     for (const f of g.fills) for (const q of f) grow(it.box, q);
     if (fp && (own === 'footprint' || own === 'pad')) {
@@ -250,6 +255,7 @@ function hitGeom(it: Pickable, p: Vec2, tol: number): boolean {
  */
 const RANK: Record<SelKind, number> = { via: 0, pad: 1, field: 2, fptext: 2, text: 2, textbox: 2, track: 3, arc: 3, dimension: 4, shape: 4, other: 4, group: 4, footprint: 5, zone: 6 };
 const FP_DIRECT = 1.5;
+const HULL_NEAR = 6.5;
 
 const area = (b: BBox): number => (b.maxX - b.minX) * (b.maxY - b.minY);
 
@@ -259,7 +265,10 @@ export function pickAt(idx: PickIndex, p: Vec2, tol: number, accept: (it: Pickab
   for (const it of idx.items) {
     if (!accept(it)) continue;
     if (hitGeom(it, p, tol)) hits.push({ it, rank: it.kind === 'footprint' ? FP_DIRECT : RANK[it.kind] });
-    else if (it.hull && (pointInPolygon(p, it.hull) || pointPolygonDistance(p, it.hull) <= tol)) hits.push({ it, rank: RANK.footprint });
+    else if (it.hull && pointInPolygon(p, it.hull)) hits.push({ it, rank: RANK.footprint });
+    // 凸包外、只靠容差碰到的封裝排在覆銅與規則區的邊之後（rec-pcb36 repgrp：點在 CH1 規則區的邊上、離 RV4 的凸包
+    // 0.1 mm，KiCad 選了規則區；推定）
+    else if (it.hull && pointPolygonDistance(p, it.hull) <= tol) hits.push({ it, rank: HULL_NEAR });
   }
   return hits.sort((a, b) => a.rank - b.rank || area(a.it.box) - area(b.it.box)).map((h) => h.it);
 }

@@ -3,7 +3,7 @@
 // 每條規則的來源寫在函式說明；沒有量到的寫「推定」。
 import { SList, atomText, list, newUuid, strokeTextLayoutBox, yesNo, type StrokeTextSpec } from '@webos/eda-core';
 import { kiRound, nm, rotAround, rotNm, type Pt } from './kicad-num';
-import type { BoardOp } from './board-edit';
+import { itemPosition, normalizeAfterEdit, transformItem, type BoardOp, type EditCtx } from './board-edit';
 
 // ── 鎖定 ──────────────────────────────────────────────────────────────
 
@@ -705,4 +705,35 @@ export interface Placement {
 export function footprintPlacement(fp: SList): Placement {
   const at = fp.child('at');
   return { at: ptOf(at) ?? { x: 0, y: 0 }, deg: angleOf(at), back: fp.text('layer') === 'B.Cu' };
+}
+
+/** 物件的擺放：封裝用 footprintPlacement，其他物件只有位置（角度 0、正面）。 */
+export function itemPlacement(n: SList, ctx: EditCtx): Placement | undefined {
+  if (n.head === 'footprint') return footprintPlacement(n);
+  const at = itemPosition(n, ctx);
+  return at ? { at, deg: 0, back: false } : undefined;
+}
+
+/**
+ * 把物件放到 `to`：封裝換面時先在原地上下翻面（與 pcbnew 的 Flip TOP_BOTTOM 相同：局部座標 y 反向、文字角度 θ → 180−θ），
+ * 再直接設成目標角度（文字不折回，rotate 的 rigid）、移到目標位置。其他物件只換位置（推定）。Swap 與多通道的 Repeat Layout 用。
+ */
+export function placeItemAt(n: SList, to: Placement, ctx: EditCtx): void {
+  if (n.head === 'footprint') {
+    let cur = footprintPlacement(n);
+    if (cur.back !== to.back) {
+      transformItem(n, { k: 'flip', c: cur.at, dir: 'tb' }, ctx);
+      normalizeAfterEdit(n);
+      cur = footprintPlacement(n);
+    }
+    const rot = ((((to.deg - cur.deg) % 360) + 540) % 360) - 180;
+    if (rot) {
+      transformItem(n, { k: 'rotate', c: cur.at, deg: rot, rigid: true }, ctx);
+      normalizeAfterEdit(n);
+    }
+  }
+  const from = itemPlacement(n, ctx)?.at;
+  if (!from) return;
+  const d = { x: to.at.x - from.x, y: to.at.y - from.y };
+  if (d.x || d.y) transformItem(n, { k: 'move', d }, ctx);
 }

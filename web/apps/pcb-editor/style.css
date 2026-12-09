@@ -447,3 +447,44 @@
 .pcb-group-member { height: 23px; line-height: 23px; padding: 0 4px; white-space: nowrap; cursor: default; }
 .pcb-group-member[aria-selected='true'] { background: var(--accent, #3584e4); color: #fff; }
 .pcb-group-bar { display: flex; gap: 30px; }
+
+/* 多通道（15-H3）。Generate Multichannel Rule Areas：rec-pcb35 gentabs-sheets，612×541、分頁 600×400、表格 588×351；
+   Repeat Multichannel Layout：rep-dlg，522×443、目標表 500×100、勾選框每 26 px 一列、Group items 前多空 10 px。 */
+.pcb-mc-generate .kd-body { width: 590px; display: flex; flex-direction: column; gap: 10px; }
+.pcb-mc-generate .kd-fgrid { height: 351px; max-height: none; }
+.pcb-mc-repeat .kd-body { width: 500px; display: flex; flex-direction: column; gap: 5px; }
+.pcb-mc-targets .kd-fgrid { height: 100px; min-height: 100px; max-height: 100px; margin-bottom: 10px; }
+/* wxGrid 的樣子（rec-pcb35 gentabs-sheets、rec-pcb36 repick-dlg）：列高 23 px、16 px 的勾選框靠左、文字靠左、欄標題置中不換行、
+   欄寬固定（Sheet Name 依內容）不撐滿；開啟時焦點在第一格，只有焦點框、沒有整列反白 */
+.kd-dialog .pcb-mc-grid .kd-ffixed { background: var(--k-ffffff, #fff); color: var(--fg); text-align: left; padding-left: 3px; }
+.kd-dialog .pcb-mc-grid .kd-frow { justify-content: start; }
+.kd-dialog .pcb-mc-grid .kd-frow:not(.kd-fhead) > .kd-fcell { height: 22px; min-height: 0; }
+.kd-dialog .pcb-mc-grid .kd-fhead > .kd-fcell { text-align: center; white-space: nowrap; padding: 4px 0; min-height: 24px; }
+.kd-dialog .pcb-mc-grid .kd-frow:not(.kd-fhead) > .kd-fcheck { width: 16px; height: 16px; margin: 3px 0 3px 4px; border-right: 0; justify-self: start; }
+.kd-dialog .pcb-mc-grid .kd-frow:not(.kd-fhead) > .kd-fcheck + * { border-left: 1px solid var(--k-ececec, #ececec); }
+.kd-dialog .pcb-mc-grid .kd-frow.selected { background: transparent; }
+.kd-dialog .pcb-mc-grid .kd-frow.selected > .kd-fcell { color: var(--fg); }
+.kd-dialog .pcb-mc-grid .kd-fcheck:focus-visible, .kd-dialog .pcb-mc-grid .kd-fcheck:focus { outline: 1px solid #000; outline-offset: 2px; }
+.pcb-mc-generate .kd-checkbox, .pcb-mc-repeat .kd-checkbox { min-height: 21px; }
+.pcb-mc-head { display: grid; grid-template-columns: 138px auto; align-items: center; row-gap: 5px; justify-items: start; margin-bottom: 8px; }
+.pcb-mc-anchor-label { padding-left: 15px; }
+.pcb-mc-indent { margin-left: 25px; }
+.pcb-mc-gap { margin-top: 10px; }
+
+/* 挑選時跟著游標的提示（rec-pcb36 repick-hover：295×27、底色 #f1f0ee、沒有框線，游標右 20、上 50 px） */
+.pcb-pick-tip {
+  position: fixed;
+  z-index: 60;
+  padding: 5px 6px;
+  background: #f1f0ee;
+  color: #1e1e1e;
+  font: 13px/17px system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pcb-pick-tip[hidden] { display: none; }
+
+/* Rule Area Properties › Placement（rec-pcb36 rpsheet-tab：單選每個 21 px，下拉 391×34 在單選下方 5 px、縮排 20 px，下一個單選再隔 20 px） */
+.pcb-rule-placement { display: flex; flex-direction: column; gap: 10px; padding: 5px; }
+.pcb-rule-placement .pcb-rule-pl-combo { margin: -5px 0 10px 20px; width: 391px; }
+.pcb-rule-placement .pcb-rule-pl-combo select { width: 100%; }

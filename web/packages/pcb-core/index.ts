@@ -19,3 +19,4 @@ export * from './drc/index';
 export * from './placement';
 export * from './groups';
 export * from './net-propagate';
+export * from './multichannel';

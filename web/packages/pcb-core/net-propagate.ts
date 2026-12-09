@@ -8,11 +8,72 @@
 //   netnone：沒有網路的走線碰到 P1 焊盤 → N3；rec-pcb28 netpad／nettrack 同）。
 // - 兩種以上焊盤網路（rec-pcb28 netconf）、沒有焊盤（rec-pcb30 netglobal：過孔單獨移開仍是 N1）時不改；沒有網路的焊盤不算，
 //   自己也不會被改（netpadnone：P2 沒有網路的焊盤壓在 N1 走線上，什麼都沒變）。
-// - 覆銅區不參與（推定，沒有錄到）。
+// - 覆銅區不參與上面的連接。只有一種情形：什麼都沒連到的過孔（沒有走線、焊盤）銅箔壓到覆銅的填充（存檔裡現有的
+//   filled_polygon，不重新填充）時改成那個覆銅的網路（rec-pcb36 repanchor：Repeat Layout 用錨點複製時 6 個單獨的 vbias 過孔
+//   只壓到 GND 填充 0.02–0.6 mm，存檔裡都變成 GND；連著 +12V 走線的過孔中心就在 GND 填充裡，仍是 +12V）。
 import { arcToPolyline, extractBoard, padOutline, pointInPolygon, pointPolygonDistance, pointSegmentDistance, segmentPolygonDistance, list, type BoardShape, type SList, type Vec2 } from '@webos/eda-core';
 
-/** 物件的銅箔形狀：膠囊折線（走線、弧形走線）、圓（過孔）、多邊形（焊盤）。 */
+/** 物件的銅箔形狀：膠囊折線（走線、弧形走線）、圓（過孔）、多邊形（焊盤）、覆銅填充（FillPoly）。 */
 type Shape = { k: 'path'; pts: Vec2[]; half: number } | { k: 'circle'; c: Vec2; r: number } | { k: 'polys'; polys: Vec2[][] };
+
+/**
+ * 覆銅的填充多邊形：上萬個頂點，所以邊放進 1 mm 的格子（距離只看附近的格子），點在內的判斷用水平列的索引（射線只和那一列的邊比）。
+ * 單獨的過孔（loneViaZoneNet）用。
+ */
+class FillPoly {
+  private static CELL = 1;
+  private cells = new Map<number, number[]>();
+  private rows = new Map<number, number[]>();
+  constructor(private pts: readonly Vec2[]) {
+    const C = FillPoly.CELL;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[j]!;
+      const b = pts[i]!;
+      const x0 = Math.floor(Math.min(a.x, b.x) / C);
+      const x1 = Math.floor(Math.max(a.x, b.x) / C);
+      const y0 = Math.floor(Math.min(a.y, b.y) / C);
+      const y1 = Math.floor(Math.max(a.y, b.y) / C);
+      for (let y = y0; y <= y1; y++) {
+        const r = this.rows.get(y);
+        if (r) r.push(i);
+        else this.rows.set(y, [i]);
+        for (let x = x0; x <= x1; x++) {
+          const k = x * 1048576 + y;
+          const c = this.cells.get(k);
+          if (c) c.push(i);
+          else this.cells.set(k, [i]);
+        }
+      }
+    }
+  }
+  private edge(i: number): [Vec2, Vec2] {
+    return [this.pts[(i + this.pts.length - 1) % this.pts.length]!, this.pts[i]!];
+  }
+  inside(p: Vec2): boolean {
+    let c = false;
+    for (const i of this.rows.get(Math.floor(p.y / FillPoly.CELL)) ?? []) {
+      const [b, a] = this.edge(i);
+      if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c;
+    }
+    return c;
+  }
+  /** 範圍內（外擴 r）的邊。 */
+  private near(minX: number, minY: number, maxX: number, maxY: number, r: number): Set<number> {
+    const C = FillPoly.CELL;
+    const out = new Set<number>();
+    for (let x = Math.floor((minX - r) / C); x <= Math.floor((maxX + r) / C); x++)
+      for (let y = Math.floor((minY - r) / C); y <= Math.floor((maxY + r) / C); y++) for (const i of this.cells.get(x * 1048576 + y) ?? []) out.add(i);
+    return out;
+  }
+  touchesCircle(c: Vec2, r: number): boolean {
+    if (this.inside(c)) return true;
+    for (const i of this.near(c.x, c.y, c.x, c.y, r)) {
+      const [a, b] = this.edge(i);
+      if (pointSegmentDistance(c, a, b) <= r + EPS) return true;
+    }
+    return false;
+  }
+}
 
 interface ConnItem {
   /** 銅層的位元（板上銅層的順序，最多 32 層）。 */
@@ -99,6 +160,25 @@ function connItems(board: BoardShape): ConnItem[] {
   return out;
 }
 
+/** 單獨的過孔壓到的覆銅填充的網路（只有一種時才回傳）。 */
+function loneViaZoneNet(board: BoardShape, v: BoardShape['vias'][number], fills: Map<object, FillPoly>): string | undefined {
+  const layers = new Set(viaLayers(board.copperLayers, v.layers[0], v.layers[1]));
+  const r = v.size / 2;
+  const nets = new Set<string>();
+  for (const z of board.zones) {
+    if (z.keepout || !z.net) continue;
+    for (const f of z.filled) {
+      if (!layers.has(f.layer) || f.pts.length < 3) continue;
+      const b = boxOfPts(f.pts, 0);
+      if (v.at.x + r < b.minX || v.at.x - r > b.maxX || v.at.y + r < b.minY || v.at.y - r > b.maxY) continue;
+      let fp = fills.get(f);
+      if (!fp) fills.set(f, (fp = new FillPoly(f.pts)));
+      if (fp.touchesCircle(v.at, r)) nets.add(z.net);
+    }
+  }
+  return nets.size === 1 ? [...nets][0] : undefined;
+}
+
 /** 焊盤（多邊形）與另一個形狀是否重疊。 */
 function polysTouch(polys: readonly Vec2[][], o: Shape): boolean {
   for (const poly of polys) {
@@ -118,6 +198,8 @@ function polysTouch(polys: readonly Vec2[][], o: Shape): boolean {
 
 function connected(a: ConnItem, b: ConnItem): boolean {
   if (!(a.layers & b.layers)) return false;
+  // 填充只和同網路的焊盤相連（移動封裝後舊的填充會壓到別的網路的焊盤：rec-pcb36 repanchor 若連起來，GND 填充那一群就有多種
+  // 網路而不會改，與 KiCad 不符）；走線、過孔不論網路，銅箔重疊就相連
   if (a.shape.k === 'polys') return polysTouch(a.shape.polys, b.shape);
   if (b.shape.k === 'polys') return polysTouch(b.shape.polys, a.shape);
   return a.anchors.some((p) => b.contains(p)) || b.anchors.some((p) => a.contains(p));
@@ -177,6 +259,16 @@ export function trackNetChanges(root: SList, board: BoardShape = extractBoard(ro
     if (!nets || nets.size !== 1) return;
     const net = [...nets][0]!;
     if (net !== it.net) out.push({ node: it.node, net });
+  });
+  // 什麼都沒連到的過孔：壓到的覆銅填充的網路（connItems 裡過孔排在走線之後、順序與 board.vias 相同）
+  const size = new Map<number, number>();
+  items.forEach((_, i) => size.set(find(i), (size.get(find(i)) ?? 0) + 1));
+  const fills = new Map<object, FillPoly>();
+  board.vias.forEach((v, k) => {
+    const i = board.tracks.length + k;
+    if (items[i]?.node !== v.node || size.get(find(i)) !== 1) return;
+    const net = loneViaZoneNet(board, v, fills);
+    if (net !== undefined && net !== (v.net ?? '')) out.push({ node: v.node, net });
   });
   return out;
 }

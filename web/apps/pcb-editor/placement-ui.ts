@@ -23,7 +23,8 @@ import {
   footprintAnchors,
   footprintBox,
   selectionItemBox,
-  footprintPlacement,
+  itemPlacement,
+  placeItemAt,
   packLayout,
   transformItem,
   normalizeAfterEdit,
@@ -34,7 +35,6 @@ import {
   type EditCtx,
   type NmBox,
   type Pickable,
-  type Placement,
   type Pt,
   cloneGroupTree,
   type GroupIndex,
@@ -365,36 +365,6 @@ export function duplicateNodes(host: PlacementHost): { nodes: SList[]; selected:
 // ── Swap ──────────────────────────────────────────────────────────────
 
 /** 物件的擺放（封裝：位置、角度、面；其他物件：位置）。 */
-function placementOf(n: SList, ctx: EditCtx): Placement | undefined {
-  if (n.head === 'footprint') return footprintPlacement(n);
-  const at = itemPosition(n, ctx);
-  return at ? { at, deg: 0, back: false } : undefined;
-}
-
-/**
- * 把物件放到 `to`：封裝換面時先在原地上下翻面（與 pcbnew 的 Flip TOP_BOTTOM 相同：局部座標 y 反向、文字角度 θ → 180−θ），
- * 再直接設成目標角度（文字不折回，rotate 的 rigid）、移到目標位置。其他物件只換位置（推定）。
- */
-function placeAt(n: SList, to: Placement, ctx: EditCtx): void {
-  if (n.head === 'footprint') {
-    let cur = footprintPlacement(n);
-    if (cur.back !== to.back) {
-      transformItem(n, { k: 'flip', c: cur.at, dir: 'tb' }, ctx);
-      normalizeAfterEdit(n);
-      cur = footprintPlacement(n);
-    }
-    const rot = ((((to.deg - cur.deg) % 360) + 540) % 360) - 180;
-    if (rot) {
-      transformItem(n, { k: 'rotate', c: cur.at, deg: rot, rigid: true }, ctx);
-      normalizeAfterEdit(n);
-    }
-  }
-  const from = placementOf(n, ctx)?.at;
-  if (!from) return;
-  const d = { x: to.at.x - from.x, y: to.at.y - from.y };
-  if (d.x || d.y) transformItem(n, { k: 'move', d }, ctx);
-}
-
 /**
  * Swap（Alt+S）：結果是第 i 個物件拿第 i+1 個的擺放、最後一個拿第一個的（rec-pcb28 swap3：框選 P1、P2、B1 → P1 到 P2 的位置、
  * P2 到 B1 的、B1 到 P1 的）。KiCad 的做法是第一個物件依序和
@@ -406,15 +376,15 @@ export function swap(host: PlacementHost): void {
   const items = host.tops();
   if (items.length < 2) return;
   const ctx = host.ectx();
-  if (items.some((it) => !placementOf(it.node, ctx))) return;
+  if (items.some((it) => !itemPlacement(it.node, ctx))) return;
   host.edit('Swap', items.map((it) => it.node), () => {
     const first = items[0]!.node;
     for (let k = items.length - 1; k >= 1; k--) {
       const other = items[k]!.node;
-      const a = placementOf(first, ctx)!;
-      const b = placementOf(other, ctx)!;
-      placeAt(first, b, ctx);
-      placeAt(other, a, ctx);
+      const a = itemPlacement(first, ctx)!;
+      const b = itemPlacement(other, ctx)!;
+      placeItemAt(first, b, ctx);
+      placeItemAt(other, a, ctx);
     }
   });
 }

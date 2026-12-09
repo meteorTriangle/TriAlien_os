@@ -193,7 +193,7 @@
 | 電路板檢視 | 10、15 | 🔶 | D15-1、D15-4；`pcb-core/scene.oracle.test.ts`（closeup 與 6 個變化、14 塊示範板、vme-wren、jetson 與 `kicad-cli pcb export svg` 逐層比對）、`board-canvas.test.ts`；Chromium 對照 rec-pcb 截圖 | `apps/pcb-editor` 的畫布（Canvas 2D 分批）；字型是 Helvetica 不是 Newstroke；小於 1.5 px 的文字不畫 |
 | 選取與基本編輯（點選、框選、Selection Filter、移動、旋轉、翻面、刪除、復原、Properties、訊息面板、存檔順序） | 15 | 🔶 | D15-5、D15-6；`pcb-core/board-edit.oracle.test.ts`（67 個運算結果與 KiCad 逐位元組相同）、`board-select.test.ts`（錄製的點選、框選、旋轉中心與 11 個 GUI 操作的存檔）、`save-order.test.ts`；Chromium `pcb15c.cjs` | 拖曳走線是平移（KiCad 是佈線器的 45° 拖曳，Phase 16）；標註的旋轉與翻面在 15-D；Properties 的 Net 不能改；移動中不能旋轉；復原後 uuid 不換（KiCad 會換） |
 | 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | 🔶 | D15-22；`pcb-core/stackup.test.ts`（2／4／6 層預設疊層與 KiCad 逐位元組相同）、`apps/pcb-editor/project-file.test.ts`；Chromium 照 rec-pcb20／21 操作 23 個實驗並存檔，22 個與 KiCad 逐位元組相同，另一個是刻意差異 | 15-G1：18 頁讀寫（只寫開過的頁、疊層、銅層數、Text Variables 寫進板子、網路類別、自訂規則檢查）。尚未支援的按鈕先停用：Add User Defined Layer、增刪介電層、材料清單、Import Settings、Import colors、調校設定檔與元件類別的新增；圖形化規則編輯器未做 |
-| 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | D15-25、D15-26；`apps/pcb-editor/placement.oracle.test.ts`（31 項，與 KiCad 10.0.8 存出的檔相同）、`pcb-core/net-propagate.test.ts`、`eda-core/geom/stroke-font.test.ts`（文字排版外框 66 筆）；Chromium 照錄製操作 58 個實驗 | 15-H1：右鍵選單、Move Exactly、Position Relative To、Create Array、Align／Distribute、Lock、Duplicate、Swap、Pack and Move；15-H2：群組（建立、解散、加入、移出、進入／離開、巢狀、Group Properties、命名群組的標題列）、移動後走線與過孔跟著焊盤改網路、焊盤的 M 與拖曳、多選的訊息面板。設計區塊與多通道（15-H3）未做 |
+| 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | D15-25、D15-26、D15-27；`apps/pcb-editor/placement.oracle.test.ts`（31 項，與 KiCad 10.0.8 存出的檔相同）、`pcb-core/multichannel.oracle.test.ts`（10 項）、`pcb-core/net-propagate.test.ts`、`eda-core/geom/stroke-font.test.ts`（文字排版外框 66 筆）；Chromium 照錄製操作 70 個實驗 | 15-H1：右鍵選單、Move Exactly、Position Relative To、Create Array、Align／Distribute、Lock、Duplicate、Swap、Pack and Move；15-H2：群組（建立、解散、加入、移出、進入／離開、巢狀、Group Properties、命名群組的標題列）、移動後走線與過孔跟著焊盤改網路、焊盤的 M 與拖曳、多選的訊息面板；15-H3a：多通道（產生規則區、Repeat Layout、規則區 Placement 頁，規則區的顯示、點選、Properties 與訊息面板）。設計區塊（15-H3b）未做 |
 | 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | 🔶 | D15-7～D15-11；`apps/pcb-editor/draw.gui.test.ts` 59 項（rec-pcb9～pcb12 的 59 個 KiCad 存檔）、`pcb-core/board-edit.oracle.test.ts`（dimlab 9 個運算）、`dimension.test.ts`、`barcode/kicad.test.ts`（205 個 kicad-cli 條碼符號）、`barcode.oracle.test.ts`、`table.test.ts`；Chromium `pcb15d.cjs`、`pcb15d2.cjs`（App 裡畫完存檔與 KiCad 相同） | 線、弧、矩形（含圓角）、圓、多邊形、貝茲、文字、文字方塊、覆銅／規則區域／非銅區、五種標註、點、條碼（五種碼制）、表格與它們的屬性對話框；Data Matrix 4/62 個符號內容不同（大小相同）；表格加減欄列與合併格子、匯入圖形、拖曳編輯點改形狀未做 |
 | 覆銅（填充、熱釋放、孤島、【v9】覆銅管理器、挖空、合併） | 15 | 🔶 | D15-12～D15-15；`pcb-core/zone-fill.test.ts`（17 塊實驗板 298 個覆銅逐層對 pcbnew 重新填充的面積：每格 < 0.1%；closeup 與 14 塊範例板整塊 < 0.1%，最大 0.033%）、`eda-core/geom/stroke-font.test.ts`（570 個文字外框量測） | 填充（實心與網格、熱焊盤輻條、優先權、孤島、修角）與 Fill All／Unfill All（B／Ctrl+B，可復原、寫進檔案）完成；覆銅管理器、合併、Draft Fill／Unfill Selected、自動重新填充未做；很小的 zone（< 0.2 mm²）殘差到 2%，0.007 mm² 的淚滴 −19% |
 | DRC（全部檢查、【v10】建議修正、排除） | 15 | 🔶 | `pcb-core/drc/` + `drc/drc.test.ts` + `apps/pcb-editor/drc-dialog.ts` | 15-F2b：DRC 對話框、畫布標記（位置與 KiCad 的排除鍵到 nm 相同，D15-21）、排除與嚴重度讀寫 .kicad_pro、報告的規則行；15-F1／F2a：23 種檢查（短路、走線交叉、間距、覆銅相交、未連接、懸空、環寬、孔徑、孔重疊、padstack、文字、封裝類型、銅與絲印對板邊、封裝外框重疊、孔在外框內）與排除清單，42 塊板逐筆對 kicad-cli（已知差異見 D15-18、D15-19）；絲印重疊、絲印壓銅、阻焊橋、連線寬度、長度與差動對、函式庫比對等類型，以及建議修正、Schematic Parity 還沒做 |
@@ -272,7 +272,7 @@
 | 2.7 封裝編輯器 | 14 | 130 | 47 | 83 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 56 | 149 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 58 | 147 |
 | 2.11 PCB 編輯器右鍵選單（13 種選取的聯集） | 15 | 147 | 78 | 69 |
 | 2.12 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.13 圖框編輯器 | 18A | 81 | 0 | 81 |
@@ -1311,8 +1311,8 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Tools › Geographical Reannotate... |  | ❌ | `pcbnew.ReannotateTool.ShowReannotateDialog` | 尚未實作 |
 | Tools › Update Schematic from PCB... |  | ❌ | `common.Control.updateSchematicFromPCB` | 尚未實作 |
 | Tools › Scripting Console |  | ❌ | `pcbnew.Control.showPythonConsole` | 尚未實作 |
-| Tools › Multi-Channel › Generate Placement Rule Areas... |  | ❌ | `pcbnew.Multichannel.generatePlacementRuleAreas` | 尚未實作 |
-| Tools › Multi-Channel › Repeat Layout... |  | ❌ | `pcbnew.Multichannel.repeatLayout` | 尚未實作 |
+| Tools › Multi-Channel › Generate Placement Rule Areas... |  | 🔶 | `pcbnew.Multichannel.generatePlacementRuleAreas` |  |
+| Tools › Multi-Channel › Repeat Layout... |  | 🔶 | `pcbnew.Multichannel.repeatLayout` |  |
 | Tools › External Plugins › Refresh Plugins |  | ❌ | `common.API.pluginsReload` | 尚未實作 |
 | Tools › External Plugins › Open Plugin Directory |  | ❌ | `pcbnew.ScriptingTool.pluginsShowFolder` | 尚未實作 |
 | Preferences › Configure Paths… |  | ❌ | `common.SuiteControl.configurePaths` | 尚未實作 |

@@ -365,6 +365,53 @@ function zoneRows(it: Pickable, host: PropsHost): RowGroup[] {
   ];
 }
 
+const PL_TYPES = [
+  { kind: 'sheet', label: 'Sheet Name' },
+  { kind: 'class', label: 'Component Class' },
+  { kind: 'group', label: 'Group' },
+] as const;
+
+/**
+ * 規則區（rec-pcb36 repgrp-area：選取 auto-placement-area-/CH1/）：Basic Properties（Locked、Name）、Keepout（Keep Out Tracks／Vias／
+ * Pads／Zone Fills／Footprints）、Placement（Enable、Source Type「Sheet Name」、Source Name）；沒有 Layer 列。Source Type 的另外兩個
+ * 字樣（Component Class、Group）沒有錄到（推定）。修改經 `applyZone` 寫回，和 Rule Area Properties 對話框相同。
+ */
+function ruleAreaRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const n = it.node;
+  const s = zoneSpecOf(n);
+  const row = rowMaker(noop);
+  const upd = (label: string, f: (r: ZoneSpec) => void): void =>
+    host.edit(label, [n], () => {
+      const r: ZoneSpec = { ...s, layers: [...s.layers], keepout: { ...s.keepout } };
+      f(r);
+      applyZone(n, s, r);
+    });
+  const ko = (name: string, k: keyof ZoneSpec['keepout']): Row => row(name, 'bool', s.keepout[k], (v) => upd(`set ${name}`, (r) => void (r.keepout[k] = v === true)));
+  return [
+    {
+      name: 'Basic Properties',
+      rows: [
+        row('Locked', 'bool', s.locked, (v) => upd('set Locked', (r) => void (r.locked = v === true))),
+        row('Name', 'text', s.name, (v) => upd('set Name', (r) => void (r.name = String(v)))),
+      ],
+    },
+    {
+      name: 'Keepout',
+      rows: [ko('Keep Out Tracks', 'tracks'), ko('Keep Out Vias', 'vias'), ko('Keep Out Pads', 'pads'), ko('Keep Out Zone Fills', 'copperpour'), ko('Keep Out Footprints', 'footprints')],
+    },
+    {
+      name: 'Placement',
+      rows: [
+        row('Enable', 'bool', s.placement, (v) => upd('set Enable', (r) => void (r.placement = v === true))),
+        row('Source Type', 'choice', PL_TYPES.find((t) => t.kind === s.placementKind)!.label, (v) => upd('set Source Type', (r) => void (r.placementKind = PL_TYPES.find((t) => t.label === v)?.kind ?? 'sheet')), {
+          choices: PL_TYPES.map((t) => t.label),
+        }),
+        row('Source Name', 'text', s.sheetname, (v) => upd('set Source Name', (r) => void (r.sheetname = String(v)))),
+      ],
+    },
+  ];
+}
+
 /** 板上的點（rec-pcb10 pn-point）：Position X／Y、Layer、Locked、Size；沒有 Properties 對話框（E 沒反應）。 */
 function pointRows(it: Pickable, host: PropsHost): RowGroup[] {
   const n = it.node;
@@ -872,6 +919,7 @@ function baseRows(it: Pickable, host: PropsHost): RowGroup[] {
     case 'shape':
       return shapeRows(it, host);
     case 'zone':
+      if (it.node.child('keepout')) return ruleAreaRows(it, host);
       if (zoneKindOf(it.node) === 'copper') return zoneRows(it, host);
       break;
     case 'dimension':
@@ -993,6 +1041,27 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
       break;
       break;
     case 'zone': {
+      if (n.child('keepout')) {
+        // rec-pcb36 repgrp-area：Type｜Placement source｜Layer「F.Cu and B.Cu」｜Name｜Outline Area「1647.989 mm²」｜Corner Count。
+        // 沒有啟用 placement 時的 Placement source 與三層以上的 Layer 寫法沒有錄到（推定）
+        const z = zoneSpecOf(n);
+        const pts = n.child('polygon')?.child('pts')?.children('xy') ?? [];
+        const ring = pts.map((q) => ({ x: q.argNum(0) ?? 0, y: q.argNum(1) ?? 0 }));
+        let a = 0;
+        ring.forEach((p, i) => {
+          const q = ring[(i + 1) % ring.length]!;
+          a += p.x * q.y - q.x * p.y;
+        });
+        const names = z.layers.map((l) => host.layerName(l));
+        return [
+          ['Type', 'Rule Area'],
+          ['Placement source', z.placement ? z.sheetname : ''],
+          ['Layer', names.length === 2 ? `${names[0]} and ${names[1]}` : names.join(', ')],
+          ['Name', z.name],
+          ['Outline Area', `${(Math.abs(a) / 2).toFixed(3)} mm²`],
+          ['Corner Count', String(ring.length)],
+        ];
+      }
       if (zoneKindOf(n) !== 'copper') break;
       const z = zoneSpecOf(n);
       // Filled Area、Corner Count 是填滿後的多邊形（沒填滿時 0.00 mm²、0；填滿的值等 15-E）
