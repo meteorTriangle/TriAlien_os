@@ -53,6 +53,7 @@ export function mergeRowGroups(lists: RowGroup[][], tx: (name: string, fn: () =>
         value: all.every((o) => o.value === r.value) ? r.value : null,
         readOnly: all.some((o) => o.readOnly || !o.rawSet),
         choices,
+        ...(r.coord ? { coord: r.coord } : {}),
         set: (v) => {
           tx(`set ${r.name}`, () => {
             for (const o of all) o.rawSet?.(v);

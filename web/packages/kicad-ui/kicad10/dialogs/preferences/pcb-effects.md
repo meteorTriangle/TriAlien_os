@@ -30,10 +30,19 @@
 - **Grids 頁**：清單 240 px 寬，打開時選取目前的格點（0.5000 mm）；Fast Grid Switching 的下拉 255 px、Grid Overrides 的下拉 221 px 且左緣對齊，
   兩組的右緣相同（原理圖是 213／169 px，寬度取決於文字）。
 - **Grid Settings**（＋／✎，`pcb-gridsettings.txt`）：外框 261×228、內容 259×207；Name [121×34]「(optional)」、X [121×34]「mm」、☑ Linked、
-  Y（停用，跟著 X）「mm」；Cancel、OK 85×34。新增時 X、Y 預設是 0，游標在 Name。
+  Y（停用）「mm」；Cancel、OK 85×34。新增時 X、Y 預設是 0，游標在 Name。原理圖的 ＋／✎ 開同一個對話框、單位 mils
+  （rec-pcb50 `sch-gridsettings-add.txt`／`-edit.txt`）；編輯 25 mils 時 X 顯示 25、勾著 Linked 的 Y 仍顯示停用的 0。
+  格點清單一路延伸到頁底（原理圖 234,50～474,800），按鈕列在最下面，刪除鈕和 ＋ ✎ ↑ ↓ 隔開約 20 px。
 - **Display Options**：Grid Display 的標籤一欄、控制項左緣對齊，Grid thickness 與 Minimum grid spacing 後面都有「pixels」。
 - **Editing Options**：Magnetic Points 三列的標籤一欄、下拉左緣對齊。
 - **Colors**：115 項（F.Cu 用板上的層名，例如 top_layer；In1–In30.Cu、B.Cu、18 個非銅層、User.1–45、20 個物件依名稱排序）；
   色票 48×21，半透明的色彩放在 6 px 深色棋盤格（#000／#252525）上；Selection highlight 沒有主題鍵，顯示「未指定」的淺色棋盤格。
   **主題下拉只有 KiCad Default (read-only)、---、New Theme...**：沒有 KiCad Classic（原理圖的 Colors 頁才有；它的 board 區和 Default 相同）。
 - **Toolbars**：Left、Right、Top main、Top auxiliary 四條。
+
+## 座標（rec-pcb50）
+
+- 顯示原點改成 Drill/place file origin（pic_programmer 的 aux_axis_origin 62.23, 153.67）、X 向左、Y 向上之後，**Properties 面板**的
+  Position X／Y 跟著換算：U1 (179.07, 109.22) 顯示 −116.84 mm／44.45 mm，過孔 (189.865, 110.49) 顯示 −127.635／43.18；
+  預設（頁面原點、X 向右、Y 向下）時就是檔案座標。**Footprint Properties** 對話框的 Position X／Y 也一樣（`pcb50-fpprops-aux`）。
+- 狀態列的 X／Y 換算相同，dx／dy 只變號（15-H4 已做）。長度、尺寸、半徑、偏移不換算。

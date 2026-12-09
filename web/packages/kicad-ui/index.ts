@@ -195,8 +195,8 @@ export {
   setHotkeyDialog,
 } from './preferences';
 export type { HotkeyDialogsOptions, HotkeyListOptions, HotkeysPanelOptions, PreferencesOptions, PrefsPage, SetHotkeyResult } from './preferences';
-export { PropertyGrid, fmtNum, kicadLengthFormat, mergePropGroups } from './property-grid';
-export type { LengthUnits, PropGroup, PropRow, PropType, PropValue, PropertyGridOptions } from './property-grid';
+export { COORD_ROW, PropertyGrid, fmtNum, kicadLengthFormat, mergePropGroups } from './property-grid';
+export type { CoordTransform, LengthUnits, PropGroup, PropRow, PropType, PropValue, PropertyGridOptions } from './property-grid';
 export { TITLE_SEP, onReadOnlyVolume, projectManagerTitle, schematicTitle, sheetPathHumanReadable, symbolEditorTitle } from './title';
 export type { ProjectManagerTitle, SchematicTitle, SymbolEditorTitle } from './title';
 export type { MenuEntry } from './menu-data';

@@ -14,6 +14,9 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-09**：**15-H4 之後的缺口：座標與 Grid Settings**（D15-30）。
+  - **座標跟著 Origins & Axes**：PCB 編輯器的 Properties 面板與文字、條碼、尺寸標註、圖形對話框裡的座標，改成相對於顯示原點、依 X／Y 方向變號，和 KiCad 顯示的數字相同；輸入時換回板上的座標。
+  - **原理圖與符號編輯器的 Grids 頁**：＋／✎ 改開和 KiCad 一樣的 Grid Settings 對話框（單位 mils）；格點清單延伸到頁底、按鈕列在下方。
 - **2026-12-09**：**15-H4 PCB 編輯器的偏好設定**（D15-29）。
   - **Preferences › PCB Editor 六頁**：Display Options、Grids、Origins & Axes、Editing Options、Colors、Toolbars，控制項、文字、預設值和版面照 KiCad（標籤與下拉的對齊、Grid Settings 對話框 259×207 都相同）。按 OK 立刻套用。
   - **格點**：格點清單、Alt+1／Alt+2 快速格點、依工具自動換的覆寫格點（走線、過孔、文字、繪圖、封裝）、格點原點；Dots／Lines／Small crosses 三種樣式和最小間距照實測；格點改畫在所有物件底下，和 KiCad 逐像素相同。Grids 頁打開時選取目前格點（原理圖與符號編輯器也改了）。

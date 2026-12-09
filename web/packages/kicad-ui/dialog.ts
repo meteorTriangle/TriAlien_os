@@ -7,7 +7,7 @@
 // - 分組是有標題的框（wxStaticBoxSizer）；表格（Fields）下方有 + ↑ ↓ 🗑 按鈕。
 import { el } from './popup';
 import { DialogUndo } from './dialog-undo';
-import type { LengthUnits } from './property-grid';
+import type { CoordTransform, LengthUnits } from './property-grid';
 import { evalExpr, fmtEvaluated, fmtLength, MM_PER, UNIT_LABEL } from './unit-expr';
 
 export const LEAVE_UNCHANGED = '-- leave unchanged --';
@@ -400,13 +400,20 @@ export class UnitCtrl {
   constructor(
     private d: KiDialog,
     private readonly origValue: number | null,
-    private opts: { kind?: 'length' | 'number' | 'angle'; label?: string; unitText?: string; blank?: boolean } = {},
+    private opts: {
+      kind?: 'length' | 'number' | 'angle';
+      label?: string;
+      unitText?: string;
+      blank?: boolean;
+      /** 絕對座標（Position X、Start Point 的 Y…）：顯示成使用者座標（Origins & Axes），讀回時換回檔案座標（rec-pcb50）。 */
+      coord?: { axis: 'x' | 'y'; t: CoordTransform };
+    } = {},
   ) {
     const e = el('input', 'kd-text kd-unit');
     e.type = 'text';
     e.spellcheck = false;
     // blank：null 顯示成空白欄位（KiCad 的「留空＝沿用上層設定」，例如 Clearance Overrides）
-    this.origText = origValue === null ? (opts.blank ? '' : LEAVE_UNCHANGED) : this.format(origValue);
+    this.origText = origValue === null ? (opts.blank ? '' : LEAVE_UNCHANGED) : this.format(this.toUser(origValue));
     e.value = this.origText;
     this.committed = e.value;
     e.addEventListener('blur', () => this.commit());
@@ -421,6 +428,11 @@ export class UnitCtrl {
 
   private get kind(): 'length' | 'number' | 'angle' {
     return this.opts.kind ?? 'length';
+  }
+
+  private toUser(v: number): number {
+    const c = this.opts.coord;
+    return c ? c.t.toUser(c.axis, v) : v;
   }
 
   private format(v: number): string {
@@ -460,7 +472,9 @@ export class UnitCtrl {
     if (t === LEAVE_UNCHANGED || t.trim() === '') return null;
     const v = evalExpr(t, this.d.units(), this.kind === 'length');
     if (v === null) return null;
-    return this.kind === 'length' ? v * MM_PER[this.d.units()] : v;
+    const out = this.kind === 'length' ? v * MM_PER[this.d.units()] : v;
+    const c = this.opts.coord;
+    return c ? c.t.fromUser(c.axis, out) : out;
   }
 
   get changed(): boolean {
@@ -475,7 +489,7 @@ export class UnitCtrl {
 
   /** 由程式設定（例如 Default 按鈕）；記錄成一步復原。 */
   setValue(v: number): void {
-    const t = this.format(v);
+    const t = this.format(this.toUser(v));
     this.el.value = t;
     this.d.undo.change(this.committed, t, (x) => {
       this.el.value = x;

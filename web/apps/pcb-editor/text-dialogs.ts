@@ -23,6 +23,7 @@ import {
 } from '@webos/kicad-ui';
 import { LINE_STYLES } from '../shared/kicad-props';
 import { layerChoice } from '../shared/shape-dialog';
+import { userCoords } from '../shared/user-coords';
 
 export type HAlign = 'left' | 'center' | 'right';
 export type VAlign = 'top' | 'center' | 'bottom';
@@ -130,8 +131,8 @@ export async function boardTextDialog(s: BoardTextSpec, ctx: TextDialogCtx, titl
   const width = new UnitCtrl(d, s.width);
   const height = new UnitCtrl(d, s.height);
   const thickness = new UnitCtrl(d, s.thickness);
-  const x = new UnitCtrl(d, s.at.x);
-  const y = new UnitCtrl(d, s.at.y);
+  const x = new UnitCtrl(d, s.at.x, { coord: { axis: 'x', t: userCoords } });
+  const y = new UnitCtrl(d, s.at.y, { coord: { axis: 'y', t: userCoords } });
   d.body.append(
     vbox(kdLabel('Text:'), c.text.el, c.help),
     c.locked.el,

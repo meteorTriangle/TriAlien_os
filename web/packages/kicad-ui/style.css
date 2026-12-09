@@ -2141,13 +2141,15 @@
 .kd-libtable .kd-spacer { flex: 1; }
 
 /* Preferences › Grids */
-.kui-grids { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: auto 1fr auto; column-gap: 24px; align-items: start; }
+.kui-grids { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: auto 1fr auto; column-gap: 24px; align-items: start; height: 100%; box-sizing: border-box; }
 .kui-grids > .kui-prefs-section { grid-column: 1; }
-.kui-grids-list { grid-column: 1; border: 1px solid var(--kui-border, var(--k-aaaaaa, #aaa)); min-height: 200px; background: var(--kui-bg, var(--k-ffffff, #fff)); overflow: auto; }
+/* KiCad 的格點清單一路延伸到頁底，按鈕列在最下面、刪除鈕和其他按鈕隔開（rec-pcb50 schgrids、pcbprefs-grids） */
+.kui-grids-list { grid-column: 1; align-self: stretch; border: 1px solid var(--kui-border, var(--k-aaaaaa, #aaa)); min-height: 200px; background: var(--kui-bg, var(--k-ffffff, #fff)); overflow: auto; }
 .kui-grids-item { padding: 3px 6px; cursor: default; }
 .kui-grids-item.selected { background: #3584e4; color: #fff; }
 .kui-grids-bar { grid-column: 1; display: flex; gap: 4px; margin-top: 6px; }
 .kui-grids-btn { min-width: 28px; }
+.kui-grids-btn[aria-label="Delete grid"] { margin-left: 20px; }
 .kui-grids-right { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; gap: 8px; }
 .kui-grids-right .kui-prefs-row select { min-width: 12em; }
 .kui-asktext { min-width: 320px; }

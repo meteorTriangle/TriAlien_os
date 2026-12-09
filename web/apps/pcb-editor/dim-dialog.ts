@@ -26,6 +26,7 @@ import {
 import { dimFormat, dimType, formatDimension, dimensionValue, updateDimensionText, type DimFormat } from '@webos/pcb-core';
 import { round6 } from '../shared/kicad-props';
 import { layerChoice } from '../shared/shape-dialog';
+import { userCoords } from '../shared/user-coords';
 import { BOARD_FONTS, linkIcon } from './text-dialogs';
 
 export interface DimDialogCtx {
@@ -111,8 +112,8 @@ export async function dimensionDialog(n: SList, ctx: DimDialogCtx, apply: (fn: (
   const width = new UnitCtrl(d, font?.child('size')?.argNum(1) ?? 1);
   const height = new UnitCtrl(d, font?.child('size')?.argNum(0) ?? 1);
   const thickness = new UnitCtrl(d, font?.num('thickness', 0.15) ?? 0.15);
-  const px = new UnitCtrl(d, at?.argNum(0) ?? 0);
-  const py = new UnitCtrl(d, at?.argNum(1) ?? 0);
+  const px = new UnitCtrl(d, at?.argNum(0) ?? 0, { coord: { axis: 'x', t: userCoords } });
+  const py = new UnitCtrl(d, at?.argNum(1) ?? 0, { coord: { axis: 'y', t: userCoords } });
   const angle = new ComboCtrl(d, String(at?.argNum(2) ?? 0), () => ANGLES);
   const mode = new ChoiceCtrl<string>(d, POSITION, POSITION[num(style, 'text_position_mode', 0)] ?? 'Outside');
   const keep = new CheckCtrl(d, 'Keep aligned with dimension', style?.child('keep_text_aligned')?.argText(0) === 'yes');

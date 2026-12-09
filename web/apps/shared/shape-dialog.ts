@@ -9,6 +9,7 @@ import { SList, getAt, list, sym, type EdaEditor, type Vec2 } from '@webos/eda-c
 import { BOARD_LAYERS, type FpItem } from '@webos/fp-editor';
 import { CheckCtrl, ChoiceCtrl, ComboCtrl, KiDialog, UnitCtrl, formGrid, hbox, kdLabel, lineStyleIcon, notebook, vbox, type LengthUnits } from '@webos/kicad-ui';
 import { LINE_STYLES, round6 } from './kicad-props';
+import { userCoords } from './user-coords';
 import './shape-dialog.css';
 
 export interface ItemDialogCtx {
@@ -161,6 +162,9 @@ export async function shapeDialog(it: FpItem, ctx: ItemDialogCtx): Promise<boole
   const title = `${shapeTitle(it.kind)} Properties`;
   const d = new KiDialog({ title, ok: 'OK', cancel: 'Cancel', units: ctx.units, className: 'fp-shape-dialog' });
   const L = (v: number) => new UnitCtrl(d, round6(v));
+  // 點的座標（Start／End／Center／Mid／Control Point）跟著 Origins & Axes（rec-pcb50）；長度、半徑、大小不換算
+  const X = (v: number) => new UnitCtrl(d, round6(v), { coord: { axis: 'x', t: userCoords } });
+  const Y = (v: number) => new UnitCtrl(d, round6(v), { coord: { axis: 'y', t: userCoords } });
   const A = (v: number) => new UnitCtrl(d, round6(v), { kind: 'angle', unitText: '°' });
   const num = (c: UnitCtrl): number => c.value ?? 0;
 
@@ -171,11 +175,11 @@ export async function shapeDialog(it: FpItem, ctx: ItemDialogCtx): Promise<boole
     case 'line': {
       let s = pt(n, 'start');
       let e = pt(n, 'end');
-      const [sx, sy, ex, ey] = [L(s.x), L(s.y), L(e.x), L(e.y)];
+      const [sx, sy, ex, ey] = [X(s.x), Y(s.y), X(e.x), Y(e.y)];
       const lineLen = (): number => Math.hypot(e.x - s.x, e.y - s.y);
       // 角度：螢幕上逆時針為正（Y 向上），與 KiCad 的線段角度相同
       const lineAng = (): number => deg(Math.atan2(-(e.y - s.y), e.x - s.x));
-      const [sx2, sy2, len, ang] = [L(s.x), L(s.y), L(lineLen()), A(lineAng())];
+      const [sx2, sy2, len, ang] = [X(s.x), Y(s.y), L(lineLen()), A(lineAng())];
       pages.push(
         {
           title: 'By Endpoints',
@@ -212,9 +216,9 @@ export async function shapeDialog(it: FpItem, ctx: ItemDialogCtx): Promise<boole
     case 'rect': {
       let s = pt(n, 'start');
       let e = pt(n, 'end');
-      const [sx, sy, ex, ey] = [L(s.x), L(s.y), L(e.x), L(e.y)];
-      const [sx2, sy2, w2, h2] = [L(s.x), L(s.y), L(e.x - s.x), L(e.y - s.y)];
-      const [cx3, cy3, w3, h3] = [L((s.x + e.x) / 2), L((s.y + e.y) / 2), L(e.x - s.x), L(e.y - s.y)];
+      const [sx, sy, ex, ey] = [X(s.x), Y(s.y), X(e.x), Y(e.y)];
+      const [sx2, sy2, w2, h2] = [X(s.x), Y(s.y), L(e.x - s.x), L(e.y - s.y)];
+      const [cx3, cy3, w3, h3] = [X((s.x + e.x) / 2), Y((s.y + e.y) / 2), L(e.x - s.x), L(e.y - s.y)];
       pages.push(
         {
           title: 'By Corners',
@@ -256,8 +260,8 @@ export async function shapeDialog(it: FpItem, ctx: ItemDialogCtx): Promise<boole
     case 'circle': {
       let c = pt(n, 'center');
       let p = pt(n, 'end');
-      const [cx, cy, r] = [L(c.x), L(c.y), L(Math.hypot(p.x - c.x, p.y - c.y))];
-      const [cx2, cy2, px, py] = [L(c.x), L(c.y), L(p.x), L(p.y)];
+      const [cx, cy, r] = [X(c.x), Y(c.y), L(Math.hypot(p.x - c.x, p.y - c.y))];
+      const [cx2, cy2, px, py] = [X(c.x), Y(c.y), X(p.x), Y(p.y)];
       pages.push(
         {
           title: 'By Center/Radius',
@@ -293,8 +297,8 @@ export async function shapeDialog(it: FpItem, ctx: ItemDialogCtx): Promise<boole
       let m = pt(n, 'mid');
       let e = pt(n, 'end');
       const c0 = circumcenter(s, m, e) ?? m;
-      const [cx, cy, sx, sy, ia] = [L(c0.x), L(c0.y), L(s.x), L(s.y), A(arcSweep(s, m, e))];
-      const [sx2, sy2, mx, my, ex, ey] = [L(s.x), L(s.y), L(m.x), L(m.y), L(e.x), L(e.y)];
+      const [cx, cy, sx, sy, ia] = [X(c0.x), Y(c0.y), X(s.x), Y(s.y), A(arcSweep(s, m, e))];
+      const [sx2, sy2, mx, my, ex, ey] = [X(s.x), Y(s.y), X(m.x), Y(m.y), X(e.x), Y(e.y)];
       pages.push(
         {
           title: 'By Center/Start/Angle',
@@ -335,7 +339,7 @@ export async function shapeDialog(it: FpItem, ctx: ItemDialogCtx): Promise<boole
     }
     case 'bezier': {
       const q = n.child('pts')?.lists() ?? [];
-      const ctl = q.map((x) => [L(x.argNum(0)), L(x.argNum(1))] as const);
+      const ctl = q.map((x) => [X(x.argNum(0)), Y(x.argNum(1))] as const);
       const names = ['Start Point', 'Control Point 1', 'Control Point 2', 'End Point'];
       pages.push({
         title: 'By Points',

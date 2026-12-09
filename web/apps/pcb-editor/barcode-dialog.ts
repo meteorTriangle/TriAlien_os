@@ -9,6 +9,7 @@ import { barcodeGeometry, barcodePrims, type Barcode } from '@webos/pcb-core';
 import { CheckCtrl, ComboCtrl, KiDialog, RadioCtrl, TextCtrl, UnitCtrl, formGrid, hbox, kdLabel, staticBox, vbox, type LengthUnits } from '@webos/kicad-ui';
 import { list } from '@webos/eda-core';
 import { layerChoice } from '../shared/shape-dialog';
+import { userCoords } from '../shared/user-coords';
 
 export interface BarcodeSpec {
   text: string;
@@ -93,8 +94,8 @@ export async function barcodeDialog(s: BarcodeSpec, ctx: BarcodeDialogCtx, title
   const knockout = new CheckCtrl(d, 'Knockout', s.knockout);
   const show = new CheckCtrl(d, 'Show text', s.showText);
   const layer = layerChoice(d, s.layer, ctx);
-  const x = new UnitCtrl(d, s.at.x);
-  const y = new UnitCtrl(d, s.at.y);
+  const x = new UnitCtrl(d, s.at.x, { coord: { axis: 'x', t: userCoords } });
+  const y = new UnitCtrl(d, s.at.y, { coord: { axis: 'y', t: userCoords } });
   const w = new UnitCtrl(d, s.w);
   const h = new UnitCtrl(d, s.h);
   const angle = new ComboCtrl(d, String(s.angle), () => ANGLES);

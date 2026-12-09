@@ -12,7 +12,7 @@ import { COMMON_SPEC, MAINTENANCE_SPEC, commonPrefsStore, maintenanceHandlers, w
 import { ContextMenu } from './context-menu';
 import { mousePrefsStore, type MousePrefsStore } from './mouse-prefs';
 import { mousePrefsPage } from './preferences-mouse';
-import { PCB_GRID_PROFILE, gridsPage, gridPrefsStore, type GridProfile, type GridPrefsStore, type PcbOverrideKey } from './grid-prefs';
+import { PCB_GRID_PROFILE, SCH_GRID_PROFILE, gridsPage, gridPrefsStore, type GridProfile, type GridPrefsStore, type PcbOverrideKey } from './grid-prefs';
 import { toolbarPrefsStore, toolbarsPage, type ToolbarDefaults, type ToolbarPrefsStore } from './toolbar-prefs';
 import { formPage, formStore, type FormSpec, type FormStore } from './form-page';
 import { boardColorItems, colorThemeStore, cssColor, parseColor, rgbHex, type BoardColorItem, type ColorThemeStore, type KiCadColorTheme, type Rgba } from './color-theme';
@@ -31,17 +31,16 @@ export interface PrefsPageSpec {
   create(): { el: HTMLElement; reset(): void; commit(): void };
 }
 
-/** Grids 頁（原理圖與符號編輯器共用版面；PCB 編輯器給 PCB_GRID_PROFILE，新增／編輯格點用 Grid Settings 對話框）。 */
+/**
+ * Grids 頁（原理圖與符號編輯器共用版面；PCB 與封裝編輯器給自己的 profile）。新增／編輯格點都用 Grid Settings 對話框，
+ * 單位跟著 profile（原理圖與符號編輯器是 mils，rec-pcb50 sch-addgrid／sch-editgrid）。
+ */
 export function gridsPageSpec(store: GridPrefsStore): PrefsPageSpec;
 export function gridsPageSpec<K extends string>(store: GridPrefsStore<K>, profile: GridProfile<K>): PrefsPageSpec;
 export function gridsPageSpec(store: GridPrefsStore<never>, prof?: unknown): PrefsPageSpec {
-  const profile = prof as GridProfile<never> | undefined;
+  const profile = (prof ?? SCH_GRID_PROFILE) as GridProfile<never>;
   return {
     create() {
-      if (!profile) {
-        const p = gridsPage(store.get() as never, { ask: askText, current: store.current?.() });
-        return { el: p.el, reset: p.reset, commit: () => store.set(p.value() as never) };
-      }
       const unit = profile.unit === 'mm' ? 'mm' : 'mils';
       const p = gridsPage(store.get(), { ask: (_t, initial) => gridSettingsDialog(initial, unit), current: store.current?.() }, profile);
       return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
@@ -50,8 +49,9 @@ export function gridsPageSpec(store: GridPrefsStore<never>, prof?: unknown): Pre
 }
 
 /**
- * Grid Settings 對話框（KiCad 10.0.8 PCB 編輯器 Grids 頁的 ＋／✎，rec-pcb47 pcbprefs3-addgrid：259×207，Name (optional)、X、
- * Linked、Y、Cancel／OK）。回傳 `"<X> <單位>"`，null＝取消。WebOS 的格點是正方形、沒有名稱：Name 與 Linked 停用（說明在提示）。
+ * Grid Settings 對話框（KiCad 10.0.8 各編輯器 Grids 頁的 ＋／✎，rec-pcb47 pcbprefs3-addgrid、rec-pcb50 sch-addgrid／sch-editgrid：
+ * 259×207，Name (optional)、X、Linked、Y、Cancel／OK）。回傳 `"<X> <單位>"`，null＝取消。WebOS 的格點是正方形、沒有名稱：
+ * Name 與 Linked 停用（說明在提示）。KiCad 打開時 X 是目前的格點（新增時 0），勾著 Linked 的 Y 一律顯示停用的 0。
  */
 export function gridSettingsDialog(initial: string, unit: 'mm' | 'mils'): Promise<string | null> {
   return new Promise((resolve) => {
@@ -68,9 +68,8 @@ export function gridSettingsDialog(initial: string, unit: 'mm' | 'mils'): Promis
     const x = el('input', 'kd-text') as HTMLInputElement;
     x.value = num;
     const y = el('input', 'kd-text') as HTMLInputElement;
-    y.value = num;
+    y.value = '0';
     y.disabled = true;
-    x.addEventListener('input', () => (y.value = x.value));
     const linked = el('input', '') as HTMLInputElement;
     linked.type = 'checkbox';
     linked.checked = true;

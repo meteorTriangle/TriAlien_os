@@ -15,6 +15,11 @@ export interface PropRow {
   readOnly?: boolean;
   /** choice 的選項。 */
   choices?: readonly string[];
+  /**
+   * 絕對座標（Position X、Start Y…）：顯示時經過 PropertyGridOptions.coord 換成使用者座標（顯示原點與 X／Y 方向，
+   * KiCad 10.0.8 實測 rec-pcb50），輸入時換回檔案座標。value 與 set 一律是檔案座標（mm）。
+   */
+  coord?: 'x' | 'y';
   /** 值前面的色塊（KiCad 的 Layer 列顯示該層的顏色，rec-pcb10 pn-line）；回傳 undefined 不畫。 */
   swatch?: (value: string) => string | undefined;
   /** 修改值（readOnly 時不會呼叫）。length 傳 mm、angle 傳度、int 傳整數。 */
@@ -31,6 +36,22 @@ export interface PropertyGridOptions {
   formatLength(mm: number): string;
   /** 使用者輸入的長度 → mm（沒有單位時用目前單位）；無法解析時 null。 */
   parseLength(text: string): number | null;
+  /** 絕對座標的換算（`coord` 列）：檔案座標 ↔ 使用者座標；沒有時不換算。 */
+  coord?: CoordTransform;
+  /** 沒有標 `coord` 的長度列由名稱判斷是不是絕對座標（PCB 與封裝編輯器用 COORD_ROW）。 */
+  coordRow?: (name: string) => 'x' | 'y' | undefined;
+}
+
+/** KiCad 的絕對座標欄位名稱：Position／Start／End／Center／Mid… 的 X、Y（Size X、Hole Size X、Offset X 等不是）。 */
+export const COORD_ROW = (name: string): 'x' | 'y' | undefined => {
+  const m = /^(?:Position|Start|End|Center|Mid|Point|Control Point \d|Bezier Control \d) ([XY])$/.exec(name);
+  return m ? (m[1] === 'X' ? 'x' : 'y') : undefined;
+};
+
+/** 檔案座標（mm）與畫面上顯示的使用者座標之間的換算（Origins & Axes）。 */
+export interface CoordTransform {
+  toUser(axis: 'x' | 'y', mm: number): number;
+  fromUser(axis: 'x' | 'y', v: number): number;
 }
 
 /** 多選時把各物件的同名列合併成一列：名稱與型別都相同才保留，值不同的變成 null，修改套用到全部。 */
@@ -52,6 +73,7 @@ export function mergePropGroups(lists: PropGroup[][]): PropGroup[] {
         value: same ? r.value : null,
         readOnly: all.some((o) => o.readOnly),
         choices: r.choices,
+        ...(r.coord ? { coord: r.coord } : {}),
         set: (v) => {
           for (const o of all) o.set?.(v);
         },
@@ -164,9 +186,20 @@ export class PropertyGrid {
     return row;
   }
 
+  /** 換算後的顯示值（座標列經過 coord，其他照原值）。 */
+  private axis(r: PropRow): 'x' | 'y' | undefined {
+    return r.type === 'length' ? (r.coord ?? this.opts.coordRow?.(r.name)) : undefined;
+  }
+
+  private shown(r: PropRow): number {
+    const v = Number(r.value);
+    const a = this.axis(r);
+    return a && this.opts.coord ? this.opts.coord.toUser(a, v) : v;
+  }
+
   private text(r: PropRow): string {
     if (r.value === null) return MIXED;
-    if (r.type === 'length') return this.opts.formatLength(Number(r.value));
+    if (r.type === 'length') return this.opts.formatLength(this.shown(r));
     if (r.type === 'angle') return `${fmtNum(Number(r.value))}°`;
     return String(r.value);
   }
@@ -204,12 +237,16 @@ export class PropertyGrid {
     const input = el('input', 'kui-pg-editor');
     input.type = 'text';
     input.spellcheck = false;
-    input.value = r.value === null ? '' : r.type === 'length' ? this.opts.formatLength(Number(r.value)) : r.type === 'angle' ? fmtNum(Number(r.value)) : String(r.value);
+    input.value = r.value === null ? '' : r.type === 'length' ? this.opts.formatLength(this.shown(r)) : r.type === 'angle' ? fmtNum(Number(r.value)) : String(r.value);
     const commit = () => {
       const t = input.value;
       if (r.type === 'text') return finish(t !== (r.value ?? ''), t);
       let v: number | null;
-      if (r.type === 'length') v = this.opts.parseLength(t);
+      if (r.type === 'length') {
+        v = this.opts.parseLength(t);
+        const a = this.axis(r);
+        if (v !== null && a && this.opts.coord) v = this.opts.coord.fromUser(a, v);
+      }
       else {
         const n = Number(t.replace(/°\s*$/, '').trim());
         v = t.trim() !== '' && Number.isFinite(n) ? (r.type === 'int' ? Math.round(n) : n) : null;

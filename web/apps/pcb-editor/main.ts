@@ -124,6 +124,7 @@ import {
   PCBNEW_MENU_ACTIONS,
   PCBNEW_SCOPES,
   PCB_CONTEXT_ACTIONS,
+  COORD_ROW,
   PropertyGrid,
   SelectionFilter,
   Toolbar,
@@ -164,6 +165,7 @@ import { openUserSettings } from '../shared/user-settings';
 import { PCB_OBJECT_ROWS, boardMessage, drawingSheetPrims, layerSelectorLabel, pcbLayerRows, predefinedSizes, trackWidthChoices, viaChoices, type PcbLayerRow, type PredefinedSizes } from './frame';
 import { kindTitle, messageFor, rowsFor, setFootprintAttr, type PropsHost } from './props';
 import { mergeRowGroups } from '../shared/kicad-props';
+import { setUserCoords, userCoordTransform, userCoords } from '../shared/user-coords';
 import type { Prim } from '@webos/fp-editor';
 import { layerClassOf } from '../shared/draw';
 import { NO_NET, shapeDialog } from '../shared/shape-dialog';
@@ -213,6 +215,8 @@ function applyPcbPrefs(): void {
   appearancePanel?.el.replaceWith((appearancePanel = buildAppearance()).el);
   rebuildScene();
   syncStatus();
+  // 顯示原點與座標方向可能變了：Properties 的座標重新顯示
+  selectionChanged();
   actionsRef?.notify();
 }
 const ZOOM_STEPS = [0.13, 0.22, 0.35, 0.6, 1, 1.5, 2.2, 3.5, 5, 8, 13, 20, 35, 50, 80, 130, 220, 300];
@@ -393,7 +397,9 @@ function infobar(text: string): void {
 const ctx = canvas.getContext('2d')!;
 // 內部單位是 nm：面板與對話框的 mm 都顯示到 6 位（rec-pcb10 pn-dim、dim-orth-dlg 的 0.58642）
 setLengthDigits({ mm: 6 });
-const propGrid = new PropertyGrid(kicadLengthFormat(() => 'mm', { mm: 6 }));
+// 絕對座標（Position X／Y、Start／End…）依 Origins & Axes 顯示（rec-pcb50）
+const propGrid = new PropertyGrid({ ...kicadLengthFormat(() => 'mm', { mm: 6 }), coord: userCoords, coordRow: COORD_ROW });
+setUserCoords(userCoordTransform(() => ({ origin: displayOrigin(), invertX: prefs.invertX, invertY: prefs.invertY })));
 const msgPanel = new MessagePanel();
 // ─── Net Inspector（15-G3，D15-24） ───
 /** 網路統計（板子改了就作廢，面板開著時重算）。 */

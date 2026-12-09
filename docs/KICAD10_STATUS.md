@@ -61,7 +61,7 @@
 | 【v10】套索選取、釐清選取選單、選取過濾器、雙擊開屬性 | 12A | ✅ | `kicad-ui/selection-filter.test.ts`、`apps/schematic/select.test.ts`；瀏覽器實測 | 原理圖與符號編輯器。原理圖接腳尚不能單獨選取（過濾器的 Pins 停用） |
 | 格點：格點清單（右鍵 Grid 子選單）、顯示格點 | 12A | ✅ | D12A-24、`canvas-ops.ts` |  |
 | 快速格點（`Alt+1`／`Alt+2`）、格點覆寫（`Ctrl+Shift+G`）、格點原點、吸附切換 | 12A | 🔶 | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 快速格點、格點覆寫、格點原點已在原理圖接線；覆寫格點依工具類別（連接物件／導線／文字／圖形）套用（D12A-59） |
-| Preferences › Schematic Editor › Grids 頁（格點清單增刪改排序、快速格點 1／2、四種覆寫） | 12A | ✅ | `kicad10/dialogs/preferences/sch-grids.txt`、`kicad-ui/grid-prefs.ts` + 測試；瀏覽器實測（新增 5 mils、Alt+2、右鍵 Grid 子選單） | 原理圖與符號編輯器各有一份（`kicad.sch.grids`／`kicad.sym.grids`，符號編輯器的錄製 `sym-grids.txt`）；格點線的樣式、粗細與最小間距見 Display Options（D12A-60） |
+| Preferences › Schematic Editor › Grids 頁（格點清單增刪改排序、快速格點 1／2、四種覆寫） | 12A | ✅ | `kicad10/dialogs/preferences/sch-grids.txt`、`sch-gridsettings-{add,edit}.txt`、`kicad-ui/grid-prefs.ts` + 測試；瀏覽器實測（新增 5 mils、Alt+2、右鍵 Grid 子選單；D15-30：＋／✎ 開 Grid Settings 對話框） | 原理圖與符號編輯器各有一份（`kicad.sch.grids`／`kicad.sym.grids`，符號編輯器的錄製 `sym-grids.txt`）；格點線的樣式、粗細與最小間距見 Display Options（D12A-60） |
 | 單位切換（`Ctrl+U`）、in／mils／mm，預設 mils | 12A | ✅ | 瀏覽器實測（`Ctrl+U` 觸發）；並排截圖（D12A-32） |  |
 | 縮放：Zoom to Fit（整張圖紙，留白與 KiCad 相同）、Zoom to Objects、在游標處縮放、狀態列 Z 值 | 12A | ✅ | `apps/schematic/model.test.ts`（與 KiCad 截圖的像素一致）；D12A-24、32 | 原理圖 |
 | 相對原點（`Space`）、極座標 | 12A | ✅ | `kicad-ui/canvas-ops.ts` + `schematic/main.ts` | 狀態列即時顯示 dx／dy／dist 與 r／θ |
@@ -201,6 +201,7 @@
 | 外觀面板、層透明度、高對比、非作用層模式、網路著色、飛線模式、翻轉視角、草圖走線 | 15 | 🔶 | D15-3；`apps/pcb-editor/frame.test.ts`；Chromium 對照 rec-pcb、rec-pcb4、rec-pcb5 | Layers／Objects／Nets 三個分頁、物件透明度、Inactive layers（Normal／Dim／Hide）、翻面、網路與網路類別的眼睛、Ratsnest display 已照錄製；Dim 的比例是推定；網路著色（Net colors）與草圖走線尚未畫 |
 | Teardrop | 15 | 🔶 | D15-23；`pcb-core/teardrop.oracle.test.ts`（tdlab／tdlab2 的 13 種設定、8 塊範例板 3522/3740 個淚滴與 KiCad 完全相同；對話框 5 個實驗寫入的區塊逐字相同） | 15-G2：Edit › Edit Teardrops…（Set Teardrops）的移除、全部移除、以預設值或指定值加入、走線對走線、篩選完成；圓弧走線、自訂／梯形焊盤不做，Curved edges 是近似曲線；編輯走線後不會自動更新淚滴 |
 | Preferences › PCB Editor（Display Options、Grids、Origins & Axes、Editing Options、Colors、Toolbars）與其效果 | 15 | 🔶 | D15-29；`kicad10/dialogs/preferences/pcb-*.txt`、`pcbnew-defaults.json`、`pcb-effects.md`（rec-pcb46～49）；`kicad-ui/grid-prefs.test.ts`、`color-theme.test.ts`、`shared-pages.test.ts`、`apps/pcb-editor/pcb-prefs.test.ts`；Chromium 照錄製 14 個實驗（六頁版面、Grid Settings 259×207、格線 Lines／Small crosses、三種游標、反轉座標軸、旋轉步進、New Theme、Toolbars、Ctrl 點擊） | 格點清單、快速格點（Alt+1／Alt+2）、依工具的覆寫格點、格點樣式與最小間距、格點畫在所有物件底下、三種游標、顯示原點與座標軸方向、Pad 編號與網路名稱、Pad clearance、Show page limits、旋轉步進、翻面方向、Esc 清除網路高亮、PCB 自己的色彩主題（115 項、示範板預覽）、四條工具列的自訂都已接上；走線上的網路名稱、track clearance 顯示、Constrain H/V/45、Arc editing／Track drag 模式、磁吸點、Ratsnest 選項、Courtyard 碰撞、自動重填覆銅、cross-probing 停用並在提示說明原因；具名格點與 X≠Y 格點不支援 |
+| PCB 的 Properties 面板與屬性對話框的座標跟著顯示原點與 X／Y 方向 | 15 | ✅ | D15-30；rec-pcb50（`pcb-effects.md` 座標一節）；`apps/shared/user-coords.test.ts`；Chromium `pcb15h4.cjs coords` 和 KiCad 截圖數值相同、輸入後存檔正確 | 封裝、焊盤、走線、過孔還沒有屬性對話框，只有 Properties 面板；封裝編輯器的座標方向見 Footprint Editor 偏好設定 |
 
 ### 1.10 互動式佈線與調校（16，PARITY §4.7）
 
