@@ -2968,6 +2968,7 @@ async function main(): Promise<void> {
   mousePrefs = mousePrefsStore(settings);
   editPrefs = editPrefsStore(settings);
   gridPrefs = gridPrefsStore(settings);
+  gridPrefs.current = () => coords.gridMm;
   fieldTemplates = fieldTemplatesStore(settings);
   displayStore = formStore(settings, 'kicad.sch.display', SCH_DISPLAY_SPEC);
   toolbarStore = toolbarPrefsStore(settings, 'kicad.sch.toolbars', SCH_TOOLBAR_DEFAULTS);

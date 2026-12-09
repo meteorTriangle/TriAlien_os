@@ -12,14 +12,15 @@ import { COMMON_SPEC, MAINTENANCE_SPEC, commonPrefsStore, maintenanceHandlers, w
 import { ContextMenu } from './context-menu';
 import { mousePrefsStore, type MousePrefsStore } from './mouse-prefs';
 import { mousePrefsPage } from './preferences-mouse';
-import { gridsPage, gridPrefsStore, type GridPrefsStore } from './grid-prefs';
+import { PCB_GRID_PROFILE, gridsPage, gridPrefsStore, type GridProfile, type GridPrefsStore, type PcbOverrideKey } from './grid-prefs';
 import { toolbarPrefsStore, toolbarsPage, type ToolbarDefaults, type ToolbarPrefsStore } from './toolbar-prefs';
 import { formPage, formStore, type FormSpec, type FormStore } from './form-page';
-import { colorThemeStore, cssColor, parseColor, rgbHex, type ColorThemeStore, type Rgba } from './color-theme';
-import { schematicColorsPage, symbolColorsPage } from './colors-page';
+import { boardColorItems, colorThemeStore, cssColor, parseColor, rgbHex, type BoardColorItem, type ColorThemeStore, type KiCadColorTheme, type Rgba } from './color-theme';
+import { boardColorsPage, schematicColorsPage, symbolColorsPage } from './colors-page';
+import { PCBNEW_TOOLBARS } from './pcbnew';
 import { fieldTemplatesPage, fieldTemplatesStore, type FieldTemplatesStore } from './field-templates';
 import { EESCHEMA_TOOLBARS } from './eeschema';
-import { SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
+import { PCB_DISPLAY_SPEC, PCB_EDITING_SPEC, PCB_ORIGINS_SPEC, SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
 import { SYMEDIT_TOOLBARS } from './symedit';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
@@ -30,14 +31,74 @@ export interface PrefsPageSpec {
   create(): { el: HTMLElement; reset(): void; commit(): void };
 }
 
-/** Grids 頁（原理圖與符號編輯器共用版面）。 */
-export function gridsPageSpec(store: GridPrefsStore): PrefsPageSpec {
+/** Grids 頁（原理圖與符號編輯器共用版面；PCB 編輯器給 PCB_GRID_PROFILE，新增／編輯格點用 Grid Settings 對話框）。 */
+export function gridsPageSpec(store: GridPrefsStore): PrefsPageSpec;
+export function gridsPageSpec<K extends string>(store: GridPrefsStore<K>, profile: GridProfile<K>): PrefsPageSpec;
+export function gridsPageSpec(store: GridPrefsStore<never>, prof?: unknown): PrefsPageSpec {
+  const profile = prof as GridProfile<never> | undefined;
   return {
     create() {
-      const p = gridsPage(store.get(), { ask: askText });
+      if (!profile) {
+        const p = gridsPage(store.get() as never, { ask: askText, current: store.current?.() });
+        return { el: p.el, reset: p.reset, commit: () => store.set(p.value() as never) };
+      }
+      const unit = profile.unit === 'mm' ? 'mm' : 'mils';
+      const p = gridsPage(store.get(), { ask: (_t, initial) => gridSettingsDialog(initial, unit), current: store.current?.() }, profile);
       return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
     },
   };
+}
+
+/**
+ * Grid Settings 對話框（KiCad 10.0.8 PCB 編輯器 Grids 頁的 ＋／✎，rec-pcb47 pcbprefs3-addgrid：259×207，Name (optional)、X、
+ * Linked、Y、Cancel／OK）。回傳 `"<X> <單位>"`，null＝取消。WebOS 的格點是正方形、沒有名稱：Name 與 Linked 停用（說明在提示）。
+ */
+export function gridSettingsDialog(initial: string, unit: 'mm' | 'mils'): Promise<string | null> {
+  return new Promise((resolve) => {
+    let m: Modal | null = null;
+    const finish = (r: string | null) => {
+      m?.close();
+      resolve(r);
+    };
+    m = modal('Grid Settings', 'kui-gridset', () => finish(null));
+    const num = (/^\s*([0-9]*\.?[0-9]+)/.exec(initial) ?? [])[1] ?? '0';
+    const name = el('input', 'kd-text') as HTMLInputElement;
+    name.disabled = true;
+    name.title = 'Named grids are not supported yet.';
+    const x = el('input', 'kd-text') as HTMLInputElement;
+    x.value = num;
+    const y = el('input', 'kd-text') as HTMLInputElement;
+    y.value = num;
+    y.disabled = true;
+    x.addEventListener('input', () => (y.value = x.value));
+    const linked = el('input', '') as HTMLInputElement;
+    linked.type = 'checkbox';
+    linked.checked = true;
+    linked.disabled = true;
+    const linkedRow = el('label', 'kui-gridset-linked');
+    linkedRow.title = 'Grids with different X and Y sizes are not supported yet.';
+    linkedRow.append(linked, el('span', '', 'Linked'));
+    const ok = (): void => finish(`${x.value.trim()} ${unit}`);
+    x.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        ok();
+      }
+    });
+    const grid = el('div', 'kui-gridset-grid');
+    grid.append(
+      el('span', 'kui-gridset-lead', 'Name:'), name, el('span', '', '(optional)'),
+      el('span', 'kui-gridset-lead', 'X:'), x, el('span', '', unit),
+      el('span', ''), linkedRow, el('span', ''),
+      el('span', 'kui-gridset-lead', 'Y:'), y, el('span', '', unit),
+    );
+    const bar = el('div', 'kui-dialog-buttons');
+    bar.append(el('span', 'kui-spacer'), button('Cancel', () => finish(null)), button('OK', ok));
+    m.body.append(grid, bar);
+    x.focus();
+    x.select();
+  });
 }
 
 /** 以 FormSpec 描述的頁面（Display Options、Editing Options）。 */
@@ -138,6 +199,52 @@ export function fieldTemplatesPageSpec(store: FieldTemplatesStore): PrefsPageSpe
   };
 }
 
+/** PCB 編輯器的 Colors 頁：`items` 帶板上的自訂層名稱；`preview` 是編輯器畫的示範板。 */
+export function pcbColorsPageSpec(store: ColorThemeStore, o: { items?: () => readonly BoardColorItem[]; preview?: (theme: KiCadColorTheme) => HTMLElement } = {}): PrefsPageSpec {
+  return {
+    create() {
+      const p = boardColorsPage(store.get(), { ask: (t, i) => askText(t, i, 'Theme name:', ''), pick: pickColor, items: o.items?.() ?? boardColorItems(), preview: o.preview });
+      return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
+    },
+  };
+}
+
+/** PCB 編輯器的偏好設定（Display Options、Editing Options、Origins & Axes、Grids）存放處。 */
+export interface PcbPrefsStores {
+  display: FormStore;
+  editing: FormStore;
+  origins: FormStore;
+  grids: GridPrefsStore<PcbOverrideKey>;
+  toolbars: ToolbarPrefsStore;
+  colors: ColorThemeStore;
+}
+
+export function pcbPrefsStores(settings: Settings): PcbPrefsStores {
+  return {
+    display: formStore(settings, 'kicad.pcb.display', PCB_DISPLAY_SPEC),
+    editing: formStore(settings, 'kicad.pcb.editing', PCB_EDITING_SPEC),
+    origins: formStore(settings, 'kicad.pcb.origins', PCB_ORIGINS_SPEC),
+    grids: gridPrefsStore(settings, 'kicad.pcb.grids', PCB_GRID_PROFILE),
+    toolbars: toolbarPrefsStore(settings, 'kicad.pcb.toolbars', PCB_TOOLBAR_DEFAULTS),
+    colors: colorThemeStore(settings),
+  };
+}
+
+/** PCB 編輯器的六個偏好設定頁（Colors 的 `colors` 選項見 pcbColorsPageSpec）。 */
+export function pcbEditorPages(s: PcbPrefsStores, colors: Parameters<typeof pcbColorsPageSpec>[1] = {}): Record<string, PrefsPageSpec> {
+  return {
+    'PCB Editor/Display Options': formPageSpec(s.display, PCB_DISPLAY_SPEC),
+    'PCB Editor/Grids': gridsPageSpec(s.grids, PCB_GRID_PROFILE),
+    'PCB Editor/Origins & Axes': formPageSpec(s.origins, PCB_ORIGINS_SPEC),
+    'PCB Editor/Editing Options': formPageSpec(s.editing, PCB_EDITING_SPEC),
+    'PCB Editor/Colors': pcbColorsPageSpec(s.colors, colors),
+    'PCB Editor/Toolbars': toolbarsPageSpec(s.toolbars, PCB_TOOLBAR_DEFAULTS),
+  };
+}
+
+/** PCB 編輯器的預設工具列（rec-pcb2 讓 KiCad 寫出的 pcbnew 工具列 JSON）。 */
+export const PCB_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: PCBNEW_TOOLBARS.LEFT, Right: PCBNEW_TOOLBARS.RIGHT, 'Top main': PCBNEW_TOOLBARS.TOP_MAIN, 'Top auxiliary': PCBNEW_TOOLBARS.TOP_AUX ?? [] };
+
 /** 原理圖編輯器與符號編輯器的預設工具列（Preferences › Toolbars 與各編輯器共用，兩邊不會各寫一份而不同步）。 */
 export const SCH_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: EESCHEMA_TOOLBARS.LEFT, Right: EESCHEMA_TOOLBARS.RIGHT, 'Top main': EESCHEMA_TOOLBARS.TOP_MAIN };
 export const SYM_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: SYMEDIT_TOOLBARS.LEFT, Right: SYMEDIT_TOOLBARS.RIGHT, 'Top main': SYMEDIT_TOOLBARS.TOP_MAIN };
@@ -163,6 +270,7 @@ export function sharedEditorPages(settings: Settings): Record<string, PrefsPageS
     'Footprint Editor/Editing Options': formPageSpec(fpEditingStore(settings), FP_EDITING_SPEC),
     'Footprint Editor/Graphics Defaults': graphicsDefaultsPageSpec(graphicDefaultsStore(settings)),
     'Footprint Editor/Footprint Defaults': footprintDefaultsPageSpec(footprintDefaultsStore(settings)),
+    ...pcbEditorPages(pcbPrefsStores(settings)),
   };
 }
 

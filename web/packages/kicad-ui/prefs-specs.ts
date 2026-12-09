@@ -9,9 +9,10 @@ const NEEDS_SIM = 'Needs the simulator (Phase 13C).';
 const GRID_DISPLAY: SectionSpec[] = [
   {
     title: 'Grid Display',
+    aligned: true,
     fields: [
       { kind: 'radio', key: 'gridStyle', label: 'Style:', inline: true, default: 'dots', options: [{ value: 'dots', label: 'Dots' }, { value: 'lines', label: 'Lines' }, { value: 'crosses', label: 'Small crosses' }] },
-      { kind: 'select', key: 'gridThickness', label: 'Grid thickness:', default: '1.0', options: Array.from({ length: 20 }, (_, i) => ({ value: ((i + 1) / 2).toFixed(1), label: ((i + 1) / 2).toFixed(1) })) },
+      { kind: 'select', key: 'gridThickness', label: 'Grid thickness:', unit: 'pixels', default: '1.0', options: Array.from({ length: 20 }, (_, i) => ({ value: ((i + 1) / 2).toFixed(1), label: ((i + 1) / 2).toFixed(1) })) },
       { kind: 'number', key: 'minGridSpacing', label: 'Minimum grid spacing:', unit: 'pixels', default: 10, min: 5, max: 200, int: true },
       { kind: 'select', key: 'snapMode', label: 'Snap to grid:', default: 'always', options: [{ value: 'always', label: 'Always' }, { value: 'shown', label: 'When grid shown' }, { value: 'never', label: 'Never' }] },
     ],
@@ -184,6 +185,197 @@ export const SYM_EDITING_SPEC: FormSpec = {
         title: 'General Editing',
         fields: [check('keepPinsAttached', 'Keep pins attached when dragging edges', true)],
       },
+    ],
+  ],
+};
+
+// ───────────── PCB 編輯器（15-H4） ─────────────
+// 欄位、預設值與下拉選項照 KiCad 10.0.8 的錄製（rec-pcb2 pcbprefs-*.txt／png、rec-pcb46 pcbprefs2-*-choices.txt、
+// 第一次存的 pcbnew.json）。PCB 編輯器做了對應功能的選項在關閉偏好設定時套用（apps/pcb-editor 的 applyPcbPrefs）。
+
+const NO_XPROBE = 'Cross-probing with the schematic editor is not implemented yet.';
+
+export const PCB_DISPLAY_SPEC: FormSpec = {
+  columns: [
+    [
+      ...GRID_DISPLAY,
+      {
+        title: 'Pads',
+        fields: [check('viaColorPads', 'Use via color for normal through hole padstacks', false, 'Through-hole pads are always drawn in the copper layer colors.')],
+      },
+      {
+        title: 'Clearance Outlines',
+        fields: [
+          {
+            kind: 'select',
+            key: 'trackClearance',
+            label: 'Tracks:',
+            default: 'routingVia',
+            options: [
+              { value: 'none', label: 'Do not show clearances' },
+              { value: 'routing', label: 'Show when routing' },
+              { value: 'routingVia', label: 'Show when routing w/ via clearance at end' },
+              { value: 'editing', label: 'Show when routing and editing' },
+              { value: 'always', label: 'Show always' },
+            ],
+            disabled: 'Track clearance outlines are not drawn yet.',
+          },
+          check('padClearance', 'Show pad clearance', true),
+        ],
+      },
+    ],
+    [
+      {
+        title: 'Annotations',
+        fields: [
+          {
+            kind: 'select',
+            key: 'netNames',
+            label: 'Net names:',
+            default: 'both',
+            options: [
+              { value: 'none', label: 'Do not show' },
+              { value: 'pads', label: 'Show on pads' },
+              { value: 'tracks', label: 'Show on tracks' },
+              { value: 'both', label: 'Show on pads & tracks' },
+            ],
+          },
+          check('padNumbers', 'Show pad numbers', true),
+        ],
+      },
+      {
+        title: 'Selection & Highlighting',
+        fields: [check('allFields', 'Show all fields when parent footprint is selected', true, 'Footprint fields are always drawn with their footprint’s selection.')],
+      },
+      {
+        title: 'Cross-probing',
+        fields: [
+          check('xprobeSelect', 'Select/highlight objects corresponding to schematic selection', true, NO_XPROBE),
+          check('xprobeCenter', 'Center view on cross-probed items', true, NO_XPROBE),
+          check('xprobeZoom', 'Zoom to fit cross-probed items', true, NO_XPROBE),
+          check('xprobeHighlight', 'Highlight cross-probed nets', true, NO_XPROBE),
+          check('xprobeFlash', 'Flash cross-probed selection', false, NO_XPROBE),
+          check('live3d', 'Refresh 3D view automatically', false, 'The 3D viewer is refreshed when it is opened.'),
+        ],
+      },
+    ],
+  ],
+};
+
+const SNAP_ROUTING = [
+  { value: 'never', label: 'Never' },
+  { value: 'routing', label: 'When routing tracks' },
+  { value: 'always', label: 'Always' },
+] as const;
+const NO_MAGNET = 'Magnetic snapping is not implemented yet.';
+
+export const PCB_EDITING_SPEC: FormSpec = {
+  columns: [
+    [
+      {
+        title: 'Editing Options',
+        fields: [
+          check('constrain45', 'Constrain actions to H, V, 45 degrees', false, 'Angle constraints are not implemented yet.'),
+          { kind: 'number', key: 'rotateStep', label: 'Step for rotate commands:', unit: '°', default: 90, min: 0.1, max: 360 },
+          {
+            kind: 'select',
+            key: 'arcMode',
+            label: 'Arc editing mode:',
+            stacked: true,
+            default: 'center',
+            options: [
+              { value: 'center', label: 'Keep center, adjust radius' },
+              { value: 'endpoints', label: 'Keep endpoints or direction of starting point' },
+              { value: 'radius', label: 'Keep center and radius, adjust endpoints' },
+            ],
+            disabled: 'Arc handles on the board are not implemented yet.',
+          },
+          {
+            kind: 'select',
+            key: 'trackDrag',
+            label: 'Track mouse-drag mode:',
+            stacked: true,
+            default: 'drag45',
+            options: [
+              { value: 'move', label: 'Move' },
+              { value: 'drag45', label: 'Drag (45 degree mode)' },
+              { value: 'dragFree', label: 'Drag (free angle)' },
+            ],
+            disabled: 'Dragging tracks with the router is not implemented yet.',
+          },
+          { kind: 'radio', key: 'flip', label: 'Flip board items:', inline: true, default: 'lr', options: [{ value: 'lr', label: 'Left/right' }, { value: 'tb', label: 'Top/bottom' }] },
+          check('freePads', 'Allow free pads', false, 'Pads always move with their footprint.'),
+        ],
+      },
+      {
+        title: 'Left Click Mouse Commands',
+        fields: [
+          {
+            kind: 'info',
+            label: 'Left click (and drag) actions depend on 2 modifier keys: Shift and Ctrl',
+            rows: [
+              ['Click:', 'Select item(s)'],
+              ['Long Click:', 'Clarify selection from menu'],
+              ['Shift:', 'Add item(s) to selection'],
+              ['Ctrl+Shift:', 'Remove item(s) from selection'],
+            ],
+          },
+          { kind: 'radio', key: 'ctrlClick', label: 'Ctrl:', side: true, default: 'toggle', options: [{ value: 'toggle', label: 'Toggle selection' }, { value: 'highlight', label: 'Highlight net (for pads/tracks)' }] },
+        ],
+      },
+    ],
+    [
+      {
+        title: 'Magnetic Points',
+        aligned: true,
+        fields: [
+          { kind: 'select', key: 'snapPads', label: 'Snap to pads:', default: 'routing', options: SNAP_ROUTING, disabled: NO_MAGNET },
+          { kind: 'select', key: 'snapTracks', label: 'Snap to tracks and vias:', default: 'routing', options: SNAP_ROUTING, disabled: NO_MAGNET },
+          { kind: 'select', key: 'snapGraphics', label: 'Snap to graphics:', default: 'always', options: [{ value: 'always', label: 'Always' }, { value: 'never', label: 'Never' }], disabled: NO_MAGNET },
+        ],
+      },
+      {
+        title: 'Ratsnest',
+        fields: [
+          check('ratsnestSelected', 'Always show selected ratsnest', true, 'Ratsnest lines follow the Appearance panel only.'),
+          check('ratsnestCurved', 'Show ratsnest with curved lines', false, 'Curved ratsnest lines are not drawn yet.'),
+          { kind: 'number', key: 'ratsnestThickness', label: 'Ratsnest line thickness:', default: 0.5, min: 0.5, max: 5, disabled: 'Ratsnest lines are drawn 1 pixel wide.' },
+        ],
+      },
+      {
+        title: 'Miscellaneous',
+        fields: [
+          check('escClearsHighlight', '<ESC> clears net highlighting', true),
+          check('pageLimits', 'Show page limits', true),
+          check('courtyardCollisions', 'Show courtyard collisions when moving/dragging', true, 'Courtyard collisions are checked by DRC only.'),
+          check('autoRefill', 'Automatically refill zones', false, 'Zones are refilled with Edit › Fill All Zones (B).'),
+        ],
+      },
+    ],
+  ],
+};
+
+export const PCB_ORIGINS_SPEC: FormSpec = {
+  columns: [
+    [
+      {
+        title: 'Display Origin',
+        fields: [
+          {
+            kind: 'radio',
+            key: 'origin',
+            label: '',
+            default: 'page',
+            options: [
+              { value: 'page', label: 'Page origin' },
+              { value: 'aux', label: 'Drill/place file origin' },
+              { value: 'grid', label: 'Grid origin' },
+            ],
+          },
+        ],
+      },
+      { title: 'X Axis', fields: [{ kind: 'radio', key: 'xAxis', label: '', default: 'right', options: [{ value: 'right', label: 'Increases right' }, { value: 'left', label: 'Increases left' }] }] },
+      { title: 'Y Axis', fields: [{ kind: 'radio', key: 'yAxis', label: '', default: 'down', options: [{ value: 'up', label: 'Increases up' }, { value: 'down', label: 'Increases down' }] }] },
     ],
   ],
 };

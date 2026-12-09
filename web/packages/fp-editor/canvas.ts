@@ -70,13 +70,23 @@ export function brighten(hex: string, f: number): string {
 /** Preferences › Display Options 的 Minimum grid spacing 預設值（CSS px）。 */
 export const MIN_GRID_PX = 10;
 
+/** Display Options › Grid Display 的樣式與粗細（PCB 編輯器，15-H4）。 */
+export interface GalGridStyle {
+  style?: 'dots' | 'lines' | 'crosses';
+  /** Grid thickness（像素，預設 1.0）。 */
+  thickness?: number;
+}
+
 /**
- * KiCad 10.0.8 PCB／封裝畫布的格點（點）。實測（rec-pcb：pic_programmer Z 1.24、video Z 0.63、microwave Z 0.68、
+ * KiCad 10.0.8 PCB／封裝畫布的格點。實測（rec-pcb：pic_programmer Z 1.24、video Z 0.63、microwave Z 0.68、
  * closeup Z 7.91，格點都是 0.5 mm）：間距小於最小間距時一次乘 10（0.5 mm 畫成每 5 mm 一點），不是加倍；
  * 從格點原點起每第 10 條線的點加粗成 3 px（直線上的點橫向 3 px、橫線上的點縱向 3 px，交點是小十字）。
+ * Lines（rec-pcb47 pcbprefs3-grid-lines）：每條線 1 px，第 10 條 3 px；Small crosses（pcbprefs3-grid-crosses）：
+ * 每點一個 6 px 的小十字（橫向 x−3…x+2、縱向 y−3…y+2），第 10 條不加粗。顏色都是 `grid`。
+ * Grid thickness 不是 1.0 時把上面的 1 px 換成四捨五入的粗細（推定：只錄了預設的 1.0）。
  * `x0`、`y0` 是格點原點的螢幕座標，`step` 是格點的螢幕間距（CSS px）。
  */
-export function drawGalGrid(ctx: CanvasRenderingContext2D, w: number, h: number, x0: number, y0: number, step: number, color: string, minSpacing = MIN_GRID_PX): void {
+export function drawGalGrid(ctx: CanvasRenderingContext2D, w: number, h: number, x0: number, y0: number, step: number, color: string, minSpacing = MIN_GRID_PX, st: GalGridStyle = {}): void {
   if (!(step > 0)) return;
   let eff = step;
   while (eff < minSpacing) eff *= 10;
@@ -85,15 +95,36 @@ export function drawGalGrid(ctx: CanvasRenderingContext2D, w: number, h: number,
   const i1 = Math.floor((w - x0) / eff);
   const j0 = Math.ceil(-y0 / eff);
   const j1 = Math.floor((h - y0) / eff);
+  const t = Math.max(1, Math.round(st.thickness ?? 1));
+  const style = st.style ?? 'dots';
+  if (style === 'lines') {
+    for (let i = i0; i <= i1; i++) {
+      const x = Math.round(x0 + i * eff);
+      const k = i % 10 === 0 ? t + 2 : t;
+      ctx.fillRect(x - Math.floor((k - 1) / 2), 0, k, h);
+    }
+    for (let j = j0; j <= j1; j++) {
+      const y = Math.round(y0 + j * eff);
+      const k = j % 10 === 0 ? t + 2 : t;
+      ctx.fillRect(0, y - Math.floor((k - 1) / 2), w, k);
+    }
+    return;
+  }
   if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400000) return;
+  const off = Math.floor((t - 1) / 2);
   for (let i = i0; i <= i1; i++) {
     const x = Math.round(x0 + i * eff);
     const tx = i % 10 === 0;
     for (let j = j0; j <= j1; j++) {
       const y = Math.round(y0 + j * eff);
-      if (tx) ctx.fillRect(x - 1, y, 3, 1);
-      else ctx.fillRect(x, y, 1, 1);
-      if (j % 10 === 0) ctx.fillRect(x, y - 1, 1, 3);
+      if (style === 'crosses') {
+        ctx.fillRect(x - 3, y - off, 6, t);
+        ctx.fillRect(x - off, y - 3, t, 6);
+        continue;
+      }
+      if (tx) ctx.fillRect(x - 1 - off, y - off, 2 + t, t);
+      else ctx.fillRect(x - off, y - off, t, t);
+      if (j % 10 === 0) ctx.fillRect(x - off, y - 1 - off, t, 2 + t);
     }
   }
 }

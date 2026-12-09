@@ -2050,6 +2050,7 @@ async function boot(): Promise<void> {
   mousePrefs = mousePrefsStore(settings);
   toolbarStore = toolbarPrefsStore(settings, 'kicad.sym.toolbars', SYM_TOOLBAR_DEFAULTS);
   gridPrefs = gridPrefsStore(settings, 'kicad.sym.grids');
+  gridPrefs.current = () => grid;
   symDisplay = formStore(settings, 'kicad.sym.display', SYM_DISPLAY_SPEC);
   symEditing = formStore(settings, 'kicad.sym.editing', SYM_EDITING_SPEC);
   colorStore = colorThemeStore(settings);

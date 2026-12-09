@@ -8,13 +8,15 @@ import { actionLabel } from './labels';
 import { el } from './popup';
 import type { ToolbarItem } from './toolbar-data';
 
-export type ToolbarName = 'Left' | 'Right' | 'Top main';
-export const TOOLBAR_NAMES: readonly ToolbarName[] = ['Left', 'Right', 'Top main'];
+/** 'Top auxiliary' 只有 PCB 編輯器有（rec-pcb2 pcbprefs-toolbars-on：Left／Right／Top main／Top auxiliary）。 */
+export type ToolbarName = 'Left' | 'Right' | 'Top main' | 'Top auxiliary';
+export const TOOLBAR_NAMES: readonly ToolbarName[] = ['Left', 'Right', 'Top main', 'Top auxiliary'];
 
 export interface ToolbarDefaults {
   Left: readonly ToolbarItem[];
   Right: readonly ToolbarItem[];
   'Top main': readonly ToolbarItem[];
+  'Top auxiliary'?: readonly ToolbarItem[];
 }
 
 export interface ToolbarPrefs {
@@ -22,12 +24,18 @@ export interface ToolbarPrefs {
   Left: ToolbarItem[];
   Right: ToolbarItem[];
   'Top main': ToolbarItem[];
+  'Top auxiliary'?: ToolbarItem[];
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
+/** 這個編輯器有的工具列（Toolbar 下拉選單的項目）。 */
+export const toolbarNames = (d: ToolbarDefaults): ToolbarName[] => TOOLBAR_NAMES.filter((n) => d[n] !== undefined);
+
 export function defaultToolbarPrefs(d: ToolbarDefaults): ToolbarPrefs {
-  return { custom: false, Left: clone([...d.Left]), Right: clone([...d.Right]), 'Top main': clone([...d['Top main']]) };
+  const out: ToolbarPrefs = { custom: false, Left: clone([...d.Left]), Right: clone([...d.Right]), 'Top main': clone([...d['Top main']]) };
+  if (d['Top auxiliary']) out['Top auxiliary'] = clone([...d['Top auxiliary']]);
+  return out;
 }
 
 const isTool = (v: unknown): v is { type: 'TOOL'; name: string } => typeof v === 'object' && v !== null && (v as { type?: unknown }).type === 'TOOL' && typeof (v as { name?: unknown }).name === 'string';
@@ -60,7 +68,7 @@ export function normalizeToolbarPrefs(raw: unknown, d: ToolbarDefaults): Toolbar
   if (typeof raw !== 'object' || raw === null) return base;
   const o = raw as Record<string, unknown>;
   const out = { ...base, custom: o.custom === true };
-  for (const n of TOOLBAR_NAMES) {
+  for (const n of toolbarNames(d)) {
     const list = o[n];
     if (Array.isArray(list)) {
       const items = list.map(validItem).filter((x): x is ToolbarItem => x !== null);
@@ -72,7 +80,7 @@ export function normalizeToolbarPrefs(raw: unknown, d: ToolbarDefaults): Toolbar
 
 /** 實際使用的工具列內容：沒有勾選自訂時是預設。 */
 export function effectiveToolbar(p: ToolbarPrefs, name: ToolbarName, d: ToolbarDefaults): ToolbarItem[] {
-  return clone([...(p.custom ? p[name] : d[name])]);
+  return clone([...((p.custom ? p[name] : undefined) ?? d[name] ?? [])]);
 }
 
 export interface ToolbarPrefsStore {
@@ -184,7 +192,7 @@ export function toolbarsPage(o: ToolbarsPageOptions): { el: HTMLElement; value()
   customRow.append(custom, el('span', '', 'Customize toolbars'));
   const combo = el('select', 'kd-choice') as HTMLSelectElement;
   combo.setAttribute('aria-label', 'Toolbar');
-  for (const n of TOOLBAR_NAMES) combo.append(Object.assign(el('option', '', n), { value: n }));
+  for (const n of toolbarNames(o.defaults)) combo.append(Object.assign(el('option', '', n), { value: n }));
   const barRow = el('div', 'kui-tbp-bar');
   barRow.append(el('span', '', 'Toolbar:'), combo);
   const list = el('div', 'kui-tbp-list');
@@ -202,7 +210,7 @@ export function toolbarsPage(o: ToolbarsPageOptions): { el: HTMLElement; value()
     b.addEventListener('click', fn);
     return b;
   };
-  const items = (): ToolbarItem[] => st[which];
+  const items = (): ToolbarItem[] => st[which] ?? [];
   const set = (r: { items: ToolbarItem[]; sel: Sel | null }): void => {
     st[which] = r.items;
     sel = r.sel;

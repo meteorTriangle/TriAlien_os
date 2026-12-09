@@ -224,7 +224,7 @@ export function compileBoard(prims: readonly Prim[], newPath: () => PathSink, ti
 export interface BoardDrawOptions {
   background: string;
   /** 格點（mm）與顏色；null＝不畫。KiCad 的 PCB 編輯器把格點畫在板子上面（rec-pcb 的截圖：覆銅上也看得到格點）。 */
-  grid?: { step: number; color: string; origin?: Vec2; minSpacing?: number } | null;
+  grid?: { step: number; color: string; origin?: Vec2; minSpacing?: number; style?: 'dots' | 'lines' | 'crosses'; thickness?: number } | null;
   /** 圖層的額外透明度（Inactive layer 的 Dim／Hide）；回傳 0 不畫。 */
   layerAlpha?: (layer: string) => number;
   /** 字高小於這個 CSS 像素就不畫（預設 1.5）。 */
@@ -301,6 +301,14 @@ export function drawBoard(ctx: CanvasRenderingContext2D, board: CompiledBoard, v
   ctx.fillStyle = o.background;
   ctx.fillRect(0, 0, Math.round(w * dpr), Math.round(h * dpr));
   const flip = o.flip ? -1 : 1;
+  // 格點畫在最底下：板子區域的陰影、覆銅與絲印都蓋在它上面（rec-pcb47 Lines 實測：格線經過覆銅處是 (94,124,166)＝
+  // 格線色 (132,132,132) 被 α≈0.74 的覆銅蓋過；板子區域內是 (121,121,121)）
+  if (o.grid) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ox = o.grid.origin?.x ?? 0;
+    const oy = o.grid.origin?.y ?? 0;
+    drawGalGrid(ctx, w, h, w / 2 + flip * (ox - v.cx) * v.scale, h / 2 + (oy - v.cy) * v.scale, o.grid.step * v.scale, o.grid.color, o.grid.minSpacing, { style: o.grid.style, thickness: o.grid.thickness });
+  }
   // 世界 → 裝置像素：x' = dpr·(w/2 + flip·(x − cx)·s)
   ctx.setTransform(dpr * v.scale * flip, 0, 0, dpr * v.scale, dpr * (w / 2 - flip * v.cx * v.scale), dpr * (h / 2 - v.cy * v.scale));
   const vis = visibleBox(v, w, h);
@@ -316,12 +324,6 @@ export function drawBoard(ctx: CanvasRenderingContext2D, board: CompiledBoard, v
   }
   drawItems(ctx, board.items, v.scale, vis, o.layerAlpha, minText, stats);
   ctx.globalAlpha = 1;
-  if (o.grid) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const ox = o.grid.origin?.x ?? 0;
-    const oy = o.grid.origin?.y ?? 0;
-    drawGalGrid(ctx, w, h, w / 2 + flip * (ox - v.cx) * v.scale, h / 2 + (oy - v.cy) * v.scale, o.grid.step * v.scale, o.grid.color, o.grid.minSpacing);
-  }
   if (o.overlay) {
     ctx.setTransform(dpr * v.scale * flip, 0, 0, dpr * v.scale, dpr * (w / 2 - flip * v.cx * v.scale), dpr * (h / 2 - v.cy * v.scale));
     o.overlay(ctx, v.scale);

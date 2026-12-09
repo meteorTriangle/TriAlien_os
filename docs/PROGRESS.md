@@ -14,6 +14,17 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-09**：**15-H4 PCB 編輯器的偏好設定**（D15-29）。
+  - **Preferences › PCB Editor 六頁**：Display Options、Grids、Origins & Axes、Editing Options、Colors、Toolbars，控制項、文字、預設值和版面照 KiCad（標籤與下拉的對齊、Grid Settings 對話框 259×207 都相同）。按 OK 立刻套用。
+  - **格點**：格點清單、Alt+1／Alt+2 快速格點、依工具自動換的覆寫格點（走線、過孔、文字、繪圖、封裝）、格點原點；Dots／Lines／Small crosses 三種樣式和最小間距照實測；格點改畫在所有物件底下，和 KiCad 逐像素相同。Grids 頁打開時選取目前格點（原理圖與符號編輯器也改了）。
+  - **游標**：Small／Full window／45 degree crosshairs，大小與透明度照實測。
+  - **座標**：顯示原點可選頁面、鑽孔／放置原點或格點原點；X、Y 方向可反轉，狀態列和 KiCad 一樣變號。
+  - **編輯**：旋轉步進、翻面方向、Esc 清除網路高亮、Ctrl 點擊可改成高亮網路；Pad 編號、Pad 網路名稱、Pad clearance、頁面框的顯示開關。
+  - **Colors**：PCB 有自己的色彩主題，115 項色票和 KiCad 同順序、同名稱，右邊用自己畫的示範板即時預覽；和 KiCad 一樣，PCB 的主題下拉沒有 KiCad Classic。
+  - **Toolbars**：四條工具列（含 Top auxiliary）可自訂。
+  - **錄製**：rec-pcb46～49 共 4 輪（預設值、格點樣式、游標、座標軸、Grid Settings、色票清單、主題下拉）。
+  - **驗證**：Chromium 照錄製操作 14 個實驗，六頁與 KiCad 截圖逐頁對照，格線、游標、座標、旋轉、主題、工具列、Ctrl 點擊的結果都和 KiCad 相同；tsc、vitest 全部通過。
+  - **與 KiCad 不同／還沒做**：走線上的網路名稱、track clearance 顯示、Constrain H/V/45、弧與走線拖曳模式、磁吸點、Ratsnest 選項、Courtyard 碰撞、自動重填覆銅、cross-probing 還沒有對應功能，控制項停用並說明原因；格點不能命名、X 和 Y 必須相同；Properties 面板的座標還不跟顯示原點。幾個沒錄到的細節是推定的（見 D15-29）。
 - **2026-12-09**：**15-H3b 設計區塊**（D15-28）。
   - **Design Blocks 面板**（View › Panels › Design Blocks）：搜尋、函式庫樹（最上面是 Recently Used）、說明、預覽與三個放置選項，版面和 KiCad 相同；面板開關會記住。
   - **存成區塊**：Save Board／Save Selection as Design Block、Save to Linked Design Block、Update Design Block from Board／Selection，寫出的 .kicad_pcb 與 .json 和 KiCad 相同；存選取之後選取變成連結到區塊的群組。區塊的 Properties…、Delete Design Block、New Library…、Pin／Unpin Library 都有。

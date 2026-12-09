@@ -12,6 +12,7 @@ export { PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, PCBNEW_SCOPES, PCBNEW_TOOLBARS, PCB_
 export {
   BUILTIN_COLOR_THEMES,
   BUILTIN_THEME_NAMES,
+  CLASSIC_THEME_NAME,
   DEFAULT_THEME_NAME,
   KICAD_CLASSIC_THEME,
   KICAD_DEFAULT_THEME,
@@ -36,6 +37,13 @@ export {
   validThemeName,
   withOverride,
   withSchColor,
+  BOARD_LAYER_LABELS,
+  boardColor,
+  boardColorItems,
+  pcbTheme,
+  pcbThemeName,
+  withBoardColor,
+  type BoardColorItem,
   type ColorThemeSettings,
   type ColorThemeStore,
   type KiCadColorTheme,
@@ -83,16 +91,34 @@ export { parseToolbars, toolbarActions } from './toolbar-data';
 export type { ToolbarItem, ToolbarSet } from './toolbar-data';
 export { MenuBar, UNSUPPORTED_TITLE } from './menubar';
 export { ContextMenu } from './context-menu';
-export { GRID_DEFAULTS, OVERRIDE_KEYS, gridLabel, gridPrefsStore, gridsPage, normalizeGridPrefs, overrideFor, parseGridSize } from './grid-prefs';
-export type { GridPrefs, GridPrefsStore, OverrideKey } from './grid-prefs';
-export { SCH_TOOLBAR_DEFAULTS, SYM_TOOLBAR_DEFAULTS, askText, colorsPageSpec, fieldTemplatesPageSpec, formPageSpec, gridsPageSpec, pickColor, sharedEditorPages, symbolColorsPageSpec, toolbarsPageSpec } from './preferences';
+export { GRID_DEFAULTS, OVERRIDE_KEYS, PCB_GRIDS_MM, PCB_GRID_PROFILE, SCH_GRID_PROFILE, gridLabel, gridPrefsStore, gridsPage, normalizeGridPrefs, overrideFor, parseGridSize, pcbGridLabel } from './grid-prefs';
+export type { GridPrefs, GridPrefsOf, GridPrefsStore, GridProfile, OverrideKey, PcbGridPrefs, PcbOverrideKey } from './grid-prefs';
+export {
+  PCB_TOOLBAR_DEFAULTS,
+  SCH_TOOLBAR_DEFAULTS,
+  SYM_TOOLBAR_DEFAULTS,
+  askText,
+  colorsPageSpec,
+  fieldTemplatesPageSpec,
+  formPageSpec,
+  gridSettingsDialog,
+  gridsPageSpec,
+  pcbColorsPageSpec,
+  pcbEditorPages,
+  pcbPrefsStores,
+  pickColor,
+  sharedEditorPages,
+  symbolColorsPageSpec,
+  toolbarsPageSpec,
+  type PcbPrefsStores,
+} from './preferences';
 export { NEW_TEMPLATE_NAME, fieldTemplatesPage, fieldTemplatesStore, missingTemplates, moveTemplate, normalizeFieldTemplates } from './field-templates';
 export type { FieldTemplate, FieldTemplatesPage, FieldTemplatesStore } from './field-templates';
 export { colorPreview } from './colors-preview';
-export { schematicColorsPage, symbolColorsPage } from './colors-page';
+export { boardColorsPage, schematicColorsPage, symbolColorsPage } from './colors-page';
 export { defaultsOf, formPage, formStore, normalizeForm } from './form-page';
 export type { FieldSpec, FormSpec, FormStore, FormValues } from './form-page';
-export { SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
+export { PCB_DISPLAY_SPEC, PCB_EDITING_SPEC, PCB_ORIGINS_SPEC, SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
 export {
   DEFAULT_FOOTPRINT_DEFAULTS,
   DEFAULT_GRAPHIC_DEFAULTS,
@@ -108,7 +134,7 @@ export {
 } from './fp-prefs';
 export type { DimensionDefaults, FootprintDefaults, FpFieldDefault, FpTextItem, GraphicDefaults, JsonStore, LayerClass, LayerClassDefaults } from './fp-prefs';
 export type { PrefsPageSpec } from './preferences';
-export { TOOLBAR_NAMES, defaultToolbarPrefs, deleteSel, effectiveToolbar, insertAfter, moveSel, normalizeToolbarPrefs, toolbarActionChoices, toolbarPrefsStore, toolbarsPage } from './toolbar-prefs';
+export { TOOLBAR_NAMES, toolbarNames, defaultToolbarPrefs, deleteSel, effectiveToolbar, insertAfter, moveSel, normalizeToolbarPrefs, toolbarActionChoices, toolbarPrefsStore, toolbarsPage } from './toolbar-prefs';
 export type { ToolbarDefaults, ToolbarName, ToolbarPrefs, ToolbarPrefsStore } from './toolbar-prefs';
 export { drawGrid, effectiveGrid, snapGridFor, type GridDrawOptions, type GridStyle, type SnapMode } from './grid-draw';
 export { openLibTables, validateLibEntries } from './libtable-dialog';

@@ -123,14 +123,12 @@ import {
   PCBNEW_MENUS,
   PCBNEW_MENU_ACTIONS,
   PCBNEW_SCOPES,
-  PCBNEW_TOOLBARS,
   PCB_CONTEXT_ACTIONS,
   PropertyGrid,
   SelectionFilter,
   Toolbar,
   askText,
   clarifySelection,
-  colorThemeStore,
   composePcbContextMenu,
   withLeaveGroup,
   fileDialog,
@@ -139,14 +137,24 @@ import {
   lockingSubmenu,
   setLengthDigits,
   pcbnewIncludes,
-  resolveTheme,
+  PCB_TOOLBAR_DEFAULTS,
+  boardColorItems,
+  effectiveToolbar,
+  overrideFor,
+  pcbEditorPages,
+  pcbGridLabel,
+  pcbPrefsStores,
+  pcbTheme,
   type AppearanceModel,
   type AppearanceNets,
   type DynamicItem,
   type FileFilter,
   type MenuEntry,
   type PcbItemKind,
+  type PcbPrefsStores,
 } from '@webos/kicad-ui';
+import { boardColorPreview } from './color-preview';
+import { boardOrigin, defaultPcbPrefs, displayCoords, displayDelta, drawCrosshair, overrideKindFor, readPcbPrefs, setDisplayPref, type PcbPrefs } from './pcb-prefs';
 import { Viewer3D } from '@webos/model3d';
 import { clear, h } from '../../src/dom';
 import { errorText } from '../../src/lib/errors';
@@ -183,9 +191,30 @@ import { generateRuleAreasDialog, repeatLayoutDialog } from './multichannel-dial
 import { align, centerOf, createArray, distribute, duplicateNodes, moveExact, packPlan, positionRelative, setLock, swap, type PlacementHost } from './placement-ui';
 
 const PCB_FILTER: FileFilter = { label: 'KiCad PCB (*.kicad_pcb)', patterns: ['*.kicad_pcb'] };
-/** 和封裝編輯器相同的格點清單（KiCad 預設）。 */
-const PCB_GRIDS_MM = [25.4, 12.7, 6.35, 5.08, 2.54, 1.27, 0.635, 0.508, 0.254, 0.127, 0.0508, 0.0254, 5, 2.5, 1, 0.5, 0.25, 0.2, 0.1, 0.05, 0.025, 0.01];
-const gridText = (mm: number): string => `${mm.toFixed(4)} mm (${(mm / 0.0254).toFixed(2)} mils)`;
+/** 格點清單取自 Preferences › PCB Editor › Grids（預設是 KiCad 的 22 個）。 */
+const gridList = (): readonly number[] => prefs.grids.grids;
+const gridText = pcbGridLabel;
+/** Preferences › PCB Editor 的設定（15-H4）；關閉偏好設定時 applyPcbPrefs 重讀。 */
+let prefs: PcbPrefs = defaultPcbPrefs();
+let prefStores: PcbPrefsStores | null = null;
+/** Grid Overrides（左側工具列、Ctrl+Shift+G）：KiCad 預設開（pcbnew.json `overrides_enabled`），但各項覆寫預設都沒勾。 */
+let gridOverridesOn = true;
+/** 依 Preferences › Toolbars 重建四條工具列（main 裡設定）。 */
+let applyToolbars: () => void = () => undefined;
+
+/** 關閉偏好設定時：重讀 PCB Editor 頁的設定，套用到格點、色彩、工具列、場景與狀態列。 */
+function applyPcbPrefs(): void {
+  if (!prefStores) return;
+  prefs = readPcbPrefs(prefStores);
+  themeBoard = (pcbTheme(prefStores.colors.get()).board ?? KICAD_DEFAULT_THEME.board) as Record<string, unknown>;
+  palette = pcbPalette(themeBoard);
+  fillGridCombo();
+  applyToolbars();
+  appearancePanel?.el.replaceWith((appearancePanel = buildAppearance()).el);
+  rebuildScene();
+  syncStatus();
+  actionsRef?.notify();
+}
 const ZOOM_STEPS = [0.13, 0.22, 0.35, 0.6, 1, 1.5, 2.2, 3.5, 5, 8, 13, 20, 35, 50, 80, 130, 220, 300];
 /** Zoom to Fit 的邊（KiCad 的 Home：closeup 板在 781×722 的畫布上 Zoom 7.91）。 */
 const FIT_MARGIN = 0.05;
@@ -326,6 +355,30 @@ const display = { grid: true, ratsnest: true, zoneFill: true, sketchPads: false,
 const canvas = h('canvas', { class: 'pcb-canvas', tabindex: 0 });
 /** 畫布上方的資訊列（KiCad 的警告，例如 Add Items 選到焊盤時）：幾秒後自動收起（推定）。 */
 const infoBarEl = h('div', { class: 'pcb-infobar', role: 'status', hidden: true });
+const cursorCanvas = h('canvas', { class: 'pcb-cursor', 'aria-hidden': 'true' });
+/** 游標在畫布外時不畫十字線。 */
+let cursorInside = false;
+
+/**
+ * 游標十字線（Display Options › Cursor，rec-pcb47）：畫在吸附後的位置。Always show crosshairs 關掉時，只有在選取以外的工具
+ * 或移動物件中才畫（推定）。
+ */
+function drawCursor(): void {
+  const { w, h: hh, dpr } = canvasSize();
+  const pw = Math.max(1, Math.round(w * dpr));
+  const ph = Math.max(1, Math.round(hh * dpr));
+  if (cursorCanvas.width !== pw || cursorCanvas.height !== ph) Object.assign(cursorCanvas, { width: pw, height: ph });
+  const c = cursorCanvas.getContext('2d');
+  if (!c) return;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, pw, ph);
+  if (!cursorInside || !hover || (!prefs.alwaysCursor && tool === 'select' && !moving)) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const flip = model.flip ? -1 : 1;
+  const x = w / 2 + flip * (hover.x - view.cx) * view.scale;
+  const y = hh / 2 + (hover.y - view.cy) * view.scale;
+  drawCrosshair(c, prefs.cursor, x, y, w, hh, parseBoardColor(themeBoard.cursor)?.hex ?? '#ffffff');
+}
 let infoBarTimer = 0;
 function infobar(text: string): void {
   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -440,8 +493,14 @@ function rebuildScene(): void {
       ratsnest: display.ratsnest && model.objects.ratsnest !== false,
       anchors: model.objects.anchors !== false,
     },
+    // Display Options › Annotations／Clearance Outlines
+    padNumbers: prefs.padNumbers,
+    padNetNames: prefs.padNetNames,
+    padClearance: prefs.padClearance,
   });
-  const sheet = model.objects.drawingSheet !== false ? drawingSheetPrims(doc.root, filePath ? baseName(filePath) : '', textVars, parseBoardColor(themeBoard.worksheet) ?? { hex: '#c872ab', alpha: 1 }, parseBoardColor(themeBoard.page_limits) ?? { hex: '#848484', alpha: 1 }) : [];
+  // Editing Options › Show page limits
+  const limits = prefs.pageLimits ? parseBoardColor(themeBoard.page_limits) ?? { hex: '#848484', alpha: 1 } : undefined;
+  const sheet = model.objects.drawingSheet !== false ? drawingSheetPrims(doc.root, filePath ? baseName(filePath) : '', textVars, parseBoardColor(themeBoard.worksheet) ?? { hex: '#c872ab', alpha: 1 }, limits) : [];
   compiled = compileBoard(sheet.length ? [...sheet, ...scene.prims] : scene.prims, () => new Path2D());
   boardArea = null;
   if (board.outline.length) {
@@ -521,7 +580,7 @@ function draw(): void {
   } else {
     const st = drawBoard(ctx, moving ? moving.base : compiled, view, w, hh, dpr, {
       background: palette.background.hex,
-      grid: display.grid && model.objects.grid !== false ? { step: gridStep, color: palette.grid.hex } : null,
+      grid: gridShown() ? { step: gridStep, color: palette.grid.hex, origin: gridOrigin(), minSpacing: prefs.minGridSpacing, style: prefs.gridStyle, thickness: prefs.gridThickness } : null,
       boardArea: boardArea && model.objects.boardAreaShadow !== false ? { path: boardArea, ...areaColor() } : null,
       layerAlpha: layerAlphaOf,
       flip: model.flip,
@@ -530,7 +589,8 @@ function draw(): void {
     lastDrawMs = st.ms;
     (window as unknown as { __pcbDraw?: unknown }).__pcbDraw = st;
     // 瀏覽器測試用：世界座標 → 畫布座標
-    (window as unknown as { __pcbView?: unknown }).__pcbView = { ...view, w, h: hh, flip: model.flip };
+    (window as unknown as { __pcbView?: unknown }).__pcbView = { ...view, w, h: hh, flip: model.flip, netHi };
+    drawCursor();
     if (lastDrawMs > 30) {
       const bmp = snapshot?.bitmap.width === pw && snapshot.bitmap.height === ph ? snapshot.bitmap : Object.assign(document.createElement('canvas'), { width: pw, height: ph });
       bmp.getContext('2d')!.drawImage(canvas, 0, 0);
@@ -674,10 +734,11 @@ const unitLabel = (): string => (units === 'mm' ? 'mm' : units === 'in' ? 'in' :
 let hover: { x: number; y: number } | null = null;
 function syncStatus(): void {
   const p = hover ?? { x: 0, y: 0 };
-  const dx = p.x - localOrigin.x;
-  const dy = p.y - localOrigin.y;
-  statusXY.textContent = `X ${fmtLen(p.x)}  Y ${fmtLen(p.y)}`;
-  statusDelta.textContent = `dx ${fmtLen(dx)}  dy ${fmtLen(dy)}  dist ${fmtLen(Math.hypot(dx, dy))}`;
+  // Origins & Axes：座標以 Display Origin 為原點、X／Y 可反向（dx dy 也跟著反向，rec-pcb47 pcbprefs3-axes）
+  const shown = displayCoords(p, displayOrigin(), prefs);
+  const d = displayDelta({ x: p.x - localOrigin.x, y: p.y - localOrigin.y }, prefs);
+  statusXY.textContent = `X ${fmtLen(shown.x)}  Y ${fmtLen(shown.y)}`;
+  statusDelta.textContent = `dx ${fmtLen(d.x)}  dy ${fmtLen(d.y)}  dist ${fmtLen(Math.hypot(d.x, d.y))}`;
   statusGrid.textContent = `grid ${fmtLen(gridStep)}`;
   statusUnits.textContent = unitLabel();
 }
@@ -690,9 +751,15 @@ function syncZoom(): void {
   zoomSel.value = '__current';
 }
 
-function fillCombos(): void {
-  gridSel.replaceChildren(...PCB_GRIDS_MM.map((mm) => h('option', { value: String(mm) }, gridText(mm))));
+/** 格點下拉：清單改了而目前的格點不在裡面時，換成 Fast Grid 1。 */
+function fillGridCombo(): void {
+  if (!gridList().some((g) => Math.abs(g - gridStep) < 1e-9)) gridStep = gridList()[prefs.grids.fast1] ?? gridList()[0] ?? 0.5;
+  gridSel.replaceChildren(...gridList().map((mm) => h('option', { value: String(mm) }, gridText(mm))));
   gridSel.value = String(gridStep);
+}
+
+function fillCombos(): void {
+  fillGridCombo();
   zoomSel.replaceChildren(h('option', { value: '__auto' }, 'Zoom Auto'), h('option', { value: '__current', 'data-current': '1' }, 'Zoom'), ...ZOOM_STEPS.map((z) => h('option', { value: String(z) }, `Zoom ${z.toFixed(2)}`)));
   const combo = (sel: HTMLSelectElement, items: string[]): void => {
     sel.replaceChildren(...items.map((t, i) => (t === '---' ? h('option', { disabled: true }, '──────────') : h('option', { value: String(i) }, t))));
@@ -1533,7 +1600,8 @@ function flipSelection(): void {
   // 群組：以群組外框的中心左右翻面（rec-pcb30 grpflip：P2 99 → 108.05432、B1 108 → 99.05432，中心 103.52716）
   const c = soleGroup() ? centerOf(expandGroups(selected)) : flipPivot(expandGroups(selected), ectx);
   if (!c) return;
-  applyOp('flip', selected, { k: 'flip', c, dir: 'lr' });
+  // Editing Options › Flip board items：Left/right（預設）或 Top/bottom
+  applyOp('flip', selected, { k: 'flip', c, dir: prefs.flip });
 }
 
 /** Delete：頂層物件整個刪除；封裝的欄位與焊盤不能刪（KiCad 在板上也不讓刪）。 */
@@ -1637,6 +1705,16 @@ async function clickSelect(p: { x: number; y: number }, ev: { shiftKey: boolean;
   }
   const tol = 4 / view.scale;
   const hits = pickAt(picks, p, tol, accepts);
+  // Editing Options › Ctrl: Highlight net (for pads/tracks)：Ctrl 點焊盤或走線時高亮它的網路（再點一次取消，同 Highlight Net 動作）；
+  // 點到沒有網路的物件時照常切換選取（推定，沒有錄到）
+  if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && prefs.ctrlClick === 'highlight') {
+    const n = hits.find((x) => x.kind === 'pad' || x.kind === 'track' || x.kind === 'via' || x.kind === 'arc');
+    const raw = n ? netOfNode(n.node) : null;
+    if (raw !== null) {
+      setNetHighlight(raw !== netHi ? raw : null);
+      return;
+    }
+  }
   let hit = hits[0];
   if (hits.length > 1 && hits[1]!.kind === hit!.kind && sameRankArea(hits[0]!, hits[1]!)) {
     const cands = hits.filter((x) => x.kind === hit!.kind).slice(0, 10);
@@ -1686,11 +1764,45 @@ function stepLayer(dir: number): void {
 }
 
 function stepGrid(dir: number): void {
-  const i = PCB_GRIDS_MM.indexOf(gridStep);
-  gridStep = PCB_GRIDS_MM[(i + dir + PCB_GRIDS_MM.length) % PCB_GRIDS_MM.length]!;
+  const list = gridList();
+  const i = list.indexOf(gridStep);
+  setGrid(list[(i + dir + list.length) % list.length]!);
+}
+
+function setGrid(mm: number): void {
+  gridStep = mm;
   gridSel.value = String(gridStep);
   syncStatus();
   requestDraw();
+}
+
+/** Alt+1／Alt+2：Preferences › Grids 的 Fast Grid 1／2；Alt+4 在兩者間切換。 */
+let activeFast: 1 | 2 = 1;
+function fastGrid(n: 1 | 2): void {
+  activeFast = n;
+  const mm = gridList()[n === 1 ? prefs.grids.fast1 : prefs.grids.fast2];
+  if (mm !== undefined) setGrid(mm);
+}
+
+const gridShown = (): boolean => display.grid && model.objects.grid !== false;
+const gridOrigin = (): { x: number; y: number } => boardOrigin(doc.root, 'grid_origin');
+/** Display Origin（Preferences › Origins & Axes）：頁面左上角、鑽孔／放置檔原點或格點原點。 */
+const displayOrigin = (): { x: number; y: number } => (prefs.origin === 'aux' ? boardOrigin(doc.root, 'aux_axis_origin') : prefs.origin === 'grid' ? gridOrigin() : { x: 0, y: 0 });
+
+/** 目前要吸附的格點：Grid Overrides 開著時，工具或移動中物件那一類有勾選覆寫就用覆寫的格點。 */
+function snapGrid(): number {
+  if (gridOverridesOn) {
+    const kind =
+      moving ? overrideKindFor(moving.items.map((it) => it.node.head))
+      : tool === 'track' || tool === 'diffpair' ? 'tracks'
+      : tool === 'via' ? 'vias'
+      : tool === 'text' || tool === 'tbox' ? 'text'
+      : tool === 'draw' || tool === 'zone' || tool === 'dim' ? 'graphics'
+      : undefined;
+    const o = kind ? overrideFor(prefs.grids, kind) : undefined;
+    if (o) return o;
+  }
+  return gridStep;
 }
 
 // ─── 繪圖工具（15-D） ───
@@ -2591,15 +2703,22 @@ function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
       },
     };
   }
-  for (const mm of PCB_GRIDS_MM) {
+  // Grid 子選單的格點取自 Preferences › Grids（記錄的是預設的 22 個）
+  const gridMenu = menu.find((m): m is Extract<MenuEntry, { type: 'menu' }> => m.type === 'menu' && m.label === 'Grid');
+  if (gridMenu) {
+    const isGrid = (m: MenuEntry): boolean => m.type === 'item' && / mm \([\d.]+ mils\)$/.test(m.label);
+    const tpl = gridMenu.items.find(isGrid);
+    if (tpl && tpl.type === 'item') {
+      const at0 = gridMenu.items.findIndex(isGrid);
+      const rest = gridMenu.items.filter((m) => !isGrid(m));
+      const grids = gridList().map((mm): MenuEntry => ({ ...tpl, label: gridText(mm) }));
+      menu = menu.map((m) => (m === gridMenu ? { ...gridMenu, items: [...rest.slice(0, at0), ...grids, ...rest.slice(at0)] } : m));
+    }
+  }
+  for (const mm of gridList()) {
     dyn[`Grid/${gridText(mm)}`] = {
       checked: Math.abs(mm - gridStep) < 1e-9,
-      run: () => {
-        gridStep = mm;
-        gridSel.value = String(mm);
-        syncStatus();
-        requestDraw();
-      },
+      run: () => setGrid(mm),
     };
   }
   ctxMenu.open(menu, e.clientX, e.clientY, dyn);
@@ -2756,8 +2875,11 @@ function implementGroups(a: (id: string, run: () => void, enabled?: () => boolea
 
 async function main(): Promise<void> {
   const settings = await openUserSettings(webos);
-  const colors = colorThemeStore(settings);
-  themeBoard = resolveTheme(colors.get(), colors.get().theme).board as Record<string, unknown>;
+  const stores = (prefStores = pcbPrefsStores(settings));
+  stores.grids.current = () => gridStep;
+  prefs = readPcbPrefs(stores);
+  // PCB 的色彩主題（Preferences › PCB Editor › Colors；沒選過時沿用原理圖編輯器的主題）
+  themeBoard = (pcbTheme(stores.colors.get()).board ?? KICAD_DEFAULT_THEME.board) as Record<string, unknown>;
   palette = pcbPalette(themeBoard);
   const actions = new ActionManager({
     hotkeys: KICAD10_HOTKEYS,
@@ -2852,6 +2974,27 @@ async function main(): Promise<void> {
   for (let i = 1; i <= 30; i++) a(`pcbnew.Control.layerInner${i}`, () => setActiveLayer(`In${i}.Cu`), () => board.copperLayers.includes(`In${i}.Cu`));
   a('common.Control.gridNext', () => stepGrid(1));
   a('common.Control.gridPrev', () => stepGrid(-1));
+  a('common.Control.gridFast1', () => fastGrid(1));
+  a('common.Control.gridFast2', () => fastGrid(2));
+  a('common.Control.gridFastCycle', () => fastGrid(activeFast === 1 ? 2 : 1));
+  a('common.Control.toggleGridOverrides', () => (gridOverridesOn = !gridOverridesOn), undefined, () => gridOverridesOn);
+  // 左側工具列的 Crosshair modes：與 Display Options › Cursor 是同一個設定
+  for (const [id, mode] of [
+    ['common.Control.cursorSmallCrosshairs', 'small'],
+    ['common.Control.cursorFullCrosshairs', 'full'],
+    ['common.Control.cursor45Crosshairs', '45'],
+  ] as const) {
+    a(
+      id,
+      () => {
+        if (prefStores) setDisplayPref(prefStores, 'cursor', mode);
+        prefs = { ...prefs, cursor: mode };
+        drawCursor();
+      },
+      undefined,
+      () => prefs.cursor === mode,
+    );
+  }
   // 原型保留的工具（15-I 重做）
   a('pcbnew.InteractiveRouter.SingleTrack', () => {
     tool = tool === 'track' ? 'select' : 'track';
@@ -2937,6 +3080,8 @@ async function main(): Promise<void> {
       // 進入群組時：第一次 Esc 清除選取，沒有選取時再按才離開群組（rec-pcb30 grpleave-esc1、grpleave-sel）
       if (!selected.length && enteredGroup) leaveGroup();
       else setSelection([]);
+      // Editing Options › <ESC> clears net highlighting（預設開）
+      if (prefs.escClearsHighlight && netHi !== null) setNetHighlight(null);
     } else endTools();
     setStatus('');
     requestDraw();
@@ -3041,8 +3186,9 @@ async function main(): Promise<void> {
   a('common.Interactive.selectAll', () => setSelection([...new Set(picks.items.filter((it) => !it.fp && accepts(it)).map(promote))]));
   a('common.Interactive.unselectAll', () => setSelection([]), hasSel);
   a('common.Interactive.delete', () => deleteSelection(), hasSel);
-  a('pcbnew.InteractiveEdit.rotateCcw', () => rotateSelection(90), hasSel);
-  a('pcbnew.InteractiveEdit.rotateCw', () => rotateSelection(-90), hasSel);
+  // Editing Options › Step for rotate commands（預設 90°）
+  a('pcbnew.InteractiveEdit.rotateCcw', () => rotateSelection(prefs.rotateStep), hasSel);
+  a('pcbnew.InteractiveEdit.rotateCw', () => rotateSelection(-prefs.rotateStep), hasSel);
   a('pcbnew.InteractiveEdit.flip', () => flipSelection(), hasSel);
   a('pcbnew.InteractiveMove.move', () => {
     if (moving || !hover) return;
@@ -3083,13 +3229,19 @@ async function main(): Promise<void> {
     else if (!dock.isVisible('properties')) dock.toggle('properties');
   }, hasSel);
 
+  // Preferences（Ctrl+,）的 PCB Editor 頁：Colors 的色票用板上的層名稱、預覽是 WebOS 自己的示範板
+  const layerName = (id: string): string | undefined => layerRows.find((r) => r.id === id)?.name;
   implementHotkeyDialogs(actions, {
     editor: 'PCB Editor',
     settings,
     menus: PCBNEW_MENUS,
     menuActions: PCBNEW_MENU_ACTIONS,
     notify: (t) => setStatus(t),
-    onClose: () => canvas.focus(),
+    pages: pcbEditorPages(stores, { items: () => boardColorItems(layerName), preview: boardColorPreview }),
+    onClose: () => {
+      applyPcbPrefs();
+      canvas.focus();
+    },
   });
   actions.attach(window);
   ctxMenu = new ContextMenu(actions, PCB_CONTEXT_ACTIONS);
@@ -3101,20 +3253,30 @@ async function main(): Promise<void> {
   });
 
   fillCombos();
-  const tbTop = new Toolbar(PCBNEW_TOOLBARS.TOP_MAIN, actions, 'horizontal', {
+  // Preferences › Toolbars：勾選 Customize toolbars 時用自訂的內容
+  const layerWrap = h('span', { class: 'pcb-layer-wrap' }, layerChip, layerSel);
+  const overrideWrap = h('label', { class: 'pcb-override-wrap' }, overrideLocks, 'Override locks');
+  const controls = {
     'control.PCBCurrentVariant': () => variantSel,
     'control.IPCPlugin': () => null,
-  });
-  const tbAux = new Toolbar(PCBNEW_TOOLBARS.TOP_AUX ?? [], actions, 'horizontal', {
     'control.PCBTrackWidth': () => trackSel,
     'control.PCBViaDia': () => viaSel,
-    'control.LayerSelector': () => h('span', { class: 'pcb-layer-wrap' }, layerChip, layerSel),
+    'control.LayerSelector': () => layerWrap,
     'control.GridSelector': () => gridSel,
     'control.ZoomSelector': () => zoomSel,
-    'control.OverrideLocks': () => h('label', { class: 'pcb-override-wrap' }, overrideLocks, 'Override locks'),
-  });
-  const tbLeft = new Toolbar(PCBNEW_TOOLBARS.LEFT, actions, 'vertical');
-  const tbRight = new Toolbar(PCBNEW_TOOLBARS.RIGHT, actions, 'vertical');
+    'control.OverrideLocks': () => overrideWrap,
+  };
+  const tb = (name: 'Top main' | 'Top auxiliary' | 'Left' | 'Right', dir: 'horizontal' | 'vertical'): Toolbar => new Toolbar(effectiveToolbar(stores.toolbars.get(), name, PCB_TOOLBAR_DEFAULTS), actions, dir, controls);
+  let tbTop = tb('Top main', 'horizontal');
+  let tbAux = tb('Top auxiliary', 'horizontal');
+  let tbLeft = tb('Left', 'vertical');
+  let tbRight = tb('Right', 'vertical');
+  applyToolbars = () => {
+    const next = [tb('Top main', 'horizontal'), tb('Top auxiliary', 'horizontal'), tb('Left', 'vertical'), tb('Right', 'vertical')] as const;
+    [tbTop, tbAux, tbLeft, tbRight].forEach((old, i) => old.el.replaceWith(next[i].el));
+    [tbTop, tbAux, tbLeft, tbRight] = next;
+    actions.notify();
+  };
   gridSel.addEventListener('change', () => {
     gridStep = Number(gridSel.value);
     syncStatus();
@@ -3131,7 +3293,7 @@ async function main(): Promise<void> {
     menubar.el,
     tbTop.el,
     tbAux.el,
-    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-center' }, h('div', { class: 'pcb-stage' }, canvas, infoBarEl), netPane.el), tbRight.el, dock.right, dbUi.pane.el),
+    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-center' }, h('div', { class: 'pcb-stage' }, canvas, cursorCanvas, infoBarEl), netPane.el), tbRight.el, dock.right, dbUi.pane.el),
     msgPanel.el,
     h('div', { class: 'statusbar pcb-statusbar' }, h('span', { class: 'pcb-st-lead' }), statusZoom, statusXY, statusDelta, statusGrid, statusUnits, statusMsg),
   );
@@ -3280,6 +3442,10 @@ function attachMouse(): void {
       }
     }
   });
+  canvas.addEventListener('pointerleave', () => {
+    cursorInside = false;
+    drawCursor();
+  });
   canvas.addEventListener('pointermove', (e) => {
     lastClient = { x: e.clientX, y: e.clientY };
     movePickTip(e.clientX, e.clientY);
@@ -3316,6 +3482,8 @@ function attachMouse(): void {
       requestDraw();
     }
     hover = snap(world(p));
+    cursorInside = true;
+    drawCursor();
     if (tool === 'draw' || tool === 'zone') drawTool.move(hoverRaw, { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
     else if (tool === 'dim') dimTool.move(hoverRaw);
     else if (placingText || tboxStart || tableStart) updatePreview();
@@ -3377,9 +3545,14 @@ function attachMouse(): void {
   });
 }
 
-/** 游標吸附到格點。 */
+/**
+ * 游標吸附到格點（從格點原點算起）。Snap to grid：Always／When grid shown（格點關掉時不吸附）／Never（Display Options）。
+ */
 function snap(p: { x: number; y: number }): { x: number; y: number } {
-  return { x: Math.round(p.x / gridStep) * gridStep, y: Math.round(p.y / gridStep) * gridStep };
+  if (prefs.snapMode === 'never' || (prefs.snapMode === 'shown' && !gridShown())) return { ...p };
+  const g = snapGrid();
+  const o = gridOrigin();
+  return { x: o.x + Math.round((p.x - o.x) / g) * g, y: o.y + Math.round((p.y - o.y) / g) * g };
 }
 
 main().catch((e: unknown) => {

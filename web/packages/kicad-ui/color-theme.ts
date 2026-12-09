@@ -13,7 +13,8 @@ export interface KiCadColorTheme {
   };
   /** 色彩字串為 KiCad 的 `rgb(r, g, b)`／`rgba(r, g, b, a)`；另有布林 `override_item_colors`。 */
   schematic?: Record<string, string | boolean>;
-  pcb?: Record<string, unknown>;
+  /** PCB 與封裝編輯器的色彩（KiCad 的主題檔用 `board`）。 */
+  board?: Record<string, unknown>;
   [key: string]: unknown;
 }
 
@@ -256,6 +257,115 @@ export function schPalette(theme: KiCadColorTheme): SchPalette {
   };
 }
 
+// ───────────── PCB 的色彩項目（15-H4） ─────────────
+
+/** KiCad 顯示的層名稱（沒有自訂名稱時；Colors 頁與 Appearance 相同，rec-pcb2 pcbprefs-colors.txt）。 */
+export const BOARD_LAYER_LABELS: Readonly<Record<string, string>> = {
+  'F.Adhes': 'F.Adhesive',
+  'B.Adhes': 'B.Adhesive',
+  'F.Paste': 'F.Paste',
+  'B.Paste': 'B.Paste',
+  'F.SilkS': 'F.Silkscreen',
+  'B.SilkS': 'B.Silkscreen',
+  'F.Mask': 'F.Mask',
+  'B.Mask': 'B.Mask',
+  'Dwgs.User': 'User.Drawings',
+  'Cmts.User': 'User.Comments',
+  'Eco1.User': 'User.Eco1',
+  'Eco2.User': 'User.Eco2',
+  'Edge.Cuts': 'Edge.Cuts',
+  Margin: 'Margin',
+  'F.CrtYd': 'F.Courtyard',
+  'B.CrtYd': 'B.Courtyard',
+  'F.Fab': 'F.Fab',
+  'B.Fab': 'B.Fab',
+};
+
+/** Colors 頁的一項：`key` 是主題檔 board 區的鍵（銅層是 `copper.f`、`copper.in1`…），`layer` 是板層（標籤可換成板上的自訂名稱）。 */
+export interface BoardColorItem {
+  key: string;
+  label: string;
+  layer?: string;
+}
+
+const NONCOPPER: readonly (readonly [string, string])[] = [
+  ['F.Adhes', 'f_adhes'],
+  ['B.Adhes', 'b_adhes'],
+  ['F.Paste', 'f_paste'],
+  ['B.Paste', 'b_paste'],
+  ['F.SilkS', 'f_silks'],
+  ['B.SilkS', 'b_silks'],
+  ['F.Mask', 'f_mask'],
+  ['B.Mask', 'b_mask'],
+  ['Dwgs.User', 'dwgs_user'],
+  ['Cmts.User', 'cmts_user'],
+  ['Eco1.User', 'eco1_user'],
+  ['Eco2.User', 'eco2_user'],
+  ['Edge.Cuts', 'edge_cuts'],
+  ['Margin', 'margin'],
+  ['F.CrtYd', 'f_crtyd'],
+  ['B.CrtYd', 'b_crtyd'],
+  ['F.Fab', 'f_fab'],
+  ['B.Fab', 'b_fab'],
+];
+
+/**
+ * PCB 的 Colors 頁項目，順序照 KiCad 10.0.8（rec-pcb2 pcbprefs-colors.txt、rec-pcb47／48 捲到底）：F.Cu、In1–In30.Cu、B.Cu、
+ * 其他板層、User.1–User.45，再來是依名稱排序的物件。`layerName` 給板上的自訂名稱（pic_programmer 的 F.Cu 顯示 `top_layer`）。
+ * 「Non-plated holes」是主題檔的 `plated_hole`（KiCad 10.0.8 實測非鍍通孔畫成這個顏色，見 boardPalette）。
+ */
+export function boardColorItems(layerName: (layer: string) => string | undefined = () => undefined): BoardColorItem[] {
+  const lbl = (layer: string): string => layerName(layer) || BOARD_LAYER_LABELS[layer] || layer;
+  const out: BoardColorItem[] = [{ key: 'copper.f', label: lbl('F.Cu'), layer: 'F.Cu' }];
+  for (let i = 1; i <= 30; i++) out.push({ key: `copper.in${i}`, label: lbl(`In${i}.Cu`), layer: `In${i}.Cu` });
+  out.push({ key: 'copper.b', label: lbl('B.Cu'), layer: 'B.Cu' });
+  for (const [layer, key] of NONCOPPER) out.push({ key, label: lbl(layer), layer });
+  for (let i = 1; i <= 45; i++) out.push({ key: `user_${i}`, label: lbl(`User.${i}`), layer: `User.${i}` });
+  out.push(
+    { key: 'anchor', label: 'Anchors' },
+    { key: 'background', label: 'Background' },
+    { key: 'outline_area', label: 'Board outline area' },
+    { key: 'conflicts_shadow', label: 'Courtyard collision shadow' },
+    { key: 'cursor', label: 'Cursor' },
+    { key: 'drc_error', label: 'DRC errors' },
+    { key: 'drc_exclusion', label: 'DRC exclusions' },
+    { key: 'drc_warning', label: 'DRC warnings' },
+    { key: 'worksheet', label: 'Drawing sheet' },
+    { key: 'grid', label: 'Grid' },
+    { key: 'grid_axes', label: 'Grid axes' },
+    { key: 'aux_items', label: 'Helper items' },
+    { key: 'locked_shadow', label: 'Locked item shadow' },
+    { key: 'plated_hole', label: 'Non-plated holes' },
+    { key: 'pad_net_names', label: 'Pad net names' },
+    { key: 'page_limits', label: 'Page limits' },
+    { key: 'ratsnest', label: 'Ratsnest' },
+    { key: 'selection', label: 'Selection highlight' },
+    { key: 'track_net_names', label: 'Track net names' },
+    { key: 'via_hole', label: 'Via holes' },
+  );
+  return out;
+}
+
+/** 主題檔 board 區（`copper.f` 這種鍵到 `copper` 物件裡）的顏色；沒有或壞掉時用 KiCad Default 的，再沒有就是 null。 */
+export function boardColor(theme: KiCadColorTheme, key: string): Rgba | null {
+  const get = (t: KiCadColorTheme): unknown => {
+    const b = (t.board ?? {}) as Record<string, unknown>;
+    if (key.startsWith('copper.')) return ((b.copper ?? {}) as Record<string, unknown>)[key.slice(7)];
+    return b[key];
+  };
+  const v = get(theme);
+  const d = get(KICAD_DEFAULT_THEME);
+  return (typeof v === 'string' ? parseColor(v) : null) ?? (typeof d === 'string' ? parseColor(d) : null);
+}
+
+/** 把 board 區的一項改成 `c` 的新主題（不改原物件；保留未知欄位）。 */
+export function withBoardColor(theme: KiCadColorTheme, key: string, c: Rgba): KiCadColorTheme {
+  const b = { ...((theme.board ?? {}) as Record<string, unknown>) };
+  if (key.startsWith('copper.')) b.copper = { ...((b.copper ?? {}) as Record<string, unknown>), [key.slice(7)]: formatColor(c) };
+  else b[key] = formatColor(c);
+  return { ...theme, board: b };
+}
+
 // ───────────── 設定中的主題選擇與使用者主題 ─────────────
 
 export interface ColorThemeSettings {
@@ -263,12 +373,19 @@ export interface ColorThemeSettings {
   theme: string;
   /** 符號編輯器：空字串＝沿用原理圖編輯器的主題，否則是主題名稱。 */
   symTheme: string;
+  /**
+   * PCB 編輯器的主題（KiCad 的 pcbnew.json `appearance.color_theme`，與原理圖各自選）。空字串＝沿用原理圖編輯器的主題
+   * （15-H4 之前 PCB 編輯器用的就是 `theme`，舊設定照舊）。
+   */
+  pcbTheme: string;
   /** 使用者主題（名稱 → 主題）。內建主題唯讀。 */
   user: Record<string, KiCadColorTheme>;
 }
 
 export const BUILTIN_THEME_NAMES: readonly string[] = ['KiCad Default', 'KiCad Classic'];
 export const DEFAULT_THEME_NAME = 'KiCad Default';
+/** KiCad Classic 只給原理圖與符號編輯器：PCB 編輯器的主題下拉沒有它（rec-pcb49），它的 board 區也和 Default 一樣。 */
+export const CLASSIC_THEME_NAME = 'KiCad Classic';
 
 export const isBuiltinTheme = (name: string): boolean => BUILTIN_THEME_NAMES.includes(name);
 
@@ -287,7 +404,12 @@ export function normalizeColorSettings(raw: unknown): ColorThemeSettings {
     }
   }
   const known = (n: unknown): n is string => typeof n === 'string' && (isBuiltinTheme(n) || n in user);
-  return { theme: known(o.theme) ? o.theme : DEFAULT_THEME_NAME, symTheme: o.symTheme === '' ? '' : known(o.symTheme) ? o.symTheme : '', user };
+  return {
+    theme: known(o.theme) ? o.theme : DEFAULT_THEME_NAME,
+    symTheme: o.symTheme === '' ? '' : known(o.symTheme) ? o.symTheme : '',
+    pcbTheme: o.pcbTheme === '' ? '' : known(o.pcbTheme) ? o.pcbTheme : '',
+    user,
+  };
 }
 
 export function themeNames(s: ColorThemeSettings): string[] {
@@ -301,6 +423,12 @@ export function resolveTheme(s: ColorThemeSettings, name: string): KiCadColorThe
 /** 原理圖編輯器與符號編輯器各自實際使用的主題。 */
 export const schematicTheme = (s: ColorThemeSettings): KiCadColorTheme => resolveTheme(s, s.theme);
 export const symbolTheme = (s: ColorThemeSettings): KiCadColorTheme => resolveTheme(s, s.symTheme === '' ? s.theme : s.symTheme);
+/** PCB 編輯器實際使用的主題名稱與主題。 */
+export const pcbThemeName = (s: ColorThemeSettings): string => {
+  const n = s.pcbTheme === '' ? s.theme : s.pcbTheme;
+  return n === CLASSIC_THEME_NAME ? DEFAULT_THEME_NAME : n;
+};
+export const pcbTheme = (s: ColorThemeSettings): KiCadColorTheme => resolveTheme(s, pcbThemeName(s));
 
 export interface ColorThemeStore {
   get(): ColorThemeSettings;

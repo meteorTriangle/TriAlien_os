@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CoordState } from './canvas-ops';
-import { GRID_DEFAULTS, gridLabel, normalizeGridPrefs, overrideFor, parseGridSize } from './grid-prefs';
+import { GRID_DEFAULTS, PCB_GRID_PROFILE, gridLabel, normalizeGridPrefs, overrideFor, parseGridSize, pcbGridLabel } from './grid-prefs';
 
 describe('grid prefs', () => {
   it('預設值與標籤照 KiCad 10.0.8 的錄製', () => {
@@ -33,5 +33,28 @@ describe('grid prefs', () => {
     expect(c.gridMm).toBe(2.54);
     expect(c.gridFast1()).toBe(0.5);
     expect(c.gridFast2()).toBe(5);
+  });
+  it('PCB 的 Grids 頁：KiCad 10.0.8 第一次存的 pcbnew.json（rec-pcb46）與清單文字（pcbprefs2-grids-choices）', () => {
+    const p = normalizeGridPrefs({}, PCB_GRID_PROFILE);
+    expect(p.grids).toHaveLength(22);
+    expect(p.grids.map(pcbGridLabel).slice(0, 2)).toEqual(['25.4000 mm (1000.00 mils)', '12.7000 mm (500.00 mils)']);
+    expect(pcbGridLabel(0.5)).toBe('0.5000 mm (19.69 mils)');
+    expect(pcbGridLabel(0.01)).toBe('0.0100 mm (0.39 mils)');
+    // fast_grid_1＝15、fast_grid_2＝16；覆寫 connected 16、wires 19、vias 18、text 18、graphics 15，全部沒勾
+    expect([p.grids[p.fast1], p.grids[p.fast2]]).toEqual([0.5, 0.25]);
+    expect([p.footprints, p.tracks, p.vias, p.text, p.graphics]).toEqual([
+      { on: false, mm: 0.25 },
+      { on: false, mm: 0.05 },
+      { on: false, mm: 0.1 },
+      { on: false, mm: 0.1 },
+      { on: false, mm: 0.5 },
+    ]);
+    expect(overrideFor(p, 'tracks')).toBeUndefined();
+    expect(overrideFor({ ...p, tracks: { on: true, mm: 0.05 } }, 'tracks')).toBe(0.05);
+    // PCB 的 Grid Settings 對話框以 mm 輸入
+    expect(parseGridSize('0.15', 'mm')).toBe(0.15);
+    expect(PCB_GRID_PROFILE.editText(0.25)).toBe('0.25 mm');
+    // 原理圖的不受影響
+    expect(normalizeGridPrefs({})).toEqual(GRID_DEFAULTS);
   });
 });

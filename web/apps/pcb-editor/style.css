@@ -23,6 +23,24 @@
   display: block;
 }
 
+/* 游標十字線（Display Options › Cursor）：疊在畫布上的透明畫布，移動游標時不用重畫整塊板子 */
+.pcb-cursor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Preferences › Colors 的預覽：填滿預覽框（框的大小不受畫布影響） */
+.pcb-color-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .pcb-swatch {
   width: 10px;
   height: 10px;

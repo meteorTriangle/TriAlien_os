@@ -1,0 +1,15 @@
+# frame 'Grid Settings' 261x228 @572,326
+filler @1,20 259x207
+  panel @1,20 259x207
+    label 'Name:' @6,33 44x17
+    text [focused,editable] @60,25 121x34
+    label '(optional)' @191,33 64x17
+    label 'X:' @36,77 14x17
+    text text='0' [editable] @60,69 121x34
+    label 'mm' @191,77 27x17
+    check box 'Linked' [checked] @60,113 121x21
+    label 'Y:' @39,152 11x17
+    text text='0' [editable,disabled] @60,144 121x34
+    label 'mm' @191,152 27x17
+    button 'OK' @158,188 85x34
+    button 'Cancel' @67,188 85x34

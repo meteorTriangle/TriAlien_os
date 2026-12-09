@@ -4,7 +4,12 @@ import {
   KICAD_CLASSIC_THEME,
   KICAD_DEFAULT_THEME,
   SCH_COLOR_ITEMS,
+  boardColor,
+  boardColorItems,
   cssColor,
+  pcbTheme,
+  pcbThemeName,
+  withBoardColor,
   formatColor,
   normalizeColorSettings,
   overridesItemColors,
@@ -71,7 +76,7 @@ describe('color-theme', () => {
   });
 
   it('normalizes the theme settings and picks themes per editor', () => {
-    expect(normalizeColorSettings(undefined)).toEqual({ theme: 'KiCad Default', symTheme: '', user: {} });
+    expect(normalizeColorSettings(undefined)).toEqual({ theme: 'KiCad Default', symTheme: '', pcbTheme: '', user: {} });
     const mine = withSchColor(KICAD_DEFAULT_THEME, 'background', { r: 0, g: 0, b: 0, a: 1 });
     const s = normalizeColorSettings({ theme: 'Dark', symTheme: 'KiCad Classic', user: { Dark: mine, 'bad/name': mine, Junk: 5 } });
     expect(Object.keys(s.user)).toEqual(['Dark']);
@@ -83,6 +88,34 @@ describe('color-theme', () => {
     expect(normalizeColorSettings({ theme: 'Gone' }).theme).toBe('KiCad Default');
     expect(themeLabel('KiCad Classic')).toBe('KiCad Classic (read-only)');
     expect(themeLabel('Dark')).toBe('Dark');
+    // PCB 編輯器的主題：空字串＝沿用原理圖的（15-H4 之前的行為），選過之後各自獨立
+    expect(pcbThemeName(s)).toBe('Dark');
+    // KiCad Classic 不給 PCB 編輯器用（rec-pcb49：PCB 的主題下拉沒有它）：退回 KiCad Default
+    expect(pcbTheme({ ...s, pcbTheme: 'KiCad Classic' }).meta?.name).toBe('KiCad Default');
+    expect(pcbThemeName({ ...s, theme: 'KiCad Classic' })).toBe('KiCad Default');
+    expect(normalizeColorSettings({ pcbTheme: 'Gone' }).pcbTheme).toBe('');
+  });
+
+  it('PCB 的 Colors 頁項目與 board 區的色彩（rec-pcb2／rec-pcb48 的 115 項）', () => {
+    const items = boardColorItems((l) => (l === 'F.Cu' ? 'top_layer' : undefined));
+    expect(items).toHaveLength(115);
+    expect(items.slice(0, 2).map((i) => i.label)).toEqual(['top_layer', 'In1.Cu']);
+    expect(items[31]).toEqual({ key: 'copper.b', label: 'B.Cu', layer: 'B.Cu' });
+    expect(items.slice(32, 50).map((i) => i.label)).toEqual(['F.Adhesive', 'B.Adhesive', 'F.Paste', 'B.Paste', 'F.Silkscreen', 'B.Silkscreen', 'F.Mask', 'B.Mask', 'User.Drawings', 'User.Comments', 'User.Eco1', 'User.Eco2', 'Edge.Cuts', 'Margin', 'F.Courtyard', 'B.Courtyard', 'F.Fab', 'B.Fab']);
+    expect(items.slice(95).map((i) => i.label)).toEqual([
+      'Anchors', 'Background', 'Board outline area', 'Courtyard collision shadow', 'Cursor', 'DRC errors', 'DRC exclusions', 'DRC warnings', 'Drawing sheet', 'Grid',
+      'Grid axes', 'Helper items', 'Locked item shadow', 'Non-plated holes', 'Pad net names', 'Page limits', 'Ratsnest', 'Selection highlight', 'Track net names', 'Via holes',
+    ]);
+    expect(items[94]!.label).toBe('User.45');
+    expect(boardColor(KICAD_DEFAULT_THEME, 'copper.f')).toEqual({ r: 200, g: 52, b: 52, a: 1 });
+    expect(boardColor(KICAD_DEFAULT_THEME, 'ratsnest')?.a).toBeCloseTo(0.349);
+    // 主題檔沒有 Selection highlight 的顏色（KiCad 的色票畫成「未指定」的棋盤格）
+    expect(boardColor(KICAD_DEFAULT_THEME, 'selection')).toBeNull();
+    const t = withBoardColor(withBoardColor(KICAD_DEFAULT_THEME, 'copper.in3', { r: 1, g: 2, b: 3, a: 1 }), 'grid', { r: 9, g: 9, b: 9, a: 0.5 });
+    expect(boardColor(t, 'copper.in3')).toEqual({ r: 1, g: 2, b: 3, a: 1 });
+    expect(boardColor(t, 'copper.f')).toEqual({ r: 200, g: 52, b: 52, a: 1 });
+    expect((t.board as { grid: string }).grid).toBe('rgba(9, 9, 9, 0.500)');
+    expect(KICAD_DEFAULT_THEME.board).not.toBe(t.board);
   });
 
   it('validates theme names', () => {

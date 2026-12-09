@@ -16,8 +16,10 @@ interface Common {
 
 export type FieldSpec =
   | (Common & { kind: 'check'; default: boolean })
-  | (Common & { kind: 'radio'; default: string; options: readonly { value: string; label: string }[]; inline?: boolean })
-  | (Common & { kind: 'select'; default: string; options: readonly { value: string; label: string }[] })
+  /** `inline`：選項排成一列；`side`：標題在左、選項在右（PCB Editing Options 的「Ctrl:」）。 */
+  | (Common & { kind: 'radio'; default: string; options: readonly { value: string; label: string }[]; inline?: boolean; side?: boolean })
+  /** `stacked`：標題在上、下拉在下一列（PCB Editing Options 的 Arc editing mode）；`unit`：下拉後面的單位文字。 */
+  | (Common & { kind: 'select'; default: string; options: readonly { value: string; label: string }[]; stacked?: boolean; unit?: string })
   | (Common & { kind: 'number'; default: number; min: number; max: number; unit?: string; int?: boolean })
   | (Common & { kind: 'color'; default: string })
   | (Common & { kind: 'text'; default: string; width?: number })
@@ -27,6 +29,8 @@ export type FieldSpec =
 
 export interface SectionSpec {
   title?: string;
+  /** 下拉、數值與文字欄的標題排成一欄、控制項左緣對齊，單位在第三欄（KiCad 的 Grid Display 區段）。 */
+  aligned?: boolean;
   fields: readonly FieldSpec[];
 }
 
@@ -119,7 +123,7 @@ export function formPage(spec: FormSpec, initial: FormValues, handlers: Readonly
         return r;
       }
       case 'radio': {
-        const g = el('div', `kui-form-radio${f.inline ? ' inline' : ''}`);
+        const g = el('div', `kui-form-radio${f.inline ? ' inline' : ''}${f.side ? ' side' : ''}`);
         g.setAttribute('role', 'radiogroup');
         const inputs: HTMLInputElement[] = [];
         if (f.label) g.append(el('span', 'kui-form-lead', f.label));
@@ -139,13 +143,14 @@ export function formPage(spec: FormSpec, initial: FormValues, handlers: Readonly
         return g;
       }
       case 'select': {
-        const r = el('label', 'kui-form-row');
+        const r = el('label', `kui-form-row${f.stacked ? ' stacked' : ''}`);
         const s = el('select', 'kd-choice') as HTMLSelectElement;
         s.name = f.key;
         for (const o of f.options) s.append(Object.assign(el('option', '', o.label), { value: o.value }));
         s.addEventListener('change', () => (values[f.key] = s.value));
         setters.set(f.key, (v) => (s.value = String(v)));
         r.append(el('span', 'kui-form-lead', f.label), s);
+        if (f.unit) r.append(el('span', '', f.unit));
         wrap(f, r);
         return r;
       }
@@ -239,7 +244,7 @@ export function formPage(spec: FormSpec, initial: FormValues, handlers: Readonly
   for (const col of spec.columns) {
     const c = el('div', 'kui-form-col');
     for (const s of col) {
-      const sec = el('div', 'kui-form-section');
+      const sec = el('div', `kui-form-section${s.aligned ? ' aligned' : ''}`);
       if (s.title) sec.append(el('div', 'kui-prefs-section', s.title));
       for (const f of s.fields) sec.append(build(f));
       c.append(sec);

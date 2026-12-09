@@ -1,0 +1,5 @@
+COMBO Preferences | 'Keep center, adjust radius' @395,171 -> ['Keep center, adjust radius', 'Keep endpoints or direction of starting point', 'Keep center and radius, adjust endpoints']
+COMBO Preferences | 'Drag (45 degree mode)' @395,238 -> ['Move', 'Drag (45 degree mode)', 'Drag (free angle)']
+COMBO Preferences | 'When routing tracks' @887,83 -> ['Never', 'When routing tracks', 'Always']
+COMBO Preferences | 'When routing tracks' @887,122 -> ['Never', 'When routing tracks', 'Always']
+COMBO Preferences | 'Always' @887,161 -> ['Always', 'Never']

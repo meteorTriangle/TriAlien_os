@@ -2141,7 +2141,7 @@
 .kd-libtable .kd-spacer { flex: 1; }
 
 /* Preferences › Grids */
-.kui-grids { display: grid; grid-template-columns: 260px 1fr; grid-template-rows: auto 1fr auto; column-gap: 24px; align-items: start; }
+.kui-grids { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: auto 1fr auto; column-gap: 24px; align-items: start; }
 .kui-grids > .kui-prefs-section { grid-column: 1; }
 .kui-grids-list { grid-column: 1; border: 1px solid var(--kui-border, var(--k-aaaaaa, #aaa)); min-height: 200px; background: var(--kui-bg, var(--k-ffffff, #fff)); overflow: auto; }
 .kui-grids-item { padding: 3px 6px; cursor: default; }
@@ -2151,8 +2151,24 @@
 .kui-grids-right { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; gap: 8px; }
 .kui-grids-right .kui-prefs-row select { min-width: 12em; }
 .kui-asktext { min-width: 320px; }
+/* Grid Settings（rec-pcb47 pcbprefs3-addgrid：259×207，標籤靠右、欄寬 121 px、高 34 px） */
+.kui-gridset .kui-dialog-body { width: 259px; box-sizing: border-box; padding: 5px 5px 5px 5px; }
+.kui-gridset-grid { display: grid; grid-template-columns: 44px 121px auto; align-items: center; column-gap: 10px; row-gap: 10px; }
+.kui-gridset-grid > .kui-gridset-lead { text-align: right; }
+.kui-gridset-grid .kd-text { height: 34px; box-sizing: border-box; width: 121px; }
+.kui-gridset-linked { display: flex; align-items: center; gap: 4px; height: 21px; }
+.kui-gridset .kui-dialog-buttons { margin-top: 2px; gap: 6px; }
+.kui-gridset .kui-dialog-buttons button { width: 85px; height: 34px; }
 .kui-grids-right .kui-prefs-row span { white-space: nowrap; }
 .kui-grids-right .kui-prefs-row select { flex: 1; }
+.kui-grids-right { justify-self: start; width: max-content; }
+.kui-grids-fast, .kui-grids-ovr { display: grid; align-items: center; row-gap: 6px; column-gap: 5px; padding-left: 8px; }
+/* 欄寬取最寬的一列：覆寫的下拉是自然寬度，快速格點的下拉撐到同一個右緣（PCB 255／221 px，原理圖 213／169 px） */
+.kui-grids-fast { grid-template-columns: max-content 1fr max-content; }
+.kui-grids-ovr { grid-template-columns: max-content max-content 1fr; }
+.kui-grids-fast > .kui-prefs-row, .kui-grids-ovr > .kui-prefs-row { display: contents; }
+.kui-grids-ovr > .kui-prefs-row > span { margin-right: 6px; }
+.kui-grids-fast select, .kui-grids-ovr select { width: 100%; min-width: 0; height: 34px; }
 
 /* Preferences › Toolbars */
 .kui-tbp { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
@@ -2199,6 +2215,19 @@
 .kui-form-num { width: 7em; }
 .kui-form-radio { display: flex; flex-direction: column; gap: 4px; }
 .kui-form-radio.inline { flex-direction: row; gap: 14px; align-items: center; }
+.kui-form-radio.side { display: grid; grid-template-columns: 90px auto; justify-content: start; column-gap: 0; }
+.kui-form-radio.side > .kui-form-lead { grid-row: 1; grid-column: 1; }
+.kui-form-radio.side > .kui-form-row { grid-column: 2; }
+.kui-form-row.stacked { flex-direction: column; align-items: stretch; gap: 4px; }
+.kui-form-lead { white-space: nowrap; flex: none; }
+/* aligned 區段（Grid Display）：標題｜控制項｜單位三欄，沒有單位的下拉跨到第三欄（KiCad 的 Snap to grid） */
+.kui-form-section.aligned { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; column-gap: 6px; row-gap: 6px; align-items: center; }
+.kui-form-section.aligned > * { grid-column: 1 / -1; }
+.kui-form-section.aligned > .kui-form-row:not(.kui-form-check):not(.stacked) { display: contents; }
+.kui-form-section.aligned > .kui-form-row > .kui-form-lead { grid-column: 1; margin-right: 6px; }
+.kui-form-section.aligned > .kui-form-row > :nth-child(2) { grid-column: 2; width: 100%; box-sizing: border-box; }
+.kui-form-section.aligned > .kui-form-row > :nth-child(2):last-child { grid-column: 2 / -1; }
+.kui-form-section.aligned > .kui-form-off > * { opacity: 0.55; }
 .kui-form-off { opacity: 0.55; }
 .kui-form-note { font-style: italic; font-size: 0.9em; opacity: 0.85; margin: 2px 0; }
 .kui-form-inforow { display: grid; grid-template-columns: 90px 1fr; gap: 4px 12px; }
@@ -2208,6 +2237,14 @@
 .kui-colors-head { display: flex; align-items: center; gap: 24px; }
 .kui-colors-theme, .kui-colors-override { display: flex; align-items: center; gap: 8px; }
 .kui-colors-body { display: grid; grid-template-columns: 300px 1fr; gap: 10px; flex: 1; min-height: 0; }
+.kui-colors.board .kui-colors-body { grid-template-columns: 240px 1fr; gap: 5px; }
+.kui-colors.board .kui-colors-row { gap: 8px; height: 27px; box-sizing: border-box; }
+.kui-colors.board .kui-colors-previewbox { overflow: hidden; position: relative; }
+/* PCB 的色票（rec-pcb48 pcbprefs4-colors-end）：半透明色的底是 6 px 的深色棋盤格（#000／#252525），主題沒有的顏色
+   （Selection highlight）只畫淺色棋盤格（#d9d9d9／#fff） */
+.kui-colors.board .kui-swatch-chip { border: 0;
+  background: linear-gradient(var(--c, #000), var(--c, #000)), conic-gradient(#252525 25%, #000 0 50%, #252525 0 75%, #000 0) 0 0 / 12px 12px; }
+.kui-colors.board .kui-swatch-chip.none { background: conic-gradient(#d9d9d9 25%, #fff 0 50%, #d9d9d9 0 75%, #fff 0) 0 0 / 12px 12px; }
 .kui-colors-list { overflow: auto; background: var(--kui-bg, var(--k-ffffff, #fff)); min-height: 0; }
 .kui-colors-row { display: flex; align-items: center; gap: 12px; padding: 2px 3px; }
 .kui-colors-label { white-space: nowrap; }
