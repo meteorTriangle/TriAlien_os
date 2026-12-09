@@ -14,6 +14,12 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-09**：**15-G1 Board Setup 全部分頁**（D15-22）。
+  - **分頁**：File › Board Setup... 的 18 頁都能讀寫，包括 Board Editor Layers、Physical Stackup、Board Finish、Solder Mask/Paste、Zone Hatch Offsets、Defaults、Formatting、Text Variables、Constraints、Pre-defined Sizes、Teardrops、Length-tuning Patterns、Net Classes、Custom Rules 與 Violation Severity。Tuning Profiles、Component Classes 與 Embedded Files 目前大多只能看。
+  - **和 KiCad 一樣只寫開過的頁**：只開不改 Physical Stackup 也會寫出預設疊層，開過 Pre-defined Sizes 會寫出佔位的第 0 筆。存出的 .kicad_pcb 與 KiCad 逐位元組相同，.kicad_pro 只換改過的路徑，其他文字不動。
+  - **疊層**：2／4／6 層的預設疊層與 KiCad 相同；改銅層數會加內層並更新編輯器的層清單；介電層厚度會更新板厚；層可以改名、改類型。
+  - **其他**：Text Variables 同時寫進板子的頂層 property；Custom Rules 有行號與語法檢查；Net Classes 可以新增、排序類別並指派樣式，Default 固定在最後；表格裡按 Enter 移到下一列，不會關掉對話框；新的覆銅會使用 Defaults 頁的預設值。
+  - **驗證**：在 Chromium 上照 KiCad 錄製的 23 個實驗操作並存檔，22 個與 KiCad 存出的檔逐位元組相同。另一個是 Board Finish：沒開過 Physical Stackup 就改表面處理時，KiCad 會丟掉修改，我們會寫出，這是刻意的差異。對話框大小全部相同。17 頁和 KiCad 截圖並排比對後，修了版面差異：Teardrops 右欄對齊、疊層表欄寬、表格高度、Defaults 尺寸標註區對齊、Zone Hatch Offsets 改成扁平表格並用層顏色、頁面底色。也修了三個只在瀏覽器裡出現的錯誤。
 - **2026-12-08**：**15-F2b DRC 對話框、排除與畫布標記**（D15-21）。
   - **對話框**：Inspect › Design Rules Checker 改成 KiCad 的非強制回應對話框：Refill 勾選、齒輪選單（Report All Errors for Each Track、Cross-probe Selected Items、Center on Cross-probe）、四個分頁、Show 篩選與徽章、Save…、Delete Marker／Delete All Markers、執行中的「Tests Running...」進度。點一列選取並置中畫布上的物件，雙擊關閉；方向鍵、Delete；Inspect › Previous／Next Marker、Exclude Marker 也接上。All 勾選、排除後選下一筆等細節照 KiCad 錄影。
   - **排除與嚴重度**：右鍵選單（排除、附註解排除、取消排除、改註解、整類改成警告／錯誤、整類忽略、Edit violation severities...）寫進 `.kicad_pro` 的 drc_exclusions／rule_severities，存檔只換掉改過的鍵。KiCad 存的排除我們讀得到，我們存的 KiCad 也認得（同一筆違規的鍵到 nm 相同）。

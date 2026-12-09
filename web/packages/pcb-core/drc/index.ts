@@ -8,4 +8,4 @@ export { NULL_UUID, exclusionKey, exclusionMatches, exclusionsJson, readExclusio
 export { DrcRunner, type DrcRunCall } from './client';
 export type { DrcProgress, DrcTaskOutput } from './worker-task';
 export { drcReportText, drcRuleLine } from './report-text';
-export { druCompileError } from './dru';
+export { druCheck, druCompileError, type DruProblem } from './dru';

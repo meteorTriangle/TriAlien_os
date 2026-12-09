@@ -90,7 +90,7 @@
 .pcb-dim-dialog .kd-staticbox { margin-bottom: 8px; }
 
 /* 覆銅區 Hatched Fill 頁的 Hatch offset overrides 表格（rec-pcb10 zone-tabs：270×173，表頭 22 高） */
-.pcb-hatch-offsets { width: 270px; height: 173px; border: 1px solid var(--kd-border, #b0b0b0); background: var(--kd-field-bg, #fff); box-sizing: border-box; }
+.pcb-hatch-offsets { width: 270px; height: 173px; border: 1px solid var(--kd-border, #b0b0b0); background: var(--k-ffffff, #fff); box-sizing: border-box; }
 .pcb-hatch-offsets.disabled { opacity: 0.55; }
 .pcb-hatch-offsets-head { display: grid; grid-template-columns: 1fr 1fr; height: 22px; align-items: center; border-bottom: 1px solid var(--kd-border, #b0b0b0); background: var(--kd-header-bg, #ececec); }
 .pcb-hatch-offsets-head > * { padding: 0 6px; font-size: 12px; }
@@ -119,7 +119,7 @@
 .pcb-table-dialog .pcb-table-main { align-items: stretch; gap: 31px; }
 .pcb-table-dialog .pcb-table-left { width: 599px; gap: 4px; }
 .pcb-table-dialog .pcb-table-left > .kd-link { align-self: flex-start; margin-top: 6px; }
-.pcb-table-dialog .pcb-table-cells { display: grid; width: 599px; height: 347px; box-sizing: border-box; background: var(--kd-field-bg, #fff); border-right: 1px solid #e2e2e2; border-bottom: 1px solid #e2e2e2; }
+.pcb-table-dialog .pcb-table-cells { display: grid; width: 599px; height: 347px; box-sizing: border-box; background: var(--k-ffffff, #fff); border-right: 1px solid #e2e2e2; border-bottom: 1px solid #e2e2e2; }
 .pcb-table-dialog .pcb-table-cells > .pcb-table-cell { width: 100%; height: 100%; min-height: 0; box-sizing: border-box; resize: none; border: 0; border-radius: 0; border-right: 1px solid #e2e2e2; border-bottom: 1px solid #e2e2e2; background: transparent; padding: 3px 4px; }
 .pcb-table-dialog .pcb-table-right { width: 284px; gap: 0; padding-top: 2px; }
 .pcb-table-dialog .pcb-table-layer { grid-template-columns: auto 1fr; gap: 6px; }
@@ -161,7 +161,7 @@
 .drc-pages { flex: 1; min-height: 0; min-width: 0; display: flex; padding: 5px; }
 .drc-page { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .drc-page[hidden] { display: none; }
-.drc-tree, .drc-ignored, .drc-progress-msg { flex: 1; min-height: 0; overflow: auto; background: var(--kd-field-bg, #fff); border: 1px solid var(--k-cdcdcd, #cdcdcd); outline: none; }
+.drc-tree, .drc-ignored, .drc-progress-msg { flex: 1; min-height: 0; overflow: auto; background: var(--k-ffffff, #fff); border: 1px solid var(--k-cdcdcd, #cdcdcd); outline: none; }
 .drc-tree:focus-visible { border-color: #3584e4; }
 .drc-row { display: flex; align-items: center; height: 23px; padding-left: 4px; white-space: nowrap; cursor: default; user-select: none; }
 .drc-group { font-weight: 700; }
@@ -198,17 +198,133 @@
 
 /* Board Setup（rec-pcb16 edit-sev：980×600；左邊頁面樹 220 px 白底；Violation Severity：分組標題粗體，
    每列標題在左、三個單選鈕從 616 px 起，間距 89／111 px） */
-.pcb-board-setup { width: 980px; height: 600px; }
+.pcb-board-setup { width: 980px; height: 604px; max-width: 100vw; max-height: 100vh; }
 .pcb-board-setup .kd-body { padding: 0; overflow: hidden; }
 .bs-layout { flex: 1; min-height: 0; display: flex; }
-.bs-tree { flex: none; width: 220px; overflow: auto; padding: 4px 0; background: var(--kd-field-bg, #fff); border-right: 1px solid var(--k-dddddd, #ddd); }
+.bs-tree { flex: none; width: 220px; overflow: auto; padding: 4px 0; background: var(--k-ffffff, #fff); border-right: 1px solid var(--k-dddddd, #ddd); }
 .bs-tree-group { display: flex; align-items: center; gap: 6px; height: 21px; padding-left: 10px; white-space: nowrap; }
 .bs-chev { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid #444; }
 .bs-tree-item { display: flex; align-items: center; height: 21px; padding-left: 48px; white-space: nowrap; cursor: default; }
-.bs-tree-item.selected { background: #3584e4; color: #fff; }
-.bs-tree-item.disabled { color: var(--muted, #888); }
-.bs-host { flex: 1; min-width: 0; overflow: auto; padding: 8px 9px 12px; }
-.bs-page { display: flex; flex-direction: column; }
+/* KiCad（GTK 樹）：選取的反白只蓋住文字 */
+.bs-tree-label { padding: 1px 3px; border-radius: 1px; }
+.bs-tree-item.selected .bs-tree-label { background: #3584e4; color: #fff; }
+.bs-tree-group { cursor: default; }
+.bs-host { flex: 1; min-width: 0; overflow: auto; padding: 8px 9px 12px; display: flex; flex-direction: column; }
+.bs-page { display: flex; flex-direction: column; gap: 6px; }
+.bs-page.bs-fill { flex: 1; min-height: 0; }
+.bs-section { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.bs-section-title { padding: 4px 4px 6px; border-bottom: 1px solid var(--k-dddddd, #d6d6d6); margin-bottom: 4px; }
+.bs-note { font-style: italic; font-size: 12px; color: var(--muted, #555); }
+.bs-sep { border-top: 1px solid var(--k-dddddd, #d6d6d6); margin: 6px 0; }
+.bs-icon { display: block; }
+.bs-icon-cell { display: flex; align-items: center; justify-content: center; width: 28px; }
+.bs-notice { max-width: 460px; padding: 10px 6px; white-space: pre-wrap; }
+/* Constraints：左右兩欄 */
+.bs-constraints { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(360px, 1fr); gap: 18px; align-items: start; }
+.bs-col { display: flex; flex-direction: column; }
+.bs-constraints .kd-unit { width: 120px; }
+/* Pre-defined Sizes：三個表並排 */
+.bs-predefined { flex-direction: row; flex: 1; min-height: 0; gap: 6px; }
+.bs-predefined > div { display: flex; flex-direction: column; min-height: 0; }
+.bs-predefined > div:nth-child(1) { flex: 1; }
+.bs-predefined > div:nth-child(2) { flex: 2; }
+.bs-predefined > div:nth-child(3) { flex: 3; }
+.bs-sizes { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Board Setup 的表格填滿頁面（kicad-ui 的表格預設最高 200px） */
+.pcb-board-setup .kd-fgrid { max-height: none; }
+/* KiCad：頁面區 #f6f5f4、樹狀清單與輸入區白色（rec-pcb20 截圖取色） */
+.pcb-board-setup .bs-host { background: var(--k-f6f5f4, #f6f5f4); }
+.bs-sizes .kd-tgrid, .bs-textvars .kd-tgrid, .bs-embedded .kd-tgrid { flex: 1; min-height: 120px; background: var(--k-ffffff, #fff); overflow: auto; }
+.bs-textvars, .bs-embedded { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* Teardrops／Length-tuning Patterns：示意圖＋欄位 */
+.bs-td-row { display: flex; align-items: flex-start; gap: 18px; }
+.bs-diagram { flex: none; }
+.bs-teardrops .bs-diagram { width: 264px; height: auto; margin: 6px 12px 0 8px; }
+.bs-teardrops .kd-grid { row-gap: 6px; align-items: center; }
+.bs-span3 { grid-column: span 3; }
+.bs-teardrops .kd-spin-text { width: 48px; }
+.bs-teardrops .kd-unit, .bs-tuning .kd-unit { width: 110px; }
+/* Length-tuning Patterns：兩組欄位之間留空、列距接近 KiCad（rec-pcb20 tuning-page） */
+.bs-tuning .kd-grid { column-gap: 6px; row-gap: 8px; align-items: center; }
+.bs-tuning .kd-grid > :nth-child(6n + 4) { padding-left: 22px; }
+.bs-tuning .bs-diagram { margin: 4px 24px 0 8px; }
+/* Defaults 表 */
+.bs-defaults-grid { display: grid; grid-template-columns: 128px repeat(4, minmax(96px, 1fr)) 58px 58px; border-top: 1px solid #ddd; border-left: 1px solid #ddd; }
+.bs-defaults-grid > div { border-right: 1px solid #ddd; border-bottom: 1px solid #ddd; min-height: 28px; display: flex; align-items: center; }
+.bs-dg-head { background: var(--k-f0f0f0, #f0f0f0); justify-content: center; font-weight: 500; }
+.bs-dg-rowhead { background: var(--k-f0f0f0, #f0f0f0); padding-left: 4px; }
+.bs-dg-c { background: var(--k-ffffff, #fff); justify-content: center; }
+.bs-dg-blank { grid-column: span 5; background: var(--k-e8e8e8, #e8e8e8); }
+.bs-defaults-grid input.bs-dg-cell { border-radius: 0; }
+.bs-defaults-grid .bs-dg-cell { width: 100%; height: 100%; border: 0; padding: 0 4px; background: transparent; font: inherit; }
+.bs-dims { row-gap: 6px; column-gap: 8px; align-items: center; }
+.bs-span2 { grid-column: span 2; }
+.bs-zone-defaults { max-width: 640px; }
+/* Board Editor Layers */
+.bs-layers-head { display: flex; justify-content: flex-end; }
+.bs-layer-list { display: grid; grid-template-columns: 24px 348px auto; gap: 6px 10px; align-items: center; overflow: auto; }
+/* Physical Stackup */
+.bs-phys-head, .bs-phys-foot { display: flex; align-items: center; gap: 10px; }
+.bs-stackup-scroll { flex: 1; min-height: 0; overflow: auto; }
+.bs-stackup-grid { display: grid; grid-template-columns: 128px 36px 140px 146px 126px 24px 160px 72px 72px; gap: 0 4px; align-items: center; }
+.bs-stackup-grid > * { min-height: 34px; display: flex; align-items: center; }
+.bs-sg-head { font-weight: 400; min-height: 28px !important; }
+.bs-sg-layer { gap: 8px; white-space: nowrap; }
+.bs-sg-mat { gap: 2px; }
+.bs-sg-mat .kd-text { width: 120px; flex: none; }
+.bs-sg-mat .bs-more { min-width: 0 !important; width: 20px; flex: none; padding: 0; }
+/* 銅層數的下拉與增刪介電層按鈕：KiCad 是窄下拉＋完整的按鈕文字 */
+.bs-phys-head .bs-cu-count { width: auto; flex: none; min-width: 60px; }
+.bs-phys-head .kd-btn { flex: none; white-space: nowrap; }
+.bs-cell { width: 100%; }
+.bs-more { min-width: 0; width: 18px; padding: 0; }
+.bs-swatch { display: inline-block; width: 22px; height: 6px; border-radius: 1px; }
+.bs-sw-cu { background: #d8b23a; }
+.bs-sw-diel { background: #3e8048; }
+.bs-sw-dark { background: #555; }
+.bs-sw-paste { background: #c8c8c8; }
+.bs-thick { width: 120px; }
+/* Zone Hatch Offsets */
+.bs-hatch-grid { display: grid; grid-template-columns: 160px 120px 120px; gap: 2px 0; align-items: center; }
+.bs-hatch-grid > * { min-height: 28px; display: flex; align-items: center; }
+/* KiCad 的 wxGrid：灰色表頭、白色格子、格線 */
+.bs-hatch-grid { gap: 0; width: fit-content; border-top: 1px solid var(--k-dddddd, #ddd); border-left: 1px solid var(--k-dddddd, #ddd); }
+.bs-hatch-grid > * { border-right: 1px solid var(--k-dddddd, #ddd); border-bottom: 1px solid var(--k-dddddd, #ddd); background: var(--k-ffffff, #fff); }
+.bs-hatch-grid > .bs-sg-head { background: var(--k-f0f0f0, #f0f0f0); justify-content: center; }
+.bs-hatch-grid > .bs-sg-head:first-child { justify-content: flex-start; padding-left: 4px; }
+.bs-hatch-grid > .bs-sg-layer { padding-left: 4px; }
+.bs-hatch-grid .bs-hatch-cell { border: 0; border-radius: 0; background: transparent; width: 100%; height: 100%; padding: 0 4px; }
+.bs-layer-chip { display: inline-block; width: 12px; height: 12px; border: 1px solid #0006; box-sizing: border-box; }
+/* Solder Mask/Paste */
+.bs-mask-warn { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+.bs-warn-icon { color: #e5a50a; font-size: 18px; line-height: 1; }
+.bs-paste { width: 96px; }
+/* Custom Rules */
+.bs-dru-head { display: flex; justify-content: space-between; align-items: center; }
+.bs-dru-editor { flex: 1; min-height: 200px; display: flex; border: 1px solid #ccc; background: var(--k-ffffff, #fff); }
+.bs-dru-gutter { flex: none; width: 44px; overflow: hidden; text-align: right; padding: 2px 6px 0 0; color: #333; font: 13px/17px monospace; background: var(--k-ffffff, #fff); }
+.bs-dru-text { flex: 1; resize: none; border: 0; outline: none; padding: 2px 4px 0; font: 13px/17px monospace; white-space: pre; overflow: auto; background: transparent; color: inherit; }
+.bs-dru-foot { display: flex; gap: 6px; height: 120px; }
+.bs-dru-check { align-self: flex-start; }
+.bs-dru-msg { flex: 1; overflow: auto; background: var(--k-ffffff, #fff); padding: 6px 8px; }
+.bs-dru-help { margin: 0; font: 12px/1.4 monospace; white-space: pre-wrap; }
+/* Net Classes */
+.bs-netclass-page { gap: 10px; }
+.bs-nc-top { flex: 3; min-height: 0; display: flex; flex-direction: column; }
+.bs-nc-bottom { flex: 1.4; min-height: 0; display: flex; flex-direction: column; border-top: 4px solid var(--k-dddddd, #d6d6d6); padding-top: 6px; }
+.bs-netclasses { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bs-netclasses .kd-tgrid { flex: 1; overflow: auto; background: var(--k-ffffff, #fff); }
+.bs-default-row { background: var(--k-e0e0e0, #ddd8d4); }
+.bs-netclasses .kd-fcell.kd-ffixed { text-align: left; }
+.bs-nc-foot { display: flex; align-items: center; gap: 18px; }
+.bs-nc-assign-row { flex: 1; min-height: 0; display: flex; gap: 6px; }
+.bs-nc-assign { flex: 3; min-height: 0; display: flex; flex-direction: column; }
+.bs-nc-assign .kd-tgrid { flex: 1; overflow: auto; background: var(--k-ffffff, #fff); }
+.bs-nets-matching { flex: 2; overflow: auto; background: var(--k-ffffff, #fff); padding: 6px 10px; }
+.bs-nm-title { font-weight: 700; margin-bottom: 4px; }
+.bs-cc-head { display: flex; justify-content: space-between; align-items: center; }
+.bs-profiles { flex: 1; min-height: 300px; border: 1px solid #ccc; background: var(--k-ffffff, #fff); }
+.bs-embed-foot { display: flex; align-items: center; gap: 10px; }
 .bs-group { margin: 2px 0 7px; font-weight: 700; }
 .bs-group:not(:first-child) { margin-top: 17px; }
 .bs-sev-row { display: grid; grid-template-columns: 370px auto; align-items: center; height: 26px; padding-left: 11px; }

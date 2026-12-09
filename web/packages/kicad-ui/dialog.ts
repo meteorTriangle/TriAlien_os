@@ -172,6 +172,12 @@ export class KiDialog {
       const t = ev.target as HTMLElement;
       if (t instanceof HTMLTextAreaElement || t instanceof HTMLButtonElement || t instanceof HTMLSelectElement || t.closest('.kd-popup')) return;
       ev.preventDefault();
+      // 表格裡的格子：KiCad 的 wxGrid 按 Enter 是確認這一格、移到下一列，不會按下 OK（rec-pcb20 predefined／textvars／hatch）
+      const grid = t instanceof HTMLInputElement ? t.closest('[role="grid"]') : null;
+      if (grid) {
+        gridEnter(grid, t as HTMLInputElement);
+        return;
+      }
       this.ok();
     }
   }
@@ -207,6 +213,27 @@ export class KiDialog {
       handle.addEventListener('pointerup', up);
     });
   }
+}
+
+/** 表格格子裡按 Enter：移到同一欄的下一格（依畫面位置找，各種表格都適用）；沒有下一格時只確認這一格。 */
+function gridEnter(grid: Element, t: HTMLInputElement): void {
+  const r = t.getBoundingClientRect();
+  let best: HTMLInputElement | null = null;
+  let bestTop = Infinity;
+  for (const e of grid.querySelectorAll<HTMLInputElement>('input')) {
+    if (e === t || e.type === 'checkbox' || e.disabled) continue;
+    const q = e.getBoundingClientRect();
+    if (Math.abs(q.left - r.left) < 3 && q.top > r.top + 1 && q.top < bestTop) {
+      best = e;
+      bestTop = q.top;
+    }
+  }
+  // 先離開這一格（觸發 change），再到下一格
+  t.blur();
+  if (best) {
+    best.focus();
+    best.select();
+  } else t.focus();
 }
 
 // ── 版面 ──────────────────────────────────────────────────────────────
@@ -497,6 +524,8 @@ export class ChoiceCtrl<T extends string> {
         s.value = v;
         this.last = v;
         paint();
+        // 復原／重做也通知（Board Setup 的疊層模型要跟著改）
+        for (const fn of this.undoListeners) fn(this.value);
       });
       this.last = s.value;
       paint();
@@ -522,9 +551,12 @@ export class ChoiceCtrl<T extends string> {
     this.select.dispatchEvent(new Event('change'));
   }
 
-  /** 值改變時通知（例如 Fill 決定 Fill color 能不能用）。 */
+  private undoListeners: ((v: T | null) => void)[] = [];
+
+  /** 值改變時通知（例如 Fill 決定 Fill color 能不能用）；對話框內的復原／重做也會通知。 */
   onChange(fn: (v: T | null) => void): void {
     this.select.addEventListener('change', () => fn(this.value));
+    this.undoListeners.push(fn);
   }
 }
 
@@ -621,6 +653,7 @@ export class CheckCtrl {
         c.indeterminate = v === null;
         this.touched = v !== null;
         this.last = v;
+        for (const fn of this.undoListeners) fn(c.checked);
       });
       this.last = c.checked;
     });
@@ -634,8 +667,12 @@ export class CheckCtrl {
     return this.input.checked;
   }
 
+  private undoListeners: ((v: boolean) => void)[] = [];
+
+  /** 勾選改變時通知；對話框內的復原／重做也會通知。 */
   onChange(fn: (v: boolean) => void): void {
     this.input.addEventListener('change', () => fn(this.input.checked));
+    this.undoListeners.push(fn);
   }
 
   set disabled(v: boolean) {
@@ -957,7 +994,7 @@ export interface GridColumn {
   choices?: readonly string[];
 }
 
-export type GridButton = 'add' | 'browse' | 'edit' | 'up' | 'down' | 'delete';
+export type GridButton = 'add' | 'browse' | 'edit' | 'up' | 'down' | 'sort' | 'delete';
 
 const GRID_ICONS: Record<GridButton, [string, string]> = {
   add: ['Add', 'M12 5v14M5 12h14'],
@@ -965,6 +1002,7 @@ const GRID_ICONS: Record<GridButton, [string, string]> = {
   edit: ['Edit', 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4'],
   up: ['Move up', 'M12 19V5M6 11l6-6 6 6'],
   down: ['Move down', 'M12 5v14M6 13l6 6 6-6'],
+  sort: ['Sort by size', 'M4 6h9M4 11h7M4 16h5M17 5v13M14 15l3 3 3-3'],
   delete: ['Delete', 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 10v6M14 10v6'],
 };
 
@@ -998,11 +1036,17 @@ export class TableGrid {
       onChange?: () => void;
       /** 按鈕列右側額外的元素（例如 Configure Paths…）。 */
       barExtra?: HTMLElement;
+      /** 新列插入的位置（預設：最後）。 */
+      insertAt?: (rows: readonly (readonly string[])[]) => number;
+      /** 這一列可不可以移到 `to`（例如 Net Classes 的 Default 固定在最後）。 */
+      canMove?: (from: number, to: number) => boolean;
+      /** 'sort' 按鈕的比較（預設：第一欄的數值由小到大）。 */
+      compare?: (a: readonly string[], b: readonly string[]) => number;
     } = {},
   ) {
     this.data = rows.map((r) => [...r]);
     this.el = el('div', 'kd-fields');
-    if (opts.cls) this.el.classList.add(opts.cls);
+    if (opts.cls) this.el.classList.add(...opts.cls.split(/\s+/).filter(Boolean));
     this.table = el('div', 'kd-fgrid kd-tgrid');
     this.table.setAttribute('role', 'grid');
     this.el.append(this.table);
@@ -1029,6 +1073,10 @@ export class TableGrid {
 
   get rows(): string[][] {
     return this.data.map((r) => [...r]);
+  }
+
+  get rowCount(): number {
+    return this.data.length;
   }
 
   /** 目前選取的列（-1 表示沒有）。 */
@@ -1089,11 +1137,20 @@ export class TableGrid {
     if (k === 'browse') this.opts.onBrowse?.();
     else if (k === 'add') {
       this.edit(() => {
-        this.data.push(this.opts.newRow?.(this.data) ?? this.cols.map(() => ''));
-        this.sel = this.data.length - 1;
+        const at = Math.max(0, Math.min(this.data.length, this.opts.insertAt?.(this.data) ?? this.data.length));
+        this.data.splice(at, 0, this.opts.newRow?.(this.data) ?? this.cols.map(() => ''));
+        this.sel = at;
       });
       this.focusRow(this.sel);
     } else if (k === 'edit') this.focusRow(i);
+    else if (k === 'sort') {
+      const cmp = this.opts.compare ?? ((a, b) => (parseFloat(a[0] ?? '') || 0) - (parseFloat(b[0] ?? '') || 0));
+      this.edit(() => {
+        const cur = this.data[this.sel];
+        this.data.sort(cmp);
+        this.sel = cur ? this.data.indexOf(cur) : -1;
+      });
+    }
     else if (k === 'delete' && this.data[i]) {
       if (this.opts.canDelete && !this.opts.canDelete(i)) return;
       this.edit(() => {
@@ -1102,7 +1159,7 @@ export class TableGrid {
       });
     } else if ((k === 'up' || k === 'down') && this.data[i]) {
       const j = i + (k === 'up' ? -1 : 1);
-      if (!this.data[j]) return;
+      if (!this.data[j] || (this.opts.canMove && !this.opts.canMove(i, j))) return;
       this.edit(() => {
         [this.data[i], this.data[j]] = [this.data[j]!, this.data[i]!];
         this.sel = j;
@@ -1125,8 +1182,13 @@ export class TableGrid {
   private syncButtons(): void {
     const has = !this.off && this.sel >= 0 && this.sel < this.data.length;
     for (const [k, b] of this.btns) {
-      b.disabled = this.off || (k === 'add' || k === 'browse' ? false : !has) || (k === 'up' && this.sel <= 0) || (k === 'down' && this.sel >= this.data.length - 1);
+      b.disabled = this.off || (k === 'add' || k === 'browse' || k === 'sort' ? false : !has) || (k === 'up' && this.sel <= 0) || (k === 'down' && this.sel >= this.data.length - 1);
     }
+  }
+
+  /** 重畫（例如選項欄的清單改了）；不算編輯。 */
+  refresh(): void {
+    this.render();
   }
 
   private render(): void {

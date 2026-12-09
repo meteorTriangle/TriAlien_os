@@ -1,4 +1,5 @@
 export * from './setup';
+export * from './stackup';
 export * from './zones';
 export * from './zone-fill';
 export * from './router';

@@ -10,6 +10,7 @@ import { BoardDoc, EdaEditor, SList, atomText, list, serialize, sym, unescapeLab
 import { drawEditHandles, fitView, kicadZoom, parseBoardColor, scaleFromKicadZoom, screenToWorld, zoomAt, type View } from '@webos/fp-editor';
 import {
   DEFAULT_CONSTRAINTS,
+  boardLayers,
   boardMargins,
   boardTextVars,
   buildBoardScene,
@@ -116,7 +117,7 @@ import { dimensionDialog } from './dim-dialog';
 import { DimTool } from './dim-tool';
 import { boardEditHandles } from './edit-handles';
 import type { DimType } from '@webos/pcb-core';
-import { applyZone, newZoneSpec, zoneDialog, zoneKindOf, zoneNode, zoneSpecOf, type ZoneKind, type ZoneSpec } from './zone-dialogs';
+import { applyZone, newZoneSpec, zoneDefaultsFromPro, zoneDialog, zoneKindOf, zoneNode, zoneSpecOf, type ZoneKind, type ZoneSpec } from './zone-dialogs';
 import { DrcDialog, type DrcHost, type DrcResults } from './drc-dialog';
 import { boardSetupDialog } from './board-setup';
 import { designSettings, projectText } from './project-file';
@@ -141,6 +142,10 @@ let project: unknown = undefined;
 /** 讀進來時的 .kicad_pro 文字（寫回時只換改過的鍵，其他位元組不動）與 .kicad_dru。 */
 let projectRaw: string | null = null;
 let druText: string | undefined;
+/** Board Setup › Custom Rules 改過（存板子時一起寫 .kicad_dru）。 */
+let druChanged = false;
+/** 層表的簽章（Board Setup 改了層名／類型、復原時重建層的清單）。 */
+let layerSig = '';
 /** 改過的 design_settings 鍵（DRC 的排除、嚴重度）；存檔時寫回 .kicad_pro。 */
 const projectChanged = new Set<string>();
 /** DRC 的結果（畫布上的標記；Delete All Markers 之後是 null）。 */
@@ -164,7 +169,7 @@ let units: Units = 'mm';
 let localOrigin = { x: 0, y: 0 };
 let layerAlpha = 1;
 let dialogOpen = false;
-let constraints = { ...DEFAULT_CONSTRAINTS };
+const constraints = { ...DEFAULT_CONSTRAINTS };
 /** Fill All Zones 正在算（不重複觸發）。 */
 let filling = false;
 let tool: 'select' | 'track' | 'diffpair' | 'via' | 'draw' | 'text' | 'tbox' | 'zone' | 'dim' | 'point' | 'barcode' | 'table' = 'select';
@@ -234,7 +239,7 @@ const nets: AppearanceNets = {
       .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
       .map((name) => ({ name, label: unescapeLabel(name) })),
   classes: () => netClassNames().map((name) => ({ name, noSwatch: name === 'Default' })),
-  onNetClassSettings: () => void openBoardSetup(),
+  onNetClassSettings: () => void openBoardSetup('Net Classes'),
   visible: {},
   netColorMode: 'ratsnest',
   ratsnestMode: 'all',
@@ -576,7 +581,7 @@ function refreshNetInspector(): void {
 
 function updateTitle(): void {
   // KiCad：有未存的修改時標題前加 *（rec-pcb6 的 rot-multi：`*closeup — PCB Editor`）
-  document.title = `${editor.history.dirty || projectChanged.size ? '*' : ''}${filePath ? baseName(filePath).replace(/\.kicad_pcb$/, '') : 'untitled'} — PCB Editor`;
+  document.title = `${editor.history.dirty || projectChanged.size || druChanged ? '*' : ''}${filePath ? baseName(filePath).replace(/\.kicad_pcb$/, '') : 'untitled'} — PCB Editor`;
 }
 
 /** 換成另一塊板（開檔、新檔）。 */
@@ -584,6 +589,7 @@ function setBoard(d: BoardDoc, path: string, proj: unknown, files: { text: strin
   doc = d;
   projectRaw = files.text;
   druText = files.dru;
+  druChanged = false;
   projectChanged.clear();
   drcResults = null;
   uuidCache = null;
@@ -607,6 +613,7 @@ function setBoard(d: BoardDoc, path: string, proj: unknown, files: { text: strin
   gdefaults = boardDefaults(proj);
   sizes = predefinedSizes(proj);
   layerRows = pcbLayerRows(board);
+  layerSig = layerSignature();
   if (!isBoardLayer(model.active)) model.active = board.copperLayers[0] ?? 'F.Cu';
   fitted = false;
   fillCombos();
@@ -658,19 +665,49 @@ async function openBoardDialog(): Promise<void> {
 async function openBoardSetup(page?: string): Promise<void> {
   dialogOpen = true;
   try {
-    const r = await boardSetupDialog(project, constraints, page);
+    const r = await boardSetupDialog({ project, root: doc.root, dru: druText, page, netNames: allNets(), units: () => (units === 'mils' ? 'mils' : units), layerColor: layerColorOf });
     if (!r) return;
-    constraints = { ...constraints, ...r.constraints };
-    // 嚴重度：只寫改過的鍵（KiCad 存檔時寫全部的鍵；我們不動其他的）
-    const cur = drcSeverities(project);
-    const changed = Object.entries(r.severities).filter(([k, v]) => cur.of(k) !== v);
-    if (changed.length) {
-      const ds = designSettings((project ??= {}));
-      ds.rule_severities = { ...((ds.rule_severities as Record<string, string> | undefined) ?? {}), ...Object.fromEntries(changed) };
-      projectChanged.add('rule_severities');
+    if (r.changed.length) {
+      // .kicad_pro：存檔時只換改過的路徑（project-file.ts）
+      project = r.project;
+      for (const p of r.changed) projectChanged.add(p);
+      gdefaults = boardDefaults(project);
+      sizes = predefinedSizes(project);
+      fillCombos();
       applyDrcSeverities();
-      updateTitle();
     }
+    // .kicad_pcb 的 setup／layers／general 與頂層 (property …)：一個復原步驟「Board Setup」
+    const parts = (['general', 'layers', 'setup'] as const).filter((k) => r[k]);
+    if (parts.length || r.boardVars) {
+      editor.history.transaction('Board Setup', () => {
+        if (parts.length) {
+          const nodes = parts.map((k) => {
+            let n = doc.root.child(k);
+            if (!n) {
+              n = list(k);
+              const at = Math.max(1, doc.root.items.findIndex((x, i) => i > 0 && x instanceof SList && x.head === (k === 'setup' ? 'layers' : 'generator_version')) + 1);
+              doc.root.items.splice(at, 0, n);
+            }
+            return n;
+          });
+          editor.edit('Board Setup', nodes, () => parts.forEach((k, i) => nodes[i]!.items.splice(0, nodes[i]!.items.length, ...r[k]!.items)));
+        }
+        if (r.boardVars) {
+          // KiCad：(setup …) 之後、依名稱排序（rec-pcb20 textvars）
+          const old = doc.root.children('property');
+          if (old.length) editor.remove(old, doc.root, 'Board Setup');
+          const anchor = doc.root.child('setup') ?? doc.root.child('layers');
+          let at = anchor ? doc.root.items.indexOf(anchor) + 1 : doc.root.items.length;
+          for (const [k, v] of r.boardVars) editor.insert(list('property', k, v), doc.root, at++, 'Board Setup');
+        }
+      });
+      docChanged();
+    }
+    if (r.dru !== undefined) {
+      druText = r.dru;
+      druChanged = true;
+    }
+    updateTitle();
   } finally {
     dialogOpen = false;
     canvas.focus();
@@ -717,6 +754,11 @@ async function saveBoard(saveAs = false): Promise<void> {
     projectRaw = proText;
     projectChanged.clear();
   }
+  // Custom Rules 改過：一起寫 .kicad_dru（另存新檔時也帶著）
+  if (druText !== undefined && (druChanged || target !== filePath)) {
+    await webos.fs.write(target.replace(/\.kicad_pcb$/, '.kicad_dru'), druText, true);
+    druChanged = false;
+  }
   filePath = target;
   editor.history.markSaved();
   updateTitle();
@@ -724,9 +766,24 @@ async function saveBoard(saveAs = false): Promise<void> {
 }
 
 /** 文件改了：重新取形狀並重建（選取跟著節點走，見 resolveSelection）。 */
+/** Board Setup › Defaults 的新區域預設值（.kicad_pro 的 defaults.zones）。 */
+const proZoneDefaults = (): unknown => (project as { board?: { design_settings?: { defaults?: { zones?: unknown } } } } | undefined)?.board?.design_settings?.defaults?.zones;
+
+/** 層的名稱、類型（Board Setup 改了、復原時要重建層的清單）。 */
+const layerSignature = (): string => board.layers.map((l) => `${l.name}:${l.userName ?? ''}:${l.type}`).join('|');
+
 function docChanged(): void {
   board = doc.shape();
   uuidCache = null;
+  const sig = layerSignature();
+  if (sig !== layerSig) {
+    layerSig = sig;
+    layerRows = pcbLayerRows(board);
+    ectx.layers = boardLayers(doc.root);
+    if (!isBoardLayer(model.active)) model.active = board.copperLayers[0] ?? 'F.Cu';
+    fillCombos();
+    appearancePanel?.el.replaceWith((appearancePanel = buildAppearance()).el);
+  }
   refreshNetInspector();
   rebuildScene();
   selectionChanged();
@@ -1248,7 +1305,7 @@ async function startZone(at: { x: number; y: number }): Promise<void> {
   const kind: ZoneKind = zoneKind === 'rule' ? 'rule' : /\.Cu$/.test(model.active) ? 'copper' : 'noncopper';
   dialogOpen = true;
   try {
-    const r = await zoneDialog(newZoneSpec(kind, model.active, doc.root), { units: () => (units === 'mils' ? 'mils' : units), layers: zoneLayerChoices(kind), layerColor: layerColorOf, nets: allNets() });
+    const r = await zoneDialog(newZoneSpec(kind, model.active, doc.root, zoneDefaultsFromPro(proZoneDefaults())), { units: () => (units === 'mils' ? 'mils' : units), layers: zoneLayerChoices(kind), layerColor: layerColorOf, nets: allNets() });
     if (!r || tool !== 'zone') return;
     pendingZone = r;
     drawTool.start('poly', at);

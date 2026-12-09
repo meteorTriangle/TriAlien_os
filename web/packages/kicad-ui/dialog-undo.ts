@@ -12,12 +12,15 @@ export class DialogUndo {
   private done: UndoStep[] = [];
   private undone: UndoStep[] = [];
   private replaying = false;
+  /** 每次記錄一步之後（Board Setup 用來在標題加上「*」）。 */
+  onRecord: (() => void) | null = null;
 
   /** 記錄一步。復原／重做進行中（控制項被程式改值時）不記錄。 */
   record(step: UndoStep): void {
     if (this.replaying) return;
     this.done.push(step);
     this.undone = [];
+    this.onRecord?.();
   }
 
   /** 記錄一個值的改變：`set` 把控制項設成指定的值（不觸發記錄）。值相同時不記錄。 */

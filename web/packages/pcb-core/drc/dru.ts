@@ -79,6 +79,48 @@ export function druCompileError(text: string): string | null {
   return null;
 }
 
+/** Custom Rules 頁「Check rule syntax」的結果：連結的文字、後面的說明、連結跳到的位置（文字中的偏移）。 */
+export interface DruProblem {
+  message: string;
+  suffix: string;
+  offset: number;
+}
+
+/**
+ * Board Setup › Custom Rules 的語法檢查。KiCad 的訊息（rec-pcb19 bad）：
+ * 「ERROR: <連結>Missing units for '1'</連結> (must be mm, in, mil, deg, fs, or ps)」，沒有錯誤時「No errors found.」。
+ * 認得的錯誤同 druCompileError（括號不成對、長度沒有單位）；括號的訊息是自己的寫法。
+ */
+export function druCheck(text: string): DruProblem | null {
+  // 註解行換成等長的空白，位置才對得上
+  const body = text
+    .split('\n')
+    .map((l) => (/^\s*#/.test(l) ? ' '.repeat(l.length) : l))
+    .join('\n');
+  let root: SList;
+  try {
+    root = parse(`(dru ${body})`);
+  } catch (e) {
+    const off = typeof (e as { offset?: number }).offset === 'number' ? Math.max(0, Math.min(text.length, (e as { offset: number }).offset - 5)) : 0;
+    return { message: e instanceof Error ? e.message : String(e), suffix: '', offset: off };
+  }
+  for (const r of root.children('rule'))
+    for (const c of r.children('constraint')) {
+      const type = atomText(c.arg(0) as never) ?? '';
+      if (!LENGTH_CONSTRAINTS.has(type)) continue;
+      for (const k of ['min', 'opt', 'max']) {
+        const v = c.child(k)?.argText(0);
+        if (v === undefined || !/^\s*-?[0-9]*\.?[0-9]+(?:e-?[0-9]+)?\s*$/i.test(v)) continue;
+        const name = r.argText(0) ?? '';
+        const from = Math.max(0, text.indexOf(name));
+        const m = new RegExp(`\\(${k}\\s+${v.replace(/[.]/g, '\\.')}\\s*\\)`).exec(text.slice(from));
+        const offset = m ? from + m.index + m[0].indexOf(v, k.length + 1) : from;
+        return { message: `Missing units for '${v}'`, suffix: '(must be mm, in, mil, deg, fs, or ps)', offset };
+      }
+    }
+  return null;
+}
+
 /** 解析規則檔；`#` 開頭的行是註解。編譯不過（druCompileError）時整個檔案都不用，同 kicad-cli。 */
 export function parseDru(text: string): DruRule[] {
   if (druCompileError(text)) return [];

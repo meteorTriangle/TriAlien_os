@@ -289,6 +289,72 @@ def press(title, name):
     node.queryAction().doAction(0)
 
 
+def _labelled(f, lab, roles):
+    """標籤 lab 之後（同一個父節點內）第一個角色在 roles 裡的控制項。"""
+    lnode = find(f, lambda n: n.getRoleName() == 'label' and (n.name or '').strip() == lab)
+    if lnode is None:
+        raise SystemExit(f'找不到標籤：{lab}')
+    par = lnode.parent
+    idx = lnode.getIndexInParent()
+    for i in range(idx + 1, par.childCount):
+        c = par.getChildAtIndex(i)
+        if c is not None and c.getRoleName() in roles:
+            return c
+    raise SystemExit(f'標籤 {lab} 後面沒有 {roles}')
+
+
+def settext(title, lab, value):
+    """把標籤 lab 後面的文字欄（或數字欄）改成 value（AT-SPI EditableText，等同使用者整個改掉）。"""
+    f = find_frame(title)
+    node = _labelled(f, lab, ('text', 'spin button', 'password text'))
+    node.queryEditableText().setTextContents(value)
+
+
+def choose(title, lab, item):
+    """標籤 lab 後面的下拉選單選 item。"""
+    f = find_frame(title)
+    node = _labelled(f, lab, ('combo box',))
+    it = find(node, lambda n: n.getRoleName() == 'menu item' and (n.name or '') == item)
+    if it is None:
+        raise SystemExit(f'下拉選單沒有 {item}')
+    it.queryAction().doAction(0)
+
+
+def _text_of(n):
+    try:
+        t = n.queryText()
+        return t.getText(0, t.characterCount)
+    except NotImplementedError:
+        return ''
+
+
+def settextof(title, old, value):
+    """內容是 old 的第一個文字欄改成 value（沒有標籤的欄位，例如層名稱、疊構厚度）。"""
+    f = find_frame(title)
+    node = find(f, lambda n: n.getRoleName() in ('text', 'spin button') and _text_of(n) == old)
+    if node is None:
+        raise SystemExit(f'找不到內容為 {old} 的文字欄')
+    node.queryEditableText().setTextContents(value)
+
+
+def chooseafter(title, old, item):
+    """內容是 old 的文字欄之後（同一父節點）第一個下拉選單選 item。"""
+    f = find_frame(title)
+    tnode = find(f, lambda n: n.getRoleName() in ('text', 'label') and (_text_of(n) == old or (n.name or '') == old))
+    if tnode is None:
+        raise SystemExit(f'找不到 {old}')
+    par = tnode.parent
+    for i in range(tnode.getIndexInParent() + 1, par.childCount):
+        c = par.getChildAtIndex(i)
+        if c is not None and c.getRoleName() == 'combo box':
+            it = find(c, lambda n: n.getRoleName() == 'menu item' and (n.name or '') == item)
+            if it is None:
+                raise SystemExit(f'下拉選單沒有 {item}')
+            it.queryAction().doAction(0)
+            return
+    raise SystemExit(f'{old} 後面沒有下拉選單')
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1]
     if cmd == 'list':
@@ -308,3 +374,11 @@ if __name__ == '__main__':
         press(sys.argv[2], sys.argv[3])
     elif cmd == 'tree':
         tree(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+    elif cmd == 'settext':
+        settext(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif cmd == 'choose':
+        choose(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif cmd == 'settextof':
+        settextof(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif cmd == 'chooseafter':
+        chooseafter(sys.argv[2], sys.argv[3], sys.argv[4])

@@ -1,15 +1,5 @@
-// PCB 電路板設定（Board Setup）：實體疊層（含介電與阻抗）、調校設定檔（v10）、設計規則約束、自訂規則解析與圖形化規則編輯器資料模型。
+// PCB 電路板設定（Board Setup）的早期原型：調校設定檔（v10）、設計規則約束、自訂規則解析與圖形化規則編輯器資料模型（疊層改在 stackup.ts，15-G）。
 import { parse, SList } from '@webos/eda-core';
-
-export interface StackupLayer {
-  name: string;
-  type: 'copper' | 'core' | 'prepreg' | 'Top Solder Mask' | 'Bottom Solder Mask' | 'Top Silk Screen' | 'Bottom Silk Screen';
-  thicknessMm: number;
-  material?: string;
-  epsilonR?: number;
-  lossTangent?: number;
-  impedanceOhms?: number;
-}
 
 export interface TuningProfile {
   name: string;
@@ -110,33 +100,4 @@ export function serializeCustomRules(rules: readonly CustomRule[]): string {
     lines.push(')');
   }
   return `${lines.join('\n')}\n`;
-}
-
-export function defaultStackup(copperLayers = 2, totalThicknessMm = 1.6): StackupLayer[] {
-  if (copperLayers === 2) {
-    return [
-      { name: 'Top Silk Screen', type: 'Top Silk Screen', thicknessMm: 0.01 },
-      { name: 'Top Solder Mask', type: 'Top Solder Mask', thicknessMm: 0.01 },
-      { name: 'F.Cu', type: 'copper', thicknessMm: 0.035 },
-      { name: 'dielectric 1', type: 'core', thicknessMm: totalThicknessMm - 0.07, material: 'FR4', epsilonR: 4.5, lossTangent: 0.02 },
-      { name: 'B.Cu', type: 'copper', thicknessMm: 0.035 },
-      { name: 'Bottom Solder Mask', type: 'Bottom Solder Mask', thicknessMm: 0.01 },
-      { name: 'Bottom Silk Screen', type: 'Bottom Silk Screen', thicknessMm: 0.01 },
-    ];
-  }
-  const out: StackupLayer[] = [
-    { name: 'Top Silk Screen', type: 'Top Silk Screen', thicknessMm: 0.01 },
-    { name: 'Top Solder Mask', type: 'Top Solder Mask', thicknessMm: 0.01 },
-    { name: 'F.Cu', type: 'copper', thicknessMm: 0.035 },
-  ];
-  const dieThick = (totalThicknessMm - copperLayers * 0.035) / (copperLayers - 1);
-  for (let i = 1; i <= copperLayers - 2; i++) {
-    out.push({ name: `dielectric ${i}`, type: i % 2 === 1 ? 'prepreg' : 'core', thicknessMm: dieThick, material: 'FR4', epsilonR: 4.5, lossTangent: 0.02 });
-    out.push({ name: `In${i}.Cu`, type: 'copper', thicknessMm: 0.035 });
-  }
-  out.push({ name: `dielectric ${copperLayers - 1}`, type: 'prepreg', thicknessMm: dieThick, material: 'FR4', epsilonR: 4.5, lossTangent: 0.02 });
-  out.push({ name: 'B.Cu', type: 'copper', thicknessMm: 0.035 });
-  out.push({ name: 'Bottom Solder Mask', type: 'Bottom Solder Mask', thicknessMm: 0.01 });
-  out.push({ name: 'Bottom Silk Screen', type: 'Bottom Silk Screen', thicknessMm: 0.01 });
-  return out;
 }

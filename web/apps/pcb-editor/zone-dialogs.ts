@@ -136,8 +136,70 @@ export function zoneSpecOf(n: SList): ZoneSpec {
   };
 }
 
-/** 新區域的預設（rec-pcb9 zone／rule／zone-silk 存出的值）。覆銅的 priority：現有覆銅的最大值＋1（只有一個 0 的板上量到 1；推定）。 */
-export function newZoneSpec(kind: ZoneKind, layer: string, root: SList): ZoneSpec {
+// .kicad_pro 的 board.design_settings.defaults.zones（Board Setup › Defaults 的新區域預設值）。KiCad 預設值：
+// pad_connection 1＝Thermal reliefs、border_display_style 2＝Hatched、fill_mode 0、corner_smoothing 0、remove_islands 0
+// （rec-pcb20 base）。其他列舉值的對應（Solid 2、Reliefs for PTH 3、None 0；Line 0、Fully hatched 1；Chamfer 1、Fillet 2；
+// Never 1、Below area limit 2）是推定。
+const PAD_PRO: Record<PadConnection, number> = { none: 0, thermal: 1, solid: 2, pth: 3 };
+const HATCH_PRO: Record<HatchStyle, number> = { none: 0, full: 1, edge: 2 };
+const SMOOTH_PRO: Record<Smoothing, number> = { none: 0, chamfer: 1, fillet: 2 };
+const keyOf = <K extends string>(m: Record<K, number>, v: unknown): K | undefined => (Object.keys(m) as K[]).find((k) => m[k] === v);
+const numOr = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+/** 專案的新區域預設值（沒有時是 KiCad 的預設）。 */
+export function zoneDefaultsFromPro(z: unknown): Partial<ZoneSpec> {
+  const o = (z && typeof z === 'object' ? z : {}) as Record<string, unknown>;
+  const r = numOr(o.remove_islands, 0);
+  return {
+    clearance: numOr(o.min_clearance, 0.5),
+    minWidth: numOr(o.min_thickness, 0.25),
+    pads: keyOf(PAD_PRO, o.pad_connection) ?? 'thermal',
+    thermalGap: numOr(o.thermal_relief_gap, 0.5),
+    spokeWidth: numOr(o.thermal_relief_spoke_width, 0.5),
+    hatch: keyOf(HATCH_PRO, o.border_display_style) ?? 'edge',
+    hatchPitch: numOr(o.border_hatch_pitch, 0.5),
+    fillMode: o.fill_mode === 1 ? 'hatch' : 'solid',
+    hatchOrientation: numOr(o.hatch_orientation, 0),
+    hatchWidth: numOr(o.hatch_thickness, 1),
+    hatchGap: numOr(o.hatch_gap, 1.5),
+    hatchSmoothLevel: numOr(o.hatch_smoothing_level, 0),
+    hatchSmoothValue: numOr(o.hatch_smoothing_value, 0.1),
+    smoothing: keyOf(SMOOTH_PRO, o.corner_smoothing) ?? 'none',
+    radius: numOr(o.corner_radius, 0),
+    islands: (r === 1 || r === 2 ? r : 0) as 0 | 1 | 2,
+    islandMin: numOr(o.min_island_area, 10),
+  };
+}
+
+/** 新區域預設值寫回 .kicad_pro 的 zones 物件（保留 `base` 裡其他的鍵）。 */
+export function zoneDefaultsToPro(s: ZoneSpec, base: unknown): Record<string, unknown> {
+  return {
+    ...((base && typeof base === 'object' ? base : {}) as Record<string, unknown>),
+    border_display_style: HATCH_PRO[s.hatch],
+    border_hatch_pitch: s.hatchPitch,
+    corner_radius: s.radius,
+    corner_smoothing: SMOOTH_PRO[s.smoothing],
+    fill_mode: s.fillMode === 'hatch' ? 1 : 0,
+    hatch_gap: s.hatchGap,
+    hatch_orientation: s.hatchOrientation,
+    hatch_smoothing_level: s.hatchSmoothLevel,
+    hatch_smoothing_value: s.hatchSmoothValue,
+    hatch_thickness: s.hatchWidth,
+    min_clearance: s.clearance,
+    min_island_area: s.islandMin,
+    min_thickness: s.minWidth,
+    pad_connection: PAD_PRO[s.pads],
+    remove_islands: s.islands,
+    thermal_relief_gap: s.thermalGap,
+    thermal_relief_spoke_width: s.spokeWidth,
+  };
+}
+
+/**
+ * 新區域的預設（rec-pcb9 zone／rule／zone-silk 存出的值）。覆銅的 priority：現有覆銅的最大值＋1（只有一個 0 的板上量到 1；推定）。
+ * `defaults`：Board Setup › Defaults 的新區域預設值（zoneDefaultsFromPro；規則區域不套用）。
+ */
+export function newZoneSpec(kind: ZoneKind, layer: string, root: SList, defaults?: Partial<ZoneSpec>): ZoneSpec {
   const zones = root.children('zone').filter((z) => zoneKindOf(z) === 'copper');
   const prio = zones.length ? Math.max(...zones.map((z) => z.child('priority')?.argNum(0) ?? 0)) + 1 : 0;
   return {
@@ -167,6 +229,7 @@ export function newZoneSpec(kind: ZoneKind, layer: string, root: SList): ZoneSpe
     keepout: { tracks: true, vias: true, pads: true, copperpour: false, footprints: false },
     placement: false,
     sheetname: '',
+    ...(kind === 'rule' ? {} : defaults),
   };
 }
 
@@ -407,22 +470,16 @@ function hatchFillBox(d: KiDialog, s: ZoneSpec, copper = false) {
   };
 }
 
-export async function copperZoneDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise<ZoneSpec | null> {
-  const d = new KiDialog({
-    title: 'Copper Zone Properties',
-    ok: 'OK',
-    cancel: 'Cancel',
-    units: ctx.units,
-    className: 'pcb-zone-dialog',
-    footer: ctx.existing ? [kdButton('Open Zone Manager...', () => undefined, 'Zone Manager 尚未支援')] : [],
-  });
-  const layers = new LayerChecklist(d, ctx.layers, s.layers, ctx.layerColor);
+/**
+ * 覆銅區的屬性（Copper Zone Properties 右半邊）：Zone name（有 `nets` 時加 Net name）、Locked、三個分頁、角落平滑與
+ * Remove islands。Board Setup › Defaults 的「Default Properties for New Zones」用同一塊、沒有 Net name（rec-pcb20 defaults）。
+ */
+function copperZonePanel(d: KiDialog, s: ZoneSpec, nets?: readonly string[]) {
   const warn = document.createElement('div');
   warn.className = 'pcb-zone-infobar';
   warn.textContent = '⚠ <no net> will result in an isolated copper island.';
   const name = new TextCtrl(d, s.name);
-  const netNames = [NO_NET_TEXT, ...ctx.nets];
-  const net = new ChoiceCtrl<string>(d, netNames, s.net || NO_NET_TEXT);
+  const net = nets ? new ChoiceCtrl<string>(d, [NO_NET_TEXT, ...nets], s.net || NO_NET_TEXT) : null;
   const locked = new CheckCtrl(d, 'Locked', s.locked);
   const clearance = new UnitCtrl(d, s.clearance);
   const minWidth = new UnitCtrl(d, s.minWidth);
@@ -435,12 +492,12 @@ export async function copperZoneDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise
   const pitch = new UnitCtrl(d, s.hatchPitch);
   const fill = hatchFillBox(d, s, true);
   const sm = smoothingRow(d, s, true);
-  const islands = new ChoiceCtrl(d, ISLANDS, String(s.kind === 'copper' && !s.net ? 1 : s.islands) as '0' | '1' | '2');
+  const islands = new ChoiceCtrl(d, ISLANDS, String(net && !s.net ? 1 : s.islands) as '0' | '1' | '2');
   const islandMin = new UnitCtrl(d, s.islandMin, { kind: 'number', unitText: 'mm²' });
   const islandsLabel = kdLabel('Remove islands:');
   const minLabel = kdLabel('Area limit:');
   const sync = (): void => {
-    const noNet = net.value === NO_NET_TEXT;
+    const noNet = net !== null && net.value === NO_NET_TEXT;
     warn.hidden = !noNet;
     // KiCad：沒有網路時 Remove islands 灰掉、固定 Never
     islands.disabled = noNet;
@@ -456,7 +513,7 @@ export async function copperZoneDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise
     gapLabel.classList.toggle('disabled', !thermal);
     spokeLabel.classList.toggle('disabled', !thermal);
   };
-  net.onChange(sync);
+  net?.onChange(sync);
   pads.onChange(sync);
   islands.onChange(sync);
   const page1 = formGrid(
@@ -468,9 +525,9 @@ export async function copperZoneDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise
     spokeLabel, spoke.el, spoke.unitEl,
   );
   const page2 = formGrid('auto auto auto', kdLabel('Outline display:'), hatch.el, kdLabel(''), kdLabel('Outline hatch pitch:'), pitch.el, pitch.unitEl);
-  const right = vbox(
+  const el = vbox(
     warn,
-    formGrid('auto 1fr', kdLabel('Zone name:'), name.el, kdLabel('Net name:'), net.el),
+    net ? formGrid('auto 1fr', kdLabel('Zone name:'), name.el, kdLabel('Net name:'), net.el) : formGrid('auto 1fr', kdLabel('Zone name:'), name.el),
     locked.el,
     notebook([
       { title: 'Clearances & Pad Connections', el: page1 },
@@ -479,30 +536,53 @@ export async function copperZoneDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise
     ]),
     formGrid('auto auto auto', kdLabel('Corner smoothing:'), sm.smooth.el, kdLabel(''), sm.rLabel, sm.radius.el, sm.radius.unitEl, islandsLabel, islands.el, kdLabel(''), minLabel, islandMin.el, islandMin.unitEl),
   );
-  d.body.append(hbox(vbox(kdLabel('Layers:'), layers.el), right));
   sync();
-  d.initialFocus = clearance.el;
-  if (!(await d.show())) return null;
-  const n = net.value === NO_NET_TEXT || net.value === null ? '' : net.value;
-  return {
-    ...s,
-    ...fill.read(),
-    layers: layers.value.length ? layers.value : s.layers,
-    name: name.value ?? s.name,
-    net: n,
-    locked: locked.value === true,
-    clearance: clearance.value ?? s.clearance,
-    minWidth: minWidth.value ?? s.minWidth,
-    pads: pads.value ?? s.pads,
-    thermalGap: gap.value ?? s.thermalGap,
-    spokeWidth: spoke.value ?? s.spokeWidth,
-    hatch: hatch.value ?? s.hatch,
-    hatchPitch: pitch.value ?? s.hatchPitch,
-    smoothing: sm.smooth.value ?? s.smoothing,
-    radius: sm.radius.value ?? s.radius,
-    islands: n ? (Number(islands.value ?? '0') as 0 | 1 | 2) : s.islands,
-    islandMin: islandMin.value ?? s.islandMin,
+  const read = (): ZoneSpec => {
+    const n = net ? (net.value === NO_NET_TEXT || net.value === null ? '' : net.value) : s.net;
+    return {
+      ...s,
+      ...fill.read(),
+      name: name.value ?? s.name,
+      net: n,
+      locked: locked.value === true,
+      clearance: clearance.value ?? s.clearance,
+      minWidth: minWidth.value ?? s.minWidth,
+      pads: pads.value ?? s.pads,
+      thermalGap: gap.value ?? s.thermalGap,
+      spokeWidth: spoke.value ?? s.spokeWidth,
+      hatch: hatch.value ?? s.hatch,
+      hatchPitch: pitch.value ?? s.hatchPitch,
+      smoothing: sm.smooth.value ?? s.smoothing,
+      radius: sm.radius.value ?? s.radius,
+      islands: n || !net ? (Number(islands.value ?? '0') as 0 | 1 | 2) : s.islands,
+      islandMin: islandMin.value ?? s.islandMin,
+    };
   };
+  return { el, read, focus: clearance.el };
+}
+
+/** Board Setup › Defaults 的新區域預設值面板。 */
+export function zoneDefaultsPanel(d: KiDialog, s: ZoneSpec): { el: HTMLElement; read(): ZoneSpec } {
+  const p = copperZonePanel(d, s);
+  p.el.classList.add('pcb-zone-defaults');
+  return p;
+}
+
+export async function copperZoneDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise<ZoneSpec | null> {
+  const d = new KiDialog({
+    title: 'Copper Zone Properties',
+    ok: 'OK',
+    cancel: 'Cancel',
+    units: ctx.units,
+    className: 'pcb-zone-dialog',
+    footer: ctx.existing ? [kdButton('Open Zone Manager...', () => undefined, 'Zone Manager 尚未支援')] : [],
+  });
+  const layers = new LayerChecklist(d, ctx.layers, s.layers, ctx.layerColor);
+  const panel = copperZonePanel(d, s, ctx.nets);
+  d.body.append(hbox(vbox(kdLabel('Layers:'), layers.el), panel.el));
+  d.initialFocus = panel.focus;
+  if (!(await d.show())) return null;
+  return { ...panel.read(), layers: layers.value.length ? layers.value : s.layers };
 }
 
 export async function ruleAreaDialog(s: ZoneSpec, ctx: ZoneDialogCtx): Promise<ZoneSpec | null> {
