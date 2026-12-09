@@ -2,7 +2,7 @@
 // fixtures/stroke-text-kicad.json 是規格與量得的外框，只有數字，沒有字形資料）。
 import { describe, expect, it } from 'vitest';
 import { fs, path } from '../testing/env';
-import { strokeAdvanceUnits, strokeTextBox, strokeTextCorners } from './stroke-font';
+import { strokeAdvanceUnits, strokeTextBox, strokeTextCorners, strokeTextLayoutBox } from './stroke-font';
 
 interface Row {
   text: string;
@@ -51,5 +51,22 @@ describe('stroke font text box vs KiCad 10.0.8', () => {
     expect(strokeAdvanceUnits('')).toBe(0);
     expect(Number.isInteger(strokeAdvanceUnits('Hello, World!'))).toBe(true);
     expect(strokeTextBox({ text: '   ', width: 1, height: 1, thickness: 0.15 })).toBeUndefined();
+  });
+});
+
+// KiCad 的 GetBoundingBox（排版外框，不看墨跡）：textbox.py 的 bbox 欄，三種字寬×字高×粗細、靠左／右 × 靠上／中／下、
+// 單行與多行（fixtures/stroke-text-bbox-kicad.json）。含 ~{} ^{} _{} 標記與第一行是空行的不在裡面（KiCad 的高度另有規則，沒有做）。
+describe('stroke font layout box (GetBoundingBox) vs KiCad 10.0.8', () => {
+  const bbox = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures/stroke-text-bbox-kicad.json'), 'utf8')) as (Omit<Row, 'shape'> & { bbox: [number, number, number, number] })[];
+  it('width = widest line − 0.2 × width + 3 × thickness; height from size, thickness and line count', () => {
+    expect(bbox.length).toBe(66);
+    let worst = 0;
+    for (const r of bbox) {
+      const b = strokeTextLayoutBox({ text: r.text, width: r.size[0], height: r.size[1], thickness: r.thickness, hJustify: r.h, vJustify: r.v });
+      const got = [b.minX, b.minY, b.maxX, b.maxY];
+      worst = Math.max(worst, ...got.map((v, i) => Math.abs(v - r.bbox[i]!)));
+    }
+    // 三行時行距的捨入差 6 nm
+    expect(worst).toBeLessThan(1e-5);
   });
 });

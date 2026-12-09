@@ -216,8 +216,27 @@ const PCBNEW_HOTKEY_ONLY = [
   'pcbnew.InteractiveEdit.properties',
 ];
 
+/**
+ * 只在右鍵選單（與熱鍵）出現的放置動作（15-H1，pcbnew-context-*.md）。右鍵選單的其他動作還沒實作，先不登錄熱鍵
+ * （例如 Back 的 Unroute Segment 會和畫多邊形時的 Delete Last Point 搶鍵）。
+ */
+const PCBNEW_CONTEXT_ONLY = [
+  'pcbnew.InteractiveEdit.moveExact',
+  'pcbnew.PositionRelative.positionRelative',
+  'pcbnew.Array.createArray',
+  'pcbnew.EditorControl.toggleLock',
+  'pcbnew.EditorControl.lock',
+  'pcbnew.EditorControl.unlock',
+  'common.Interactive.duplicate',
+  'pcbnew.InteractiveEdit.packAndMoveFootprints',
+  'pcbnew.InteractiveEdit.swap',
+  ...['alignLeft', 'alignCenterX', 'alignRight', 'alignTop', 'alignCenterY', 'alignBottom'].map((x) => `pcbnew.AlignAndDistribute.${x}`),
+  ...['HorizontallyCenters', 'HorizontallyGaps', 'VerticallyCenters', 'VerticallyGaps'].map((x) => `pcbnew.AlignAndDistribute.distribute${x}`),
+];
+
 const PCBNEW_KNOWN = new Set([
   ...Object.values(PCBNEW_MENU_ACTIONS),
+  ...PCBNEW_CONTEXT_ONLY,
   ...toolbarActions([...PCBNEW_TOOLBARS.TOP_MAIN, ...(PCBNEW_TOOLBARS.TOP_AUX ?? []), ...PCBNEW_TOOLBARS.LEFT, ...PCBNEW_TOOLBARS.RIGHT]),
   ...PCBNEW_HOTKEY_ONLY,
 ]);

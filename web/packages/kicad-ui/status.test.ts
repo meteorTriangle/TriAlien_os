@@ -15,6 +15,9 @@ import {
   KICAD10_HOTKEYS,
   PCBNEW_MENU_ACTIONS,
   PCBNEW_MENUS,
+  PCB_CONTEXT_ACTIONS,
+  PCB_CONTEXT_DYNAMIC,
+  PCB_CONTEXT_MENUS,
   SCH_CONTEXT_ACTIONS,
   SCH_CONTEXT_DYNAMIC,
   SCH_CONTEXT_MENUS,
@@ -83,10 +86,10 @@ interface Win {
 
 const recorded = (file: string) => rowsOf(parseMenuMarkdown(readFileSync(new URL(`${file}.md`, kicad10), 'utf8')));
 
-/** 原理圖右鍵選單：14 種物件的聯集（依第一次出現的順序），並記錄出現在幾種物件中。 */
-function contextRows(): Row[] {
+/** 右鍵選單：各種物件的聯集（依第一次出現的順序），並記錄出現在幾種物件中。 */
+function contextRows(all: Readonly<Record<string, MenuEntry[]>>): Row[] {
   const by = new Map<string, Row>();
-  for (const menus of Object.values(SCH_CONTEXT_MENUS))
+  for (const menus of Object.values(all))
     for (const r of rowsOf(menus)) {
       const e = by.get(r.path);
       if (e) e.kinds = (e.kinds ?? 1) + 1;
@@ -104,7 +107,7 @@ function windows(): Win[] {
   return [
     { file: 'project-manager', title: '專案管理器', phase: '12A', rows: rowsOf(KICAD_MENUS), app: { name: 'kicad-project', map: KICAD_MENU_ACTIONS, implemented: pm, dynamic: ['File/Open Recent', 'File/Open Demo Project', 'File/Close Project', 'File/Archive Project', 'File/Unarchive Project', 'Tools/Schematic Editor', 'Tools/PCB Editor', 'Tools/Edit Local File'] } },
     { file: 'schematic-editor', title: '原理圖編輯器', phase: '13B', rows: rowsOf(EESCHEMA_MENUS), app: { name: 'schematic', map: EESCHEMA_MENU_ACTIONS, implemented: sch } },
-    { file: 'schematic-context-*', title: '原理圖右鍵選單（14 種物件的聯集）', phase: '13B', rows: contextRows(), app: { name: 'schematic', map: SCH_CONTEXT_ACTIONS, implemented: sch, dynamic: SCH_CONTEXT_DYNAMIC } },
+    { file: 'schematic-context-*', title: '原理圖右鍵選單（14 種物件的聯集）', phase: '13B', rows: contextRows(SCH_CONTEXT_MENUS), app: { name: 'schematic', map: SCH_CONTEXT_ACTIONS, implemented: sch, dynamic: SCH_CONTEXT_DYNAMIC } },
     { file: 'symbol-editor', title: '符號編輯器', phase: '13B', rows: rowsOf(SYMEDIT_MENUS), app: { name: 'symbol-editor', map: SYMEDIT_MENU_ACTIONS, implemented: sym } },
     { file: 'symbol-library-browser', title: '符號瀏覽器', phase: '13B', rows: recorded('symbol-library-browser') },
     { file: 'simulator', title: '模擬器', phase: '13C', rows: recorded('simulator') },
@@ -112,6 +115,7 @@ function windows(): Win[] {
     { file: 'footprint-library-browser', title: '封裝瀏覽器', phase: '14', rows: recorded('footprint-library-browser') },
     { file: '3d-viewer', title: '3D 檢視器', phase: '14、18', rows: recorded('3d-viewer') },
     { file: 'pcb-editor', title: 'PCB 編輯器', phase: '15、16', rows: rowsOf(PCBNEW_MENUS), app: { name: 'pcb-editor', map: PCBNEW_MENU_ACTIONS, implemented: pcb } },
+    { file: 'pcbnew-context-*', title: 'PCB 編輯器右鍵選單（13 種選取的聯集）', phase: '15', rows: contextRows(PCB_CONTEXT_MENUS), app: { name: 'pcb-editor', map: PCB_CONTEXT_ACTIONS, implemented: pcb, dynamic: PCB_CONTEXT_DYNAMIC } },
     { file: 'gerber-viewer', title: 'Gerber 檢視器', phase: '18', rows: recorded('gerber-viewer') },
     { file: 'drawing-sheet-editor', title: '圖框編輯器', phase: '18A', rows: recorded('drawing-sheet-editor') },
     { file: 'image-converter', title: '圖片轉換器', phase: '18A', rows: recorded('image-converter') },
@@ -166,7 +170,7 @@ describe('docs/KICAD10_STATUS.md (PARITY §5)', () => {
   });
 
   it('every recorded window is tracked', () => {
-    const files = readdirSync(kicad10).filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'hotkeys-context.md' && !f.startsWith('schematic-context-')).map((f) => f.replace(/\.md$/, ''));
+    const files = readdirSync(kicad10).filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'hotkeys-context.md' && !f.startsWith('schematic-context-') && !f.startsWith('pcbnew-context-')).map((f) => f.replace(/\.md$/, ''));
     expect(windows().map((w) => w.file).filter((f) => !f.includes('*')).sort()).toEqual(files.sort());
   });
 

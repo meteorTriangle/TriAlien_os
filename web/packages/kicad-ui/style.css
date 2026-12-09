@@ -30,6 +30,10 @@
   position: fixed;
   z-index: 1000;
   min-width: 200px;
+  /* 比視窗高時捲動（GTK 是上下的捲動箭頭） */
+  max-height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
   padding: 4px 0;
   background: var(--bg);
   color: var(--fg);
@@ -44,7 +48,9 @@
   grid-template-columns: 22px 1fr auto 16px;
   align-items: center;
   gap: 6px;
-  height: 24px;
+  /* KiCad 10（GTK）的選單列高 25 px，分隔線 1 px（rec-pcb27 ctx-locked：Move 127、Move with Reference 152；Properties… 402、
+     隔一條分隔線的 Open in Footprint Editor 428） */
+  height: 25px;
   padding: 0 8px 0 4px;
   white-space: nowrap;
   cursor: default;
@@ -72,7 +78,7 @@
 
 .kui-menu-sep {
   height: 1px;
-  margin: 4px 0;
+  margin: 0;
   background: var(--line);
 }
 

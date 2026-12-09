@@ -20,7 +20,11 @@ export type FlipDir = 'tb' | 'lr';
 
 export type BoardOp =
   | { k: 'move'; d: Pt }
-  | { k: 'rotate'; c: Pt; deg: number }
+  /**
+   * `rigid`：封裝文字跟著轉、不做 Keep Upright 的折回（KiCad 的 SetOrientation，Swap 用：rec-pcb28 swap 的 B1 欄位
+   * 150° 轉 +120° 後是 270°，R 的旋轉則折回成 90°）。
+   */
+  | { k: 'rotate'; c: Pt; deg: number; rigid?: boolean }
   | { k: 'flip'; c: Pt; dir: FlipDir };
 
 /** 板的層資訊：銅層的疊構順序（F.Cu、In1…、B.Cu）與每層的編號。 */
@@ -238,7 +242,7 @@ const fpTextRotated = (n: SList, a: number, deg: number): number => (keepsUprigh
 
 function fpTextAngle(n: SList, a: number, op: BoardOp): number {
   if (op.k === 'move') return a;
-  if (op.k === 'rotate') return fpTextRotated(n, a, op.deg);
+  if (op.k === 'rotate') return op.rigid ? norm360(a + op.deg) : fpTextRotated(n, a, op.deg);
   const tb = norm180(180 - a);
   return op.dir === 'tb' ? tb : fpTextRotated(n, tb, 180);
 }

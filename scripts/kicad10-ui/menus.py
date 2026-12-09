@@ -169,7 +169,8 @@ def popup_do(path):
     node = popup_menu()
     if node is None:
         raise SystemExit('沒有開著的右鍵選單')
-    for name in path.split('/'):
+    # 名稱本身含 / 的子選單（PCB 的 Align/Distribute）：路徑改用 " > " 分隔
+    for name in (path.split(' > ') if ' > ' in path else path.split('/')):
         cur = node
         pred = lambda n, name=name, cur=cur: n is not cur and n.getRoleName() in ('menu', 'menu item', 'check menu item') and label(n).rstrip('.…') == name.rstrip('.…')
         node = find(node, pred)

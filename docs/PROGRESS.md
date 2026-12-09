@@ -14,6 +14,15 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-09**：**15-H1 放置與排列、PCB 右鍵選單**（D15-25）。
+  - **右鍵選單**：在畫布上按右鍵打開 KiCad 10.0.8 的選單，依選取的物件種類組合（13 種選取各錄了一份）；Locking、Attributes、Zoom、Grid 子選單的項目與勾選狀態照 KiCad。游標在已選取的物件上時保留選取。
+  - **Position**：Move Exactly（Shift+M）、Position Relative To（Shift+P，可在畫布上點參考物件或點）、多選時繞選取中心旋轉。
+  - **Create Array**（Ctrl+T）：格狀與圓形陣列，新編號與 KiCad 相同。
+  - **Align/Distribute**：6 種對齊與 4 種分佈，參考物件是按右鍵時游標下的物件。
+  - **其他**：Lock／Unlock（L）、Duplicate（Ctrl+D，複本跟著游標，點一下放下）、Swap（Alt+S，位置、角度與面一起換）、Pack and Move Footprints（P）。
+  - **規則來源**：全部從 KiCad 存出的檔量出（rec-pcb26～29 共 4 輪錄製）。多選旋轉中心要用 KiCad 的封裝外框（含欄位文字），所以用 pcbnew 模組量了文字外框，歸納出寬高公式，逐 nm 相同。
+  - **驗證**：placement 的 oracle 測試 22 項與 KiCad 存檔相同；Chromium 照錄製操作 20 個實驗，13 個存檔逐行相同，其餘的封裝或物件相同；console 沒有錯誤。
+  - **與 KiCad 不同／還沒做**：KiCad 按 M、P 後會把游標移到參考點，瀏覽器做不到——Pack 改成第一次移動滑鼠時參考點才跳到游標。移動後焊盤壓到走線時 KiCad 會改網路，留到 15-H2。Grouping 子選單（15-H2）、設計區塊與多通道（15-H3）還沒做。
 - **2026-12-09**：**15-G3 Net Inspector**（D15-24）。
   - **面板**：View › Panels › Net Inspector 打開，位置照 KiCad 10.0.8 停在畫布下方、左右工具列之間；Filter 搜尋框、齒輪選單、可排序與調欄寬的表格，欄寬、列高與 KiCad 相同。大板只畫看得到的列。
   - **數值**：每個網路的 Total／Via Count／Via Length／Track Length／Die Length／Pad Count 與每個銅層的長度，規則全從 KiCad 的表格歸納：走線伸進焊盤與過孔的部分怎麼算、過孔長度怎麼取疊層高度、網路類別的萬用字元與正規表示式。13 塊範例板 3492/3572 個網路完全相同。

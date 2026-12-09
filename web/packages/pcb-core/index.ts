@@ -16,3 +16,4 @@ export * from './barcode';
 export * from './table';
 export * from './net-inspector';
 export * from './drc/index';
+export * from './placement';

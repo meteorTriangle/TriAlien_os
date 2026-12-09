@@ -132,6 +132,17 @@ export {
   withoutEntries,
 } from './sch-context';
 export type { SchContextKind } from './sch-context';
+export {
+  PCB_CONTEXT_ACTIONS,
+  PCB_CONTEXT_DYNAMIC,
+  PCB_CONTEXT_GENERIC,
+  PCB_CONTEXT_MENUS,
+  PCB_CONTEXT_MULTI,
+  PCB_GRID_PRESETS,
+  composePcbContextMenu,
+  lockingSubmenu,
+} from './pcb-context';
+export type { PcbContextKind, PcbItemKind } from './pcb-context';
 export { menuPaths, normLabel, parseMenuMarkdown } from './menu-data';
 export {
   HOTKEY_CONTEXT_MENU,

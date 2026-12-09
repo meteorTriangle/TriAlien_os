@@ -77,6 +77,7 @@ import {
 import {
   ActionManager,
   BoardAppearance,
+  ContextMenu,
   Dock,
   FP_FILTER_LAYOUT,
   KICAD10_HOTKEYS,
@@ -88,21 +89,27 @@ import {
   PCBNEW_MENU_ACTIONS,
   PCBNEW_SCOPES,
   PCBNEW_TOOLBARS,
+  PCB_CONTEXT_ACTIONS,
   PropertyGrid,
   SelectionFilter,
   Toolbar,
   askText,
   clarifySelection,
   colorThemeStore,
+  composePcbContextMenu,
   fileDialog,
   implementHotkeyDialogs,
   kicadLengthFormat,
+  lockingSubmenu,
   setLengthDigits,
   pcbnewIncludes,
   resolveTheme,
   type AppearanceModel,
   type AppearanceNets,
+  type DynamicItem,
   type FileFilter,
+  type MenuEntry,
+  type PcbItemKind,
 } from '@webos/kicad-ui';
 import { Viewer3D } from '@webos/model3d';
 import { clear, h } from '../../src/dom';
@@ -111,7 +118,7 @@ import { baseName, parentOf } from '../../src/lib/paths';
 import { WebOS } from '../../src/sdk/client';
 import { openUserSettings } from '../shared/user-settings';
 import { PCB_OBJECT_ROWS, boardMessage, drawingSheetPrims, layerSelectorLabel, pcbLayerRows, predefinedSizes, trackWidthChoices, viaChoices, type PcbLayerRow, type PredefinedSizes } from './frame';
-import { kindTitle, messageFor, rowsFor, type PropsHost } from './props';
+import { kindTitle, messageFor, rowsFor, setFootprintAttr, type PropsHost } from './props';
 import { mergeRowGroups } from '../shared/kicad-props';
 import type { Prim } from '@webos/fp-editor';
 import { layerClassOf } from '../shared/draw';
@@ -133,6 +140,7 @@ import { boardSetupDialog } from './board-setup';
 import { teardropDialog } from './teardrop-dialog';
 import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
+import { align, createArray, distribute, duplicateNodes, moveExact, packPlan, positionRelative, setLock, swap, type PlacementHost } from './placement-ui';
 
 const PCB_FILTER: FileFilter = { label: 'KiCad PCB (*.kicad_pcb)', patterns: ['*.kicad_pcb'] };
 /** 和封裝編輯器相同的格點清單（KiCad 預設）。 */
@@ -227,10 +235,14 @@ let selCompiled: CompiledBoard | null = null;
 const addedNets = new Set<string>();
 /** 框選中：起點、目前點（世界座標）與方向（右→左＝碰到就選）。 */
 let dragBox: { a: { x: number; y: number }; b: { x: number; y: number }; crossing: boolean } | null = null;
-/** 移動中（M 或拖曳）：被移動物件以外的畫面、移動中物件的高亮批次、錨點與目前位移（mm）。 */
+/**
+ * 移動中（M、拖曳、Duplicate 與 Pack and Move 之後）：被移動物件以外的畫面、移動中物件的高亮批次、錨點與目前位移（mm）。
+ * `follow` 是錨點保持與游標的相對位置、點左鍵放下（Duplicate）；`tx` 表示開著一個復原交易（放下時提交，取消時整個復原）。
+ */
 let moving: {
   items: Pickable[];
-  mode: 'key' | 'drag';
+  mode: 'key' | 'drag' | 'follow';
+  tx?: boolean;
   anchor: { x: number; y: number };
   startRaw: { x: number; y: number };
   delta: { x: number; y: number };
@@ -1221,7 +1233,7 @@ function moveAnchor(items: readonly Pickable[], cursor: { x: number; y: number }
  * 所以 M 是讓錨點直接跳到游標（位置關係與 KiCad 相同）；拖曳時錨點保持與游標的相對位置再吸附格點
  * （KiCad 的拖曳沒有錄到，推定）。
  */
-function startMove(mode: 'key' | 'drag', cursorRaw: { x: number; y: number }): void {
+function startMove(mode: 'key' | 'drag' | 'follow', cursorRaw: { x: number; y: number }, opts: { tx?: boolean; anchor?: { x: number; y: number }; defer?: boolean } = {}): void {
   if (!selected.length) return;
   if (selected.some((it) => it.node.head === 'table_cell')) setSelection(promoteCells(selected));
   const items = selected.filter((it) => !it.fp || !selected.some((t) => t.node === it.fp));
@@ -1230,14 +1242,16 @@ function startMove(mode: 'key' | 'drag', cursorRaw: { x: number; y: number }): v
   moving = {
     items,
     mode,
-    anchor: moveAnchor(items, cursorRaw),
+    tx: opts.tx,
+    anchor: opts.anchor ?? moveAnchor(items, cursorRaw),
     startRaw: cursorRaw,
     delta: { x: 0, y: 0 },
     base: compileBoard(scene.prims.filter((p) => !set.has(p)), () => new Path2D()),
     moved: highlight(movedPrims),
   };
   setStatus('Move：點左鍵放下，Esc 取消');
-  if (mode === 'key') updateMove(cursorRaw);
+  // defer：第一次移動滑鼠才讓錨點跳到游標（Pack：KiCad 按 P 後版面先停在原選取的左上角，沒動滑鼠就點也放在那裡）
+  if (mode === 'key' && !opts.defer) updateMove(cursorRaw);
   requestDraw();
 }
 
@@ -1255,6 +1269,15 @@ function finishMove(commit: boolean): void {
   setStatus('');
   if (!m) return;
   const d = { x: nm(m.delta.x), y: nm(m.delta.y) };
+  if (m.tx) {
+    // Duplicate／Pack and Move：一起算一步復原；取消時複本拿掉、位置還原（KiCad 取消的結果沒有錄到，推定）
+    if (commit) {
+      if (d.x || d.y) applyOp('move', m.items, { k: 'move', d });
+      editor.history.commit();
+    } else editor.history.rollback();
+    docChanged();
+    return;
+  }
   if (commit && (d.x || d.y)) applyOp('move', m.items, { k: 'move', d });
   else requestDraw();
 }
@@ -1854,6 +1877,253 @@ function markerAt(p: { x: number; y: number }): DrcViolation | undefined {
   return undefined;
 }
 
+// ───────────── 放置與排列（15-H）、右鍵選單 ─────────────
+
+let ctxMenu: ContextMenu | undefined;
+/** 右鍵選單打開時游標下的選取物件（對齊的參考物件）。 */
+let ctxUnder: Pickable | undefined;
+/** Select Item…／Select Point…：對話框暫時關著，下一次左鍵回傳物件或吸附後的點，Esc 取消。 */
+let picking: { kind: 'item' | 'point'; resolve: (v: Pickable | { x: number; y: number } | null) => void } | null = null;
+
+/** 選取換成頂層物件：封裝的子物件換成封裝，表格格子換成表格。 */
+function selectionTops(): Pickable[] {
+  const out: Pickable[] = [];
+  for (const it of promoteCells(selected)) {
+    const t = it.fp ? picks.byNode.get(it.fp) : it;
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
+/** 游標下的選取物件（換成頂層），對齊用。 */
+function selectedUnder(p: { x: number; y: number } | null): Pickable | undefined {
+  if (!p) return undefined;
+  const tops = selectionTops();
+  for (const hit of pickAt(picks, p, 4 / view.scale, accepts)) {
+    const t = hit.fp ? picks.byNode.get(hit.fp) : hit;
+    if (t && tops.includes(t)) return t;
+  }
+  return undefined;
+}
+
+function pickOnCanvas(kind: 'item' | 'point'): Promise<Pickable | { x: number; y: number } | null> {
+  const was = dialogOpen;
+  dialogOpen = false;
+  setStatus(kind === 'item' ? 'Select Item：點選參考物件，Esc 取消' : 'Select Point：點選參考點，Esc 取消');
+  return new Promise((resolve) => {
+    picking = {
+      kind,
+      resolve: (v) => {
+        dialogOpen = was;
+        setStatus('');
+        resolve(v);
+      },
+    };
+  });
+}
+
+const placementHost: PlacementHost = {
+  root: () => doc.root,
+  ectx: () => ectx,
+  tops: selectionTops,
+  pickOf: (n) => picks.byNode.get(n),
+  setSelection: (items) => setSelection(items),
+  units: () => units,
+  edit: (name, targets, fn) => editNodes(name, targets, fn),
+  transaction: (name, fn) => {
+    editor.history.transaction(name, () =>
+      fn({
+        insert: (nodes) => {
+          for (const n of nodes) editor.insert(n, doc.root, undefined, name);
+        },
+        edit: (nodes, f) => editor.edit(name, nodes, f),
+      }),
+    );
+    docChanged();
+  },
+  localOrigin: () => localOrigin,
+  status: (t) => setStatus(t),
+  pickItem: async () => {
+    const v = await pickOnCanvas('item');
+    return v && 'node' in v ? v : null;
+  },
+  pickPoint: async () => {
+    const v = await pickOnCanvas('point');
+    return v && !('node' in v) ? v : null;
+  },
+  describe: (it) => describe(it),
+};
+
+/** 開對話框的放置動作：同一時間只開一個，移動中不開。 */
+async function withDialog(fn: () => Promise<void>): Promise<void> {
+  if (dialogOpen || moving || picking) return;
+  dialogOpen = true;
+  try {
+    await fn();
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
+  }
+}
+
+/**
+ * Duplicate（Ctrl+D）：複本成為選取並跟著游標移動（rec-pcb28 dup：P2 的複本隨游標從 (99,107) 移到 (102,110)；duptrack 同），
+ * 點左鍵放下；複製與移動是一步復原，Esc 取消時複本拿掉（推定）。
+ */
+function duplicateSelection(): void {
+  if (moving || !selected.length) return;
+  const cursor = hoverRaw ?? hover;
+  editor.history.begin('Duplicate');
+  const copies = duplicateNodes({ ...placementHost, transaction: (_name, fn) => fn({ insert: (nodes) => nodes.forEach((n) => editor.insert(n, doc.root, undefined, 'Duplicate')), edit: (nodes, f) => editor.edit('Duplicate', nodes, f) }) });
+  if (!copies.length) {
+    editor.history.rollback();
+    return;
+  }
+  docChanged();
+  setSelection(copies.map((n) => picks.byNode.get(n)).filter((x): x is Pickable => !!x));
+  if (cursor) startMove('follow', cursor, { tx: true });
+  else editor.history.commit();
+}
+
+/**
+ * Pack and Move（P）：選取的封裝排成一塊放在原選取範圍的左上角，再跟著游標移動（參考點是排好後離游標最近的焊盤或放置點，
+ * 見 packPlan），點左鍵放下。KiCad 會把游標移到參考點；瀏覽器不能移動游標，所以第一次移動滑鼠時參考點跳到游標，
+ * 沒動就點則放在排好的位置（rec-pcb29 packb／packe）。
+ * 排列與移動是一步復原；Esc 取消時回到原位（rec-pcb29 packesc：存出的檔與原檔相同）。
+ */
+function packAndMove(): void {
+  if (moving) return;
+  const cursor = hover ?? hoverRaw;
+  if (!cursor) return;
+  const items = selectionTops().filter((it) => it.node.head === 'footprint');
+  const plan = packPlan(items, { x: nm(cursor.x), y: nm(cursor.y) });
+  if (!plan) return;
+  editor.history.begin('Pack and Move Footprints');
+  editor.edit('Pack and Move Footprints', items.map((it) => it.node), () => {
+    items.forEach((it, i) => transformItem(it.node, { k: 'move', d: plan.deltas[i]! }, ectx));
+  });
+  docChanged();
+  const moved = items.map((it) => picks.byNode.get(it.node)).filter((x): x is Pickable => !!x);
+  setSelection(moved);
+  startMove('key', hoverRaw ?? cursor, { tx: true, defer: true, anchor: { x: plan.anchor.x / 1e6, y: plan.anchor.y / 1e6 } });
+}
+
+/** 選單上物件的種類（kicad-ui 的 composePcbContextMenu 依此組合）。 */
+function contextKindOf(it: Pickable): PcbItemKind {
+  switch (it.kind) {
+    case 'footprint':
+      return 'footprint';
+    case 'pad':
+      return 'pad';
+    case 'track':
+    case 'arc':
+      return 'track';
+    case 'via':
+      return 'via';
+    case 'zone':
+      return 'zone';
+    case 'shape':
+      return 'shape';
+    case 'text':
+    case 'field':
+    case 'fptext':
+      return 'text';
+    default:
+      return null;
+  }
+}
+
+const attrFlag = (fp: SList, flag: string): boolean => (fp.child('attr')?.atoms() ?? []).map(String).includes(flag);
+
+/**
+ * KiCad 的右鍵：游標下的物件不在選取中就改選它，空白處清除選取；再依選取物件組合 KiCad 10 記錄的選單（kicad-ui 的
+ * PCB_CONTEXT_MENUS）。繪圖工具中與移動中不開（KiCad 這時是工具自己的選單，尚未記錄）。
+ */
+function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
+  if (!ctxMenu || tool !== 'select' || moving || picking) return;
+  const tol = 4 / view.scale;
+  // 游標在選取中的物件上：保留選取（剛按 L 鎖住的物件不受 Selection Filter 影響，rec-pcb27 locked 顯示 Unlock）
+  const inSel = (it: Pickable): boolean => selected.includes(it) || (!!it.fp && selected.some((s) => s.node === it.fp));
+  if (!pickAt(picks, p, tol, inSel).length) {
+    const hit = pickAt(picks, p, tol, accepts)[0];
+    if (hit) setSelection([hit]);
+    else if (selected.length) setSelection([]);
+  }
+  ctxUnder = selectedUnder(p);
+  const tops = selectionTops();
+  let menu: MenuEntry[] = composePcbContextMenu(selected.map(contextKindOf));
+  menu = lockingSubmenu(menu, tops.length > 0 && tops.every((it) => it.locked));
+  const dyn: Record<string, DynamicItem> = {};
+  dyn['Locking/Lock'] = { run: () => setLock(placementHost, 'lock') };
+  dyn['Locking/Unlock'] = { run: () => setLock(placementHost, 'unlock') };
+  const fps = tops.filter((it) => it.node.head === 'footprint').map((it) => it.node);
+  for (const [label, flag] of [
+    ['Exclude from Bill of Materials', 'exclude_from_bom'],
+    ['Exclude from Position Files', 'exclude_from_pos_files'],
+  ] as const) {
+    const all = fps.length > 0 && fps.every((fp) => attrFlag(fp, flag));
+    dyn[`Attributes/${label}`] = { checked: all, enabled: fps.length > 0, run: () => editNodes('Footprint Attributes', fps, () => fps.forEach((fp) => setFootprintAttr(fp, flag, !all))) };
+  }
+  // Zoom：勾選最接近目前倍率的一項
+  const z = kicadZoom(view.scale);
+  const nearest = ZOOM_STEPS.reduce((b, x) => (Math.abs(Math.log(x / z)) < Math.abs(Math.log(b / z)) ? x : b), ZOOM_STEPS[0]!);
+  const at = mouseAt;
+  for (const zs of ZOOM_STEPS) {
+    dyn[`Zoom/Zoom: ${zs.toFixed(2)}`] = {
+      checked: zs === nearest,
+      run: () => {
+        const { w, h: hh } = canvasSize();
+        view = zoomAt(view, w, hh, at ?? { x: w / 2, y: hh / 2 }, scaleFromKicadZoom(zs) / view.scale);
+        requestDraw();
+      },
+    };
+  }
+  for (const mm of PCB_GRIDS_MM) {
+    dyn[`Grid/${gridText(mm)}`] = {
+      checked: Math.abs(mm - gridStep) < 1e-9,
+      run: () => {
+        gridStep = mm;
+        gridSel.value = String(mm);
+        syncStatus();
+        requestDraw();
+      },
+    };
+  }
+  ctxMenu.open(menu, e.clientX, e.clientY, dyn);
+}
+
+/** 放置與排列的動作（15-H1）。 */
+function implementPlacement(a: (id: string, run: () => void, enabled?: () => boolean) => void): void {
+  const sel = (): boolean => selected.length > 0;
+  const many = (n: number) => (): boolean => selectionTops().length >= n;
+  a('pcbnew.InteractiveEdit.moveExact', () => void withDialog(() => moveExact(placementHost)), sel);
+  a('pcbnew.PositionRelative.positionRelative', () => void withDialog(() => positionRelative(placementHost)), sel);
+  a('pcbnew.Array.createArray', () => void withDialog(() => createArray(placementHost)), sel);
+  const al = (id: string, k: Parameters<typeof align>[1]): void =>
+    a(id, () => {
+      // 選單：右鍵時游標下的物件；熱鍵：現在游標下的物件
+      const under = ctxMenu?.isOpen ? ctxUnder : (ctxUnder ?? selectedUnder(hoverRaw));
+      ctxUnder = undefined;
+      align(placementHost, k, under);
+    }, many(2));
+  al('pcbnew.AlignAndDistribute.alignLeft', 'left');
+  al('pcbnew.AlignAndDistribute.alignCenterX', 'centerX');
+  al('pcbnew.AlignAndDistribute.alignRight', 'right');
+  al('pcbnew.AlignAndDistribute.alignTop', 'top');
+  al('pcbnew.AlignAndDistribute.alignCenterY', 'centerY');
+  al('pcbnew.AlignAndDistribute.alignBottom', 'bottom');
+  a('pcbnew.AlignAndDistribute.distributeHorizontallyCenters', () => distribute(placementHost, 'hCenters'), many(3));
+  a('pcbnew.AlignAndDistribute.distributeHorizontallyGaps', () => distribute(placementHost, 'hGaps'), many(3));
+  a('pcbnew.AlignAndDistribute.distributeVerticallyCenters', () => distribute(placementHost, 'vCenters'), many(3));
+  a('pcbnew.AlignAndDistribute.distributeVerticallyGaps', () => distribute(placementHost, 'vGaps'), many(3));
+  a('pcbnew.EditorControl.lock', () => setLock(placementHost, 'lock'), sel);
+  a('pcbnew.EditorControl.unlock', () => setLock(placementHost, 'unlock'), sel);
+  a('pcbnew.EditorControl.toggleLock', () => setLock(placementHost, 'toggle'), sel);
+  a('common.Interactive.duplicate', () => duplicateSelection(), sel);
+  a('pcbnew.InteractiveEdit.packAndMoveFootprints', () => packAndMove(), () => selectionTops().some((it) => it.node.head === 'footprint'));
+  a('pcbnew.InteractiveEdit.swap', () => swap(placementHost), many(2));
+}
+
 async function main(): Promise<void> {
   const settings = await openUserSettings(webos);
   const colors = colorThemeStore(settings);
@@ -2011,7 +2281,11 @@ async function main(): Promise<void> {
   a('pcbnew.GlobalEdit.editTeardrops', () => void openTeardrops());
   a('common.Interactive.cancel', () => {
     // 畫到一半：Esc 先取消這一筆，再按一次才結束工具（rec-pcb9 每個實驗都是 Esc Esc）
-    if (moving) finishMove(false);
+    if (picking) {
+      const pk = picking;
+      picking = null;
+      pk.resolve(null);
+    } else if (moving) finishMove(false);
     else if (dragBox) dragBox = null;
     else if (tool === 'draw') {
       if (!drawTool.cancel()) endTools();
@@ -2140,6 +2414,7 @@ async function main(): Promise<void> {
   a('pcbnew.InteractiveMove.move', () => {
     if (!moving && hover) startMove('key', hoverRaw ?? hover);
   }, hasSel);
+  implementPlacement(a);
   a('pcbnew.InteractiveEdit.properties', () => {
     if (selected.length === 1) void openItemDialog(selected[0]!).then((done) => !done && !dock.isVisible('properties') && dock.toggle('properties'));
     else if (!dock.isVisible('properties')) dock.toggle('properties');
@@ -2154,6 +2429,11 @@ async function main(): Promise<void> {
     onClose: () => canvas.focus(),
   });
   actions.attach(window);
+  ctxMenu = new ContextMenu(actions, PCB_CONTEXT_ACTIONS);
+  ctxMenu.onClose(() => {
+    if (!document.querySelector('dialog:modal')) canvas.focus();
+    requestDraw();
+  });
 
   fillCombos();
   const tbTop = new Toolbar(PCBNEW_TOOLBARS.TOP_MAIN, actions, 'horizontal', {
@@ -2207,7 +2487,7 @@ let press: { screen: { x: number; y: number }; raw: { x: number; y: number }; sh
 
 /** 滑鼠：滾輪以游標為中心縮放，中鍵或右鍵拖曳平移；左鍵給原型的佈線工具；游標座標顯示在狀態列。 */
 function attachMouse(): void {
-  let drag: { x: number; y: number; cx: number; cy: number } | null = null;
+  let drag: { x: number; y: number; cx: number; cy: number; button: number; moved: boolean } | null = null;
   const pos = (e: MouseEvent): { x: number; y: number } => {
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -2232,7 +2512,7 @@ function attachMouse(): void {
   canvas.addEventListener('pointerdown', (e) => {
     canvas.focus();
     if (e.button === 1 || e.button === 2) {
-      drag = { ...pos(e), cx: view.cx, cy: view.cy };
+      drag = { ...pos(e), cx: view.cx, cy: view.cy, button: e.button, moved: false };
       canvas.setPointerCapture(e.pointerId);
       e.preventDefault();
       return;
@@ -2292,9 +2572,16 @@ function attachMouse(): void {
     }
     if (tool === 'select') {
       const raw = world(pos(e));
+      if (picking) {
+        const pk = picking;
+        picking = null;
+        if (pk.kind === 'point') pk.resolve(snap(raw));
+        else pk.resolve(pickAt(picks, raw, 4 / view.scale, accepts)[0] ?? null);
+        return;
+      }
       if (moving) {
-        // M 的移動：點左鍵放下
-        if (moving.mode === 'key') finishMove(true);
+        // M、Duplicate、Pack and Move 的移動：點左鍵放下
+        if (moving.mode !== 'drag') finishMove(true);
         return;
       }
       press = { screen: pos(e), raw, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, clientX: e.clientX, clientY: e.clientY, started: false };
@@ -2340,6 +2627,7 @@ function attachMouse(): void {
       dragBox.crossing = p.x < press.screen.x;
       requestDraw();
     }
+    if (drag && !drag.moved && Math.hypot(p.x - drag.x, p.y - drag.y) > 4) drag.moved = true;
     if (drag) {
       const k = model.flip ? -1 : 1;
       interact();
@@ -2355,8 +2643,11 @@ function attachMouse(): void {
   });
   canvas.addEventListener('pointerup', (e) => {
     if (drag) {
+      const d = drag;
       drag = null;
       canvas.releasePointerCapture(e.pointerId);
+      // 右鍵沒有拖曳：右鍵選單（拖曳是平移）
+      if (d.button === 2 && e.button === 2 && !d.moved) openContextMenu(e, world(pos(e)));
     }
     if (e.button === 0 && press) {
       const pr = press;
@@ -2367,7 +2658,9 @@ function attachMouse(): void {
         const b = dragBox;
         dragBox = null;
         const box = { minX: Math.min(b.a.x, b.b.x), minY: Math.min(b.a.y, b.b.y), maxX: Math.max(b.a.x, b.b.x), maxY: Math.max(b.a.y, b.b.y) };
-        const got = pickBox(picks, box, b.crossing, accepts);
+        // 框選的順序是文件順序（KiCad 的 Swap 依選取順序兩兩交換，rec-pcb28 swap3 的 P1 經過背面）
+        const order = new Map(doc.root.items.map((n, i) => [n, i] as const));
+        const got = pickBox(picks, box, b.crossing, accepts).sort((x, y) => (order.get(topOf(x)) ?? 0) - (order.get(topOf(y)) ?? 0));
         if (pr.ctrl) setSelection(selected.filter((x) => !got.includes(x)));
         else if (pr.shift) setSelection([...selected, ...got.filter((x) => !selected.includes(x))]);
         else setSelection(got);

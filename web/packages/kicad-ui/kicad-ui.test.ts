@@ -3,15 +3,22 @@ import { describe, expect, it } from 'vitest';
 import {
   ActionManager,
   FIXED_KEYS,
+  PCB_CONTEXT_ACTIONS,
+  PCB_CONTEXT_GENERIC,
+  PCB_CONTEXT_MENUS,
+  PCB_GRID_PRESETS,
   SCH_CONTEXT_ACTIONS,
   SCH_CONTEXT_GENERIC,
   SCH_CONTEXT_MENUS,
   SCH_GRID_PRESETS,
   SCH_ZOOM_PRESETS,
   composeContextMenu,
+  composePcbContextMenu,
+  lockingSubmenu,
   unitLetter,
   unitSubmenu,
   withoutEntries,
+  type PcbContextKind,
   type SchContextKind,
   EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, ICONS, eeschemaIncludes, KICAD_MENUS, KICAD_MENU_ACTIONS, KICAD_TOOLBAR, KICAD10_HOTKEYS, PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
 import type { KeyEventLike } from '@webos/settings';
@@ -21,7 +28,7 @@ const ev = (key: string, mods: Partial<KeyEventLike> = {}): KeyEventLike & { pre
 
 describe('recorded KiCad 10 menus', () => {
   it('every recorded window parses into a non-empty menu tree', () => {
-    const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'hotkeys-context.md' && !f.startsWith('schematic-context-'));
+    const files = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'hotkeys-context.md' && !f.startsWith('schematic-context-') && !f.startsWith('pcbnew-context-'));
     expect(files.length).toBe(13);
     for (const f of files) {
       const menus = parseMenuMarkdown(readFileSync(new URL(f, dir), 'utf8'));
@@ -433,4 +440,70 @@ describe('docs/KICAD10_HOTKEYS.md row by row (PARITY §3.4)', () => {
       expect(shadowed).toEqual(ed.shadowed);
     });
   }
+});
+
+describe('PCB editor context menus (recorded from KiCad 10)', () => {
+  const kinds = Object.keys(PCB_CONTEXT_MENUS) as PcbContextKind[];
+  const paths = (items: MenuEntry[]): string[] => menuPaths(items);
+
+  it('every recorded selection has a context menu file and it parses', () => {
+    const files = readdirSync(dir).filter((f) => f.startsWith('pcbnew-context-') && f.endsWith('.md'));
+    expect(files.map((f) => f.slice('pcbnew-context-'.length, -3)).sort()).toEqual([...kinds].sort());
+    for (const k of kinds) expect(PCB_CONTEXT_MENUS[k].length, k).toBeGreaterThan(5);
+  });
+
+  it('the context map only uses recorded paths and real KiCad action names, and recorded keys match the action defaults', () => {
+    const all = new Set(kinds.flatMap((k) => paths(PCB_CONTEXT_MENUS[k])));
+    const hk = new Map(parseHotkeys(KICAD10_HOTKEYS).map((h) => [h.id, h.key]));
+    for (const [p, id] of Object.entries(PCB_CONTEXT_ACTIONS)) {
+      expect(all.has(p), p).toBe(true);
+      expect(hk.has(id), id).toBe(true);
+    }
+    let checked = 0;
+    const walk = (items: MenuEntry[], prefix: string): void => {
+      for (const e of items) {
+        if (e.type === 'menu') walk(e.items, `${prefix}${e.label}/`);
+        else if (e.type === 'item' && e.key) {
+          const id = PCB_CONTEXT_ACTIONS[`${prefix}${e.label.replace(/(\.\.\.|…)$/, '')}`];
+          if (id) {
+            expect(hk.get(id), `${prefix}${e.label}`).toBe(e.key);
+            checked++;
+          }
+        }
+      }
+    };
+    for (const k of kinds) walk(PCB_CONTEXT_MENUS[k], '');
+    expect(checked).toBeGreaterThan(100);
+  });
+
+  it('chooses the menu by selection like KiCad: count-dependent items and mixed selections', () => {
+    expect(composePcbContextMenu([])).toBe(PCB_CONTEXT_MENUS.none);
+    expect(composePcbContextMenu(['footprint'])).toBe(PCB_CONTEXT_MENUS.footprint);
+    expect(composePcbContextMenu(['footprint', 'footprint'])).toEqual(PCB_CONTEXT_MENUS['footprint-pair']);
+    expect(composePcbContextMenu(['footprint', 'footprint', 'footprint'])).toEqual(PCB_CONTEXT_MENUS.footprints);
+    // 四個封裝：同三個（Distribute 在，Clearance Resolution 不在）
+    const four = paths(composePcbContextMenu(['footprint', 'footprint', 'footprint', 'footprint']));
+    expect(four).toContain('Align/Distribute/Distribute Horizontally by Centers');
+    expect(four).not.toContain('Clearance Resolution');
+    expect(paths(composePcbContextMenu(['track', 'track']))).toEqual(paths(PCB_CONTEXT_MENUS.tracks));
+    const three = paths(composePcbContextMenu(['track', 'track', 'track']));
+    expect(three).not.toContain('Clearance Resolution');
+    expect(three).toContain('Align/Distribute/Distribute Vertically with Even Gaps');
+    expect(paths(composePcbContextMenu(['pad', 'footprint']))).toEqual(paths(PCB_CONTEXT_MENUS['pad-footprint']));
+    const mixed = paths(composePcbContextMenu(['footprint', 'via']));
+    expect(mixed).toContain('Move');
+    expect(mixed).toContain('Position/Move Exactly');
+    expect(mixed).not.toContain('Open in Footprint Editor');
+    expect(composePcbContextMenu([null])).toBe(PCB_CONTEXT_GENERIC);
+    expect(paths(PCB_CONTEXT_GENERIC)).toEqual(expect.arrayContaining(['Move', 'Cut', 'Delete', 'Select All']));
+    expect(PCB_CONTEXT_GENERIC[0]!.type).not.toBe('separator');
+  });
+
+  it('shows Unlock when the selection is locked, and reads the grid list from the recording', () => {
+    const lockLabels = (m: MenuEntry[]): string[] => (m.find((e) => e.type === 'menu' && e.label === 'Locking') as Extract<MenuEntry, { type: 'menu' }>).items.flatMap((e) => (e.type === 'item' ? [e.label] : []));
+    expect(lockLabels(lockingSubmenu(PCB_CONTEXT_MENUS.footprint, true))).toEqual(['Unlock', 'Toggle Lock']);
+    expect(lockLabels(lockingSubmenu(PCB_CONTEXT_MENUS.footprint, false))).toEqual(['Lock', 'Toggle Lock']);
+    expect(PCB_GRID_PRESETS.length).toBe(22);
+    expect(PCB_GRID_PRESETS[0]).toEqual({ label: '25.4000 mm (1000.00 mils)', mm: 25.4 });
+  });
 });

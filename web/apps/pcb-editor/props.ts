@@ -743,15 +743,7 @@ function footprintRows(it: Pickable, host: PropsHost): RowGroup[] {
       const f = fieldOf(n, name);
       if (f) f.items[2] = String(v);
     })());
-  const setAttr = (k: string, v: boolean): void => {
-    const cur = (n.child('attr')?.atoms() ?? []).map(String).filter((x) => x !== k);
-    const next = v ? [...cur, k] : cur;
-    // KiCad 的順序：類型（smd／through_hole）在前，旗標依 board_only、exclude_from_pos_files、exclude_from_bom、allow_missing_courtyard、dnp
-    const ORDER = ['smd', 'through_hole', 'board_only', 'exclude_from_pos_files', 'exclude_from_bom', 'allow_soldermask_bridges', 'allow_missing_courtyard', 'dnp'];
-    next.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
-    if (next.length) n.set('attr', next.map((x) => sym(x)), ['property']);
-    else n.removeChild('attr');
-  };
+  const setAttr = (k: string, v: boolean): void => setFootprintAttr(n, k, v);
   const flagRow = (name: string, k: string): Row => row(name, 'bool', attr.includes(k), (v) => set(`set ${name}`, () => setAttr(k, v === true))());
   const opt = (head: string): string => (n.child(head) ? `${n.num(head)} mm` : '');
   return [
@@ -1048,4 +1040,14 @@ function zoneFilledArea(polys: SList[]): number {
     a += Math.abs(s) / 2;
   }
   return a;
+}
+
+/** 封裝的 (attr …) 旗標：KiCad 的順序是類型（smd／through_hole）在前，旗標依 board_only、exclude_from_pos_files、exclude_from_bom、allow_missing_courtyard、dnp。 */
+export function setFootprintAttr(n: SList, k: string, v: boolean): void {
+  const cur = (n.child('attr')?.atoms() ?? []).map(String).filter((x) => x !== k);
+  const next = v ? [...cur, k] : cur;
+  const ORDER = ['smd', 'through_hole', 'board_only', 'exclude_from_pos_files', 'exclude_from_bom', 'allow_soldermask_bridges', 'allow_missing_courtyard', 'dnp'];
+  next.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  if (next.length) n.set('attr', next.map((x) => sym(x)), ['property']);
+  else n.removeChild('attr');
 }

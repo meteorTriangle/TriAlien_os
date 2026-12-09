@@ -197,6 +197,30 @@ export function strokeTextBox(s: StrokeTextSpec): { minX: number; minY: number; 
   return s.mirror ? { minX: -b.maxX, minY: b.minY, maxX: -b.minX, maxY: b.maxY } : b;
 }
 
+/**
+ * 文字的排版外框（KiCad 的 GetBoundingBox；錨點在原點、未旋轉），不看字形墨跡：封裝外框含欄位時用這個
+ * （rec-pcb27／29 Move Exactly 多選的旋轉中心）。由 textbox.py 量的 bbox 歸納（字寬×字高×粗細＝1×1×0.15、
+ * 0.9×1.1×0.15、2×1.5×0.3、0.7×0.7×0.15，靠左／右 × 靠上／中／下，單行與多行）：
+ * - 寬＝最寬一行的前進寬 − 0.2 × 字寬 ＋ 3 × 粗細；靠左 [0, 寬]、靠右 [−寬, 0]、置中 ±寬/2。
+ * - 設 k＝字高 ＋ 3 × 粗細、多出的行高 e＝(行數 − 1) × 行距：靠上 [−0.17k, k＋e]、靠下 [−(k＋e), 0.17k]、
+ *   置中 ±(1.17k＋e)/2。
+ * 沒有量到、照推定處理的：粗體（粗細用字寬 / 5）、斜體（不錯切）；第一行是空行或有上劃線時 KiCad 的高度不同，這裡不管。
+ */
+export function strokeTextLayoutBox(s: StrokeTextSpec): { minX: number; minY: number; maxX: number; maxY: number } {
+  const t = s.bold ? s.width / 5 : s.thickness;
+  const lines = (s.text.endsWith('\n') ? s.text.slice(0, -1) : s.text).split('\n');
+  let wu = 0;
+  for (const line of lines) wu = Math.max(wu, strokeAdvanceUnits(line));
+  const w = (wu * s.width) / 21 - 0.2 * s.width + 3 * t;
+  const k = s.height + 3 * t;
+  const e = (lines.length - 1) * STROKE_LINE_PITCH * s.height;
+  const v = s.vJustify ?? 'center';
+  const [minY, maxY] = v === 'top' ? [-0.17 * k, k + e] : v === 'bottom' ? [-(k + e), 0.17 * k] : [-(1.17 * k + e) / 2, (1.17 * k + e) / 2];
+  const h = s.hJustify ?? 'center';
+  const [x0, x1] = h === 'left' ? [0, w] : h === 'right' ? [-w, 0] : [-w / 2, w / 2];
+  return s.mirror ? { minX: -x1, minY, maxX: -x0, maxY } : { minX: x0, minY, maxX: x1, maxY };
+}
+
 /** 外框四角（順時針，板座標）：以 `d` 外擴、旋轉 `angleDeg`（KiCad 角度，逆時針為正）、移到 `at`。 */
 export function strokeTextCorners(s: StrokeTextSpec, at: Vec2, angleDeg: number, d = 0): Vec2[] | undefined {
   const b = strokeTextBox(s);
