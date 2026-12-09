@@ -40,6 +40,8 @@ export {
   BOARD_LAYER_LABELS,
   boardColor,
   boardColorItems,
+  fpColorItems,
+  fpTheme,
   pcbTheme,
   pcbThemeName,
   withBoardColor,
@@ -91,9 +93,10 @@ export { parseToolbars, toolbarActions } from './toolbar-data';
 export type { ToolbarItem, ToolbarSet } from './toolbar-data';
 export { MenuBar, UNSUPPORTED_TITLE } from './menubar';
 export { ContextMenu } from './context-menu';
-export { GRID_DEFAULTS, OVERRIDE_KEYS, PCB_GRIDS_MM, PCB_GRID_PROFILE, SCH_GRID_PROFILE, gridLabel, gridPrefsStore, gridsPage, normalizeGridPrefs, overrideFor, parseGridSize, pcbGridLabel } from './grid-prefs';
-export type { GridPrefs, GridPrefsOf, GridPrefsStore, GridProfile, OverrideKey, PcbGridPrefs, PcbOverrideKey } from './grid-prefs';
+export { GRID_DEFAULTS, OVERRIDE_KEYS, PCB_GRIDS_MM, FP_GRID_PROFILE, PCB_GRID_PROFILE, SCH_GRID_PROFILE, gridLabel, gridPrefsStore, gridsPage, normalizeGridPrefs, overrideFor, parseGridSize, pcbGridLabel } from './grid-prefs';
+export type { FpGridPrefs, FpOverrideKey, GridPrefs, GridPrefsOf, GridPrefsStore, GridProfile, OverrideKey, PcbGridPrefs, PcbOverrideKey } from './grid-prefs';
 export {
+  FP_TOOLBAR_DEFAULTS,
   PCB_TOOLBAR_DEFAULTS,
   SCH_TOOLBAR_DEFAULTS,
   SYM_TOOLBAR_DEFAULTS,
@@ -104,12 +107,15 @@ export {
   gridSettingsDialog,
   gridsPageSpec,
   pcbColorsPageSpec,
+  fpEditorPages,
+  fpPrefsStores,
   pcbEditorPages,
   pcbPrefsStores,
   pickColor,
   sharedEditorPages,
   symbolColorsPageSpec,
   toolbarsPageSpec,
+  type FpPrefsStores,
   type PcbPrefsStores,
 } from './preferences';
 export { NEW_TEMPLATE_NAME, fieldTemplatesPage, fieldTemplatesStore, missingTemplates, moveTemplate, normalizeFieldTemplates } from './field-templates';
@@ -118,7 +124,7 @@ export { colorPreview } from './colors-preview';
 export { boardColorsPage, schematicColorsPage, symbolColorsPage } from './colors-page';
 export { defaultsOf, formPage, formStore, normalizeForm } from './form-page';
 export type { FieldSpec, FormSpec, FormStore, FormValues } from './form-page';
-export { PCB_DISPLAY_SPEC, PCB_EDITING_SPEC, PCB_ORIGINS_SPEC, SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
+export { FP_DISPLAY_SPEC, FP_ORIGINS_SPEC, PCB_DISPLAY_SPEC, PCB_EDITING_SPEC, PCB_ORIGINS_SPEC, SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
 export {
   DEFAULT_FOOTPRINT_DEFAULTS,
   DEFAULT_GRAPHIC_DEFAULTS,
@@ -245,3 +251,5 @@ export { MessagePanel, type MessageField } from './message-panel';
 export { isTextInput, readClipboardText, writeClipboardText } from './clipboard';
 export { EDIT_DEFAULTS, editPrefsStore, incrementLabel, normalizeEditPrefs, type EditPrefs, type EditPrefsStore } from './edit-prefs';
 export { MOUSE_DEFAULTS, TRACKPAD_SCROLL, autoPanDelta, canDragItem, dragZoomFactor, motionPans, mousePrefsStore, normalizeMousePrefs, traceCrosshair, trackCtrlKey, wheelAction, type CrosshairMode, type MousePrefs, type MousePrefsStore } from './mouse-prefs';
+export { DEFAULT_USER_LAYERS, MAX_USER_LAYERS, normalizeUserLayers, userLayerIds, userLayerName, userLayersPage, userLayersPageSpec, userLayersStore } from './user-layers';
+export type { UserLayerName, UserLayersPrefs, UserLayersStore } from './user-layers';

@@ -346,6 +346,35 @@ export function boardColorItems(layerName: (layer: string) => string | undefined
   return out;
 }
 
+/**
+ * 封裝編輯器的 Colors 頁項目（rec-pcb51 pcb51-colors-combo：只有 20 項、不捲動）：F.Cu、Internal Layers（主題的 `copper.in1`）、
+ * B.Cu，再來是依名稱排序的物件；沒有其他板層、Pad／Track net names、Selection highlight 與 Via holes。
+ */
+export function fpColorItems(): BoardColorItem[] {
+  return [
+    { key: 'copper.f', label: 'F.Cu', layer: 'F.Cu' },
+    { key: 'copper.in1', label: 'Internal Layers', layer: 'In1.Cu' },
+    { key: 'copper.b', label: 'B.Cu', layer: 'B.Cu' },
+    { key: 'anchor', label: 'Anchors' },
+    { key: 'background', label: 'Background' },
+    { key: 'outline_area', label: 'Board outline area' },
+    { key: 'conflicts_shadow', label: 'Courtyard collision shadow' },
+    { key: 'cursor', label: 'Cursor' },
+    { key: 'drc_error', label: 'DRC errors' },
+    { key: 'drc_exclusion', label: 'DRC exclusions' },
+    { key: 'drc_warning', label: 'DRC warnings' },
+    { key: 'worksheet', label: 'Drawing sheet' },
+    { key: 'grid', label: 'Grid' },
+    { key: 'grid_axes', label: 'Grid axes' },
+    { key: 'aux_items', label: 'Helper items' },
+    { key: 'locked_shadow', label: 'Locked item shadow' },
+    { key: 'plated_hole', label: 'Non-plated holes' },
+    { key: 'page_limits', label: 'Page limits' },
+    { key: 'points', label: 'Points' },
+    { key: 'ratsnest', label: 'Ratsnest' },
+  ];
+}
+
 /** 主題檔 board 區（`copper.f` 這種鍵到 `copper` 物件裡）的顏色；沒有或壞掉時用 KiCad Default 的，再沒有就是 null。 */
 export function boardColor(theme: KiCadColorTheme, key: string): Rgba | null {
   const get = (t: KiCadColorTheme): unknown => {
@@ -378,13 +407,18 @@ export interface ColorThemeSettings {
    * （15-H4 之前 PCB 編輯器用的就是 `theme`，舊設定照舊）。
    */
   pcbTheme: string;
+  /**
+   * 封裝編輯器的主題（KiCad 的 footprint_editor.json 各自存一份；下拉有 KiCad Classic，rec-pcb50 fp-colors-choices）。
+   * 預設 KiCad Default。
+   */
+  fpTheme: string;
   /** 使用者主題（名稱 → 主題）。內建主題唯讀。 */
   user: Record<string, KiCadColorTheme>;
 }
 
 export const BUILTIN_THEME_NAMES: readonly string[] = ['KiCad Default', 'KiCad Classic'];
 export const DEFAULT_THEME_NAME = 'KiCad Default';
-/** KiCad Classic 只給原理圖與符號編輯器：PCB 編輯器的主題下拉沒有它（rec-pcb49），它的 board 區也和 Default 一樣。 */
+/** KiCad Classic：PCB 編輯器的主題下拉沒有它（rec-pcb49），原理圖、符號與封裝編輯器有；它的 board 區和 Default 一樣。 */
 export const CLASSIC_THEME_NAME = 'KiCad Classic';
 
 export const isBuiltinTheme = (name: string): boolean => BUILTIN_THEME_NAMES.includes(name);
@@ -408,6 +442,7 @@ export function normalizeColorSettings(raw: unknown): ColorThemeSettings {
     theme: known(o.theme) ? o.theme : DEFAULT_THEME_NAME,
     symTheme: o.symTheme === '' ? '' : known(o.symTheme) ? o.symTheme : '',
     pcbTheme: o.pcbTheme === '' ? '' : known(o.pcbTheme) ? o.pcbTheme : '',
+    fpTheme: known(o.fpTheme) ? o.fpTheme : DEFAULT_THEME_NAME,
     user,
   };
 }
@@ -429,6 +464,21 @@ export const pcbThemeName = (s: ColorThemeSettings): string => {
   return n === CLASSIC_THEME_NAME ? DEFAULT_THEME_NAME : n;
 };
 export const pcbTheme = (s: ColorThemeSettings): KiCadColorTheme => resolveTheme(s, pcbThemeName(s));
+/** 封裝編輯器實際使用的主題。 */
+export const fpTheme = (s: ColorThemeSettings): KiCadColorTheme => resolveTheme(s, s.fpTheme);
+
+/**
+ * 偏好設定對話框裡每個 Colors 頁（符號、原理圖、封裝、PCB）各拿一份開啟時的設定，按 OK 時依序寫回。只寫回這一頁改過的部分：
+ * 主題的選擇（theme／symTheme／pcbTheme／fpTheme 中改過的）與新增或改過的使用者主題，其他保持 `cur`（前面的頁已寫入的值），
+ * 這樣後寫的頁不會蓋掉前面頁面的修改。`before` 是這一頁開啟時的設定，`after` 是這一頁目前的值。
+ */
+export function mergeColorSettings(cur: ColorThemeSettings, before: ColorThemeSettings, after: ColorThemeSettings): ColorThemeSettings {
+  const out: ColorThemeSettings = { ...cur, user: { ...cur.user } };
+  for (const k of ['theme', 'symTheme', 'pcbTheme', 'fpTheme'] as const) if (after[k] !== before[k]) out[k] = after[k];
+  for (const [name, t] of Object.entries(after.user)) if (JSON.stringify(t) !== JSON.stringify(before.user[name])) out.user[name] = t;
+  for (const name of Object.keys(before.user)) if (!(name in after.user)) delete out.user[name];
+  return normalizeColorSettings(out);
+}
 
 export interface ColorThemeStore {
   get(): ColorThemeSettings;

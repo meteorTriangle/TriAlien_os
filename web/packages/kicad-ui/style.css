@@ -2409,3 +2409,16 @@
 .kui-fpgfx .kui-form-row .kui-form-lead { min-width: 14em; }
 .kui-fpdef-add, .kui-fpdef-del { border: 1px solid var(--line); background: var(--bg-alt); color: inherit; cursor: pointer; border-radius: 3px; min-width: 24px; margin-left: 6px; }
 .kui-fpdef-add { align-self: flex-start; }
+
+/* Preferences › Footprint Editor › User Layer Names（rec-pcb51 row9：User layers 下拉 49×34；表格到頁底，表頭 23 px，Layer 欄 288 px；＋ 與刪除鈕在下面） */
+.kui-ulayers { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; gap: 6px; }
+.kui-ulayers-top { display: flex; align-items: center; gap: 5px; }
+.kui-ulayers-count { width: 56px; height: 34px; }
+.kui-ulayers-table { flex: 1; min-height: 120px; display: flex; flex-direction: column; background: var(--kui-bg, var(--k-ffffff, #fff)); border: 1px solid var(--kui-border, var(--k-dddddd, #ddd)); }
+.kui-ulayers-head, .kui-ulayers-row { display: grid; grid-template-columns: 288px 1fr; }
+.kui-ulayers-head { height: 23px; align-items: center; background: var(--kui-bg-alt, var(--k-f2f1f0, #f2f1f0)); }
+.kui-ulayers-head > span { padding-left: 2px; }
+.kui-ulayers-body { flex: 1; overflow: auto; }
+.kui-ulayers-row.selected { outline: 2px solid #3584e4; outline-offset: -2px; }
+.kui-ulayers-row > select, .kui-ulayers-row > input { height: 26px; border: 0; border-right: 1px solid var(--kui-border, var(--k-dddddd, #ddd)); border-bottom: 1px solid var(--kui-border, var(--k-dddddd, #ddd)); background: transparent; color: inherit; }
+.kui-ulayers-bar { display: flex; gap: 25px; }

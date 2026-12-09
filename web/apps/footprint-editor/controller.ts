@@ -73,6 +73,8 @@ export interface ControllerEnv {
   grid(): number;
   /** 格點原點（Edit › Grid Origin…；預設 0,0）。 */
   gridOrigin?(): Vec2;
+  /** 吸附格點（Display Options › Snap to grid：Never，或 When grid shown 而格點隱藏時是 false）。 */
+  snapOn?(): boolean;
   /** 選取篩選器與圖層可見性：這個物件現在能不能被選到。 */
   accepts(it: FpItem): boolean;
   /** 文件內容、選取、預覽（拖曳或繪圖中）或目前的工具變了。 */
@@ -187,6 +189,7 @@ export class FpController {
   }
 
   private snap(p: Vec2): Vec2 {
+    if (this.env.snapOn && !this.env.snapOn()) return p;
     const g = this.env.grid();
     const o = this.env.gridOrigin?.() ?? { x: 0, y: 0 };
     return g > 0 ? { x: o.x + Math.round((p.x - o.x) / g) * g, y: o.y + Math.round((p.y - o.y) / g) * g } : p;
@@ -313,6 +316,11 @@ export class FpController {
 
   get moving(): boolean {
     return this.mode.k === 'move';
+  }
+
+  /** 移動中的節點的種類（Grid Overrides 用）；沒在移動時是空陣列。 */
+  get movingHeads(): string[] {
+    return this.mode.k === 'move' ? this.mode.nodes.map((n) => n.head) : [];
   }
 
   pointerDown(sx: number, sy: number, mods: Mods): void {

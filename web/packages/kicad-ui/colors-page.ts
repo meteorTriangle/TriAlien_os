@@ -214,6 +214,8 @@ export interface BoardColorsPageOptions extends ColorsPageOptions {
   items: readonly BoardColorItem[];
   /** 右邊的預覽（PCB 編輯器自己的示範板）；沒有時只有背景色。 */
   preview?: (theme: KiCadColorTheme) => HTMLElement;
+  /** 哪個編輯器的主題：PCB（`pcbTheme`，下拉沒有 Classic）或封裝編輯器（`fpTheme`，有 Classic）。預設 PCB。 */
+  editor?: 'pcb' | 'fp';
 }
 
 /**
@@ -222,7 +224,10 @@ export interface BoardColorsPageOptions extends ColorsPageOptions {
  */
 export function boardColorsPage(initial: ColorThemeSettings, o: BoardColorsPageOptions): { el: HTMLElement; value(): ColorThemeSettings; reset(): void } {
   const st = normalizeColorSettings(initial);
-  let name = pcbThemeName(st);
+  const fp = o.editor === 'fp';
+  let name = fp ? st.fpTheme : pcbThemeName(st);
+  /** 沒換主題時 pcbTheme 保持原值（空字串＝沿用原理圖的主題）。 */
+  const opened = name;
   const root = el('div', 'kui-colors board');
   const head = el('div', 'kui-colors-head');
   const combo = el('select', 'kd-choice') as HTMLSelectElement;
@@ -270,7 +275,7 @@ export function boardColorsPage(initial: ColorThemeSettings, o: BoardColorsPageO
   }
 
   const render = (): void => {
-    combo.replaceChildren(...themeOptions(st, true));
+    combo.replaceChildren(...themeOptions(st, !fp));
     combo.value = name;
     const t = current();
     for (const [k, sw] of swatches) {
@@ -281,7 +286,8 @@ export function boardColorsPage(initial: ColorThemeSettings, o: BoardColorsPageO
       sw.disabled = readOnly();
       sw.title = readOnly() ? THEME_ALPHA_NOTE : '';
     }
-    const bg = boardColor(t, 'background');
+    // 封裝編輯器的 Colors 頁右邊是空的（rec-pcb51 pcb51-colors-combo），不鋪背景色
+    const bg = fp ? null : boardColor(t, 'background');
     previewBox.style.background = bg ? cssColor(bg) : '';
     previewBox.replaceChildren(...(o.preview ? [o.preview(t)] : []));
   };
@@ -315,7 +321,7 @@ export function boardColorsPage(initial: ColorThemeSettings, o: BoardColorsPageO
   render();
   return {
     el: root,
-    value: () => normalizeColorSettings({ ...st, pcbTheme: name }),
+    value: () => normalizeColorSettings(fp ? { ...st, fpTheme: name } : { ...st, pcbTheme: name === opened ? st.pcbTheme : name }),
     // Reset Colors to Defaults：目前的使用者主題的板子色彩換回 KiCad Default 的（內建主題不動）
     reset: () => {
       if (!readOnly()) st.user[name] = { ...current(), board: JSON.parse(JSON.stringify(KICAD_DEFAULT_THEME.board ?? {})) as Record<string, unknown> };

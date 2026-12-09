@@ -12,15 +12,17 @@ import { COMMON_SPEC, MAINTENANCE_SPEC, commonPrefsStore, maintenanceHandlers, w
 import { ContextMenu } from './context-menu';
 import { mousePrefsStore, type MousePrefsStore } from './mouse-prefs';
 import { mousePrefsPage } from './preferences-mouse';
-import { PCB_GRID_PROFILE, SCH_GRID_PROFILE, gridsPage, gridPrefsStore, type GridProfile, type GridPrefsStore, type PcbOverrideKey } from './grid-prefs';
+import { FP_GRID_PROFILE, PCB_GRID_PROFILE, SCH_GRID_PROFILE, gridsPage, gridPrefsStore, type FpOverrideKey, type GridProfile, type GridPrefsStore, type PcbOverrideKey } from './grid-prefs';
 import { toolbarPrefsStore, toolbarsPage, type ToolbarDefaults, type ToolbarPrefsStore } from './toolbar-prefs';
 import { formPage, formStore, type FormSpec, type FormStore } from './form-page';
-import { boardColorItems, colorThemeStore, cssColor, parseColor, rgbHex, type BoardColorItem, type ColorThemeStore, type KiCadColorTheme, type Rgba } from './color-theme';
+import { boardColorItems, colorThemeStore, fpColorItems, mergeColorSettings, cssColor, parseColor, rgbHex, type BoardColorItem, type ColorThemeStore, type KiCadColorTheme, type Rgba } from './color-theme';
 import { boardColorsPage, schematicColorsPage, symbolColorsPage } from './colors-page';
 import { PCBNEW_TOOLBARS } from './pcbnew';
+import { FPEDIT_TOOLBARS } from './fpedit';
+import { userLayersPageSpec, userLayersStore, type UserLayersStore } from './user-layers';
 import { fieldTemplatesPage, fieldTemplatesStore, type FieldTemplatesStore } from './field-templates';
 import { EESCHEMA_TOOLBARS } from './eeschema';
-import { PCB_DISPLAY_SPEC, PCB_EDITING_SPEC, PCB_ORIGINS_SPEC, SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
+import { FP_DISPLAY_SPEC, FP_ORIGINS_SPEC, PCB_DISPLAY_SPEC, PCB_EDITING_SPEC, PCB_ORIGINS_SPEC, SCH_DISPLAY_SPEC, SCH_EDITING_SPEC, SYM_DISPLAY_SPEC, SYM_EDITING_SPEC } from './prefs-specs';
 import { SYMEDIT_TOOLBARS } from './symedit';
 import { HOTKEY_CONTEXT_MENU, HotkeyEditor, actionInfo, createHotkeyStore, kicadKeyText, type HotkeyRow } from './hotkeys';
 import { normLabel, type MenuEntry } from './menu-data';
@@ -164,8 +166,9 @@ export function pickColor(title: string, initial: Rgba): Promise<Rgba | null> {
 export function colorsPageSpec(store: ColorThemeStore): PrefsPageSpec {
   return {
     create() {
-      const p = schematicColorsPage(store.get(), { ask: (t, i) => askText(t, i, 'Theme name:', ''), pick: pickColor });
-      return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
+      const before = store.get();
+      const p = schematicColorsPage(before, { ask: (t, i) => askText(t, i, 'Theme name:', ''), pick: pickColor });
+      return { el: p.el, reset: p.reset, commit: () => store.set(mergeColorSettings(store.get(), before, p.value())) };
     },
   };
 }
@@ -199,11 +202,13 @@ export function fieldTemplatesPageSpec(store: FieldTemplatesStore): PrefsPageSpe
 }
 
 /** PCB 編輯器的 Colors 頁：`items` 帶板上的自訂層名稱；`preview` 是編輯器畫的示範板。 */
-export function pcbColorsPageSpec(store: ColorThemeStore, o: { items?: () => readonly BoardColorItem[]; preview?: (theme: KiCadColorTheme) => HTMLElement } = {}): PrefsPageSpec {
+export function pcbColorsPageSpec(store: ColorThemeStore, o: { items?: () => readonly BoardColorItem[]; preview?: (theme: KiCadColorTheme) => HTMLElement; editor?: 'pcb' | 'fp' } = {}): PrefsPageSpec {
   return {
     create() {
-      const p = boardColorsPage(store.get(), { ask: (t, i) => askText(t, i, 'Theme name:', ''), pick: pickColor, items: o.items?.() ?? boardColorItems(), preview: o.preview });
-      return { el: p.el, reset: p.reset, commit: () => store.set(p.value()) };
+      const items = o.items?.() ?? (o.editor === 'fp' ? fpColorItems() : boardColorItems());
+      const before = store.get();
+      const p = boardColorsPage(before, { ask: (t, i) => askText(t, i, 'Theme name:', ''), pick: pickColor, items, preview: o.preview, editor: o.editor });
+      return { el: p.el, reset: p.reset, commit: () => store.set(mergeColorSettings(store.get(), before, p.value())) };
     },
   };
 }
@@ -242,6 +247,45 @@ export function pcbEditorPages(s: PcbPrefsStores, colors: Parameters<typeof pcbC
 }
 
 /** PCB 編輯器的預設工具列（rec-pcb2 讓 KiCad 寫出的 pcbnew 工具列 JSON）。 */
+/** 封裝編輯器的偏好設定（Display Options、Grids、Origins & Axes、Colors、Toolbars、User Layer Names）存放處。 */
+export interface FpPrefsStores {
+  display: FormStore;
+  origins: FormStore;
+  grids: GridPrefsStore<FpOverrideKey>;
+  toolbars: ToolbarPrefsStore;
+  colors: ColorThemeStore;
+  userLayers: UserLayersStore;
+}
+
+export function fpPrefsStores(settings: Settings): FpPrefsStores {
+  return {
+    display: formStore(settings, 'kicad.fp.display', FP_DISPLAY_SPEC),
+    origins: formStore(settings, 'kicad.fp.origins', FP_ORIGINS_SPEC),
+    grids: gridPrefsStore(settings, 'kicad.fp.grids', FP_GRID_PROFILE),
+    toolbars: toolbarPrefsStore(settings, 'kicad.fp.toolbars', FP_TOOLBAR_DEFAULTS),
+    colors: colorThemeStore(settings),
+    userLayers: userLayersStore(settings),
+  };
+}
+
+/** 封裝編輯器 KiCad 樹上的九頁（Editing Options、Footprint Defaults、Graphics Defaults 的存放在 fp-prefs）。 */
+export function fpEditorPages(settings: Settings, s: FpPrefsStores = fpPrefsStores(settings)): Record<string, PrefsPageSpec> {
+  return {
+    'Footprint Editor/Display Options': formPageSpec(s.display, FP_DISPLAY_SPEC),
+    'Footprint Editor/Grids': gridsPageSpec(s.grids, FP_GRID_PROFILE),
+    'Footprint Editor/Origins & Axes': formPageSpec(s.origins, FP_ORIGINS_SPEC),
+    'Footprint Editor/Editing Options': formPageSpec(fpEditingStore(settings), FP_EDITING_SPEC),
+    'Footprint Editor/Colors': pcbColorsPageSpec(s.colors, { editor: 'fp' }),
+    'Footprint Editor/Toolbars': toolbarsPageSpec(s.toolbars, FP_TOOLBAR_DEFAULTS),
+    'Footprint Editor/Footprint Defaults': footprintDefaultsPageSpec(footprintDefaultsStore(settings)),
+    'Footprint Editor/Graphics Defaults': graphicsDefaultsPageSpec(graphicDefaultsStore(settings)),
+    'Footprint Editor/User Layer Names': userLayersPageSpec(s.userLayers),
+  };
+}
+
+/** 封裝編輯器的預設工具列（KiCad 的 Toolbars 頁：Left、Right、Top main）。 */
+export const FP_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: FPEDIT_TOOLBARS.LEFT, Right: FPEDIT_TOOLBARS.RIGHT, 'Top main': FPEDIT_TOOLBARS.TOP_MAIN };
+
 export const PCB_TOOLBAR_DEFAULTS: ToolbarDefaults = { Left: PCBNEW_TOOLBARS.LEFT, Right: PCBNEW_TOOLBARS.RIGHT, 'Top main': PCBNEW_TOOLBARS.TOP_MAIN, 'Top auxiliary': PCBNEW_TOOLBARS.TOP_AUX ?? [] };
 
 /** 原理圖編輯器與符號編輯器的預設工具列（Preferences › Toolbars 與各編輯器共用，兩邊不會各寫一份而不同步）。 */
@@ -266,9 +310,7 @@ export function sharedEditorPages(settings: Settings): Record<string, PrefsPageS
     'Schematic Editor/Colors': colorsPageSpec(colors),
     'Schematic Editor/Toolbars': toolbarsPageSpec(toolbarPrefsStore(settings, 'kicad.sch.toolbars', SCH_TOOLBAR_DEFAULTS), SCH_TOOLBAR_DEFAULTS),
     'Schematic Editor/Field Name Templates': fieldTemplatesPageSpec(fieldTemplatesStore(settings)),
-    'Footprint Editor/Editing Options': formPageSpec(fpEditingStore(settings), FP_EDITING_SPEC),
-    'Footprint Editor/Graphics Defaults': graphicsDefaultsPageSpec(graphicDefaultsStore(settings)),
-    'Footprint Editor/Footprint Defaults': footprintDefaultsPageSpec(footprintDefaultsStore(settings)),
+    ...fpEditorPages(settings),
     ...pcbEditorPages(pcbPrefsStores(settings)),
   };
 }

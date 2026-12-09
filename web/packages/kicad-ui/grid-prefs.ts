@@ -16,6 +16,8 @@ export type OverrideKey = 'connected' | 'wires' | 'text' | 'graphics';
 export type GridPrefs = GridPrefsOf<OverrideKey>;
 export type PcbOverrideKey = 'footprints' | 'tracks' | 'vias' | 'text' | 'graphics';
 export type PcbGridPrefs = GridPrefsOf<PcbOverrideKey>;
+export type FpOverrideKey = 'pads' | 'text' | 'graphics';
+export type FpGridPrefs = GridPrefsOf<FpOverrideKey>;
 
 /** 實作用的寬鬆型別：覆寫項目以 `ov` 取用。 */
 interface Loose {
@@ -109,6 +111,29 @@ export const PCB_GRID_PROFILE: GridProfile<PcbOverrideKey> = {
     footprints: { on: false, mm: 0.25 },
     tracks: { on: false, mm: 0.05 },
     vias: { on: false, mm: 0.1 },
+    text: { on: false, mm: 0.1 },
+    graphics: { on: false, mm: 0.5 },
+  },
+  label: pcbGridLabel,
+  editText: (mm) => `${trim(mm)} mm`,
+  unit: 'mm',
+};
+
+/**
+ * 封裝編輯器的 Grids 頁（kicad10/dialogs/preferences/fp-grids.txt）：格點清單與 PCB 相同，快速格點 0.5／0.25 mm，
+ * 覆寫只有 Pads／Text／Graphics 三種、預設都關（0.25、0.1、0.5 mm）。
+ */
+export const FP_GRID_PROFILE: GridProfile<FpOverrideKey> = {
+  overrides: [
+    { key: 'pads', label: 'Pads:' },
+    { key: 'text', label: 'Text:' },
+    { key: 'graphics', label: 'Graphics:' },
+  ],
+  defaults: {
+    grids: [...PCB_GRIDS_MM],
+    fast1: 15,
+    fast2: 16,
+    pads: { on: false, mm: 0.25 },
     text: { on: false, mm: 0.1 },
     graphics: { on: false, mm: 0.5 },
   },

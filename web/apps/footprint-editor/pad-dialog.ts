@@ -30,6 +30,7 @@ import {
 } from '@webos/fp-editor';
 import { CheckCtrl, ChoiceCtrl, ComboCtrl, KiDialog, TextCtrl, UnitCtrl, formGrid, hbox, kdLabel, notebook, staticBox, vbox } from '@webos/kicad-ui';
 import type { ItemDialogCtx } from './item-dialogs';
+import { userCoords } from '../shared/user-coords';
 
 export interface PadDialogCtx extends ItemDialogCtx {
   /** 把焊盤（暫時的節點，位置歸零）畫進預覽畫布。 */
@@ -121,8 +122,9 @@ export async function padDialog(node: SList, ctx: PadDialogCtx): Promise<boolean
   // ── General ──
   const type = new ChoiceCtrl<string>(d, PAD_KINDS.map(([, l]) => l), PAD_KINDS.find(([k]) => k === p.kind)?.[1] ?? 'SMD');
   const number = new TextCtrl(d, p.number);
-  const posX = L(p.x);
-  const posY = L(p.y);
+  // 位置跟著 Origins & Axes 的 X／Y 方向（D15-31）
+  const posX = new UnitCtrl(d, p.x, { coord: { axis: 'x', t: userCoords } });
+  const posY = new UnitCtrl(d, p.y, { coord: { axis: 'y', t: userCoords } });
   const padstack = new ChoiceCtrl<string>(d, PADSTACK_MODES.map(([, l]) => l), PADSTACK_MODES.find(([m]) => m === p.padstackMode)?.[1] ?? 'Normal');
   const editLayer = new ChoiceCtrl<string>(d, editLayerChoices(p.padstackMode).map(([v, l]) => ({ value: v, label: l })), 'F.Cu');
   editLayer.disabled = p.padstackMode === 'normal';

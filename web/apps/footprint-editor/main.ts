@@ -57,7 +57,6 @@ import {
   FPEDIT_MENUS,
   FPEDIT_MENU_ACTIONS,
   FPEDIT_SCOPES,
-  FPEDIT_TOOLBARS,
   FPEDIT_TREE_ACTIONS,
   FPEDIT_TREE_MENUS,
   RadioCtrl,
@@ -72,7 +71,6 @@ import {
   SelectionFilter,
   TextCtrl,
   Toolbar,
-  colorThemeStore,
   KICAD_DEFAULT_THEME,
   fileDialog,
   formGrid,
@@ -81,9 +79,21 @@ import {
   kdLabel,
   kicadLengthFormat,
   setLengthDigits,
-  resolveTheme,
+  COORD_ROW,
+  FP_TOOLBAR_DEFAULTS,
+  effectiveToolbar,
+  fpEditorPages,
+  fpPrefsStores,
+  fpTheme,
+  overrideFor,
+  pcbGridLabel,
+  userLayerName,
   type FileFilter,
+  type FpPrefsStores,
 } from '@webos/kicad-ui';
+import { defaultFpPrefs, fpOverrideKindFor, fpToolOverrideKind, readFpPrefs } from './fp-editor-prefs';
+import { setUserCoords, userCoordTransform, userCoords } from '../shared/user-coords';
+import { drawCrosshair } from '../shared/crosshair';
 import { FootprintPreview3D } from './preview3d';
 import { ModelLoader } from './models3d';
 import { configurePaths, readUserPathVars } from '../kicad-project/libmgr';
@@ -148,9 +158,18 @@ let fitted = false;
 let controller: FpController;
 let tbTop: Toolbar | null = null;
 
-/** 電路板格點（mm）：KiCad 10.0.8 封裝編輯器格點下拉選單的實際內容與順序（`rec-fpedit.sh` 之前的探索錄製，另有 Edit Grids… 項目）。 */
-const PCB_GRIDS_MM = [25.4, 12.7, 6.35, 5.08, 2.54, 1.27, 0.635, 0.508, 0.254, 0.127, 0.0508, 0.0254, 5, 2.5, 1, 0.5, 0.25, 0.2, 0.1, 0.05, 0.025, 0.01];
-const gridText = (mm: number): string => `${mm.toFixed(4)} mm (${(mm / 0.0254).toFixed(2)} mils)`;
+/** Preferences › Footprint Editor（D15-31）：格點清單、格點樣式、游標、座標方向、主題、工具列、使用者層數。 */
+let fpStores: FpPrefsStores | null = null;
+let fpPrefs = defaultFpPrefs();
+/** 主題的 board 區（游標色）。 */
+let themeBoard = KICAD_DEFAULT_THEME.board as Record<string, unknown>;
+let rebuildAppearance: () => void = () => undefined;
+let applyToolbars: () => void = () => undefined;
+/** View › Grid Overrides（左側工具列的切換）。 */
+let gridOverridesOn = true;
+/** 格點清單（Preferences › Grids；預設是 KiCad 10.0.8 的 22 個格點）。 */
+const gridList = (): number[] => fpPrefs.grids.grids;
+const gridText = pcbGridLabel;
 /** 縮放下拉選單的數值（KiCad 的 Zoom 單位，90 dpi）：KiCad 10.0.8 實際清單；清單最前面是 `Zoom Auto`，其次是目前的縮放。 */
 const ZOOM_STEPS = [0.13, 0.22, 0.35, 0.6, 1, 1.5, 2.2, 3.5, 5, 8, 13, 20, 35, 50, 80, 130, 220, 300];
 
@@ -160,7 +179,12 @@ const statusMsg = h('span', { class: 'grow' }, '');
 const statusCoords = h('span', { class: 'muted' }, '');
 // 內部單位是 nm：面板與對話框的 mm 都顯示到 6 位（rec-pcb10 pn-dim、dim-orth-dlg 的 0.58642）
 setLengthDigits({ mm: 6 });
-const propGrid = new PropertyGrid(kicadLengthFormat(() => 'mm', { mm: 6 }));
+const propGrid = new PropertyGrid({ ...kicadLengthFormat(() => 'mm', { mm: 6 }), coord: userCoords, coordRow: COORD_ROW });
+// 封裝編輯器的座標以封裝錨點為原點，只跟著 X／Y 方向（Origins & Axes 只有這兩項，rec-pcb51 row3）
+setUserCoords(userCoordTransform(() => ({ origin: { x: 0, y: 0 }, invertX: fpPrefs.invertX, invertY: fpPrefs.invertY })));
+const cursorCanvas = h('canvas', { class: 'fp-cursor', 'aria-hidden': 'true' });
+/** 游標在畫布上（離開時不畫十字線）。 */
+let cursorInside = false;
 const msgPanel = new MessagePanel();
 const gridSel = h('select', { class: 'fp-combo fp-combo-grid', 'aria-label': 'Grid' });
 const zoomSel = h('select', { class: 'fp-combo fp-combo-zoom', 'aria-label': 'Zoom' });
@@ -206,11 +230,87 @@ function syncInfoBar(): void {
 
 /** `N`／`Shift+N`：換到下一個／上一個格點（KiCad 的格點清單順序）。 */
 function stepGrid(dir: number): void {
-  const i = PCB_GRIDS_MM.indexOf(gridStep);
-  const next = PCB_GRIDS_MM[(Math.max(i, 0) + dir + PCB_GRIDS_MM.length) % PCB_GRIDS_MM.length]!;
-  gridStep = next;
-  gridSel.value = String(next);
+  const list = gridList();
+  const i = list.indexOf(gridStep);
+  setGrid(list[(Math.max(i, 0) + dir + list.length) % list.length]!);
+}
+
+function setGrid(mm: number): void {
+  gridStep = mm;
+  gridSel.value = String(mm);
   draw();
+}
+
+/** Alt+1／Alt+2：Preferences › Grids 的 Fast Grid 1／2；Alt+4 在兩者間切換。 */
+let activeFast: 1 | 2 = 1;
+function fastGrid(n: 1 | 2): void {
+  activeFast = n;
+  const mm = gridList()[n === 1 ? fpPrefs.grids.fast1 : fpPrefs.grids.fast2];
+  if (mm !== undefined) setGrid(mm);
+}
+
+const gridShown = (): boolean => appearance.objects.grid !== false;
+
+/** 目前要吸附的格點：Grid Overrides 開著時，移動中的物件或作用中的工具那一類有勾選覆寫就用覆寫的格點（Pads／Text／Graphics）。 */
+function snapGrid(): number {
+  if (gridOverridesOn && controller) {
+    const kind = controller.moving ? fpOverrideKindFor(controller.movingHeads) : fpToolOverrideKind(controller.activeTool);
+    const o = kind ? overrideFor(fpPrefs.grids, kind) : undefined;
+    if (o) return o;
+  }
+  return gridStep;
+}
+
+/** Display Options › Snap to grid。 */
+const snapOn = (): boolean => fpPrefs.snapMode === 'always' || (fpPrefs.snapMode === 'shown' && gridShown());
+
+/** 封裝編輯器的圖層：User.N 只到 User Layer Names 的數量（預設 4），有取名的顯示名稱。 */
+function fpLayers(): { id: string; name: string }[] {
+  const n = fpPrefs.userLayers.count;
+  return BOARD_LAYERS.filter((l) => {
+    const m = /^User\.(\d+)$/.exec(l.id);
+    return !m || Number(m[1]) <= n;
+  }).map((l) => ({ id: l.id, name: userLayerName(fpPrefs.userLayers, l.id) ?? l.name }));
+}
+
+/** 按 OK 後套用 Preferences › Footprint Editor 的設定。 */
+function applyFpPrefs(): void {
+  if (!fpStores) return;
+  fpPrefs = readFpPrefs(fpStores);
+  const t = fpTheme(fpStores.colors.get());
+  themeBoard = (t.board ?? KICAD_DEFAULT_THEME.board) as Record<string, unknown>;
+  palette = boardPalette(themeBoard);
+  if (!gridList().some((g) => Math.abs(g - gridStep) < 1e-9)) gridStep = gridList()[fpPrefs.grids.fast1] ?? gridList()[0]!;
+  fillCombos();
+  applyToolbars();
+  rebuildAppearance();
+  rebuildScene();
+  refreshProps();
+  draw();
+  actionsRef?.notify();
+}
+
+/**
+ * 游標十字線（Display Options › Cursor；KiCad 的封裝編輯器預設也是 Small crosshairs，rec-pcb51 fpedit）：畫在吸附後的位置。
+ * Always show crosshairs 關掉時只在繪圖工具或移動中畫（推定，和 PCB 編輯器相同）。
+ */
+function drawCursor(): void {
+  const { w, h: hh, dpr } = canvasSize();
+  const pw = Math.max(1, Math.round(w * dpr));
+  const ph = Math.max(1, Math.round(hh * dpr));
+  if (cursorCanvas.width !== pw || cursorCanvas.height !== ph) Object.assign(cursorCanvas, { width: pw, height: ph });
+  const c = cursorCanvas.getContext('2d');
+  if (!c) return;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, pw, ph);
+  if (!cursorInside || !controller || (!fpPrefs.alwaysCursor && controller.activeTool === null && !controller.moving)) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const p = controller.snappedCursor();
+  const flip = appearance.flip ? -1 : 1;
+  const x = w / 2 + flip * (p.x - view.cx) * view.scale;
+  const y = hh / 2 + (p.y - view.cy) * view.scale;
+  const col = typeof themeBoard.cursor === 'string' ? themeBoard.cursor : '#ffffff';
+  drawCrosshair(c, fpPrefs.cursor, x, y, w, hh, col);
 }
 
 function setStatus(t: string, err = false): void {
@@ -359,13 +459,17 @@ function draw(): void {
   }
   drawFootprint(ctx, scene, appearance.flip ? { ...view } : view, w, hh, dpr, {
     palette,
-    grid: appearance.objects.grid === false ? null : gridStep,
+    grid: gridShown() ? gridStep : null,
+    gridStyle: { style: fpPrefs.gridStyle, thickness: fpPrefs.gridThickness },
+    minGridSpacing: fpPrefs.minGridSpacing,
     gridOrigin,
     showAxes: true,
     showAnchor: appearance.objects.points !== false,
     selection: controller?.selection,
     overlay: (c, scale) => drawOverlay(c, scale),
   });
+  drawCursor();
+  (window as unknown as { __fpView?: unknown }).__fpView = { ...view, w, h: hh, flip: appearance.flip };
   syncZoom();
 }
 
@@ -380,14 +484,14 @@ function syncZoom(): void {
 }
 
 function fillCombos(): void {
-  gridSel.replaceChildren(...PCB_GRIDS_MM.map((mm) => h('option', { value: String(mm) }, gridText(mm))));
+  gridSel.replaceChildren(...gridList().map((mm) => h('option', { value: String(mm) }, gridText(mm))));
   gridSel.value = String(gridStep);
   zoomSel.replaceChildren(h('option', { value: '__auto' }, 'Zoom Auto'), h('option', { value: '__current', 'data-current': '1' }, 'Zoom'), ...ZOOM_STEPS.map((z) => h('option', { value: String(z) }, `Zoom ${z.toFixed(2)}`)));
   fillLayers();
 }
 
 function fillLayers(): void {
-  layerSel.replaceChildren(...BOARD_LAYERS.map((l) => h('option', { value: l.id }, l.name)));
+  layerSel.replaceChildren(...fpLayers().map((l) => h('option', { value: l.id }, l.name)));
   layerSel.value = appearance.active;
   layerChip.style.background = palette.layers[appearance.active]?.hex ?? '#808080';
 }
@@ -1258,8 +1362,12 @@ async function main(): Promise<void> {
   libs = new FpLibraries(webos.fs, { projectDir: startArgs.project ?? (startArgs.path ? projectDirOf(startArgs.path) : undefined) });
   await libs.load().catch(() => undefined);
   userPathVars = await readUserPathVars(webos.fs).catch(() => ({}));
-  const colors = colorThemeStore(settings);
-  palette = boardPalette(resolveTheme(colors.get(), colors.get().theme).board as Record<string, unknown>);
+  fpStores = fpPrefsStores(settings);
+  fpPrefs = readFpPrefs(fpStores);
+  gridStep = gridList()[fpPrefs.grids.fast1] ?? 0.5;
+  themeBoard = (fpTheme(fpStores.colors.get()).board ?? KICAD_DEFAULT_THEME.board) as Record<string, unknown>;
+  palette = boardPalette(themeBoard);
+  const stores = fpStores;
   const actions = new ActionManager({
     hotkeys: KICAD10_HOTKEYS,
     scopes: FPEDIT_SCOPES,
@@ -1277,8 +1385,9 @@ async function main(): Promise<void> {
       const { w, h: hh } = canvasSize();
       return { w, h: hh };
     },
-    grid: () => gridStep,
+    grid: () => snapGrid(),
     gridOrigin: () => gridOrigin,
+    snapOn,
     accepts: (it) => loaded && acceptsItem(it),
     changed: (what) => {
       if (what === 'doc') reload(false);
@@ -1309,8 +1418,8 @@ async function main(): Promise<void> {
     },
   });
   setDoc(doc);
-  appearancePanel = new BoardAppearance({
-    layers: BOARD_LAYERS.map((l) => ({ id: l.id, name: l.name, color: palette.layers[l.id]?.hex ?? '#808080', alpha: palette.layers[l.id]?.alpha })),
+  const buildAppearance = (): BoardAppearance => new BoardAppearance({
+    layers: fpLayers().map((l) => ({ id: l.id, name: l.name, color: palette.layers[l.id]?.hex ?? '#808080', alpha: palette.layers[l.id]?.alpha })),
     innerColor: palette.innerCopper.hex,
     objects: OBJECT_ROWS.map((o) => ({ id: o.id, name: o.name, opacity: o.opacity, color: objectColor(o.theme) })),
     model: appearance,
@@ -1344,6 +1453,12 @@ async function main(): Promise<void> {
     onSaveViewport: () => void saveNamed('viewport'),
     onDeleteViewport: () => void deleteNamed('viewport'),
   });
+  appearancePanel = buildAppearance();
+  rebuildAppearance = () => {
+    const old = appearancePanel;
+    appearancePanel = buildAppearance();
+    old?.el.replaceWith(appearancePanel.el);
+  };
   selFilter = new SelectionFilter({ layout: FP_FILTER_LAYOUT, storageKey: 'webos.footprint-editor.selfilter', unsupported: ['tracks', 'vias', 'zones', 'dimensions', 'ruleAreas', 'footprints', 'points'] });
   libPanel = new LibraryPanel({
     libs: () => libs.libraries().map((l) => ({ name: l.name, desc: l.descr, items: libs.cached(l.name) })),
@@ -1498,6 +1613,10 @@ async function main(): Promise<void> {
   a('pcbnew.InteractiveMove.move', () => controller.startMove(), hasSel);
   a('common.Control.gridNext', () => stepGrid(1));
   a('common.Control.gridPrev', () => stepGrid(-1));
+  a('common.Control.gridFast1', () => fastGrid(1));
+  a('common.Control.gridFast2', () => fastGrid(2));
+  a('common.Control.gridFastCycle', () => fastGrid(activeFast === 1 ? 2 : 1));
+  a('common.Control.toggleGridOverrides', () => (gridOverridesOn = !gridOverridesOn), undefined, () => gridOverridesOn);
   a('common.Control.zoomIn', () => zoomBy(1.3));
   a('common.Control.zoomOut', () => zoomBy(1 / 1.3));
 
@@ -1507,18 +1626,31 @@ async function main(): Promise<void> {
     menus: FPEDIT_MENUS,
     menuActions: FPEDIT_MENU_ACTIONS,
     notify: (t) => setStatus(t),
-    onClose: () => canvas.focus(),
+    pages: fpEditorPages(settings, stores),
+    onClose: () => {
+      applyFpPrefs();
+      canvas.focus();
+    },
   });
   actions.attach(window);
 
   fillCombos();
-  tbTop = new Toolbar(FPEDIT_TOOLBARS.TOP_MAIN, actions, 'horizontal', {
+  const layerWrap = h('span', { class: 'fp-layer-wrap' }, layerChip, layerSel);
+  const controls = {
     'control.GridSelector': () => gridSel,
     'control.ZoomSelector': () => zoomSel,
-    'control.LayerSelector': () => h('span', { class: 'fp-layer-wrap' }, layerChip, layerSel),
-  });
-  const tbLeft = new Toolbar(FPEDIT_TOOLBARS.LEFT, actions, 'vertical');
-  const tbRight = new Toolbar(FPEDIT_TOOLBARS.RIGHT, actions, 'vertical');
+    'control.LayerSelector': () => layerWrap,
+  };
+  const tb = (name: 'Top main' | 'Left' | 'Right', dir: 'horizontal' | 'vertical'): Toolbar => new Toolbar(effectiveToolbar(stores.toolbars.get(), name, FP_TOOLBAR_DEFAULTS), actions, dir, controls);
+  tbTop = tb('Top main', 'horizontal');
+  let tbLeft = tb('Left', 'vertical');
+  let tbRight = tb('Right', 'vertical');
+  applyToolbars = () => {
+    const next = [tb('Top main', 'horizontal'), tb('Left', 'vertical'), tb('Right', 'vertical')] as const;
+    [tbTop!, tbLeft, tbRight].forEach((old, i) => old.el.replaceWith(next[i].el));
+    [tbTop, tbLeft, tbRight] = next;
+    actions.notify();
+  };
   gridSel.addEventListener('change', () => {
     gridStep = Number(gridSel.value);
     draw();
@@ -1536,7 +1668,7 @@ async function main(): Promise<void> {
   app.append(
     menubar.el,
     tbTop.el,
-    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'fp-stage' }, infoBar, canvas), tbRight.el, dock.right),
+    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'fp-stage' }, infoBar, canvas, cursorCanvas), tbRight.el, dock.right),
     msgPanel.el,
     h('div', { class: 'statusbar' }, statusMsg, statusCoords),
   );
@@ -1599,10 +1731,19 @@ function attachMouse(): void {
       controller.pointerMove(p.x, p.y, mods(e));
     }
     const q = screenToWorld(view, w, hh, p);
-    statusCoords.textContent = `X ${q.x.toFixed(4)}  Y ${q.y.toFixed(4)} mm`;
+    // Origins & Axes：X／Y 反向時狀態列的座標變號（和 PCB 編輯器相同，推定）
+    const sx = fpPrefs.invertX ? -q.x : q.x;
+    const sy = fpPrefs.invertY ? -q.y : q.y;
+    statusCoords.textContent = `X ${(sx === 0 ? 0 : sx).toFixed(4)}  Y ${(sy === 0 ? 0 : sy).toFixed(4)} mm`;
+    cursorInside = true;
+    drawCursor();
     const hint = controller.renumberHint();
     if (hint) showPopup(hint, e.clientX, e.clientY);
     else hidePopup();
+  });
+  canvas.addEventListener('pointerleave', () => {
+    cursorInside = false;
+    drawCursor();
   });
   canvas.addEventListener('pointerup', (e) => {
     if (drag) drag = null;

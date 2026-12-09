@@ -7,6 +7,9 @@ import {
   boardColor,
   boardColorItems,
   cssColor,
+  fpColorItems,
+  fpTheme,
+  mergeColorSettings,
   pcbTheme,
   pcbThemeName,
   withBoardColor,
@@ -76,7 +79,7 @@ describe('color-theme', () => {
   });
 
   it('normalizes the theme settings and picks themes per editor', () => {
-    expect(normalizeColorSettings(undefined)).toEqual({ theme: 'KiCad Default', symTheme: '', pcbTheme: '', user: {} });
+    expect(normalizeColorSettings(undefined)).toEqual({ theme: 'KiCad Default', symTheme: '', pcbTheme: '', fpTheme: 'KiCad Default', user: {} });
     const mine = withSchColor(KICAD_DEFAULT_THEME, 'background', { r: 0, g: 0, b: 0, a: 1 });
     const s = normalizeColorSettings({ theme: 'Dark', symTheme: 'KiCad Classic', user: { Dark: mine, 'bad/name': mine, Junk: 5 } });
     expect(Object.keys(s.user)).toEqual(['Dark']);
@@ -116,6 +119,35 @@ describe('color-theme', () => {
     expect(boardColor(t, 'copper.f')).toEqual({ r: 200, g: 52, b: 52, a: 1 });
     expect((t.board as { grid: string }).grid).toBe('rgba(9, 9, 9, 0.500)');
     expect(KICAD_DEFAULT_THEME.board).not.toBe(t.board);
+  });
+
+  it('封裝編輯器的 Colors 頁：20 項、自己的主題（預設 KiCad Default，可選 Classic）（rec-pcb51 pcb51-colors-combo）', () => {
+    const items = fpColorItems();
+    expect(items.map((i) => i.label)).toEqual([
+      'F.Cu', 'Internal Layers', 'B.Cu', 'Anchors', 'Background', 'Board outline area', 'Courtyard collision shadow', 'Cursor', 'DRC errors', 'DRC exclusions',
+      'DRC warnings', 'Drawing sheet', 'Grid', 'Grid axes', 'Helper items', 'Locked item shadow', 'Non-plated holes', 'Page limits', 'Points', 'Ratsnest',
+    ]);
+    expect(boardColor(KICAD_DEFAULT_THEME, 'copper.in1')).toEqual({ r: 127, g: 200, b: 127, a: 1 });
+    expect(items.every((i) => boardColor(KICAD_DEFAULT_THEME, i.key) !== null)).toBe(true);
+    const s = normalizeColorSettings({ theme: 'KiCad Classic' });
+    expect(s.fpTheme).toBe('KiCad Default');
+    expect(normalizeColorSettings({ fpTheme: 'KiCad Classic' }).fpTheme).toBe('KiCad Classic');
+    expect(normalizeColorSettings({ fpTheme: 'nope' }).fpTheme).toBe('KiCad Default');
+    expect(fpTheme(normalizeColorSettings({ fpTheme: 'KiCad Classic' }))).toBe(KICAD_CLASSIC_THEME);
+  });
+
+  it('偏好設定對話框的四個 Colors 頁依序寫回時不互相蓋掉（mergeColorSettings）', () => {
+    const before = normalizeColorSettings({});
+    const mine = withSchColor(KICAD_DEFAULT_THEME, 'background', { r: 1, g: 2, b: 3, a: 1 });
+    // 原理圖頁新增並選了 Mine、封裝頁選了 Classic、PCB 頁沒動
+    const sch = normalizeColorSettings({ ...before, theme: 'Mine', user: { Mine: mine } });
+    const fp = normalizeColorSettings({ ...before, fpTheme: 'KiCad Classic' });
+    let cur = mergeColorSettings(before, before, sch);
+    cur = mergeColorSettings(cur, before, fp);
+    cur = mergeColorSettings(cur, before, before);
+    expect([cur.theme, cur.fpTheme, cur.pcbTheme, Object.keys(cur.user)]).toEqual(['Mine', 'KiCad Classic', '', ['Mine']]);
+    // 刪掉的使用者主題也刪掉
+    expect(Object.keys(mergeColorSettings(cur, cur, { ...cur, theme: 'KiCad Default', user: {} }).user)).toEqual([]);
   });
 
   it('validates theme names', () => {

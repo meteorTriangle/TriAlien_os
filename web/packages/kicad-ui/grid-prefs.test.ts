@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CoordState } from './canvas-ops';
-import { GRID_DEFAULTS, PCB_GRID_PROFILE, gridLabel, normalizeGridPrefs, overrideFor, parseGridSize, pcbGridLabel } from './grid-prefs';
+import { FP_GRID_PROFILE, GRID_DEFAULTS, PCB_GRID_PROFILE, gridLabel, normalizeGridPrefs, overrideFor, parseGridSize, pcbGridLabel } from './grid-prefs';
 
 describe('grid prefs', () => {
   it('預設值與標籤照 KiCad 10.0.8 的錄製', () => {
@@ -56,5 +56,18 @@ describe('grid prefs', () => {
     expect(PCB_GRID_PROFILE.editText(0.25)).toBe('0.25 mm');
     // 原理圖的不受影響
     expect(normalizeGridPrefs({})).toEqual(GRID_DEFAULTS);
+  });
+
+  it('封裝編輯器的 Grids 頁（fp-grids.txt）：同樣 22 個格點，快速格點 0.5／0.25，覆寫 Pads 0.25、Text 0.1、Graphics 0.5 都沒勾', () => {
+    const p = normalizeGridPrefs({}, FP_GRID_PROFILE);
+    expect(p.grids).toEqual(normalizeGridPrefs({}, PCB_GRID_PROFILE).grids);
+    expect([p.grids[p.fast1], p.grids[p.fast2]]).toEqual([0.5, 0.25]);
+    expect(FP_GRID_PROFILE.overrides.map((o) => o.label)).toEqual(['Pads:', 'Text:', 'Graphics:']);
+    expect([p.pads, p.text, p.graphics]).toEqual([
+      { on: false, mm: 0.25 },
+      { on: false, mm: 0.1 },
+      { on: false, mm: 0.5 },
+    ]);
+    expect(overrideFor({ ...p, pads: { on: true, mm: 0.25 } }, 'pads')).toBe(0.25);
   });
 });

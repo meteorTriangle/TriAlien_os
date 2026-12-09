@@ -14,6 +14,10 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-09**：**封裝編輯器的偏好設定**（D15-31）。
+  - **Preferences › Footprint Editor 九頁都能用**：新增 Display Options、Grids、Origins & Axes、Colors、Toolbars、User Layer Names，控制項、預設值和順序照 KiCad。
+  - **封裝編輯器畫面跟著設定**：有自己的色彩主題（不再用原理圖的）、格點清單與快速格點、依物件換的覆寫格點、格點樣式、和 KiCad 一樣的游標十字線、X／Y 方向反轉、自訂工具列、使用者層的數量與名稱。
+  - **修正**：偏好設定裡在原理圖或封裝編輯器的 Colors 頁新增主題後按 OK，會被 PCB 的 Colors 頁蓋掉；現在各頁的修改都會保留。
 - **2026-12-09**：**15-H4 之後的缺口：座標與 Grid Settings**（D15-30）。
   - **座標跟著 Origins & Axes**：PCB 編輯器的 Properties 面板與文字、條碼、尺寸標註、圖形對話框裡的座標，改成相對於顯示原點、依 X／Y 方向變號，和 KiCad 顯示的數字相同；輸入時換回板上的座標。
   - **原理圖與符號編輯器的 Grids 頁**：＋／✎ 改開和 KiCad 一樣的 Grid Settings 對話框（單位 mils）；格點清單延伸到頁底、按鈕列在下方。

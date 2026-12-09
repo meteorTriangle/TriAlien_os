@@ -379,3 +379,50 @@ export const PCB_ORIGINS_SPEC: FormSpec = {
     ],
   ],
 };
+
+// ───────────── 封裝編輯器（kicad10/dialogs/preferences/fp-display.txt、fp-origins.txt） ─────────────
+
+const FP_NO_TRACKS = 'The footprint editor has no tracks; track clearance outlines are drawn in the PCB editor only.';
+
+/** 封裝編輯器的 Display Options：Grid Display、Cursor、Pads、Clearance Outlines（Tracks 預設不顯示、Show pad clearance 預設關）。 */
+export const FP_DISPLAY_SPEC: FormSpec = {
+  columns: [
+    [
+      ...GRID_DISPLAY,
+      {
+        title: 'Pads',
+        fields: [check('viaColorPads', 'Use via color for normal through hole padstacks', false, 'Through-hole pads are always drawn in the copper layer colors.')],
+      },
+      {
+        title: 'Clearance Outlines',
+        fields: [
+          {
+            kind: 'select',
+            key: 'trackClearance',
+            label: 'Tracks:',
+            default: 'none',
+            options: [
+              { value: 'none', label: 'Do not show clearances' },
+              { value: 'routing', label: 'Show when routing' },
+              { value: 'routingVia', label: 'Show when routing w/ via clearance at end' },
+              { value: 'editing', label: 'Show when routing and editing' },
+              { value: 'always', label: 'Show always' },
+            ],
+            disabled: FP_NO_TRACKS,
+          },
+          check('padClearance', 'Show pad clearance', false, 'Pad clearance outlines are not drawn in the footprint editor yet.'),
+        ],
+      },
+    ],
+  ],
+};
+
+/** 封裝編輯器的 Origins & Axes：只有 X／Y 方向（原點是封裝的錨點，沒有 Display Origin 區段）。 */
+export const FP_ORIGINS_SPEC: FormSpec = {
+  columns: [
+    [
+      { title: 'X Axis', fields: [{ kind: 'radio', key: 'xAxis', label: '', default: 'right', options: [{ value: 'right', label: 'Increases right' }, { value: 'left', label: 'Increases left' }] }] },
+      { title: 'Y Axis', fields: [{ kind: 'radio', key: 'yAxis', label: '', default: 'down', options: [{ value: 'up', label: 'Increases up' }, { value: 'down', label: 'Increases down' }] }] },
+    ],
+  ],
+};

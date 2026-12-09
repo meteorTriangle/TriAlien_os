@@ -46,3 +46,21 @@
   Position X／Y 跟著換算：U1 (179.07, 109.22) 顯示 −116.84 mm／44.45 mm，過孔 (189.865, 110.49) 顯示 −127.635／43.18；
   預設（頁面原點、X 向右、Y 向下）時就是檔案座標。**Footprint Properties** 對話框的 Position X／Y 也一樣（`pcb50-fpprops-aux`）。
 - 狀態列的 X／Y 換算相同，dx／dy 只變號（15-H4 已做）。長度、尺寸、半徑、偏移不換算。
+
+## 封裝編輯器（rec-pcb51；頁面控制項樹在 `fp-*.txt`）
+
+- 從封裝編輯器開 Preferences 時 Footprint Editor 展開：Display Options、Grids、Origins & Axes、Editing Options、Colors、Toolbars、
+  Footprint Defaults、Graphics Defaults、User Layer Names。
+- **Display Options**：單欄，Grid Display（同 PCB）、Cursor、Pads（Use via color…，預設關）、Clearance Outlines（Tracks 預設
+  「Do not show clearances」、Show pad clearance 預設關）。
+- **Grids**：清單同 PCB 的 22 個；Fast Grid 0.5／0.25 mm；覆寫只有 Pads 0.25、Text 0.1、Graphics 0.5，預設都沒勾。
+- **Origins & Axes**：只有 X Axis、Y Axis（沒有 Display Origin，原點是封裝錨點）。改成 X 向左、Y 向上後，選著封裝時
+  Properties 的 Position 是 0／0（錨點本身）；焊盤座標與狀態列的變號沒有錄到，推定和 PCB 編輯器相同。套用設定後畫面上的
+  原點軸線不見了（`pcb51-axes.png`；原因不明，沒有照做）。
+- **Colors**：主題下拉 KiCad Classic (read-only)、KiCad Default (read-only)、---、New Theme...（**有 Classic**，PCB 沒有）；
+  色票只有 20 項、不捲動：F.Cu、Internal Layers、B.Cu、Anchors、Background、Board outline area、Courtyard collision shadow、
+  Cursor、DRC errors、DRC exclusions、DRC warnings、Drawing sheet、Grid、Grid axes、Helper items、Locked item shadow、
+  Non-plated holes、Page limits、Points、Ratsnest；右邊沒有預覽。
+- **Toolbars**：Left、Right、Top main 三條。
+- **User Layer Names**：「User layers:」下拉 0–9（預設 4，49×34），下面 User Layer Names 表格（Layer／Name 兩欄，Layer 欄 288 px，
+  預設是空的），底下 ＋ 與刪除鈕。封裝編輯器的圖層清單到 User.4。

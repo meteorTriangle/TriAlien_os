@@ -56,6 +56,10 @@ export interface DrawOptions {
   selection?: ReadonlySet<SList>;
   /** 畫在物件之上的暫時圖形（框選的矩形、繪圖工具的預覽、移動中的游標）。 */
   overlay?: (ctx: CanvasRenderingContext2D, scale: number) => void;
+  /** Display Options › Grid Display 的樣式與粗細。 */
+  gridStyle?: GalGridStyle;
+  /** Display Options › Minimum grid spacing（CSS px）。 */
+  minGridSpacing?: number;
 }
 
 /** 選取時的顏色：焊盤把原色往白色混 0.43（`#c83434` → `#df8b8b`）；其他圖元是純白（量測的畫面像素）。 */
@@ -142,7 +146,7 @@ export function drawFootprint(ctx: CanvasRenderingContext2D, scene: Scene, v: Vi
   const go = o.gridOrigin ?? { x: 0, y: 0 };
   const gx0 = x0 + go.x * v.scale;
   const gy0 = y0 + go.y * v.scale;
-  if (o.grid) drawGalGrid(ctx, w, h, gx0, gy0, o.grid * v.scale, pal.grid.hex);
+  if (o.grid) drawGalGrid(ctx, w, h, gx0, gy0, o.grid * v.scale, pal.grid.hex, o.minGridSpacing ?? MIN_GRID_PX, o.gridStyle ?? {});
   if (go.x !== 0 || go.y !== 0) {
     // 格點原點的標記：圓加十字
     ctx.strokeStyle = pal.gridAxes.hex;
