@@ -44,6 +44,11 @@ import {
   fillZones,
   unfillZone,
   zoneFillProject,
+  applyTeardropPlan,
+  insertTopLevel,
+  planTeardrops,
+  TEARDROP_DIALOG_DEFAULTS,
+  type TeardropDialogState,
   zoneNodes,
   graphicPrims,
   inspectNets,
@@ -120,6 +125,7 @@ import type { DimType } from '@webos/pcb-core';
 import { applyZone, newZoneSpec, zoneDefaultsFromPro, zoneDialog, zoneKindOf, zoneNode, zoneSpecOf, type ZoneKind, type ZoneSpec } from './zone-dialogs';
 import { DrcDialog, type DrcHost, type DrcResults } from './drc-dialog';
 import { boardSetupDialog } from './board-setup';
+import { teardropDialog } from './teardrop-dialog';
 import { designSettings, projectText } from './project-file';
 
 const PCB_FILTER: FileFilter = { label: 'KiCad PCB (*.kicad_pcb)', patterns: ['*.kicad_pcb'] };
@@ -659,6 +665,62 @@ async function openBoardDialog(): Promise<void> {
     if (picked) await openPath(picked);
   } finally {
     dialogOpen = false;
+  }
+}
+
+/** Set Teardrops 上次的設定（同一次執行中記住）。 */
+let teardropState: TeardropDialogState = TEARDROP_DIALOG_DEFAULTS;
+
+/**
+ * Edit › Edit Teardrops…：Apply 時依 planTeardrops（與 KiCad 10.0.8 存檔比對過）寫入焊盤／過孔的 (teardrops …)、
+ * 拿掉舊淚滴、加入新淚滴，整個是一個復原步驟「Edit Teardrops」。
+ */
+async function openTeardrops(): Promise<void> {
+  if (dialogOpen || filling || moving) return;
+  dialogOpen = true;
+  try {
+    teardropState = await teardropDialog({
+      state: teardropState,
+      nets: allNets().filter((n) => n !== ''),
+      netclasses: netClassNames(),
+      copperLayers: board.copperLayers,
+      layerColor: (l) => layerColorOf(l) ?? '#808080',
+      units: () => (units === 'mils' ? 'mils' : units),
+      editDefaults: () => openBoardSetup('Teardrops'),
+      apply: (st) => {
+        // 選取的封裝：它的焊盤也算選取
+        const sel = new Set<SList>();
+        for (const it of selected) {
+          sel.add(it.node);
+          if (it.node.head === 'footprint') for (const p of it.node.children('pad')) sel.add(p);
+        }
+        const plan = planTeardrops(doc.root, st, { project, selected: sel });
+        if (!plan.blocks.length && !plan.removeZones.length && !plan.addZones.length) return;
+        editor.history.transaction('Edit Teardrops', () => {
+          const withBlock = plan.blocks.filter((b) => b.params);
+          const without = plan.blocks.filter((b) => !b.params);
+          if (withBlock.length) editor.edit('Edit Teardrops', withBlock.map((b) => b.node), () => applyTeardropPlan(doc.root, { blocks: withBlock, removeZones: [], addZones: [] }));
+          for (const b of without) {
+            const td = b.node.child('teardrops');
+            if (td) editor.remove(td, b.node, 'Edit Teardrops');
+          }
+          if (plan.removeZones.length) editor.remove(plan.removeZones, doc.root, 'Edit Teardrops');
+          // 新的淚滴放在檔尾（embedded_fonts／embedded_files 之前），和 insertTopLevel 一樣
+          const probe = list('probe');
+          const items = doc.root.items.slice();
+          insertTopLevel(doc.root, [probe]);
+          let at = doc.root.items.indexOf(probe);
+          doc.root.items.splice(0, doc.root.items.length, ...items);
+          for (const z of plan.addZones) editor.insert(z, doc.root, at++, 'Edit Teardrops');
+        });
+        docChanged();
+        const n = plan.addZones.length;
+        setStatus(st.action === 'remove' || st.action === 'removeAll' ? `已移除 ${plan.removeZones.length} 個淚滴` : `已產生 ${n} 個淚滴`);
+      },
+    });
+  } finally {
+    dialogOpen = false;
+    canvas.focus();
   }
 }
 
@@ -1774,6 +1836,8 @@ async function main(): Promise<void> {
     docChanged();
     setStatus('');
   });
+  // Edit › Edit Teardrops…（15-G2）：Set Teardrops 對話框
+  a('pcbnew.GlobalEdit.editTeardrops', () => void openTeardrops());
   a('common.Interactive.cancel', () => {
     // 畫到一半：Esc 先取消這一筆，再按一次才結束工具（rec-pcb9 每個實驗都是 Esc Esc）
     if (moving) finishMove(false);

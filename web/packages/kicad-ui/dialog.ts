@@ -648,6 +648,8 @@ export class CheckCtrl {
     c.addEventListener('change', () => {
       this.touched = true;
       const before = this.last;
+      // wx 的三態勾選框：在「不確定」時點一下變成「不勾」（瀏覽器會變成勾；rec-pcb24 nospan）
+      if (before === null) c.checked = false;
       d.undo.change(before, c.checked as boolean | null, (v) => {
         c.checked = v === true;
         c.indeterminate = v === null;

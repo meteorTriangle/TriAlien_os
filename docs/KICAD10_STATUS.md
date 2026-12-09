@@ -199,7 +199,7 @@
 | DRC（全部檢查、【v10】建議修正、排除） | 15 | 🔶 | `pcb-core/drc/` + `drc/drc.test.ts` + `apps/pcb-editor/drc-dialog.ts` | 15-F2b：DRC 對話框、畫布標記（位置與 KiCad 的排除鍵到 nm 相同，D15-21）、排除與嚴重度讀寫 .kicad_pro、報告的規則行；15-F1／F2a：23 種檢查（短路、走線交叉、間距、覆銅相交、未連接、懸空、環寬、孔徑、孔重疊、padstack、文字、封裝類型、銅與絲印對板邊、封裝外框重疊、孔在外框內）與排除清單，42 塊板逐筆對 kicad-cli（已知差異見 D15-18、D15-19）；絲印重疊、絲印壓銅、阻焊橋、連線寬度、長度與差動對、函式庫比對等類型，以及建議修正、Schematic Parity 還沒做 |
 | 網路檢查器、約束解析、統計、測量、搜尋面板 | 15 | 🔶 | `pcb-core/zones.ts` (`inspectNets`) + `apps/pcb-editor` | Net Inspector 面板已接上 |
 | 外觀面板、層透明度、高對比、非作用層模式、網路著色、飛線模式、翻轉視角、草圖走線 | 15 | 🔶 | D15-3；`apps/pcb-editor/frame.test.ts`；Chromium 對照 rec-pcb、rec-pcb4、rec-pcb5 | Layers／Objects／Nets 三個分頁、物件透明度、Inactive layers（Normal／Dim／Hide）、翻面、網路與網路類別的眼睛、Ratsnest display 已照錄製；Dim 的比例是推定；網路著色（Net colors）與草圖走線尚未畫 |
-| Teardrop | 15 | 🔶 | `pcb-core/zones.ts` (`computeTeardropDims`) | 淚滴尺寸計算模型完成；編輯器 UI 待接 |
+| Teardrop | 15 | 🔶 | D15-23；`pcb-core/teardrop.oracle.test.ts`（tdlab／tdlab2 的 13 種設定、8 塊範例板 3522/3740 個淚滴與 KiCad 完全相同；對話框 5 個實驗寫入的區塊逐字相同） | 15-G2：Edit › Edit Teardrops…（Set Teardrops）的移除、全部移除、以預設值或指定值加入、走線對走線、篩選完成；圓弧走線、自訂／梯形焊盤不做，Curved edges 是近似曲線；編輯走線後不會自動更新淚滴 |
 
 ### 1.10 互動式佈線與調校（16，PARITY §4.7）
 
@@ -272,7 +272,7 @@
 | 2.7 封裝編輯器 | 14 | 130 | 47 | 83 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 55 | 150 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 56 | 149 |
 | 2.11 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.12 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.13 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1209,7 +1209,7 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Edit › Find | `Ctrl+F` | ❌ | `common.Interactive.find` | 尚未實作 |
 | Edit › Edit Track & Via Properties... |  | ❌ | `pcbnew.GlobalEdit.editTracksAndVias` | 尚未實作 |
 | Edit › Edit Text & Graphics Properties... |  | ❌ | `pcbnew.GlobalEdit.editTextAndGraphics` | 尚未實作 |
-| Edit › Edit Teardrops... |  | ❌ | `pcbnew.GlobalEdit.editTeardrops` | 尚未實作 |
+| Edit › Edit Teardrops... |  | 🔶 | `pcbnew.GlobalEdit.editTeardrops` |  |
 | Edit › Change Footprints... |  | ❌ | `pcbnew.GlobalEdit.changeFootprints` | 尚未實作 |
 | Edit › Swap Layers... |  | ❌ | `pcbnew.GlobalEdit.swapLayers` | 尚未實作 |
 | Edit › Grid Origin... |  | ❌ | `common.Control.editGridOrigin` | 尚未實作 |

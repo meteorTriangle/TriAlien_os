@@ -329,3 +329,29 @@
 .bs-group:not(:first-child) { margin-top: 17px; }
 .bs-sev-row { display: grid; grid-template-columns: 370px auto; align-items: center; height: 26px; padding-left: 11px; }
 .bs-severity .kd-radios { display: grid; grid-template-columns: 89px 111px 69px; }
+
+/* Set Teardrops（Edit › Edit Teardrops…）：KiCad 10.0.8 的 708×724（rec-pcb24 def-open） */
+.td-dialog .kd-body { width: 704px; }
+.td-dialog .td-top .kd-vbox { gap: 10px; }
+.td-dialog .td-top { display: grid; grid-template-columns: 225px 1fr; gap: 10px; }
+.td-dialog .td-top .kd-grid { align-items: center; column-gap: 12px; row-gap: 8px; margin-bottom: 8px; }
+.td-dialog .td-top .kd-grid > :nth-child(even) { width: 256px; justify-self: end; }
+.td-dialog .td-t2t { margin-top: 6px; }
+.td-dialog .td-actions { display: grid; grid-template-columns: 357px auto; align-items: center; row-gap: 14px; }
+.td-dialog .td-actions > label { grid-column: 1; }
+.td-dialog .td-actions > label:nth-of-type(4) { grid-column: 1 / span 2; }
+.td-dialog .td-edit-defaults { grid-column: 2; grid-row: 3; justify-self: start; }
+.td-dialog .td-specified { display: grid; grid-template-columns: 357px 1fr; margin-top: 6px; }
+.td-dialog .td-specified > .kd-vbox:first-child { padding-left: 25px; }
+.td-dialog .td-diagram { margin: 12px 0 0 18px; }
+.td-dialog .td-diagram svg { width: 275px; height: auto; display: block; }
+.td-dialog .td-diagram.disabled { opacity: 0.45; }
+.td-dialog .td-limit { display: flex; align-items: center; gap: 5px; }
+.td-dialog .td-limit .kd-unit { width: 121px; }
+.td-dialog .td-hint { font-style: italic; margin: 6px 0 10px; }
+.td-dialog .td-specified .kd-grid { align-items: center; column-gap: 5px; row-gap: 6px; }
+.td-dialog .td-specified .kd-grid .kd-unit { width: 121px; }
+.td-dialog .td-specified .kd-grid > :nth-child(6n+4),
+.td-dialog .td-specified .kd-grid > :nth-child(6n+5),
+.td-dialog .td-specified .kd-grid > :nth-child(6n+6) { margin-bottom: 10px; }
+.td-dialog .kd-units.disabled, .td-dialog .kd-label.disabled { color: var(--kd-disabled, #9a9a9a); }

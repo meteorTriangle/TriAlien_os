@@ -14,6 +14,12 @@
 
 ## Phase 15：PCB 編輯器核心 — 進行中
 
+- **2026-12-09**：**15-G2 淚滴與 Set Teardrops 對話框**（D15-23）。
+  - **對話框**：Edit › Edit Teardrops… 開 Set Teardrops，版面照 KiCad 10.0.8：Scope（PTH pads、SMD pads、Vias、Track to track）、Filter Items（網路、網路類別、層、Round pads only、Existing teardrops only、Selected items only）、Action（Remove teardrops、Remove all teardrops、Add teardrops with default values for shape、Add teardrops with specified values:）。「Edit default values in Board Setup」開 Board Setup 的 Teardrops 頁。Apply 套用但視窗留著，每次 Apply 是一個復原步驟。
+  - **產生淚滴**：全部規則從 KiCad 存出的檔量出（3 次錄製、2 塊實驗板、8 塊範例板），包括多邊形化、尺寸、跨兩段、焊盤上的點、碰撞與間距、穿過焊盤的走線、Prefer zone connection、走線對走線。寫進檔案的格式與 KiCad 相同。
+  - **驗證**：實驗板 tdlab2 的 4 種設定全部與 KiCad 完全相同；tdlab 只差圓弧那 2 格與 1 個已知情形；8 塊範例板 3522/3740 個淚滴與 KiCad 完全相同。對話框的 5 個實驗寫入的參數區塊與 KiCad 逐字相同、位置相同。Chromium 照錄製操作並存檔，淚滴的文字與 KiCad 只差 priority 序號；Ctrl+Z 一步回到原檔。
+  - **順便修正**：三態勾選框在「不確定」時點一下改成變成不勾，和 KiCad 相同（原本會變成勾）。
+  - **與 KiCad 不同／還沒做**：圓弧走線、自訂與梯形焊盤不做淚滴；Curved edges 是近似曲線；編輯走線後不會自動更新淚滴；對話框設定是否該記住沒有錄到（我們在同一次執行中記住）。
 - **2026-12-09**：**15-G1 Board Setup 全部分頁**（D15-22）。
   - **分頁**：File › Board Setup... 的 18 頁都能讀寫，包括 Board Editor Layers、Physical Stackup、Board Finish、Solder Mask/Paste、Zone Hatch Offsets、Defaults、Formatting、Text Variables、Constraints、Pre-defined Sizes、Teardrops、Length-tuning Patterns、Net Classes、Custom Rules 與 Violation Severity。Tuning Profiles、Component Classes 與 Embedded Files 目前大多只能看。
   - **和 KiCad 一樣只寫開過的頁**：只開不改 Physical Stackup 也會寫出預設疊層，開過 Pre-defined Sizes 會寫出佔位的第 0 筆。存出的 .kicad_pcb 與 KiCad 逐位元組相同，.kicad_pro 只換改過的路徑，其他文字不動。

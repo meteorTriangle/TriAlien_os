@@ -161,8 +161,8 @@ const TD_DEFAULT = {
   td_width_to_size_filter_ratio: 0.9,
 };
 
-/** 示意圖（自己畫的）：焊盤／走線＋淚滴的外形與 L、W 標註。 */
-function teardropDiagram(kind: 0 | 1 | 2): SVGSVGElement {
+/** 示意圖（自己畫的）：焊盤／走線＋淚滴的外形與 L、W 標註。`withD`：圓形焊盤左邊標出 d（Set Teardrops 的「%( d )」指的是它）。 */
+export function teardropDiagram(kind: 0 | 1 | 2, withD = false): SVGSVGElement {
   const pad = '#e8952e';
   const cu = '#2f7d32';
   const td = '#7fb58a';
@@ -182,7 +182,11 @@ function teardropDiagram(kind: 0 | 1 | 2): SVGSVGElement {
       `<path d="M${x0 + 40} 52h60v16h-60z" fill="${cu}"/>` +
       `<g stroke="${dim}" stroke-width="1" fill="none" stroke-dasharray="3 2"><path d="M${x0} 88v26M${x0 + 58} 72v42M${x0 + 4} 36h106M${x0 + 4} 84h106"/></g>` +
       `<g stroke="${dim}" stroke-width="1.2" fill="none"><path d="M${x0} 108h58M${x0 + 106} 38v44"/></g>` +
-      `<text x="${x0 + 25}" y="126" fill="${dim}" font-size="14" font-family="sans-serif">L</text><text x="${x0 + 112}" y="65" fill="${dim}" font-size="14" font-family="sans-serif">W</text>`,
+      `<text x="${x0 + 25}" y="126" fill="${dim}" font-size="14" font-family="sans-serif">L</text><text x="${x0 + 112}" y="65" fill="${dim}" font-size="14" font-family="sans-serif">W</text>` +
+      (withD && kind === 0
+        ? `<g stroke="${dim}" fill="none"><path d="M8 26h50M8 94h50" stroke-dasharray="3 2"/><path d="M14 26v68" stroke-width="1.2"/></g>` +
+          `<text x="0" y="64" fill="${dim}" font-size="14" font-style="italic" font-family="serif">d</text>`
+        : ''),
     'bs-diagram',
   );
 }
