@@ -22,3 +22,4 @@ export * from './net-propagate';
 export * from './multichannel';
 export * from './design-block';
 export * from './design-block-lib';
+export * from './route';

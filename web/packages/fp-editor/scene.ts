@@ -11,6 +11,8 @@ export interface PrimBase {
   alpha: number;
   /** 圖元來自的節點（選取與點選用）。 */
   node?: SList;
+  /** 飛線的網路（電路板：移動與佈線時換掉／提亮那個網路的飛線）。 */
+  net?: string;
 }
 
 export type Prim =

@@ -237,6 +237,10 @@ const PCBNEW_HOTKEY_ONLY = [
   'pcbnew.InteractiveMove.move',
   'pcbnew.InteractiveEdit.flip',
   'pcbnew.InteractiveEdit.properties',
+  // 佈線中（15-I）：/ 換姿態、Backspace 退一段；畫多邊形時 Backspace 刪最後一點（同一個鍵，誰可以執行就給誰）
+  'pcbnew.InteractiveRouter.SwitchPosture',
+  'pcbnew.InteractiveRouter.UndoLastSegment',
+  'pcbnew.InteractiveDrawing.deleteLastPoint',
 ];
 
 /**

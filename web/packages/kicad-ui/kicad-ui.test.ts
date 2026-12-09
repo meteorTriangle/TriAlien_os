@@ -21,7 +21,7 @@ import {
   withoutEntries,
   type PcbContextKind,
   type SchContextKind,
-  EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, ICONS, eeschemaIncludes, KICAD_MENUS, KICAD_MENU_ACTIONS, KICAD_TOOLBAR, KICAD10_HOTKEYS, PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
+  EESCHEMA_MENUS, EESCHEMA_MENU_ACTIONS, EESCHEMA_SCOPES, EESCHEMA_TOOLBARS, FPEDIT_MENUS, FPEDIT_MENU_ACTIONS, ICONS, eeschemaIncludes, KICAD_MENUS, KICAD_MENU_ACTIONS, KICAD_TOOLBAR, KICAD10_HOTKEYS, PCBNEW_MENUS, PCBNEW_MENU_ACTIONS, PCBNEW_SCOPES, pcbnewIncludes, SYMEDIT_MENUS, SYMEDIT_MENU_ACTIONS, SYMEDIT_SCOPES, SYMEDIT_TOOLBARS, clampWidth, menuPaths, parseDockLayout, parseHotkeys, parseMenuMarkdown, parseToolbars, symeditIncludes, toolbarActions, type MenuEntry } from './index';
 import type { KeyEventLike } from '@webos/settings';
 
 const dir = new URL('./kicad10/', import.meta.url);
@@ -148,6 +148,25 @@ describe('ActionManager', () => {
     expect(am.handleKeydown(ev('Tab', { target: { tagName: 'BUTTON' } }))).toBe(false);
     expect(am.handleKeydown(ev('Tab'))).toBe(true);
     expect(unsupported).toEqual(['eeschema.EditorControl.nextNetItem']);
+  });
+
+  it('a key shared by several actions goes to the one that can run (KiCad: / and Backspace while routing)', () => {
+    const am = new ActionManager({ hotkeys: KICAD10_HOTKEYS, scopes: PCBNEW_SCOPES, include: pcbnewIncludes });
+    const ran: string[] = [];
+    let routing = false;
+    let outlining = false;
+    am.implement('pcbnew.InteractiveDrawing.deleteLastPoint', { run: () => void ran.push('point'), enabled: () => outlining });
+    am.implement('pcbnew.InteractiveRouter.UndoLastSegment', { run: () => void ran.push('segment'), enabled: () => routing });
+    am.implement('pcbnew.InteractiveRouter.SwitchPosture', { run: () => void ran.push('posture'), enabled: () => routing });
+    // 都不能執行時第一個吃掉按鍵、什麼都不做
+    expect(am.handleKeydown(ev('Backspace', { code: 'Backspace' }))).toBe(true);
+    routing = true;
+    am.handleKeydown(ev('Backspace', { code: 'Backspace' }));
+    am.handleKeydown(ev('/', { code: 'Slash' }));
+    routing = false;
+    outlining = true;
+    am.handleKeydown(ev('Backspace', { code: 'Backspace' }));
+    expect(ran).toEqual(['segment', 'posture', 'point']);
   });
 
   it('the symbol editor only registers its own eeschema actions (no W = Draw Wires)', () => {

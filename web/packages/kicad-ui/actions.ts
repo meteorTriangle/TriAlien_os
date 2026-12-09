@@ -159,8 +159,23 @@ export class ActionManager {
 
   private dispatch(id: string): void | false {
     if (this.opts.blocked?.()) return false;
+    // 同一個鍵還有別的動作可以執行時讓給它（KiCad 的工具各管自己的鍵：/ 在畫弧時是弧的姿態、佈線時是走線姿態；
+    // Backspace 在畫多邊形時刪最後一點、佈線時退一段）
+    const a = this.impls.get(id);
+    if ((!a || (a.enabled && !a.enabled())) && this.otherEnabledFor(id)) return false;
     // 與 KiCad 相同：快捷鍵屬於這個編輯器，即使尚未實作或停用也吃掉按鍵（避免觸發瀏覽器的預設行為，例如 Ctrl+F）
     this.exec(id, 'key');
+  }
+
+  /** 和 id 綁同一個鍵、已實作而且可以執行的另一個動作。 */
+  private otherEnabledFor(id: string): boolean {
+    const keys = [this.shortcuts.binding(id, 0), this.shortcuts.binding(id, 1)].filter((k): k is string => !!k);
+    if (!keys.length) return false;
+    for (const [other, impl] of this.impls) {
+      if (other === id || !this.shortcuts.def(other) || (impl.enabled && !impl.enabled())) continue;
+      if ([this.shortcuts.binding(other, 0), this.shortcuts.binding(other, 1)].some((k) => !!k && keys.includes(k))) return true;
+    }
+    return false;
   }
 
   private exec(id: string, via: ActionEventDetail['via']): boolean {

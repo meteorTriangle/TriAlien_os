@@ -508,3 +508,16 @@
 .pcb-rule-placement .pcb-rule-pl-combo select { width: 100%; }
 
 /* Design Blocks 面板與對話框的樣式在 ../shared/design-blocks.css */
+
+/* Interactive Router Settings（rec-pcb52 settings：526×287；Mode 框 212×213、General Options 框 277×213，兩框相隔 15 px；
+   Mode 每列 21 px、間隔 3 px，三組之間多 12 px，子選項縮排 23 px；General 每列 28 px，隱藏的 Suggest track finish 仍佔一列） */
+.pcb-router-settings .pcb-rs-row { display: flex; gap: 15px; align-items: stretch; padding: 0 0 0 2px; }
+.pcb-router-settings .kd-box { height: 213px; box-sizing: border-box; gap: 0; padding: 0 0 6px; }
+.pcb-router-settings .pcb-rs-mode-box { width: 212px; }
+.pcb-router-settings .pcb-rs-general { width: 277px; padding-left: 5px; }
+.pcb-router-settings .kd-box > .kd-checkbox { min-height: 21px; }
+.pcb-router-settings .pcb-rs-mode-box > .kd-checkbox + .kd-checkbox { margin-top: 3px; }
+.pcb-router-settings .pcb-rs-mode-box > .pcb-rs-mode:not(:first-of-type) { margin-top: 15px; }
+.pcb-router-settings .pcb-rs-sub { margin-left: 23px; }
+.pcb-router-settings .pcb-rs-general > .kd-checkbox + .kd-checkbox { margin-top: 7px; }
+.pcb-router-settings .pcb-rs-general > .kd-checkbox:nth-of-type(4) { margin-top: 35px; }

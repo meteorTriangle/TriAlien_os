@@ -1,0 +1,25 @@
+# frame 'Interactive Router Settings' 526x287 @438,328
+filler @1,20 524x262
+  panel @1,20 524x262
+    panel 'Mode' @11,25 212x213
+      panel @12,43 210x194
+        radio button 'Highlight collisions' @12,43 152x21
+        check box 'Free angle mode' [disabled] @35,67 137x21
+        check box 'Allow DRC violations' [disabled] @35,91 164x21
+        radio button 'Shove' @12,127 68x21
+        check box 'Shove vias' [checked,disabled] @35,151 99x21
+        check box 'Jump over obstacles' [disabled] @35,175 160x21
+        radio button 'Walk around' [checked,focused] @12,211 109x21
+      label 'Mode' @11,25 36x17
+    panel 'General Options' @238,25 277x213
+      panel @239,43 275x194
+        check box 'Remove redundant tracks' [checked] @244,43 196x21
+        check box 'Optimize pad connections' [checked] @244,71 197x21
+        check box 'Smooth dragged segments' [checked] @244,99 203x21
+        check box 'Suggest track finish' [disabled,hidden] @-2147484086,-2147483976 1x1
+        check box 'Optimize entire track being dragged' @244,155 263x21
+        check box 'Use mouse path to set track posture' [checked] @244,183 265x21
+        check box 'Fix all segments on click' [checked] @244,211 189x21
+      label 'General Options' @238,25 105x17
+    button 'OK' @423,243 85x34
+    button 'Cancel' @332,243 85x34

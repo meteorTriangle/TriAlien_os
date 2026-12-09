@@ -1,0 +1,619 @@
+// 手動佈線（15-I，D15-33）：Route Single Track（X）、Place Vias（Ctrl+Shift+X）與 Interactive Router Settings（Ctrl+<）。
+// 依 KiCad 10.0.8 實測（rec-pcb52、53、54，只看輸出）：
+// - 從焊盤上按 X 立刻從焊盤中心開始（不用點）；從工具列／選單進來時第一次點擊開始。空白處開始的走線沒有網路。
+// - 線頭是兩段 45° 路徑，姿態看滑鼠軌跡（PostureTracer），/ 切換；點擊把到游標為止的段全部固定（Fix all segments on click）；
+//   點在同網路的焊盤／走線／過孔上就完成，回到等待起點；雙擊固定後結束；Esc 丟掉沒固定的部分，再按一次離開工具。
+// - V 在線頭帶一個過孔（點擊時放下、之後換到另一層）；沒有固定任何段、起點不限層（空白處、通孔焊盤、過孔）時，
+//   PgUp／PgDn 只是把整條換層，否則和 V 一樣帶一個過孔。
+// - 佈線中：有網路時其他物件變暗（RGB×0.5，背景不變）、同網路的焊盤提亮；線頭畫成飽和的層色加灰色的間距外框；
+//   這次已固定的段是層色加較淡的外框；線頭拉一條亮青色的飛線到最近、還沒接上的同網路錨點。
+// - 訊息面板：Routing Track／Resolved Netclass、Corner Style、Mode、Track Width（來源）、Min Clearance（來源）。
+// 繞行與推擠（Walk around／Shove）是 Phase 16：這裡不避開障礙物，Mode 只影響訊息面板的文字。
+import { list, newUuid, type BoardShape, type EdaEditor, type SList, type Vec2 } from '@webos/eda-core';
+import {
+  headPath,
+  isDiagonal,
+  itemKey,
+  layerSpan,
+  mergeTarget,
+  netclassRules,
+  PostureTracer,
+  RouteRatsnest,
+  routeItemsAt,
+  routeSnap,
+  routeStart,
+  routeTarget,
+  tracksToSplit,
+  type RouteItem,
+  type RouteRules,
+} from '@webos/pcb-core';
+import { KiDialog, staticBox } from '@webos/kicad-ui';
+
+export type RouterMode = 'highlight' | 'shove' | 'walkaround';
+
+/** Interactive Router Settings 的值（rec-pcb52 settings：預設 Walk around，General Options 除了 Optimize entire track 都勾）。 */
+export interface RouterSettings {
+  mode: RouterMode;
+  freeAngle: boolean;
+  allowViolations: boolean;
+  shoveVias: boolean;
+  jumpOver: boolean;
+  removeRedundant: boolean;
+  optimizePads: boolean;
+  smoothDragged: boolean;
+  optimizeEntire: boolean;
+  mousePosture: boolean;
+  fixAllOnClick: boolean;
+}
+
+export const DEFAULT_ROUTER_SETTINGS: RouterSettings = {
+  mode: 'walkaround',
+  freeAngle: false,
+  allowViolations: false,
+  shoveVias: true,
+  jumpOver: false,
+  removeRedundant: true,
+  optimizePads: true,
+  smoothDragged: true,
+  optimizeEntire: false,
+  mousePosture: true,
+  fixAllOnClick: true,
+};
+
+const MODE_TEXT: Record<RouterMode, string> = { highlight: 'Highlight collisions', shove: 'Shove', walkaround: 'Walk around' };
+
+const SETTINGS_KEY = 'webos.pcb.routerSettings';
+
+export function loadRouterSettings(): RouterSettings {
+  try {
+    const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
+    if (raw) return { ...DEFAULT_ROUTER_SETTINGS, ...(JSON.parse(raw) as Partial<RouterSettings>) };
+  } catch {
+    /* 讀不到就用預設 */
+  }
+  return { ...DEFAULT_ROUTER_SETTINGS };
+}
+
+export function saveRouterSettings(s: RouterSettings): void {
+  try {
+    globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {
+    /* 存不了就算了 */
+  }
+}
+
+/**
+ * Interactive Router Settings 對話框（rec-pcb52 settings，526×287）：左邊 Mode 框（Highlight collisions 底下縮排
+ * Free angle mode、Allow DRC violations；Shove 底下 Shove vias、Jump over obstacles；Walk around），右邊 General Options 框
+ * 六個勾選框（Suggest track finish 隱藏），右下 Cancel、OK。沒有選到的模式，它底下的勾選框停用。
+ */
+export async function routerSettingsDialog(cur: RouterSettings): Promise<RouterSettings | null> {
+  let result: RouterSettings | null = null;
+  const d: KiDialog = new KiDialog({
+    title: 'Interactive Router Settings',
+    className: 'pcb-router-settings',
+    onOk: () => {
+      result = {
+        mode: radios.find((r) => r.input.checked)?.mode ?? cur.mode,
+        freeAngle: free.checked,
+        allowViolations: allow.checked,
+        shoveVias: shoveVias.checked,
+        jumpOver: jump.checked,
+        removeRedundant: gen[0]!.checked,
+        optimizePads: gen[1]!.checked,
+        smoothDragged: gen[2]!.checked,
+        optimizeEntire: gen[3]!.checked,
+        mousePosture: gen[4]!.checked,
+        fixAllOnClick: gen[5]!.checked,
+      };
+    },
+  });
+  const check = (text: string, value: boolean, sub = false): HTMLInputElement => {
+    const c = document.createElement('input');
+    c.type = 'checkbox';
+    c.className = 'kd-check';
+    c.checked = value;
+    const l = document.createElement('label');
+    l.className = `kd-checkbox${sub ? ' pcb-rs-sub' : ''}`;
+    l.append(c, document.createTextNode(text));
+    return c;
+  };
+  const radios = (['highlight', 'shove', 'walkaround'] as const).map((mode) => {
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'pcb-router-mode';
+    input.className = 'kd-radio';
+    input.checked = cur.mode === mode;
+    const l = document.createElement('label');
+    l.className = 'kd-checkbox pcb-rs-mode';
+    l.append(input, document.createTextNode(MODE_TEXT[mode]));
+    return { mode, input };
+  });
+  const free = check('Free angle mode', cur.freeAngle, true);
+  const allow = check('Allow DRC violations', cur.allowViolations, true);
+  const shoveVias = check('Shove vias', cur.shoveVias, true);
+  const jump = check('Jump over obstacles', cur.jumpOver, true);
+  const sync = (): void => {
+    const m = radios.find((r) => r.input.checked)?.mode;
+    for (const c of [free, allow]) c.disabled = m !== 'highlight';
+    for (const c of [shoveVias, jump]) c.disabled = m !== 'shove';
+    for (const c of [free, allow, shoveVias, jump]) c.parentElement!.classList.toggle('disabled', c.disabled);
+  };
+  for (const r of radios) r.input.addEventListener('change', sync);
+  sync();
+  const gen = [
+    check('Remove redundant tracks', cur.removeRedundant),
+    check('Optimize pad connections', cur.optimizePads),
+    check('Smooth dragged segments', cur.smoothDragged),
+    check('Optimize entire track being dragged', cur.optimizeEntire),
+    check('Use mouse path to set track posture', cur.mousePosture),
+    check('Fix all segments on click', cur.fixAllOnClick),
+  ];
+  const mode = staticBox('Mode', radios[0]!.input.parentElement!, free.parentElement!, allow.parentElement!, radios[1]!.input.parentElement!, shoveVias.parentElement!, jump.parentElement!, radios[2]!.input.parentElement!);
+  mode.classList.add('pcb-rs-mode-box');
+  const general = staticBox('General Options', ...gen.map((c) => c.parentElement!));
+  general.classList.add('pcb-rs-general');
+  const row = document.createElement('div');
+  row.className = 'pcb-rs-row';
+  row.append(mode, general);
+  d.body.append(row);
+  const ok = await d.show();
+  return ok ? result : null;
+}
+
+/** 佈線用到的編輯動作（主程式包在一步復原裡）。 */
+export interface RouteOps {
+  segment(a: Vec2, b: Vec2, width: number, layer: string, net: string): SList;
+  via(at: Vec2, size: number, drill: number, net: string): SList;
+  /** 改走線的起點或終點。 */
+  setEnd(node: SList, which: 'start' | 'end', p: Vec2): void;
+}
+
+const r6 = (v: number): number => Math.round(v * 1e6) / 1e6;
+
+/** 新走線：欄位順序同 KiCad 存檔（沒有網路也寫 `(net "")`，rec-pcb52 free）。 */
+export function segmentNode(a: Vec2, b: Vec2, width: number, layer: string, net: string): SList {
+  return list('segment', list('start', r6(a.x), r6(a.y)), list('end', r6(b.x), r6(b.y)), list('width', width), list('layer', layer), list('net', net), list('uuid', newUuid()));
+}
+
+/** 新的通孔過孔（最上層到最下層）。 */
+export function viaNode(at: Vec2, size: number, drill: number, net: string, copper: readonly string[]): SList {
+  return list('via', list('at', r6(at.x), r6(at.y)), list('size', size), list('drill', drill), list('layers', copper[0] ?? 'F.Cu', copper[copper.length - 1] ?? 'B.Cu'), list('net', net), list('uuid', newUuid()));
+}
+
+/** 用編輯器（可復原）實作 RouteOps；要在 history.transaction 裡呼叫。 */
+export function routeOps(editor: EdaEditor, root: SList, label: string, copper: readonly string[]): RouteOps {
+  return {
+    segment: (a, b, width, layer, net) => editor.insert(segmentNode(a, b, width, layer, net), root, undefined, label),
+    via: (at, size, drill, net) => editor.insert(viaNode(at, size, drill, net, copper), root, undefined, label),
+    setEnd: (node, which, p) => editor.edit(label, node, () => void node.child(which)?.items.splice(1, 2, r6(p.x), r6(p.y))),
+  };
+}
+
+/** Place Vias：游標下的物件決定過孔的位置（走線上時落在中心線上，焊盤上時在焊盤中心）與網路；尺寸是那個網路類別的。 */
+export function viaPlacement(board: BoardShape, project: unknown, p: Vec2, override: { diameter: number; drill: number } | null): { at: Vec2; net: string; size: number; drill: number } {
+  const it = routeItemsAt(board, p)[0];
+  const at = it && it.kind !== 'via' ? it.at : p;
+  const net = it?.net ?? '';
+  const rules = netclassRules(project, net);
+  return { at, net, size: override?.diameter ?? rules.viaDiameter, drill: override?.drill ?? rules.viaDrill };
+}
+
+/** 放一個過孔（rec-pcb52 via1：空白處沒有網路；via2：放在走線上拿到它的網路，走線在過孔處切成兩段）。要在交易裡呼叫。 */
+export function placeViaOps(ops: RouteOps, board: BoardShape, v: { at: Vec2; net: string; size: number; drill: number }): void {
+  for (const t of tracksToSplit(board, v.at, board.copperLayers)) {
+    ops.setEnd(t.node, 'end', v.at);
+    ops.segment(v.at, t.end, t.width, t.layer, t.net ?? '');
+  }
+  ops.via(v.at, v.size, v.drill, v.net);
+}
+
+export interface RouteHost {
+  board(): BoardShape;
+  project(): unknown;
+  activeLayer(): string;
+  /** 只換作用層（工具列、Appearance），不經過佈線。 */
+  showLayer(layer: string): void;
+  settings(): RouterSettings;
+  /** Track 下拉選了預定義線寬（null＝use netclass width）。 */
+  trackWidth(): number | null;
+  viaSize(): { diameter: number; drill: number } | null;
+  /** 一步復原；結束後主程式重建板子（host.board() 拿到新的）。 */
+  commit(label: string, fn: (ops: RouteOps) => void): void;
+  /** 復原上一步（Undo Last Segment）。 */
+  undo(): void;
+  /** 決定姿態的距離（mm，螢幕上約 50 px）。 */
+  postureRadius(): number;
+  /** 狀態改變：重畫；structural（開始、固定、結束、換層…）時也更新訊息面板與選單。 */
+  changed(structural: boolean): void;
+}
+
+interface Step {
+  anchor: Vec2;
+  layer: string;
+  diagonal: boolean | null;
+  placed: number;
+}
+
+interface Routing {
+  net: string;
+  rules: RouteRules;
+  layer: string;
+  /** 這一段的起點。 */
+  anchor: Vec2;
+  /** 起點下面的物件（不算終點）。 */
+  start?: RouteItem;
+  /** 起點在走線中間：第一次固定時切斷。 */
+  splitStart: SList | null;
+  tracer: PostureTracer;
+  cursor: Vec2;
+  head: Vec2[];
+  /** 線頭帶著過孔，放下後換到的層。 */
+  viaTo: string | null;
+  /** 這次佈線放下的走線與過孔。 */
+  placed: SList[];
+  steps: Step[];
+  lastDiagonal: boolean | null;
+  rats: RouteRatsnest;
+}
+
+export interface RoutePreview {
+  net: string;
+  layer: string;
+  width: number;
+  clearance: number;
+  head: Vec2[];
+  via: { at: Vec2; size: number; drill: number } | null;
+  ratsTo: { from: Vec2; to: Vec2 } | null;
+  placed: readonly SList[];
+}
+
+const f4 = (v: number): string => `${v.toFixed(4)} mm`;
+
+export class RouteTool {
+  private r: Routing | null = null;
+
+  constructor(private readonly host: RouteHost) {}
+
+  get routing(): boolean {
+    return this.r !== null;
+  }
+
+  get net(): string | null {
+    return this.r ? this.r.net : null;
+  }
+
+  /** 這次佈線放下的物件（畫變暗的底圖時不畫，由 preview 畫）。 */
+  get placed(): readonly SList[] {
+    return this.r?.placed ?? [];
+  }
+
+  /**
+   * 線寬與來源（rec-pcb54）：Track 下拉選了預定義線寬＝「(from user choice)」；從走線上開始＝那條走線的寬度
+   * 「(from existing track)」；否則是網路類別的。
+   */
+  private widthOf(r: Routing): { width: number; from: string } {
+    const o = this.host.trackWidth();
+    if (o !== null) return { width: o, from: '(from user choice)' };
+    if (r.start?.kind === 'track') return { width: r.start.track.width, from: '(from existing track)' };
+    return { width: r.rules.trackWidth, from: `(from netclass '${r.rules.netclass}')` };
+  }
+
+  private width(r: Routing): number {
+    return this.widthOf(r).width;
+  }
+
+  private viaDims(r: Routing): { diameter: number; drill: number } {
+    return this.host.viaSize() ?? { diameter: r.rules.viaDiameter, drill: r.rules.viaDrill };
+  }
+
+  /** 在 p（已吸附格點）開始佈線。 */
+  begin(p: Vec2): void {
+    const board = this.host.board();
+    const s = routeStart(board, p, this.host.activeLayer());
+    if (s.layer !== this.host.activeLayer()) this.host.showLayer(s.layer);
+    const tracer = new PostureTracer();
+    tracer.reset(s.at, false, !this.host.settings().mousePosture || s.item?.kind === 'pad');
+    this.r = {
+      net: s.net,
+      rules: netclassRules(this.host.project(), s.net),
+      layer: s.layer,
+      anchor: s.at,
+      start: s.item,
+      splitStart: s.item?.kind === 'track' && !s.item.endpoint ? s.item.track.node : null,
+      tracer,
+      cursor: s.at,
+      head: [s.at],
+      viaTo: null,
+      placed: [],
+      steps: [],
+      lastDiagonal: null,
+      rats: new RouteRatsnest(board, s.net, s.item ? [itemKey(s.item)] : []),
+    };
+    this.host.changed(true);
+  }
+
+  private skip(r: Routing): Set<object> {
+    const s = new Set<object>(r.placed);
+    if (r.start) s.add(itemKey(r.start));
+    return s;
+  }
+
+  /** 游標移動（p 已吸附格點）。 */
+  move(p: Vec2): void {
+    const r = this.r;
+    if (!r) return;
+    const snapped = routeSnap(this.host.board(), p, r.layer, r.net, this.skip(r));
+    r.tracer.add(p, this.host.postureRadius());
+    r.cursor = snapped.at;
+    r.head = headPath(r.anchor, r.cursor, r.tracer.diagonalFirst());
+    this.host.changed(false);
+  }
+
+  /**
+   * 點擊：固定到游標為止的段（Fix all segments on click；沒勾時只固定第一段）；落在同網路的物件上時完成。
+   */
+  click(p: Vec2): void {
+    const r = this.r;
+    if (!r) return;
+    this.move(p);
+    if (r.head.length < 2 && !r.viaTo) return;
+    const fixAll = this.host.settings().fixAllOnClick;
+    const pts = fixAll || r.head.length <= 2 ? r.head : r.head.slice(0, 2);
+    const end = pts[pts.length - 1]!;
+    const board = this.host.board();
+    const viaTo = fixAll || pts === r.head ? r.viaTo : null;
+    const target = routeTarget(board, end, viaTo ? layerSpan(board.copperLayers, r.layer, viaTo) : [r.layer], r.net, this.skip(r));
+    const width = this.width(r);
+    const via = this.viaDims(r);
+    const placed: SList[] = [];
+    const before: Step = { anchor: r.anchor, layer: r.layer, diagonal: r.lastDiagonal, placed: r.placed.length };
+    this.host.commit('Route Track', (ops) => {
+      const split = (node: SList, at: Vec2): void => {
+        const t = board.tracks.find((x) => x.node === node);
+        if (!t) return;
+        ops.setEnd(node, 'end', at);
+        placed.push(ops.segment(at, t.end, t.width, t.layer, t.net ?? ''));
+      };
+      if (r.splitStart) {
+        split(r.splitStart, r.anchor);
+        r.splitStart = null;
+      }
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1]!;
+        const b = pts[i]!;
+        const m = i === 1 && this.host.settings().removeRedundant ? mergeTarget(board, a, b, r.layer, width, r.net) : undefined;
+        if (m && r.placed.includes(m.node)) ops.setEnd(m.node, Math.hypot(m.end.x - a.x, m.end.y - a.y) < 1e-6 ? 'end' : 'start', b);
+        else placed.push(ops.segment(a, b, width, r.layer, r.net));
+      }
+      // 終點在同網路走線的中間：切斷那條走線（推定，與過孔放在走線上相同，rec-pcb52 via2）
+      if (target?.kind === 'track' && !target.endpoint) split(target.track.node, end);
+      if (viaTo) placed.push(ops.via(end, via.diameter, via.drill, r.net));
+    });
+    r.placed.push(...placed);
+    r.steps.push(before);
+    const last = pts.length >= 2 ? isDiagonal(pts[pts.length - 2]!, end) : r.lastDiagonal;
+    r.lastDiagonal = last;
+    r.anchor = end;
+    if (viaTo) {
+      r.layer = viaTo;
+      r.viaTo = null;
+      this.host.showLayer(viaTo);
+    }
+    if (target) {
+      this.r = null;
+      this.host.changed(true);
+      return;
+    }
+    r.cursor = end;
+    r.head = [end];
+    r.tracer.reset(end, last ?? false, !this.host.settings().mousePosture);
+    r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
+    this.host.changed(true);
+  }
+
+  /** 雙擊：固定後結束（rec-pcb52 x4：線頭懸空）。 */
+  finish(): void {
+    if (!this.r) return;
+    this.r = null;
+    this.host.changed(true);
+  }
+
+  /** Esc：丟掉沒固定的部分、結束這條（還在工具裡）。沒有在佈線時回傳 false（主程式離開工具）。 */
+  cancel(): boolean {
+    if (!this.r) return false;
+    this.r = null;
+    this.host.changed(true);
+    return true;
+  }
+
+  /** 離開工具：沒固定的部分丟掉。 */
+  stop(): void {
+    this.r = null;
+  }
+
+  /** / （Switch Track Posture）。 */
+  togglePosture(): void {
+    const r = this.r;
+    if (!r) return;
+    r.tracer.toggle();
+    r.head = headPath(r.anchor, r.cursor, r.tracer.diagonalFirst());
+    this.host.changed(true);
+  }
+
+  /** V（Place Through Via）：線頭帶一個過孔，放下後換到另一層（兩層板是 F.Cu／B.Cu 互換）。 */
+  toggleVia(): void {
+    const r = this.r;
+    if (!r) return;
+    const cu = this.host.board().copperLayers;
+    r.viaTo = r.viaTo ? null : r.layer === cu[0] ? cu[cu.length - 1]! : cu[0]!;
+    this.host.changed(true);
+  }
+
+  /**
+   * 佈線中換層（PgUp／PgDn、層下拉）：還沒固定、起點不限層時整條換層（rec-pcb53 lay：空白處開始按 PgDn，兩段都在 B.Cu、
+   * 沒有過孔）；否則在線頭帶一個過孔到那一層（推定）。
+   */
+  switchLayer(layer: string): void {
+    const r = this.r;
+    if (!r || layer === r.layer) return;
+    const free = !r.start || r.start.layers.includes(layer);
+    if (!r.placed.length && free) {
+      r.layer = layer;
+      r.viaTo = null;
+    } else r.viaTo = layer;
+    // 工具列的層立刻換（rec-pcb54 pg-pgdn：SMD 起點按 PgDn，線頭帶著過孔、層下拉已是 B.Cu；按 V 時要等放下才換，x6-via）
+    this.host.showLayer(layer);
+    this.host.changed(true);
+  }
+
+  /** Backspace（Undo Last Segment）：拿掉上一次固定的段，回到那時的起點；沒有固定的段時結束這條（推定）。 */
+  undoLast(): void {
+    const r = this.r;
+    if (!r) return;
+    const st = r.steps.pop();
+    if (!st) {
+      this.cancel();
+      return;
+    }
+    this.host.undo();
+    r.placed.length = st.placed;
+    r.anchor = st.anchor;
+    r.lastDiagonal = st.diagonal;
+    if (st.layer !== r.layer) {
+      r.layer = st.layer;
+      this.host.showLayer(st.layer);
+    }
+    r.viaTo = null;
+    r.tracer.reset(st.anchor, st.diagonal ?? false, !this.host.settings().mousePosture || (!r.steps.length && r.start?.kind === 'pad'));
+    r.head = headPath(r.anchor, r.cursor, r.tracer.diagonalFirst());
+    r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
+    this.host.changed(true);
+  }
+
+  /** 畫面上要畫的東西。 */
+  preview(): RoutePreview | null {
+    const r = this.r;
+    if (!r) return null;
+    const end = r.head[r.head.length - 1]!;
+    const v = this.viaDims(r);
+    const to = r.rats.nearest(end);
+    return {
+      net: r.net,
+      layer: r.layer,
+      width: this.width(r),
+      clearance: r.rules.clearance,
+      head: r.head,
+      via: r.viaTo ? { at: end, size: v.diameter, drill: v.drill } : null,
+      ratsTo: to ? { from: end, to } : null,
+      placed: r.placed,
+    };
+  }
+
+  /**
+   * 訊息面板（rec-pcb52 x1-mid、rec-pcb53 各 *-end、rec-pcb54）：有網路時 Min Clearance 是類別的間距，來源是
+   * 「(from netclass 'X')」，專案檔沒有寫類別（`{}`）時是「(from )」；沒有網路時是 0.0000 mm「(from board minimum clearance)」。
+   * KiCad 的 Min Clearance 有時是線頭附近別的類別的間距（rec-pcb54 bk-mid 顯示 0.3000、B.Cu 上的空白走線 0.2000），沒有跟。
+   */
+  message(): [string, string][] {
+    const r = this.r;
+    if (!r) return [];
+    const w = this.widthOf(r);
+    const from = r.rules.defined ? `(from netclass '${r.rules.netclass}')` : '(from )';
+    return [
+      [`Routing Track: ${r.net}`, `Resolved Netclass: ${r.rules.netclass}`],
+      ['Corner Style', '45-degree'],
+      ['Mode', MODE_TEXT[this.host.settings().mode]],
+      [`Track Width: ${f4(w.width)}`, w.from],
+      r.net ? [`Min Clearance: ${f4(r.rules.clearance)}`, from] : [`Min Clearance: ${f4(0)}`, '(from board minimum clearance)'],
+    ];
+  }
+}
+
+/**
+ * 佈線中線頭的顏色：層色調飽和、調亮（F.Cu (200,52,52) → (224,22,25)、B.Cu (77,127,196) → (20,108,229)，
+ * rec-pcb53 f1-end、lay-pgdn 量到的；兩者都是 HSV 的 S≈0.9、V≈0.88–0.9）。
+ */
+export function routeHeadColor(hex: string): string {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return hex;
+  const [r, g, b] = [1, 2, 3].map((i) => Number.parseInt(m[i]!, 16) / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max - min < 1e-6) return hex;
+  const v = 0.885;
+  const s = 0.905;
+  const lo = v * (1 - s);
+  const k = (c: number): number => Math.round((lo + ((c - min) / (max - min)) * (v - lo)) * 255);
+  return `#${[k(r), k(g), k(b)].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** 線頭的間距外框 rgba(81,81,81,0.8)；已固定的段與帶著的過孔 rgba(101,101,101,0.5)（rec-pcb52 x1-mid、x3-fixed、x6-via）。 */
+export const HEAD_HALO = 'rgba(81, 81, 81, 0.8)';
+export const FIXED_HALO = 'rgba(101, 101, 101, 0.5)';
+
+/** 在世界座標的畫布上畫佈線中的線頭、已固定的段、帶著的過孔與飛線。 */
+export function drawRoutePreview(
+  c: CanvasRenderingContext2D,
+  pv: RoutePreview,
+  scale: number,
+  o: { layerColor: (layer: string) => string; viaColor: string; ratsColor: string; placedSegments: { a: Vec2; b: Vec2; width: number; layer: string }[] },
+): void {
+  const path = (pts: readonly Vec2[]): void => {
+    c.beginPath();
+    pts.forEach((p, i) => (i === 0 ? c.moveTo(p.x, p.y) : c.lineTo(p.x, p.y)));
+  };
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  // 這次已固定的段：較淡的外框＋層色
+  for (const s of o.placedSegments) {
+    c.globalAlpha = 1;
+    c.strokeStyle = FIXED_HALO;
+    c.lineWidth = s.width + 2 * pv.clearance;
+    path([s.a, s.b]);
+    c.stroke();
+  }
+  for (const s of o.placedSegments) {
+    c.globalAlpha = 0.8;
+    c.strokeStyle = o.layerColor(s.layer);
+    c.lineWidth = s.width;
+    path([s.a, s.b]);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+  if (pv.head.length >= 2) {
+    c.strokeStyle = HEAD_HALO;
+    c.lineWidth = pv.width + 2 * pv.clearance;
+    path(pv.head);
+    c.stroke();
+    c.strokeStyle = routeHeadColor(o.layerColor(pv.layer));
+    c.lineWidth = pv.width;
+    path(pv.head);
+    c.stroke();
+  }
+  if (pv.via) {
+    const { at, size, drill } = pv.via;
+    c.fillStyle = FIXED_HALO;
+    c.beginPath();
+    c.arc(at.x, at.y, size / 2 + pv.clearance, 0, Math.PI * 2);
+    c.arc(at.x, at.y, size / 2, 0, Math.PI * 2, true);
+    c.fill();
+    // 過孔環：過孔色 55%，孔是空的（看得到底下的線頭）
+    c.globalAlpha = 0.55;
+    c.fillStyle = o.viaColor;
+    c.beginPath();
+    c.arc(at.x, at.y, size / 2, 0, Math.PI * 2);
+    c.arc(at.x, at.y, drill / 2, 0, Math.PI * 2, true);
+    c.fill();
+    c.globalAlpha = 1;
+  }
+  if (pv.ratsTo) {
+    c.strokeStyle = o.ratsColor;
+    c.globalAlpha = 0.78;
+    c.lineWidth = 1 / scale;
+    path([pv.ratsTo.from, pv.ratsTo.to]);
+    c.stroke();
+  }
+  c.restore();
+}

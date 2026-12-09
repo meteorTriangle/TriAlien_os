@@ -341,7 +341,7 @@ export function buildBoardScene(board: BoardShape, o: BoardSceneOptions): BoardS
   try {
     const conn = buildPcbConnectivity(board);
     unrouted = conn.unconnected.length;
-    if (obj.ratsnest) for (const e of conn.unconnected) if (!o.ratsnestNet || o.ratsnestNet(e.net)) push({ kind: 'poly', layer: 'ratsnest', ...paint(pal.ratsnest), pts: [e.from.at, e.to.at], width: 0, fill: false, closed: false }, TOP + 2);
+    if (obj.ratsnest) for (const e of conn.unconnected) if (!o.ratsnestNet || o.ratsnestNet(e.net)) push({ kind: 'poly', layer: 'ratsnest', ...paint(pal.ratsnest), pts: [e.from.at, e.to.at], width: 0, fill: false, closed: false, net: e.net }, TOP + 2);
   } catch {
     /* 連通性算不出來（檔案不完整）時不畫飛線 */
   }
