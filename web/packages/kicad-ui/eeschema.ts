@@ -1,5 +1,9 @@
 // 原理圖編輯器選單（kicad10/schematic-editor.md）的項目 → KiCad 10 動作名稱（kicad10/default.hotkeys）。
 // 只列出能確定對應的項目；沒列的項目在選單上顯示為「尚未支援」。測試確認每個路徑都存在於選單、每個動作都存在於動作清單。
+import dblockBlockSelMd from './kicad10/dialogs/schematic-dblock/dblock-block-sel.md?raw';
+import dblockBlockMd from './kicad10/dialogs/schematic-dblock/dblock-block.md?raw';
+import dblockLibrarySelMd from './kicad10/dialogs/schematic-dblock/dblock-library-sel.md?raw';
+import dblockLibraryMd from './kicad10/dialogs/schematic-dblock/dblock-library.md?raw';
 import schematicMenuMd from './kicad10/schematic-editor.md?raw';
 import schematicToolbars from './kicad10/toolbars/eeschema-toolbars.json?raw';
 import { registerMenuLabels } from './labels';
@@ -7,6 +11,22 @@ import { parseMenuMarkdown } from './menu-data';
 import { parseToolbars } from './toolbar-data';
 
 export const EESCHEMA_MENUS = parseMenuMarkdown(schematicMenuMd);
+
+/**
+ * Design Blocks 面板的右鍵選單（13B，rec-sdb1）：函式庫列（圖上有選取時多 Save Selection as Design Block...）、區塊列
+ * （有選取時多 Save Selection／Update Design Block from Selection）。Pin／Unpin Library 依釘選狀態換一項（App 處理）。
+ */
+export const SCH_DBLOCK_MENUS = { library: parseMenuMarkdown(dblockLibraryMd), librarySel: parseMenuMarkdown(dblockLibrarySelMd), block: parseMenuMarkdown(dblockBlockMd), blockSel: parseMenuMarkdown(dblockBlockSelMd) };
+
+export const SCH_DBLOCK_ACTIONS: Readonly<Record<string, string>> = {
+  'Place Design Block': 'eeschema.InteractiveDrawing.placeDesignBlock',
+  Properties: 'eeschema.SchDesignBlockControl.editDesignBlockProperties',
+  'Save Current Sheet as Design Block': 'eeschema.SchDesignBlockControl.saveSheetAsDesignBlock',
+  'Save Selection as Design Block': 'eeschema.SchDesignBlockControl.saveSelectionAsDesignBlock',
+  'Update Design Block from Current Sheet': 'eeschema.SchDesignBlockControl.updateDesignBlockFromSheet',
+  'Update Design Block from Selection': 'eeschema.SchDesignBlockControl.updateDesignBlockFromSelection',
+  'Delete Design Block': 'eeschema.SchDesignBlockControl.deleteDesignBlock',
+};
 
 /** KiCad 10 原理圖編輯器的預設工具列（左、右、上）。 */
 export const EESCHEMA_TOOLBARS = parseToolbars(schematicToolbars);
@@ -135,6 +155,7 @@ export const EESCHEMA_MENU_ACTIONS: Readonly<Record<string, string>> = {
 
   'Preferences/Configure Paths': 'common.SuiteControl.configurePaths',
   'Preferences/Manage Symbol Libraries': 'common.SuiteControl.showSymbolLibTable',
+  'Preferences/Manage Design Block Libraries': 'common.SuiteControl.showDesignBLockLibTable',
   'Preferences/Preferences': 'common.SuiteControl.openPreferences',
 
   'Help/Help': 'common.SuiteControl.help',

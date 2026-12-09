@@ -4,6 +4,7 @@
 import busMd from './kicad10/schematic-context-bus.md?raw';
 import directiveLabelMd from './kicad10/schematic-context-directive-label.md?raw';
 import globalLabelMd from './kicad10/schematic-context-global-label.md?raw';
+import groupMd from './kicad10/schematic-context-group.md?raw';
 import hierarchicalLabelMd from './kicad10/schematic-context-hierarchical-label.md?raw';
 import junctionMd from './kicad10/schematic-context-junction.md?raw';
 import labelMd from './kicad10/schematic-context-label.md?raw';
@@ -45,7 +46,8 @@ export type SchContextKind =
   | 'table'
   | 'table-cell'
   | 'table-cells'
-  | 'table-merged-cell';
+  | 'table-merged-cell'
+  | 'group';
 
 export const SCH_CONTEXT_MENUS: Readonly<Record<SchContextKind, MenuEntry[]>> = {
   none: parseMenuMarkdown(noneMd),
@@ -66,6 +68,8 @@ export const SCH_CONTEXT_MENUS: Readonly<Record<SchContextKind, MenuEntry[]>> = 
   'table-cell': parseMenuMarkdown(tableCellMd),
   'table-cells': parseMenuMarkdown(tableCellsMd),
   'table-merged-cell': parseMenuMarkdown(tableMergedCellMd),
+  // 連結到設計區塊的群組（rec-sdb1 ctx-placed）；沒有連結的群組 App 去掉 Place／Save to Linked Design Block（推定）
+  group: parseMenuMarkdown(groupMd),
 };
 
 /** 子選單的內容隨狀態產生（記錄中的內容只是當時的狀態）：App 以 DynamicItem 提供。 */
@@ -92,6 +96,9 @@ export const SCH_CONTEXT_ACTIONS: Readonly<Record<string, string>> = {
   'Unmerge Cells': 'common.TableEditor.unmergeCell',
   'Edit Table': 'pcbnew.TableEditor.editTable',
   'Export Table to CSV': 'common.TableEditor.exportTableCSV',
+  'Enter Group': 'common.Interactive.groupEnter',
+  'Place Linked Design Block': 'eeschema.InteractiveDrawing.placeLinkedDesignBlock',
+  'Save to Linked Design Block': 'eeschema.InteractiveDrawing.saveToLinkedDesignBlock',
   'Grouping/Group Items': 'common.Interactive.group',
   'Grouping/Ungroup Items': 'common.Interactive.ungroup',
   'Grouping/Add Items': 'common.Interactive.addToGroup',
@@ -187,8 +194,8 @@ export function intersectMenus(a: MenuEntry[], b: MenuEntry[]): MenuEntry[] {
   return tidySeparators(out);
 }
 
-/** 表格的選單是儲存格專用的（不是一般物件），不納入「沒有記錄的物件」的共同項目。 */
-const SELECTION_KINDS = (Object.keys(SCH_CONTEXT_MENUS) as SchContextKind[]).filter((k) => k !== 'none' && !k.startsWith('table'));
+/** 表格的選單是儲存格專用的（不是一般物件）、群組是整組的選單，不納入「沒有記錄的物件」的共同項目。 */
+const SELECTION_KINDS = (Object.keys(SCH_CONTEXT_MENUS) as SchContextKind[]).filter((k) => k !== 'none' && k !== 'group' && !k.startsWith('table'));
 
 /** 沒有記錄的物件（圖形、匯流排入口、文字框…）：所有物件選單的共同項目。 */
 export const SCH_CONTEXT_GENERIC: MenuEntry[] = SELECTION_KINDS.map((k) => SCH_CONTEXT_MENUS[k]).reduce((acc, m) => intersectMenus(acc, m));

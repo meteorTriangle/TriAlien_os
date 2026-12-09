@@ -45,12 +45,19 @@ const KNOWN = new Set([...parseHotkeys(KICAD10_HOTKEYS).map((h) => h.id), ...Obj
 function implementedIn(app: string): Set<string> {
   const dir = new URL(`web/apps/${app}/`, root);
   const ids = new Set<string>();
+  const scan = (src: string): void => {
+    for (const m of src.matchAll(/'((?:eeschema|common|pcbnew|3DViewer)\.[A-Za-z0-9_.]+)'/g)) if (KNOWN.has(m[1])) ids.add(m[1]);
+  };
+  const shared = new Set<string>();
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.ts') && !x.endsWith('.test.ts'))) {
     const src = readFileSync(new URL(f, dir), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-    for (const m of src.matchAll(/'((?:eeschema|common|pcbnew|3DViewer)\.[A-Za-z0-9_.]+)'/g)) if (KNOWN.has(m[1])) ids.add(m[1]);
+    scan(src);
     // kicad-ui 提供的共用實作（Preferences、List Hotkeys）
     if (/\bimplementHotkeyDialogs\(/.test(src)) for (const id of HOTKEY_DIALOG_ACTIONS) ids.add(id);
+    // apps/shared 裡共用的實作（設計區塊的 Manage Design Block Libraries、Configure Paths，D15-32）
+    for (const m of src.matchAll(/from '\.\.\/shared\/([\w-]+)'/g)) shared.add(m[1]!);
   }
+  for (const m of shared) scan(readFileSync(new URL(`web/apps/shared/${m}.ts`, root), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
   return ids;
 }
 

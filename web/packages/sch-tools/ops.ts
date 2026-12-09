@@ -9,12 +9,19 @@ import {
   buildSymbol,
   effectsNode,
   extractSymbol,
+  detachPlan,
   getAt,
+  groupIndex,
+  groupLeaves,
+  groupMembers,
   list,
+  makeGroup,
   newUuid,
   parse,
   renewUuid,
   serializeNode,
+  setGroupLibId,
+  setGroupMembers,
   readPts,
   round6,
   strokeNode,
@@ -307,7 +314,19 @@ export class SchEditor {
   }
 
   delete(nodes: SList[]): void {
-    this.ed.remove(nodes, this.doc.root, 'delete');
+    const groups = this.doc.root.children('group');
+    if (groups.length === 0) return this.ed.remove(nodes, this.doc.root, 'delete');
+    this.tx('delete', () => {
+      // 刪掉的物件從群組拿掉；刪掉的群組連同底下的成員（推定同 PCB：剩不到兩個成員的群組一起刪除，detachPlan）
+      const idx = groupIndex(this.doc.root);
+      const gone = new Set(nodes);
+      for (const n of nodes) if (n.head === 'group') for (const x of groupLeaves(idx, n)) gone.add(x);
+      const uuids = new Set([...gone].map((n) => n.text('uuid') ?? '').filter(Boolean));
+      const plan = detachPlan(idx, uuids);
+      for (const [g, left] of plan.edit) this.ed.edit('group members', g, () => setGroupMembers(g, left));
+      for (const g of plan.drop) gone.add(g);
+      this.ed.remove([...gone], this.doc.root, 'delete');
+    });
   }
 
   // ───────────── 導線、bus、junction ─────────────
@@ -808,6 +827,166 @@ export class SchEditor {
     });
   }
 
+  /**
+   * Save Selection as Design Block 寫出的 .kicad_sch（rec-sdb1 blk1、blk2）：這張圖的表頭（`uuid` 換新的）、paper 與
+   * title_block，選到的符號用到的庫符號，再是選到的頂層物件——uuid、欄位與實例路徑全部照舊、照檔案裡的順序；沒有
+   * `sheet_instances` 與 `embedded_fonts`，選到的群組本身也不寫（blk2：選了群組 blk1 存出的檔和 blk1 只差表頭的 uuid）。
+   * 推定：只放選到的符號用到的庫符號（錄到的選取都含全部的符號）。
+   */
+  selectionBlockText(items: readonly SList[]): string {
+    const want = new Set(items.filter((n) => n.head !== 'group'));
+    const used = new Set<string>();
+    for (const n of want) if (n.head === 'symbol') used.add(n.text('lib_name') ?? n.text('lib_id') ?? '');
+    const order = new Set<string>(SCH_ITEM_ORDER);
+    const out = list('kicad_sch');
+    for (const x of this.doc.root.items.slice(1)) {
+      if (!(x instanceof SList)) continue;
+      if (x.head === 'uuid') out.items.push(list('uuid', newUuid()));
+      else if (x.head === 'lib_symbols') out.items.push(list('lib_symbols', ...x.children('symbol').filter((d) => used.has(d.argText(0) ?? '')).map((d) => d.clone())));
+      else if (order.has(x.head)) {
+        if (want.has(x)) out.items.push(x.clone());
+      } else if (!SCH_TAIL.includes(x.head)) out.items.push(x.clone());
+    }
+    return serializeNode(out) + '\n';
+  }
+
+  /**
+   * 放置設計區塊（Place Design Block；rec-sdb1 place／placeall／placenogrp／placekeep、rec-sdb2 single／repeat／
+   * conflict／conflictkeep）：區塊的庫符號嵌入這張圖，物件的複本加進來——uuid 照區塊（這張圖已有同樣 uuid 的頂層物件
+   * 時只換那個物件的 uuid，rec-sdb2 repeat）。符號的實例：區塊裡別的專案的路徑照留（`(project "src" …)`），這張圖的路徑加在目前專案底下
+   * （instancesHere）。沒勾 `keepAnnotations` 時放下的符號依 X、再依 Y 重新編號成這張圖還沒用的最小號碼（rec-sdb2
+   * conflict：圖上已有 R1，區塊的 R1、R2 變成 R2、R3；single：空圖上 R2 變成 R1），勾了就照區塊的編號（可能重複）。
+   * `group` 時（Place as group，一個物件也算）再包一個群組：名稱是區塊名稱（圖上已有同名的群組時加 1、2…）、
+   * `(lib_id "庫:區塊")`、成員是頂層物件。回傳加入的物件與群組。
+   */
+  placeBlock(text: string, o: { keepAnnotations: boolean; group?: { name: string; libId: string } }): { nodes: SList[]; group?: SList } {
+    let root: SList;
+    try {
+      root = parse(text);
+    } catch {
+      throw new Error('設計區塊的原理圖讀不出來');
+    }
+    const order = new Set<string>(SCH_ITEM_ORDER);
+    const src = root.lists().filter((n) => order.has(n.head));
+    const used = new Set(this.doc.root.lists().map((n) => n.text('uuid') ?? ''));
+    return this.tx('place design block', () => {
+      for (const def of root.child('lib_symbols')?.children('symbol') ?? []) this.embedLibSymbol(def.argText(0) ?? '', def);
+      const map = new Map<string, string>();
+      // 只換頂層物件的 uuid：腳位等子項目的 uuid 照區塊，第二份也一樣（rec-sdb2 repeat：R2 的 uuid 換新，pin 的沒換）
+      const clones = src.map((n) => {
+        const c = n.clone();
+        const old = c.text('uuid');
+        if (old && used.has(old)) {
+          renewUuid(c);
+          map.set(old, c.text('uuid') ?? old);
+        }
+        return c;
+      });
+      const refs = new Map<SList, string>();
+      for (const c of clones) if (c.head === 'symbol') refs.set(c, c.child('instances')?.children('project')[0]?.children('path')[0]?.text('reference') ?? c.children('property').find((p) => p.argText(0) === 'Reference')?.argText(1) ?? '');
+      if (!o.keepAnnotations) this.reannotate(refs);
+      for (const [c, ref] of refs) {
+        // 只改 Reference 欄位與這張圖的實例；別的專案的路徑留著原來的編號（rec-sdb2 conflict：src 的路徑仍是 R1）
+        c.set('instances', this.instancesHere(c, this.instancePath, ref), ['property', 'pin']);
+        const field = c.children('property').find((p) => p.argText(0) === 'Reference');
+        if (field) field.items[2] = ref;
+      }
+      const nodes = clones.map((c) => this.ed.addTop(c, SCH_ITEM_ORDER, SCH_TAIL));
+      for (const g of nodes) if (g.head === 'group') setGroupMembers(g, groupMembers(g).map((u) => map.get(u) ?? u));
+      const inGroup = new Set(nodes.filter((n) => n.head === 'group').flatMap((g) => groupMembers(g)));
+      const top = nodes.filter((n) => !inGroup.has(n.text('uuid') ?? ''));
+      // 只有一個物件也包成群組（rec-sdb2 single：blk3 只有 R2，放下後 `(group "blk3" … (members "<R2>"))`）
+      if (!o.group || top.length === 0) return { nodes };
+      // 圖上已有同名的群組時名稱後面加 1、2…（rec-sdb2 repeat：第二份 blk3 的群組叫 blk31）
+      const names = new Set(this.doc.root.children('group').map((x) => x.argText(0) ?? ''));
+      let name = o.group.name;
+      for (let i = 1; names.has(name); i++) name = `${o.group.name}${i}`;
+      const g = makeGroup(top.map((n) => n.text('uuid') ?? ''), name);
+      setGroupLibId(g, o.group.libId);
+      return { nodes, group: this.ed.addTop(g, SCH_ITEM_ORDER, SCH_TAIL) };
+    });
+  }
+
+  /**
+   * 放進這張圖的符號的 instances（rec-sdb1 place、rec-sdb2 conflict）：根圖 uuid 和這個專案相同的路徑歸到目前專案，
+   * 其他專案的路徑照留；`path` 的那一條換成 `ref`（沒有就加在最後）。
+   */
+  instancesHere(sym: SList, path: string, ref: string): SList[] {
+    const root = this.instancePath.split('/').filter(Boolean)[0] ?? '';
+    const projects: [string, SList[]][] = [];
+    const add = (project: string, p: SList): void => {
+      let g = projects.find((x) => x[0] === project);
+      if (!g) projects.push((g = [project, []]));
+      g[1].push(p);
+    };
+    for (const pr of sym.child('instances')?.children('project') ?? [])
+      for (const pa of pr.children('path')) {
+        const at = pa.argText(0) ?? '';
+        if (at === path) continue;
+        add(at.split('/').filter(Boolean)[0] === root ? this.projectName : (pr.argText(0) ?? ''), pa.clone());
+      }
+    add(this.projectName, list('path', path, list('reference', ref), list('unit', sym.num('unit', 1))));
+    return projects.map(([project, paths]) => list('project', project, ...paths));
+  }
+
+  /** 放下的符號重新編號：依 X、再依 Y，給這張圖還沒用的最小號碼；同一個編號的多個單元拿同一個新編號。 */
+  private reannotate(refs: Map<SList, string>): void {
+    const used = new Map<string, Set<number>>();
+    const split = (r: string): [string, number] | undefined => {
+      const m = /^(.*\D)(\d+)$/.exec(r);
+      return m ? [m[1]!, Number(m[2])] : undefined;
+    };
+    for (const s of this.doc.symbols()) {
+      const sp = split(s.instances.find((i) => i.path === this.instancePath)?.reference ?? s.properties.get('Reference') ?? '');
+      if (sp) (used.get(sp[0]) ?? used.set(sp[0], new Set()).get(sp[0])!).add(sp[1]);
+    }
+    const pos = (n: SList): Vec2 => getAt(n);
+    const sorted = [...refs.keys()].sort((a, b) => pos(a).x - pos(b).x || pos(a).y - pos(b).y);
+    const renamed = new Map<string, string>();
+    for (const c of sorted) {
+      const old = refs.get(c)!;
+      const sp = split(old);
+      if (!sp) continue;
+      let next = renamed.get(old);
+      if (!next) {
+        const set = used.get(sp[0]) ?? used.set(sp[0], new Set()).get(sp[0])!;
+        let n = 1;
+        while (set.has(n)) n++;
+        set.add(n);
+        next = `${sp[0]}${n}`;
+        renamed.set(old, next);
+      }
+      refs.set(c, next);
+    }
+  }
+
+  /**
+   * Save Selection as Design Block 之後（rec-sdb1 blk1-src）：選到的頂層物件包成群組，名稱是區塊名稱、連結到區塊；
+   * 選到的只是一個群組時不動它（blk2-src：選了已連結 blk1 的群組存成 blk2，群組照舊）。回傳群組（沒有建立時 undefined）。
+   */
+  linkSelectionToBlock(items: readonly SList[], name: string, libId: string): SList | undefined {
+    const groups = items.filter((n) => n.head === 'group');
+    const rest = items.filter((n) => n.head !== 'group');
+    if (rest.length === 0 && groups.length <= 1) return undefined;
+    const inGroup = new Set(groups.flatMap((g) => groupMembers(g)));
+    const top = [...groups, ...rest.filter((n) => !inGroup.has(n.text('uuid') ?? ''))];
+    const g = makeGroup(top.map((n) => n.text('uuid') ?? '').filter(Boolean), name);
+    setGroupLibId(g, libId);
+    return this.tx('link design block', () => this.ed.addTop(g, SCH_ITEM_ORDER, SCH_TAIL));
+  }
+
+  /** Grouping › Group Items：選到的頂層物件包成一個沒有名稱的群組（推定同 PCB）。少於兩個物件時不動。 */
+  group(items: readonly SList[]): SList | undefined {
+    const ids = items.map((n) => n.text('uuid') ?? '').filter(Boolean);
+    if (ids.length < 2) return undefined;
+    return this.tx('group', () => this.ed.addTop(makeGroup(ids), SCH_ITEM_ORDER, SCH_TAIL));
+  }
+
+  /** Grouping › Ungroup Items：拿掉群組本身，成員（含子群組）留在圖上。 */
+  ungroup(groups: readonly SList[]): void {
+    if (groups.length > 0) this.ed.remove([...groups], this.doc.root, 'ungroup');
+  }
+
   /** 加入節點的複本（新的 uuid），放在文件的標準位置。 */
   private addCopy(node: SList): SList {
     const c = node.clone();
@@ -852,6 +1031,39 @@ const ATTRIBUTES: Record<SchAttribute, { field: string; invert: boolean; fallbac
 const ATTRIBUTE_ORDER = ['lib_id', 'at', 'mirror', 'size', 'unit', 'body_style', 'convert', 'exclude_from_sim', 'in_bom', 'on_board', 'in_pos_files', 'dnp'];
 
 /** 屬性適用的物件：符號全部；圖紙與規則區域沒有 Exclude from Position Files。 */
+/**
+ * 放置設計區塊時游標抓的點（rec-sdb1 place、rec-sdb2 single／repeat／conflict）：最左、同 x 時最上的連接點——
+ * 符號的腳位端點、導線端點、其他物件的位置（推定：錄到的都是電阻的第 1 腳）。
+ */
+export function blockAnchor(doc: SchematicDoc, nodes: readonly SList[]): Vec2 | undefined {
+  const pts: Vec2[] = [];
+  for (const n of nodes) {
+    if (n.head === 'symbol') pts.push(...symbolPinPositions(doc, n).map((p) => p.at));
+    else if (n.head === 'wire' || n.head === 'bus' || n.head === 'polyline') pts.push(...readPts(n.child('pts')));
+    else if (n.has('at')) {
+      const a = getAt(n);
+      pts.push({ x: a.x, y: a.y });
+    }
+  }
+  if (pts.length === 0) return undefined;
+  return pts.reduce((a, b) => (b.x < a.x - 1e-6 || (Math.abs(b.x - a.x) <= 1e-6 && b.y < a.y) ? b : a));
+}
+
+/**
+ * Place as sheet 的子圖（rec-sdb1 sheet-child-blk2）：區塊檔原樣（標頭 uuid 照區塊），符號實例照 instancesHere
+ * 歸到這個專案，再加一條這張子圖實例的路徑（`<父圖路徑>/<圖紙 uuid>`），編號照區塊的第一條路徑（不重新編號，推定）。
+ */
+export function blockSheetDoc(text: string, project: string, path: string): SchematicDoc {
+  const doc = SchematicDoc.parse(text);
+  const ed = new SchEditor(doc, { projectName: project, instancePath: `/${path.split('/').filter(Boolean)[0] ?? ''}` });
+  for (const sym of doc.root.children('symbol')) {
+    const first = sym.child('instances')?.children('project')[0]?.children('path')[0];
+    const ref = first?.text('reference') ?? sym.children('property').find((p) => p.argText(0) === 'Reference')?.argText(1) ?? '';
+    sym.set('instances', ed.instancesHere(sym, path, ref), ['property', 'pin']);
+  }
+  return doc;
+}
+
 export function attributeApplies(node: SList, attr: SchAttribute): boolean {
   return node.head === 'symbol' || ((node.head === 'sheet' || node.head === 'rule_area') && attr !== 'excludeFromPosFiles');
 }

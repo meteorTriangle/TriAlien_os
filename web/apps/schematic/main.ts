@@ -1,6 +1,6 @@
 // 原理圖編輯器：畫面（Canvas）、工具列、階層導覽、屬性面板、ERC 面板與各種對話框。邏輯在 model.ts（有 Node 測試）。
 import './style.css';
-import { LibTable, ProjectDoc, type LibEntry, type SList, type Vec2 } from '@webos/eda-core';
+import { LibTable, ProjectDoc, SchematicDoc, groupIndex, groupLeaves, groupLibId, groupMembers, groupName, setGroupName, type LibEntry, type SList, type Vec2 } from '@webos/eda-core';
 import {
   SEARCH_TABS,
   searchRows,
@@ -13,6 +13,7 @@ import {
   applyAnnotation,
   attributeApplies,
   attributeOn,
+  blockAnchor,
   bomToCsv,
   buildBom,
   buildScene,
@@ -89,6 +90,7 @@ import {
   MeasureTool,
   MenuBar,
   SCH_CONTEXT_ACTIONS,
+  SCH_CONTEXT_MENUS,
   SCH_GRID_PRESETS,
   PropertyGrid,
   TextCtrl,
@@ -168,7 +170,10 @@ import { openPasteSpecial } from './paste-dialog';
 import { planSaveAs, serializeWithSheetFiles, type SubsheetCopy } from './save-as';
 import { openLibTables } from '@webos/kicad-ui';
 import { messageFields } from './msg-panel';
+import { SchDesignBlockUi } from './design-block-ui';
+import type { BlockRef, PlaceOptions } from '../shared/design-blocks';
 import { SaveGuard } from '../shared/save-guard';
+import { rowMaker } from '../shared/kicad-props';
 import { openUserSettings } from '../shared/user-settings';
 import type { WindowState } from '../../src/sdk/protocol';
 import { alertDialog, choose, confirmDialog, promptDialog } from '../shared/dialog';
@@ -191,6 +196,9 @@ import {
   childSheetAt,
   childSheetOf,
   contextKindOf,
+  pickUnit,
+  selectedGroups,
+  selectionTops,
   hitTest,
   KICAD_PATH_VARS,
   GLOBAL_SYM_LIB_TABLE,
@@ -404,6 +412,44 @@ function strokeOf(p: Prim, hl: string | undefined): string {
 }
 
 /** 拖曳（G）符號時，腳位落在其他具名網路上的位置畫圓圈（Colors › Drag net collisions；Move 不畫）。 */
+/**
+ * 選到的群組：成員外框的聯集畫 1 px 的框，有名稱時上方多一條標題列、名稱置中斜體（rec-sdb1 place-moving：放置中的群組
+ * blk1 畫成藍框、標題 blk1；外框的邊距、標題列的高度與字型照 PCB 的 rec-pcb31、32，推定）。
+ */
+const SCH_GROUP_BOX = '#0000ff';
+function drawGroupBoxes(off: Vec2): void {
+  if (!scene) return;
+  const root = state.current.doc.root;
+  const groups = selectedGroups(root, it.selection.items());
+  if (!groups.length) return;
+  const idx = groupIndex(root);
+  ctx.save();
+  ctx.strokeStyle = SCH_GROUP_BOX;
+  ctx.lineWidth = 1;
+  for (const g of groups) {
+    const boxes = groupLeaves(idx, g).map((n) => nodeBounds(scene!, n)).filter((b): b is NonNullable<typeof b> => !!b);
+    if (!boxes.length) continue;
+    const m = 0.25;
+    const a = view.toScreen({ x: Math.min(...boxes.map((b) => b.minX)) - m + off.x, y: Math.min(...boxes.map((b) => b.minY)) - m + off.y });
+    const z = view.toScreen({ x: Math.max(...boxes.map((b) => b.maxX)) + m + off.x, y: Math.max(...boxes.map((b) => b.maxY)) + m + off.y });
+    const l = Math.round(a.x) + 0.5;
+    const t = Math.round(a.y) + 0.5;
+    const w = Math.round(z.x - a.x);
+    ctx.strokeRect(l, t, w, Math.round(z.y - a.y));
+    const name = groupName(g);
+    if (!name) continue;
+    const hh = Math.round(7.2 + 0.416 * view.scale);
+    ctx.strokeRect(l, t - hh, w, hh);
+    const ink = 5.1 + 0.208 * view.scale;
+    ctx.fillStyle = SCH_GROUP_BOX;
+    ctx.font = `italic ${Math.max(6, Math.round(ink / 0.72))}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(name, l + w / 2, t - hh / 2 - 0.04 * hh + ink / 2, Math.max(0, w - 4));
+  }
+  ctx.restore();
+}
+
 function drawDragCollisions(): void {
   const off = it.dragOffset;
   if (it.movingMode !== 'drag' || (off.x === 0 && off.y === 0)) return;
@@ -798,12 +844,22 @@ function draw(): void {
   const drag = it.dragOffset;
   drawTableSelection(sel, moving ? drag : { x: 0, y: 0 });
   drawImages(sel, drag);
+  // 選到整個群組時只畫群組的外框，成員照原本的顏色（移動時一樣跟著游標；rec-sdb2 group-click、repeat-moving）
+  const root = state.current.doc.root;
+  const quiet = new Set<SList>();
+  const groups = root.has('group') ? selectedGroups(root, it.selection.items()) : [];
+  if (groups.length > 0) {
+    const idx = groupIndex(root);
+    for (const g of groups) for (const n of groupLeaves(idx, g)) quiet.add(n);
+  }
   for (const p of scene.prims) {
     const src = p.src && (sel.has(p.src) ? p.src : (fieldOwner.get(p.src) ?? p.src));
-    const hl = src && sel.has(src) ? SEL : src && probe.has(src) ? PROBE : undefined;
-    drawPrim(p, hl, hl === SEL ? drag : undefined);
+    const inSel = !!src && sel.has(src);
+    const hl = inSel && !quiet.has(src) ? SEL : src && probe.has(src) ? PROBE : undefined;
+    drawPrim(p, hl, inSel ? drag : undefined);
   }
   drawDragCollisions();
+  drawGroupBoxes(moving ? drag : { x: 0, y: 0 });
   // ERC 標記（KiCad 預設配色：錯誤紅、警告橘；View → Show ERC Errors／Warnings 控制）
   ctx.lineWidth = 2;
   for (const [i, m] of ercMarks.entries()) {
@@ -851,6 +907,8 @@ function draw(): void {
     ctx.globalAlpha = 1;
   }
   statusZoom.textContent = `Z ${(view.scale / KICAD_ZOOM_PX_PER_MM).toFixed(2)}`;
+  // 瀏覽器測試用：世界座標 → 畫布像素（同 PCB 的 __pcbView）
+  (window as unknown as { __schView?: unknown }).__schView = { x: view.x, y: view.y, scale: view.scale };
   if (rubber) {
     const r = rubber;
     const crossing = !zoomArea && r.x1 < r.x0;
@@ -1049,8 +1107,22 @@ function jumpTo(sheetIndex: number, node: SList | undefined, pos?: Vec2): void {
 
 /** KiCad 的 Properties 面板：選取物件的種類與欄位（apps/schematic/props.ts）。 */
 function renderProps(): void {
+  const g = soleGroup();
+  if (g) {
+    // 群組（rec-sdb1 place-moving：標題 Group、Group Properties 底下只有 Name）
+    const ed = state.editorFor();
+    const row = rowMaker(() => it.notify());
+    propGrid.show('Group', [{ name: 'Group Properties', rows: [row('Name', 'text', groupName(g), (v) => ed.ed.edit('rename group', g, () => setGroupName(g, String(v))))] }]);
+    return;
+  }
   const { title, groups } = selectionProps(it.selection.items(), { ed: state.editorFor(), doc: state.current.doc, changed: () => it.notify() });
   propGrid.show(title, groups);
+}
+
+/** 只選了一個群組（整組）時的群組。 */
+function soleGroup(): SList | undefined {
+  const tops = selectionTops(state.current.doc.root, it.selection.items());
+  return tops.length === 1 && tops[0]!.head === 'group' ? tops[0] : undefined;
 }
 
 interface PlaceField {
@@ -1408,6 +1480,9 @@ function renderCoords(): void {
 
 function renderMessagePanel(): void {
   const items = it.selection.items();
+  // 群組：Group 名稱、Members 成員數（rec-sdb1 place-moving：「Group blk1｜Members 4」）
+  const g = soleGroup();
+  if (g) return messagePanel.set([['Group', groupName(g)], ['Members', String(groupMembers(g).length)]]);
   messagePanel.set(items.length === 1 ? messageFields(items[0]!, { sheet: state.current, projectName: state.projectName, graph: () => state.getGraph(), netclass: defaultNetclass(), length: lengthText }) : []);
 }
 
@@ -2096,7 +2171,7 @@ function openContextMenu(e: PointerEvent): void {
   lastMouse = p;
   const hit = cellForHit(hitTest(scene, w, 4 / view.scale, selectable), w);
   if (hit) {
-    if (!it.selection.has(hit)) it.selection.select(hit);
+    if (!it.selection.has(hit)) it.selection.replace(pickUnit(state.current.doc.root, hit));
   } else it.selection.clear();
   renderProps();
   afterInput();
@@ -2104,9 +2179,12 @@ function openContextMenu(e: PointerEvent): void {
   const items = it.selection.items();
   // 表格儲存格：單格、已合併的單格、多格各有自己的選單
   const tableKind = tableContextKind(items);
-  let menu = composeContextMenu(tableKind ? [tableKind] : items.map((n) => contextKindOf(doc, n)));
+  const group = soleGroup();
+  let menu = group ? structuredClone(SCH_CONTEXT_MENUS.group) : composeContextMenu(tableKind ? [tableKind] : items.map((n) => contextKindOf(doc, n)));
   const dyn: Record<string, DynamicItem> = {};
   const drop: string[] = [];
+  // 沒有連結到區塊的群組沒有 Place／Save to Linked Design Block（推定：錄到的是連結的群組，rec-sdb1 ctx-placed）
+  if (group && !groupLibId(group)) drop.push('Place Linked Design Block', 'Save to Linked Design Block');
   const sym = items.length === 1 && items[0]!.head === 'symbol' ? items[0]! : undefined;
   const info = sym ? symbolUnits(doc, sym) : { units: 1, alternate: false };
   if (sym && info.units > 1) {
@@ -2464,6 +2542,7 @@ function setupActions(settings: Settings): void {
     coords.resetGridOrigin();
     setMessage('已重設格點原點');
   });
+  setupDesignBlocks(settings, a);
   actions.attach(window);
 }
 
@@ -2682,6 +2761,140 @@ function setupSelectionActions(a: ActionAdder, hasSel: () => boolean, edit: (fn:
   }, () => !!one('sheet'));
 
   a('eeschema.EditorControl.selectOnPCB', () => postXProbe(window.parent, probe.selected(sel()), location.origin), () => webos.embedded && hasSel());
+
+  // 群組（Grouping 子選單）：Group Items 把選取的頂層物件包成沒有名稱的群組；Ungroup Items 拿掉選到的群組（成員留著）
+  const tops = (): SList[] => selectionTops(state.current.doc.root, it.selection.items());
+  a('common.Interactive.group', edit(() => void state.editorFor().group(tops())), () => tops().length > 1);
+  a('common.Interactive.ungroup', edit(() => state.editorFor().ungroup(selectedGroups(state.current.doc.root, it.selection.items()))), () => selectedGroups(state.current.doc.root, it.selection.items()).length > 0);
+
+}
+
+
+// ───────────── 設計區塊（13B，D15-32） ─────────────
+
+let dbUi: SchDesignBlockUi | null = null;
+
+function setupDesignBlocks(settings: Settings, a: ActionAdder): void {
+  dbUi = new SchDesignBlockUi(
+    {
+      fs: webos.fs,
+      settings,
+      actions,
+      projectDir: () => (webos.embedded ? state.dir : null),
+      hasSelection: () => it.selection.size > 0,
+      modal: async (fn) => {
+        const r = await fn();
+        canvas.focus();
+        return r;
+      },
+      setStatus: (t) => setMessage(t),
+      preview: drawBlockPreview,
+      layoutChanged: () => requestAnimationFrame(resize),
+      sheetText: () => state.current.doc.serialize(),
+      sheetName: () => state.current.namePath.split('/').filter(Boolean).pop() ?? 'Root',
+      selectionTops: () => selectionTops(state.current.doc.root, it.selection.items()),
+      selectionText: () => state.editorFor().selectionBlockText(selectionTops(state.current.doc.root, it.selection.items())),
+      linkSelection: (name, libId) => {
+        const g = state.editorFor().linkSelectionToBlock(selectionTops(state.current.doc.root, it.selection.items()), name, libId);
+        if (g) {
+          it.notify();
+          afterInput();
+        }
+      },
+      place: placeBlockCopy,
+      placeSheet: placeBlockSheet,
+      soleGroup,
+      groupText: (g) => state.editorFor().selectionBlockText(groupLeaves(groupIndex(state.current.doc.root), g)),
+    },
+    { isVisible: () => !!dock && dock.isVisible('dblocks'), show: (v) => dock.show('dblocks', v) },
+  );
+  dbUi.implement(a);
+}
+
+/**
+ * 放置區塊的複本（rec-sdb1 place、rec-sdb2 single／repeat）：區塊的物件加進這張圖（uuid、群組與編號見
+ * SchEditor.placeBlock），選取後跟著游標，點左鍵放下，Esc 取消時拿掉。
+ */
+function placeBlockCopy(text: string, ref: BlockRef, opts: PlaceOptions, done: (placed: boolean) => void): void {
+  if (it.tool !== 'select' || it.moving) return done(false);
+  let res: { nodes: SList[]; group?: SList };
+  try {
+    res = state.editorFor().placeBlock(text, { keepAnnotations: opts.keepAnnotations, group: opts.group ? { name: ref.name, libId: `${ref.lib}:${ref.name}` } : undefined });
+  } catch (e) {
+    setMessage(errorText(e), true);
+    return done(false);
+  }
+  const items = res.nodes.filter((n) => n.head !== 'group');
+  if (items.length === 0) return done(false);
+  it.notify();
+  it.selection.replace(items);
+  const at = cursorWorld();
+  it.startMove(blockAnchor(state.current.doc, items) ?? at, 'move', { undoOnCancel: true, onEnd: done });
+  it.move(at);
+  canvas.focus();
+  afterInput();
+}
+
+/**
+ * Place as sheet（rec-sdb1 sheet）：進入圖紙工具，兩點畫出圖紙後 Sheet Properties 預填區塊名稱與「區塊.kicad_sch」；
+ * OK 後子圖就是區塊的內容（blockSheetDoc），勾了 Place as group 時圖紙包成連結到區塊的群組。
+ */
+function placeBlockSheet(text: string, ref: BlockRef, opts: PlaceOptions, done: (placed: boolean) => void): void {
+  if (it.moving) return done(false);
+  setTool('sheet');
+  const prev = { name: it.params.sheetName, file: it.params.sheetFile };
+  it.params.sheetName = ref.name;
+  it.params.sheetFile = `${ref.name}.kicad_sch`;
+  it.params.sheetBlock = {
+    text,
+    group: opts.group ? { name: ref.name, libId: `${ref.lib}:${ref.name}` } : undefined,
+    done: (placed) => {
+      it.params.sheetName = prev.name;
+      it.params.sheetFile = prev.file;
+      syncToolUi();
+      done(placed);
+    },
+  };
+  canvas.focus();
+}
+
+/** Design Blocks 面板的預覽（rec-sdb1 panel-tree：原理圖的底色與格點，內容縮放到置中填滿；邊界比例推定）。 */
+function drawBlockPreview(cv: HTMLCanvasElement, text: string | undefined): void {
+  const r = cv.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(r.width));
+  const hh = Math.max(1, Math.round(r.height));
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(hh * dpr);
+  const c = cv.getContext('2d');
+  if (!c) return;
+  const token = String(Number(cv.dataset.token ?? 0) + 1);
+  cv.dataset.token = token;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = pal.background;
+  c.fillRect(0, 0, w, hh);
+  let sc: ReturnType<typeof buildScene> | undefined;
+  try {
+    sc = text ? buildScene(SchematicDoc.parse(text), { frame: false }) : undefined;
+  } catch {
+    sc = undefined;
+  }
+  const b = sc?.bounds;
+  if (!sc || !b) return;
+  const bw = Math.max(b.maxX - b.minX, 2.54);
+  const bh = Math.max(b.maxY - b.minY, 2.54);
+  const scale = Math.min(w / (bw * 1.2), hh / (bh * 1.2));
+  const x0 = (b.minX + b.maxX) / 2 - w / 2 / scale;
+  const y0 = (b.minY + b.maxY) / 2 - hh / 2 / scale;
+  drawGrid(c, gridDrawOptions(), { minX: x0, minY: y0, maxX: x0 + w / scale, maxY: y0 + hh / scale }, it.grid, scale, (x, y) => [(x - x0) * scale, (y - y0) * scale]);
+  const svg = sceneToSvg(sc, { background: 'none' })
+    .replace(/viewBox="[^"]*"/, `viewBox="${x0} ${y0} ${w / scale} ${hh / scale}"`)
+    .replace(/width="[^"]*" height="[^"]*"/, `width="${w}" height="${hh}"`);
+  const img = new Image();
+  img.onload = () => {
+    if (cv.dataset.token === token) c.drawImage(img, 0, 0, w, hh);
+  };
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 async function paste(mode: PasteMode = 'unique', given?: string): Promise<void> {
@@ -2873,8 +3086,11 @@ function buildUi(): void {
     { id: 'netnav', title: 'Net Navigator', el: netNav.el, side: 'left', visible: false },
     { id: 'hierarchy', title: 'Schematic Hierarchy', el: hierBox, side: 'left' },
     { id: 'selfilter', title: 'Selection Filter', el: selFilter.el, side: 'left', fixed: true },
-  ], { width: { left: 302 } }); // KiCad 10.0.8 在 1400×900 視窗的預設左側寬度（錄製 schpanes-0）
+    // 設計區塊面板停在右側、寬 300（rec-sdb1 panel：x=1099、300×743，標題列 Design Blocks）
+    ...(dbUi ? [{ id: 'dblocks', title: 'Design Blocks', el: dbUi.pane.el, side: 'right' as const, visible: false }] : []),
+  ], { width: { left: 302, right: 300 } }); // KiCad 10.0.8 在 1400×900 視窗的預設左側寬度（錄製 schpanes-0）
   dock.onChange(() => {
+    dbUi?.dockChanged();
     if (dock.isVisible('netnav')) netNav.refresh();
     actions.notify();
     requestAnimationFrame(resize);

@@ -1,0 +1,75 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "6dade012-3bc6-4f9a-ae08-f6c0e11d2660")
+	(paper "A4")
+	(lib_symbols)
+	(wire
+		(pts
+			(xy 60.96 60.96) (xy 81.28 60.96)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "44cb877f-722c-42bf-9031-c03877910e1b")
+	)
+	(group "blk2"
+		(uuid "99f0d608-6b9b-4aef-afea-e97a31211d42")
+		(lib_id "TestBlocks:blk2")
+		(members "7e0843d8-f710-425f-b097-50c47c33437e")
+	)
+	(sheet
+		(at 125.73 99.06)
+		(size 68.58 45.72)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "7e0843d8-f710-425f-b097-50c47c33437e")
+		(property "Sheetname" "blk2"
+			(at 125.73 98.3484 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "blk2.kicad_sch"
+			(at 125.73 145.3646 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "dst"
+				(path "/6dade012-3bc6-4f9a-ae08-f6c0e11d2660"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

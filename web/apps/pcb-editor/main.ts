@@ -188,7 +188,7 @@ import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
-import type { BlockRef, PlaceOptions } from './design-blocks';
+import type { BlockRef, PlaceOptions } from '../shared/design-blocks';
 import { generateRuleAreasDialog, repeatLayoutDialog } from './multichannel-dialogs';
 import { align, centerOf, createArray, distribute, duplicateNodes, moveExact, packPlan, positionRelative, setLock, swap, type PlacementHost } from './placement-ui';
 

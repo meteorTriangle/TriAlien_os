@@ -8,9 +8,10 @@ import { extractSymbol, symbolItems, symbolTransform, type SymbolShape } from '.
 import { FORMAT, effectsNode, getAt, makePts, readProperties, setHeader, strokeNode, yesNo } from './base';
 import { EdaDocument, parseRoot } from './document';
 
+// 群組在符號之後、圖紙之前（rec-sdb1 place：…symbol、group；sheet：wire、group、sheet）
 export const SCH_ITEM_ORDER = [
   'junction', 'no_connect', 'bus_entry', 'wire', 'bus', 'polyline', 'arc', 'circle', 'rectangle', 'bezier', 'rule_area', 'image',
-  'text', 'text_box', 'table', 'label', 'global_label', 'hierarchical_label', 'directive_label', 'netclass_flag', 'symbol', 'sheet', 'group',
+  'text', 'text_box', 'table', 'label', 'global_label', 'hierarchical_label', 'directive_label', 'netclass_flag', 'symbol', 'group', 'sheet',
 ] as const;
 const SCH_TAIL = ['sheet_instances', 'symbol_instances', 'embedded_fonts', 'embedded_files'];
 
@@ -358,11 +359,14 @@ export class SchematicDoc extends EdaDocument {
       list('in_bom', yesNo(true)),
       list('on_board', yesNo(true)),
       list('dnp', yesNo(false)),
+      // KiCad 10.0.8 自動擺放的欄位：Sheetname 在上緣上方 0.7116、Sheetfile 在下緣下方 0.5846（1.27 字高；rec-sdb1 sheet，
+      // 範例專案 49 張圖紙相同）
+      list('fields_autoplaced', yesNo(true)),
       strokeNode(0.1524, 'solid', o.border),
       list('fill', list('color', ...(o.background ?? [0, 0, 0, 0]))),
       list('uuid', id),
-      mk('Sheetname', o.name, o.at.y - 0.7625, 'bottom'),
-      mk('Sheetfile', o.file, o.at.y + o.size.y + 0.5, 'top'),
+      mk('Sheetname', o.name, o.at.y - 0.7116, 'bottom'),
+      mk('Sheetfile', o.file, o.at.y + o.size.y + 0.5846, 'top'),
       list('instances', list('project', o.project ?? '', list('path', o.path ?? `/${this.uuid}`, list('page', o.page ?? '2')))),
     );
     return this.insert(n);

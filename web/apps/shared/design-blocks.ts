@@ -1,19 +1,23 @@
-// PCB 編輯器的 Design Blocks 面板與對話框（15-H3b，D15-28）。版面取自 KiCad 10.0.8 的錄製（rec-pcb37～43）：
+// PCB 與原理圖編輯器的 Design Blocks 面板與對話框（PCB 15-H3b D15-28；原理圖 13B D15-32；class 名稱沿用 pcb-db-*）。版面取自 KiCad 10.0.8 的錄製（rec-pcb37～43）：
 // 面板停在 Appearance 右邊、寬 300 px，標題列「Design Blocks」；上半是搜尋列＋函式庫樹（第一列 `-- Recently Used --`）
 // 與說明區（粗體名稱、說明、`Keywords: …`、分隔線、欄位），下半是預覽（板子的深色畫布，縮放到整個區塊），
-// 最下面三個勾選框 Place repeated copies ☐／Place as group ☑／Keep annotations ☐。
+// 最下面的勾選框：PCB 是 Place repeated copies ☐／Place as group ☑／Keep annotations ☐，原理圖在 Place as group 之後
+// 多一個 Place as sheet ☐（rec-sdb1 panel）。
 // 搜尋、齒輪選單、樹的行為與封裝編輯器的 Libraries 面板相同（LibraryPanel）。
 import { KiDialog, TableGrid, formGrid, kdLabel as label, staticBox } from '@webos/kicad-ui';
-import type { BlockMeta, DesignBlockLibraries } from '@webos/pcb-core';
+import type { BlockMeta, DbContentExt, DesignBlockLibraries } from '@webos/eda-core';
 import { h } from '../../src/dom';
-import { LibraryPanel } from '../shared/libpanel';
-import type { FpNode } from '../shared/libtree';
+import { LibraryPanel } from './libpanel';
+import type { FpNode } from './libtree';
+import './design-blocks.css';
 
 export const RECENT_LIB = '-- Recently Used --';
 
 export interface PlaceOptions {
   repeat: boolean;
   group: boolean;
+  /** 原理圖才有：放成階層圖紙。 */
+  sheet?: boolean;
   keepAnnotations: boolean;
 }
 
@@ -29,6 +33,10 @@ export interface DesignBlockPaneHost {
   close(): void;
   options: PlaceOptions;
   saveOptions(o: PlaceOptions): void;
+  /** 區塊的內容檔（預覽用）：PCB 是 .kicad_pcb（預設）、原理圖是 .kicad_sch。 */
+  ext?: DbContentExt;
+  /** 面板自己畫標題列（預設；原理圖放在 Dock 裡，標題列由 Dock 畫）。 */
+  caption?: boolean;
 }
 
 /** 區塊在樹裡的鍵（`庫:名稱`）→ 真正的庫與名稱；Recently Used 底下的項目指回原本的庫。 */
@@ -71,18 +79,20 @@ export class DesignBlockPane {
     const o = host.options;
     const mk = (text: string, key: keyof PlaceOptions): HTMLElement => {
       const c = h('input', { type: 'checkbox', class: 'kd-check' }) as HTMLInputElement;
-      c.checked = o[key];
+      c.checked = o[key] === true;
       c.addEventListener('change', () => {
         o[key] = c.checked;
         host.saveOptions(o);
       });
       return h('label', { class: 'kd-checkbox' }, c, text);
     };
-    boxes.append(mk('Place repeated copies', 'repeat'), mk('Place as group', 'group'), mk('Keep annotations', 'keepAnnotations'));
+    boxes.append(mk('Place repeated copies', 'repeat'), mk('Place as group', 'group'));
+    if (o.sheet !== undefined) boxes.append(mk('Place as sheet', 'sheet'));
+    boxes.append(mk('Keep annotations', 'keepAnnotations'));
     this.el = h(
       'div',
-      { class: 'pcb-db-pane' },
-      h('div', { class: 'kui-dock-head pcb-db-caption' }, h('span', { class: 'kui-dock-title' }, 'Design Blocks'), close),
+      { class: host.caption === false ? 'pcb-db-pane pcb-db-docked' : 'pcb-db-pane' },
+      host.caption === false ? null : h('div', { class: 'kui-dock-head pcb-db-caption' }, h('span', { class: 'kui-dock-title' }, 'Design Blocks'), close),
       h('div', { class: 'pcb-db-top' }, this.panel.el, this.desc),
       h('div', { class: 'pcb-db-preview' }, this.canvas),
       boxes,
@@ -152,7 +162,7 @@ export class DesignBlockPane {
     if (key === this.previewKey) return;
     this.previewKey = key;
     const seq = ++this.previewSeq;
-    const text = r ? await this.host.libs.readBoard(r.lib, r.name).catch(() => undefined) : undefined;
+    const text = r ? await this.host.libs.read(r.lib, r.name, this.host.ext ?? '.kicad_pcb').catch(() => undefined) : undefined;
     if (seq === this.previewSeq) {
       this.previewText = text;
       this.redrawPreview();
@@ -172,7 +182,11 @@ export class DesignBlockPane {
  * Design Block Properties（rec-pcb41 savesel-dlg、rec-pcb42 bprops-dlg：406×444）：Default Fields（Name｜Value 表格、+ ↑ ↓ 🗑）、
  * Name:（新區塊預設是板名）、Keywords:、Description:（多行）。回傳新的名稱與說明；取消時 undefined。
  */
-export async function designBlockPropertiesDialog(init: { name: string } & BlockMeta, validate?: (name: string) => string | undefined): Promise<({ name: string } & BlockMeta) | undefined> {
+/**
+ * Design Block Properties。`lockName`：名稱只顯示不能改（rec-sdb2 upsheet-after：原理圖的 Update Design Block from
+ * Current Sheet 確認覆蓋後開這個對話框，Name 是唯讀的）。
+ */
+export async function designBlockPropertiesDialog(init: { name: string } & BlockMeta, validate?: (name: string) => string | undefined, lockName = false): Promise<({ name: string } & BlockMeta) | undefined> {
   const err = h('div', { class: 'kd-lt-error', hidden: true });
   const d = new KiDialog({
     title: 'Design Block Properties',
@@ -192,6 +206,7 @@ export async function designBlockPropertiesDialog(init: { name: string } & Block
     { title: 'Value', width: '1fr', kind: 'text' },
   ], init.fields, { buttons: ['add', 'up', 'down', 'delete'], newRow: () => ['', ''] });
   const name = h('input', { type: 'text', class: 'kd-text', spellcheck: false, value: init.name }) as HTMLInputElement;
+  name.readOnly = lockName;
   const keywords = h('input', { type: 'text', class: 'kd-text', spellcheck: false, value: init.keywords }) as HTMLInputElement;
   const descr = h('textarea', { class: 'kd-text multiline', spellcheck: false }) as HTMLTextAreaElement;
   descr.value = init.description;

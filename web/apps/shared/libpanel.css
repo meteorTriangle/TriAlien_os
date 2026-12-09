@@ -136,6 +136,8 @@
   align-items: center;
   white-space: nowrap;
   cursor: default;
+  /* 雙擊放置時不要選到文字（KiCad 的樹沒有文字選取） */
+  user-select: none;
 }
 .klib-row.selected {
   background: #3584e4;

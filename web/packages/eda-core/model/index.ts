@@ -7,3 +7,4 @@ export * from './footprint';
 export * from './board';
 export * from './transform';
 export * from './editor';
+export * from './groups';

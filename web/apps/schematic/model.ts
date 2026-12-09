@@ -1,7 +1,7 @@
 // 原理圖編輯器的邏輯層（不依賴 DOM，可在 Node 測試）：專案載入／儲存、檢視座標、命中測試、工具互動。
 import { Selection } from '@webos/cmd';
 import { incrementLabel, overrideFor, type FilterKey, type GridPrefs, type OverrideKey } from '@webos/kicad-ui';
-import { GLOBAL_SYM_LIB_TABLE, USER_SYM_LIB_TABLE, SYMBOL_INDEX_PATH, parseSymbolIndex, type SymbolIndexLib, KICAD_PATH_VARS, LibTable, libUriToPath, ProjectDoc, SchematicDoc, SList, SymbolLibDoc, getAt, readPts, readSheet, type Vec2 } from '@webos/eda-core';
+import { GLOBAL_SYM_LIB_TABLE, USER_SYM_LIB_TABLE, SYMBOL_INDEX_PATH, parseSymbolIndex, type SymbolIndexLib, KICAD_PATH_VARS, LibTable, libUriToPath, ProjectDoc, SchematicDoc, SList, SymbolLibDoc, getAt, groupIndex, groupLeaves, groupMembers, readPts, readSheet, selectableGroupOf, type Vec2 } from '@webos/eda-core';
 import {
   SchEditor,
   applyAnnotation,
@@ -17,6 +17,7 @@ import {
   tableOwners,
   textWidth,
   type Design,
+  blockSheetDoc,
   type ErcContext,
   type ErcReport,
   type ErcViolation,
@@ -741,6 +742,11 @@ export interface ToolParams {
   symbol?: { libId: string; libSymbol?: SList; unit?: number; reference?: string; once?: boolean; units?: number; allUnits?: boolean; repeat?: boolean; firstUnit?: number };
   sheetName: string;
   sheetFile: string;
+  /**
+   * Place as sheet（設計區塊，rec-sdb1 sheet）：畫好的圖紙的子圖用區塊的內容（blockSheetDoc），圖紙包成連結到區塊的
+   * 群組（`group`）。放下一張後清除並回到選取，`done` 在放下（true）或取消（false）後呼叫。
+   */
+  sheetBlock?: { text: string; group?: { name: string; libId: string }; done: (placed: boolean) => void };
 }
 
 /** 目前選到的（節點、所在圖紙）。 */
@@ -771,7 +777,7 @@ export class Interaction {
    * 否則是按住滑鼠拖曳。`mode` 'drag' 時符號拉伸接上的導線，'move' 時不拉伸。`undoOnCancel`：取消時復原
    * （Duplicate、Paste 後的移動，取消就不留下複本）。
    */
-  private drag?: { from: Vec2; moved: boolean; sticky?: boolean; mode: 'move' | 'drag'; undoOnCancel?: boolean };
+  private drag?: { from: Vec2; moved: boolean; sticky?: boolean; mode: 'move' | 'drag'; undoOnCancel?: boolean; onEnd?: (committed: boolean) => void };
   /** 目前移動的方式（沒有在移動時 undefined）。 */
   get movingMode(): 'move' | 'drag' | undefined {
     return this.drag?.mode;
@@ -831,6 +837,12 @@ export class Interaction {
 
   setTool(t: ToolId): void {
     this.cancel();
+    // 離開圖紙工具時放棄還沒畫的 Place as sheet
+    const blk = this.params.sheetBlock;
+    if (blk && t !== 'sheet') {
+      this.params.sheetBlock = undefined;
+      blk.done(false);
+    }
     this.image = undefined;
     this.tool = t;
   }
@@ -838,12 +850,14 @@ export class Interaction {
   /** 取消進行中的繪製或移動。 */
   cancel(): void {
     const undo = this.drag?.sticky && this.drag.undoOnCancel;
+    const onEnd = this.drag?.sticky ? this.drag.onEnd : undefined;
     this.path = [];
     this.shapePts = [];
     this.sheetCorner = undefined;
     this.drag = undefined;
     this.dragOffset = { x: 0, y: 0 };
     if (undo) this.undo();
+    onEnd?.(false);
   }
 
   /** 沒有進行中的繪製、放置或移動（可以安全地自動儲存）。 */
@@ -867,12 +881,15 @@ export class Interaction {
     return !!this.drag?.sticky;
   }
 
-  /** KiCad 的 Move（M）／Drag（G）：選取物件從 `from` 跟著游標移動，`commitMove`（點一下）放下。 */
-  startMove(from: Vec2, mode: 'move' | 'drag', opts: { undoOnCancel?: boolean } = {}): void {
+  /**
+   * KiCad 的 Move（M）／Drag（G）：選取物件從 `from` 跟著游標移動，`commitMove`（點一下）放下。
+   * `onEnd` 在放下（true）或取消（false）後呼叫（放置設計區塊）。
+   */
+  startMove(from: Vec2, mode: 'move' | 'drag', opts: { undoOnCancel?: boolean; onEnd?: (committed: boolean) => void } = {}): void {
     if (this.selection.size === 0) return;
     this.tool = 'select';
     this.path = [];
-    this.drag = { from, moved: false, sticky: true, mode, undoOnCancel: opts.undoOnCancel };
+    this.drag = { from, moved: false, sticky: true, mode, undoOnCancel: opts.undoOnCancel, onEnd: opts.onEnd };
     this.dragOffset = { x: 0, y: 0 };
   }
 
@@ -884,6 +901,7 @@ export class Interaction {
     this.dragOffset = { x: 0, y: 0 };
     if (off.x !== 0 || off.y !== 0) this.moveSelection(off.x, off.y, d.mode);
     else if (d.undoOnCancel) this.onChange();
+    d.onEnd?.(true);
   }
 
   /** 目前工具使用的格點：開啟覆寫時，依工具類別取連接物件／導線／文字／圖形的覆寫格點。 */
@@ -964,8 +982,12 @@ export class Interaction {
     if (this.tool !== 'select') return;
     if (this.drag?.sticky) return this.commitMove();
     if (hit) {
-      if (mods.shift) this.selection.toggle(hit);
-      else if (!this.selection.has(hit)) this.selection.select(hit);
+      // 點群組的成員選到整個群組（推定同 PCB 的 rec-pcb29 grpsel；rec-sdb1 place：放好的區塊整組移動）
+      const unit = pickUnit(this.ed().doc.root, hit);
+      if (mods.shift) {
+        if (unit.every((n) => this.selection.has(n))) this.selection.remove(...unit);
+        else this.selection.add(...unit);
+      } else if (!this.selection.has(hit)) this.selection.replace(unit);
       if (!mods.noDrag) this.drag = { from: world, moved: false, mode: this.dragMode() };
     } else if (!mods.shift) this.selection.clear();
   }
@@ -1140,10 +1162,19 @@ export class Interaction {
           const at = { x: Math.min(a.x, p.x), y: Math.min(a.y, p.y) };
           const size = { x: Math.max(Math.abs(p.x - a.x), 10.16), y: Math.max(Math.abs(p.y - a.y), 5.08) };
           const colors = this.sheetColors();
-          const r = ed.addSheet({ name: prm.sheetName, file: prm.sheetFile, at, size, createChild: !this.state.byFile.has(prm.sheetFile), border: rgbaOf(colors.border), background: rgbaOf(colors.background) });
-          if (r.child) this.state.registerChild(prm.sheetFile, r.child);
-          this.selection.select(r.node);
+          const blk = prm.sheetBlock;
+          prm.sheetBlock = undefined;
+          ed.tx(blk ? 'Place Design Block' : 'add sheet', () => {
+            const r = ed.addSheet({ name: prm.sheetName, file: prm.sheetFile, at, size, createChild: !this.state.byFile.has(prm.sheetFile), border: rgbaOf(colors.border), background: rgbaOf(colors.background) });
+            if (r.child) this.state.registerChild(prm.sheetFile, blk ? blockSheetDoc(blk.text, ed.projectName, `${ed.instancePath.replace(/\/$/, '')}/${r.node.text('uuid') ?? ''}`) : r.child);
+            if (blk?.group) ed.linkSelectionToBlock([r.node], blk.group.name, blk.group.libId);
+            this.selection.select(r.node);
+          });
           this.changed();
+          if (blk) {
+            this.setTool('select');
+            blk.done(true);
+          }
         }
         break;
       default:
@@ -1333,6 +1364,32 @@ export function tableContextKind(items: readonly SList[]): SchContextKind | null
   if (items.length > 1) return 'table-cells';
   const span = items[0]!.child('span');
   return span && (span.argNum(0) > 1 || span.argNum(1) > 1) ? 'table-merged-cell' : 'table-cell';
+}
+
+/** 點選的單位：物件所在最外層群組的全部成員；不在群組裡時只有物件本身。 */
+export function pickUnit(root: SList, hit: SList): SList[] {
+  if (!root.children('group').length) return [hit];
+  const idx = groupIndex(root);
+  const g = selectableGroupOf(idx, hit);
+  return g ? groupLeaves(idx, g) : [hit];
+}
+
+/** 選取裡整組選到的最外層群組（成員全部在選取裡）。 */
+export function selectedGroups(root: SList, items: readonly SList[]): SList[] {
+  const groups = root.children('group');
+  if (!groups.length || !items.length) return [];
+  const idx = groupIndex(root);
+  const sel = new Set(items);
+  return groups.filter((g) => !idx.parentOf.has(g.text('uuid') ?? '') && groupMembers(g).length > 0 && groupLeaves(idx, g).every((n) => sel.has(n)));
+}
+
+/** 選取的頂層物件：整組選到的群組換成群組本身（Save Selection as Design Block：選了群組時不再包一層，rec-sdb1 blk2）。 */
+export function selectionTops(root: SList, items: readonly SList[]): SList[] {
+  const groups = selectedGroups(root, items);
+  if (!groups.length) return [...items];
+  const idx = groupIndex(root);
+  const inGroup = new Set(groups.flatMap((g) => groupLeaves(idx, g)));
+  return [...groups, ...items.filter((n) => !inGroup.has(n))];
 }
 
 /** 物件的右鍵選單種類（kicad-ui 的 SchContextKind）；沒有記錄的物件回傳 null（用各物件選單的共同項目）。 */

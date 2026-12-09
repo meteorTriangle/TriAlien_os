@@ -14,34 +14,7 @@ import { normalizeAfterEdit, transformItem, type EditCtx } from './board-edit';
 import { netMap, netOf, trackInside, type McOps } from './multichannel';
 import { setTrackNet } from './net-propagate';
 
-export const DBLOCK_LIB_EXT = '.kicad_blocks';
-export const DBLOCK_EXT = '.kicad_block';
-export const DBLOCK_TABLE = 'design-block-lib-table';
-
-export interface BlockMeta {
-  description: string;
-  keywords: string;
-  /** Default Fields（名稱、值），順序照對話框。 */
-  fields: [string, string][];
-}
-
-const jstr = (s: string): string => JSON.stringify(s);
-
-/** 區塊的 .json（rec-pcb41：沒有欄位時 `"fields": {}`；有欄位時的格式見 rec-pcb42 bprops）。 */
-export function blockJson(m: BlockMeta): string {
-  const fields = m.fields.length ? `{\n${m.fields.map(([k, v]) => `${jstr(k)}: ${jstr(v)}`).join(',\n')}\n}` : '{}';
-  return `{\n"description": ${jstr(m.description)},\n"keywords": ${jstr(m.keywords)},\n"fields": ${fields}\n}`;
-}
-
-export function parseBlockJson(text: string): BlockMeta {
-  try {
-    const j = JSON.parse(text) as { description?: unknown; keywords?: unknown; fields?: unknown };
-    const fields = j.fields && typeof j.fields === 'object' ? Object.entries(j.fields as Record<string, unknown>).map(([k, v]): [string, string] => [k, String(v ?? '')]) : [];
-    return { description: String(j.description ?? ''), keywords: String(j.keywords ?? ''), fields };
-  } catch {
-    return { description: '', keywords: '', fields: [] };
-  }
-}
+export { DBLOCK_EXT, DBLOCK_LIB_EXT, DBLOCK_TABLE, blockJson, parseBlockJson, type BlockMeta } from '@webos/eda-core';
 
 const uuidOf = (n: SList): string => n.text('uuid') ?? '';
 
