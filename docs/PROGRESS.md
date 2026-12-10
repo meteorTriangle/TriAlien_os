@@ -10,6 +10,12 @@
 
 ## Phase 16：PCB 進階佈線與調校 — 進行中
 
+- **2026-12-10**：**16-0 準備、16-A 碰撞與 Highlight collisions**（D16-1）。
+  - **測試板與重播**：三塊新的實驗板（障礙物、四層、差分對）；oracle 測試與瀏覽器都直接照 KiCad 錄製腳本的步驟重播，之後每段不再手寫操作。瀏覽器重播抓到 W／Shift+W、'／\ 換線寬與過孔尺寸沒有作用，已補上。
+  - **碰撞**：佈線時查別的網路的焊盤、走線、過孔、覆銅、銅層圖形、板框與禁止區，間距照 DRC 的規則；碰到的物件畫成亮綠色加間距外框，這時點擊不固定。
+  - **Interactive Router Settings**：Highlight collisions 的 Allow DRC violations（照樣標示但會放下）與 Free angle mode（一條直線到游標）照 KiCad；Walk around、Shove 還沒有繞行與推擠，先照 Highlight 標示、不給放。
+  - **游標**：佈線與繪圖工具中的十字游標改成不透明（選取時仍是 50%），和 KiCad 相同。
+
 - **2026-12-05**：新增 `pcb-core/router.ts`（45°/90°/弧形轉角、`/` 姿態切換、差分對雙線 `routeDiffPair`、Highlight／Walkaround／Shove 衝突模式、蛇形調校 `buildMeander` 與時域延遲 `lengthToDelayPs`）與 `pcb-core/freerouting.ts`（Specctra DSN 匯出／SES 解析）；`apps/pcb-editor` 接上差分對佈線與 `/` 姿態切換。
 
 ## Phase 15：PCB 編輯器核心 — 進行中

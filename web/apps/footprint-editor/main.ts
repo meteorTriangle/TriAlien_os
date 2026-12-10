@@ -310,7 +310,8 @@ function drawCursor(): void {
   const x = w / 2 + flip * (p.x - view.cx) * view.scale;
   const y = hh / 2 + (p.y - view.cy) * view.scale;
   const col = typeof themeBoard.cursor === 'string' ? themeBoard.cursor : '#ffffff';
-  drawCrosshair(c, fpPrefs.cursor, x, y, w, hh, col);
+  // 繪圖工具中不透明（和 PCB 編輯器相同，推定）
+  drawCrosshair(c, fpPrefs.cursor, x, y, w, hh, col, controller.activeTool !== null);
 }
 
 function setStatus(t: string, err = false): void {

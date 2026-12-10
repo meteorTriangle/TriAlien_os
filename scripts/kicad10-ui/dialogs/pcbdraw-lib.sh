@@ -11,6 +11,29 @@ dclick() { set -- $(at "$1" "$2"); xdotool mousemove "$1" "$2"; sleep 0.4; xdoto
 move() { set -- $(at "$1" "$2"); xdotool mousemove "$1" "$2"; sleep 0.6; }
 key() { xdotool key "$@"; sleep 1; }
 shot() { import -window root "/out/$P-$1.png"; }
+# 佈線用（15-I 起）：游標從 (x0,y0) 分 8 步滑到 (x1,y1)（路由器依滑鼠軌跡決定姿態）；start＝移到 (x,y) 按 X；
+# frame＝截圖並讀出編輯器的元件樹。web/apps/pcb-editor/testing/route-replay.ts 照同樣的步驟重播。
+glide() {
+  awk -v a="$1" -v b="$2" -v c="$3" -v d="$4" 'BEGIN{for(i=1;i<=8;i++){x=a+(c-a)*i/8;y=b+(d-b)*i/8; printf "%d %d\n", 660+(x-100)*28.3+0.5, 312+(y-95)*28.3+0.5}}' |
+    while read -r sx sy; do xdotool mousemove "$sx" "$sy"; sleep 0.25; done
+  sleep 1
+}
+start() { move "$1" "$2"; xdotool key x; sleep 1.2; }
+frame() { $M tree " — PCB Editor" "/out/$P-$1.txt" >/dev/null 2>&1; shot "$1"; }
+# 右鍵選單（16-0）：ctx <名稱> [x y]＝在 (x,y)（省略時在游標處）按右鍵，選單寫成 /out/$P-<名稱>.md 並截圖，Esc 關掉；
+# ctxdo <名稱> <選單路徑> [x y]＝同樣讀出後執行其中一項（路徑用 / 分隔子選單）。
+ctx() {
+  [ -n "${3:-}" ] && move "$2" "$3"
+  xdotool click 3; sleep 1.5
+  $M popup "PCB Editor" "/out/$P-$1.md" "${CTXNOTE:-}" >&2 || echo "$1: 沒有右鍵選單" >&2
+  shot "$1"; xdotool key Escape; sleep 1
+}
+ctxdo() {
+  [ -n "${4:-}" ] && move "$3" "$4"
+  xdotool click 3; sleep 1.5
+  $M popup "PCB Editor" "/out/$P-$1.md" "${CTXNOTE:-}" >&2 || echo "$1: 沒有右鍵選單" >&2
+  shot "$1"; $M popupdo "$2" >&2 || { echo "$1: 找不到 $2" >&2; xdotool key Escape; }; sleep 1.5
+}
 # 右側工具列（x=1138）
 RT_ZONE=340; RT_RULE=372; RT_LINE=413; RT_ARC=445; RT_RECT=477; RT_CIRCLE=509; RT_POLY=541; RT_BEZIER=573
 RT_TEXT=637; RT_TBOX=669; RT_TABLE=701; RT_DIM=733; RT_BARCODE=765
@@ -66,7 +89,8 @@ run() {
   xdotool key Home; sleep 3
   nodialogs "$name"
   eval "$2"
-  shot "$name"
+  # 實驗中已用同一個名稱截過圖（例如 dlg settings）時不要蓋掉，結尾的畫面另存成 <名稱>-final
+  if [ "/out/$P-$name.png" -nt "/tmp/cu/$name/closeup.kicad_pcb" ]; then shot "$name-final"; else shot "$name"; fi
   save "$name"
   pkill -9 pcbnew; sleep 2
 }

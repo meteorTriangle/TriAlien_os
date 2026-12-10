@@ -241,6 +241,11 @@ const PCBNEW_HOTKEY_ONLY = [
   'pcbnew.InteractiveRouter.SwitchPosture',
   'pcbnew.InteractiveRouter.UndoLastSegment',
   'pcbnew.InteractiveDrawing.deleteLastPoint',
+  // 預定義尺寸（16-0 瀏覽器重播 rec-pcb54 tw、vw 時發現沒接上）
+  'pcbnew.EditorControl.trackWidthInc',
+  'pcbnew.EditorControl.trackWidthDec',
+  'pcbnew.EditorControl.viaSizeInc',
+  'pcbnew.EditorControl.viaSizeDec',
 ];
 
 /**

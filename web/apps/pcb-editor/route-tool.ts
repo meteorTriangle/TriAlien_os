@@ -8,7 +8,10 @@
 // - 佈線中：有網路時其他物件變暗（RGB×0.5，背景不變）、同網路的焊盤提亮；線頭畫成飽和的層色加灰色的間距外框；
 //   這次已固定的段是層色加較淡的外框；線頭拉一條亮青色的飛線到最近、還沒接上的同網路錨點。
 // - 訊息面板：Routing Track／Resolved Netclass、Corner Style、Mode、Track Width（來源）、Min Clearance（來源）。
-// 繞行與推擠（Walk around／Shove）是 Phase 16：這裡不避開障礙物，Mode 只影響訊息面板的文字。
+// - 碰撞（16-A，rec-pcb56）：線頭（與帶著的過孔）碰到別的網路的物件、間距不足時，那個物件畫成亮綠色、外圍一圈要求的間距；
+//   這時點擊不會固定（Allow DRC violations 勾了才放下）。Free angle mode：線頭是一條直線到游標，Corner Style 寫 Free-angle。
+//   兩個選項都只在 Highlight collisions 模式有效（對話框裡只有那時能勾）。
+// 繞行與推擠（Walk around／Shove）還沒做（16-B、16-I）：在那兩個模式下先照 Highlight collisions 的方式標示、不給放（推定的過渡）。
 import { list, newUuid, type BoardShape, type EdaEditor, type SList, type Vec2 } from '@webos/eda-core';
 import {
   headPath,
@@ -28,6 +31,7 @@ import {
   type RouteRules,
 } from '@webos/pcb-core';
 import { KiDialog, staticBox } from '@webos/kicad-ui';
+import type { Collision, Obstacle, RouteWorld } from '@webos/pcb-core';
 
 export type RouterMode = 'highlight' | 'shove' | 'walkaround';
 
@@ -224,6 +228,8 @@ export interface RouteHost {
   undo(): void;
   /** 決定姿態的距離（mm，螢幕上約 50 px）。 */
   postureRadius(): number;
+  /** 障礙物模型（板子改了要換新的）。 */
+  world(): RouteWorld;
   /** 狀態改變：重畫；structural（開始、固定、結束、換層…）時也更新訊息面板與選單。 */
   changed(structural: boolean): void;
 }
@@ -255,6 +261,8 @@ interface Routing {
   steps: Step[];
   lastDiagonal: boolean | null;
   rats: RouteRatsnest;
+  /** 線頭（與帶著的過孔）目前的碰撞。 */
+  hits: Collision[];
 }
 
 export interface RoutePreview {
@@ -266,6 +274,8 @@ export interface RoutePreview {
   via: { at: Vec2; size: number; drill: number } | null;
   ratsTo: { from: Vec2; to: Vec2 } | null;
   placed: readonly SList[];
+  /** 碰到的物件（在碰到的那一層的所有片段）與要求的間距：畫成亮綠色加間距外框。 */
+  hits: { pieces: readonly Obstacle[]; need: number }[];
 }
 
 const f4 = (v: number): string => `${v.toFixed(4)} mm`;
@@ -309,6 +319,8 @@ export class RouteTool {
 
   /** 在 p（已吸附格點）開始佈線。 */
   begin(p: Vec2): void {
+    // 還沒進入佈線前先取一次障礙物模型：板子改過就重建（佈線中主程式沿用同一個）
+    this.host.world();
     const board = this.host.board();
     const s = routeStart(board, p, this.host.activeLayer());
     if (s.layer !== this.host.activeLayer()) this.host.showLayer(s.layer);
@@ -329,8 +341,47 @@ export class RouteTool {
       steps: [],
       lastDiagonal: null,
       rats: new RouteRatsnest(board, s.net, s.item ? [itemKey(s.item)] : []),
+      hits: [],
     };
     this.host.changed(true);
+  }
+
+  /** Free angle mode（只在 Highlight collisions 時有效）。 */
+  private freeAngle(): boolean {
+    const st = this.host.settings();
+    return st.mode === 'highlight' && st.freeAngle;
+  }
+
+  /** Allow DRC violations（只在 Highlight collisions 時有效）。 */
+  private allowViolations(): boolean {
+    const st = this.host.settings();
+    return st.mode === 'highlight' && st.allowViolations;
+  }
+
+  /** 從這一段的起點到游標的線頭：45° 兩段（姿態），Free angle mode 是一條直線。 */
+  private path(r: Routing): Vec2[] {
+    if (this.freeAngle()) return r.anchor.x === r.cursor.x && r.anchor.y === r.cursor.y ? [r.anchor] : [r.anchor, r.cursor];
+    return headPath(r.anchor, r.cursor, r.tracer.diagonalFirst());
+  }
+
+  /** 重算線頭的碰撞：每一段走線在作用層、帶著的過孔在它跨過的每一層；同網路與這次放下的物件不算。 */
+  private check(r: Routing): void {
+    const world = this.host.world();
+    const skip = this.skip(r);
+    const ignore = (o: Obstacle): boolean => skip.has(o.owner);
+    const width = this.width(r);
+    const out = new Map<SList, Collision>();
+    const add = (cs: Collision[]): void => {
+      for (const c of cs) if (!out.has(c.obstacle.owner)) out.set(c.obstacle.owner, c);
+    };
+    for (let i = 1; i < r.head.length; i++) add(world.segmentHits(r.head[i - 1]!, r.head[i]!, width, r.layer, r.net, ignore));
+    if (r.viaTo) add(world.viaHits(r.head[r.head.length - 1]!, this.viaDims(r).diameter, layerSpan(this.host.board().copperLayers, r.layer, r.viaTo), r.net, ignore));
+    r.hits = [...out.values()];
+  }
+
+  /** 線頭現在碰到的物件數（測試與狀態用）。 */
+  get collisions(): readonly Collision[] {
+    return this.r?.hits ?? [];
   }
 
   private skip(r: Routing): Set<object> {
@@ -346,7 +397,8 @@ export class RouteTool {
     const snapped = routeSnap(this.host.board(), p, r.layer, r.net, this.skip(r));
     r.tracer.add(p, this.host.postureRadius());
     r.cursor = snapped.at;
-    r.head = headPath(r.anchor, r.cursor, r.tracer.diagonalFirst());
+    r.head = this.path(r);
+    this.check(r);
     this.host.changed(false);
   }
 
@@ -358,6 +410,8 @@ export class RouteTool {
     if (!r) return;
     this.move(p);
     if (r.head.length < 2 && !r.viaTo) return;
+    // 碰到別的網路時不固定（rec-pcb56 hlpad、hltrk：存檔沒有新的走線）；Allow DRC violations 時照放（hlallow）
+    if (r.hits.length && !this.allowViolations()) return;
     const fixAll = this.host.settings().fixAllOnClick;
     const pts = fixAll || r.head.length <= 2 ? r.head : r.head.slice(0, 2);
     const end = pts[pts.length - 1]!;
@@ -407,6 +461,7 @@ export class RouteTool {
     }
     r.cursor = end;
     r.head = [end];
+    r.hits = [];
     r.tracer.reset(end, last ?? false, !this.host.settings().mousePosture);
     r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
     this.host.changed(true);
@@ -437,7 +492,8 @@ export class RouteTool {
     const r = this.r;
     if (!r) return;
     r.tracer.toggle();
-    r.head = headPath(r.anchor, r.cursor, r.tracer.diagonalFirst());
+    r.head = this.path(r);
+    this.check(r);
     this.host.changed(true);
   }
 
@@ -447,6 +503,7 @@ export class RouteTool {
     if (!r) return;
     const cu = this.host.board().copperLayers;
     r.viaTo = r.viaTo ? null : r.layer === cu[0] ? cu[cu.length - 1]! : cu[0]!;
+    this.check(r);
     this.host.changed(true);
   }
 
@@ -462,6 +519,7 @@ export class RouteTool {
       r.layer = layer;
       r.viaTo = null;
     } else r.viaTo = layer;
+    this.check(r);
     // 工具列的層立刻換（rec-pcb54 pg-pgdn：SMD 起點按 PgDn，線頭帶著過孔、層下拉已是 B.Cu；按 V 時要等放下才換，x6-via）
     this.host.showLayer(layer);
     this.host.changed(true);
@@ -486,8 +544,9 @@ export class RouteTool {
     }
     r.viaTo = null;
     r.tracer.reset(st.anchor, st.diagonal ?? false, !this.host.settings().mousePosture || (!r.steps.length && r.start?.kind === 'pad'));
-    r.head = headPath(r.anchor, r.cursor, r.tracer.diagonalFirst());
+    r.head = this.path(r);
     r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
+    this.check(r);
     this.host.changed(true);
   }
 
@@ -507,13 +566,15 @@ export class RouteTool {
       via: r.viaTo ? { at: end, size: v.diameter, drill: v.drill } : null,
       ratsTo: to ? { from: end, to } : null,
       placed: r.placed,
+      hits: r.hits.map((h) => ({ pieces: this.host.world().piecesOf(h.obstacle.owner, h.obstacle.layer), need: h.need })),
     };
   }
 
   /**
    * 訊息面板（rec-pcb52 x1-mid、rec-pcb53 各 *-end、rec-pcb54）：有網路時 Min Clearance 是類別的間距，來源是
    * 「(from netclass 'X')」，專案檔沒有寫類別（`{}`）時是「(from )」；沒有網路時是 0.0000 mm「(from board minimum clearance)」。
-   * KiCad 的 Min Clearance 有時是線頭附近別的類別的間距（rec-pcb54 bk-mid 顯示 0.3000、B.Cu 上的空白走線 0.2000），沒有跟。
+   * KiCad 的 Min Clearance 有時是別的值（rec-pcb54 bk-mid 顯示 0.3000、B.Cu 上的空白走線 0.2000），沒有跟；rec-pcb55 clr 的
+   * 線頭滑到 Power 焊盤前面（間距帶沒碰到它的外框）仍是 0.2000，所以不是「靠近」就變，原因待 16-B 量。
    */
   message(): [string, string][] {
     const r = this.r;
@@ -522,7 +583,7 @@ export class RouteTool {
     const from = r.rules.defined ? `(from netclass '${r.rules.netclass}')` : '(from )';
     return [
       [`Routing Track: ${r.net}`, `Resolved Netclass: ${r.rules.netclass}`],
-      ['Corner Style', '45-degree'],
+      ['Corner Style', this.freeAngle() ? 'Free-angle' : '45-degree'],
       ['Mode', MODE_TEXT[this.host.settings().mode]],
       [`Track Width: ${f4(w.width)}`, w.from],
       r.net ? [`Min Clearance: ${f4(r.rules.clearance)}`, from] : [`Min Clearance: ${f4(0)}`, '(from board minimum clearance)'],
@@ -551,6 +612,70 @@ export function routeHeadColor(hex: string): string {
 /** 線頭的間距外框 rgba(81,81,81,0.8)；已固定的段與帶著的過孔 rgba(101,101,101,0.5)（rec-pcb52 x1-mid、x3-fixed、x6-via）。 */
 export const HEAD_HALO = 'rgba(81, 81, 81, 0.8)';
 export const FIXED_HALO = 'rgba(101, 101, 101, 0.5)';
+/** 碰撞的物件（rec-pcb56 hlpad-mid、hltrk-mid：(0,255,0)，外圍是要求的間距，顏色同 FIXED_HALO）。 */
+export const COLLISION_COLOR = '#00ff00';
+
+/** 一個障礙物片段（點、膠囊或多邊形，外擴 r＋grow）的外形。 */
+function piecePath(c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, o: Obstacle, grow: number, fill: string): void {
+  const r = o.r + grow;
+  c.fillStyle = fill;
+  c.strokeStyle = fill;
+  if (o.pts.length === 1) {
+    const p = o.pts[0]!;
+    c.beginPath();
+    c.arc(p.x, p.y, Math.max(r, 0), 0, Math.PI * 2);
+    c.fill();
+    return;
+  }
+  c.beginPath();
+  o.pts.forEach((p, i) => (i === 0 ? c.moveTo(p.x, p.y) : c.lineTo(p.x, p.y)));
+  if (o.pts.length >= 3) {
+    c.closePath();
+    c.fill();
+  }
+  if (r > 0) {
+    c.lineWidth = 2 * r;
+    c.stroke();
+  }
+}
+
+let haloCanvas: OffscreenCanvas | null = null;
+
+/**
+ * 碰撞物件的間距外框：KiCad 的外框之間不會疊色，和線頭外框重疊的地方只看得到線頭外框（hlpad-mid 的 P1 左下：
+ * (68,70,73)，就是線頭外框疊在背景上）。先在另一張畫布上以不透明的灰畫出全部外框、挖掉線頭外框的範圍，再以 50% 疊上去。
+ */
+function drawHitHalos(c: CanvasRenderingContext2D, pv: RoutePreview): void {
+  if (!pv.hits.length) return;
+  const { width: w, height: h } = c.canvas;
+  if (typeof OffscreenCanvas === 'undefined' || !w || !h) {
+    for (const x of pv.hits) for (const pc of x.pieces) piecePath(c, pc, x.need, FIXED_HALO);
+    return;
+  }
+  if (!haloCanvas || haloCanvas.width !== w || haloCanvas.height !== h) haloCanvas = new OffscreenCanvas(w, h);
+  const oc = haloCanvas.getContext('2d');
+  if (!oc) return;
+  oc.setTransform(1, 0, 0, 1, 0, 0);
+  oc.clearRect(0, 0, w, h);
+  oc.setTransform(c.getTransform());
+  oc.lineCap = 'round';
+  oc.lineJoin = 'round';
+  for (const x of pv.hits) for (const pc of x.pieces) piecePath(oc, pc, x.need, 'rgb(101, 101, 101)');
+  if (pv.head.length >= 2) {
+    oc.globalCompositeOperation = 'destination-out';
+    oc.strokeStyle = '#000';
+    oc.lineWidth = pv.width + 2 * pv.clearance;
+    oc.beginPath();
+    pv.head.forEach((p, i) => (i === 0 ? oc.moveTo(p.x, p.y) : oc.lineTo(p.x, p.y)));
+    oc.stroke();
+    oc.globalCompositeOperation = 'source-over';
+  }
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 0.5;
+  c.drawImage(haloCanvas, 0, 0);
+  c.restore();
+}
 
 /** 在世界座標的畫布上畫佈線中的線頭、已固定的段、帶著的過孔與飛線。 */
 export function drawRoutePreview(
@@ -582,11 +707,16 @@ export function drawRoutePreview(
     c.stroke();
   }
   c.globalAlpha = 1;
+  // 碰到的物件：要求的間距外框在線頭的外框底下，亮綠色的本體蓋在線頭外框上、線頭本體底下（hlpad-mid、hltrk-mid）
+  drawHitHalos(c, pv);
   if (pv.head.length >= 2) {
     c.strokeStyle = HEAD_HALO;
     c.lineWidth = pv.width + 2 * pv.clearance;
     path(pv.head);
     c.stroke();
+  }
+  for (const h of pv.hits) for (const pc of h.pieces) piecePath(c, pc, 0, COLLISION_COLOR);
+  if (pv.head.length >= 2) {
     c.strokeStyle = routeHeadColor(o.layerColor(pv.layer));
     c.lineWidth = pv.width;
     path(pv.head);

@@ -2,14 +2,15 @@
 import type { CrosshairMode } from '@webos/kicad-ui';
 
 /**
- * 游標十字線（rec-pcb47：白色 `cursor` 以 50% 疊上去）。Small：以吸附點為中心的 80 px 十字（x−40…x+39，pcbprefs3-default）；
+ * 游標十字線（rec-pcb47：選取工具時白色 `cursor` 以 50% 疊上去；佈線與繪圖工具中是不透明的，rec-pcb52 x1-mid、
+ * rec-pcb10 poly-first-after，16-0）。Small：以吸附點為中心的 80 px 十字（x−40…x+39，pcbprefs3-default）；
  * Full window：整個畫布（pcbprefs3-cursor-full）；45 degree：兩條穿過整個畫布的斜線（pcbprefs3-cursor-45）。螢幕座標（CSS px）。
  */
-export function drawCrosshair(c: CanvasRenderingContext2D, mode: CrosshairMode, x: number, y: number, w: number, h: number, color: string): void {
+export function drawCrosshair(c: CanvasRenderingContext2D, mode: CrosshairMode, x: number, y: number, w: number, h: number, color: string, opaque = false): void {
   const px = Math.round(x);
   const py = Math.round(y);
   c.save();
-  c.globalAlpha = 0.5;
+  c.globalAlpha = opaque ? 1 : 0.5;
   c.fillStyle = color;
   c.strokeStyle = color;
   if (mode === 'full') {

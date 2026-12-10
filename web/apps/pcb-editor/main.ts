@@ -109,6 +109,7 @@ import {
   placementAreas,
   refOf,
   repeatLayout,
+  RouteWorld,
   sourceFootprints,
   type McOps,
 } from '@webos/pcb-core';
@@ -355,6 +356,17 @@ function viaOverride(): { diameter: number; drill: number } | null {
   const i = Number(viaSel.value);
   return i >= 1 && i < sizes.vias.length ? sizes.vias[i]! : null;
 }
+/**
+ * 佈線的障礙物模型（16-A2）：板子或專案檔換了才重建。佈線中（固定、Backspace）板子的變動都是這條網路自己的物件，
+ * 同網路本來就不算障礙，所以沿用（jetson 7.7 萬個片段重建要 0.5 s，查一次線頭 < 0.4 ms）。
+ */
+let routeWorldCache: { board: BoardShape; project: unknown; world: RouteWorld } | null = null;
+function routeWorld(): RouteWorld {
+  const c = routeWorldCache;
+  if (c && c.project === project && (c.board === board || router.routing)) return c.world;
+  routeWorldCache = { board, project, world: new RouteWorld(board, project) };
+  return routeWorldCache.world;
+}
 const router = new RouteTool({
   board: () => board,
   project: () => project,
@@ -371,6 +383,7 @@ const router = new RouteTool({
     if (editor.undo()) docChanged();
   },
   postureRadius: () => 50 / view.scale,
+  world: routeWorld,
   changed: (structural) => (structural ? routeChanged() : requestDraw()),
 });
 
@@ -513,7 +526,8 @@ function drawCursor(): void {
   const flip = model.flip ? -1 : 1;
   const x = w / 2 + flip * (hover.x - view.cx) * view.scale;
   const y = hh / 2 + (hover.y - view.cy) * view.scale;
-  drawCrosshair(c, prefs.cursor, x, y, w, hh, parseBoardColor(themeBoard.cursor)?.hex ?? '#ffffff');
+  // 選取以外的工具中游標是不透明的（16-0：佈線、多邊形）；移動中照選取（推定）
+  drawCrosshair(c, prefs.cursor, x, y, w, hh, parseBoardColor(themeBoard.cursor)?.hex ?? '#ffffff', tool !== 'select');
 }
 let infoBarTimer = 0;
 function infobar(text: string): void {
@@ -3192,6 +3206,17 @@ async function main(): Promise<void> {
   a('pcbnew.InteractiveRouter.SwitchPosture', () => router.togglePosture(), () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.PlaceVia', () => router.toggleVia(), () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.UndoLastSegment', () => router.undoLast(), () => tool === 'track' && router.routing);
+  // 預定義線寬／過孔尺寸（W／Shift+W、'／\，rec-pcb54 tw、vw）：Track／Via 下拉換到下一個或上一個，0 是「use netclass」；
+  // 到頭繞回（推定，16-D 照錄製確認）。佈線中換了，線頭的寬度跟著變（widthOf 每次重讀）。
+  const stepSize = (sel: HTMLSelectElement, n: number, d: number): void => {
+    if (n < 1) return;
+    sel.value = String((((Number(sel.value) || 0) + d) % n + n) % n);
+    requestDraw();
+  };
+  a('pcbnew.EditorControl.trackWidthInc', () => stepSize(trackSel, sizes.trackWidths.length, 1));
+  a('pcbnew.EditorControl.trackWidthDec', () => stepSize(trackSel, sizes.trackWidths.length, -1));
+  a('pcbnew.EditorControl.viaSizeInc', () => stepSize(viaSel, sizes.vias.length, 1));
+  a('pcbnew.EditorControl.viaSizeDec', () => stepSize(viaSel, sizes.vias.length, -1));
   a('pcbnew.InteractiveRouter.SettingsDialog', () => void openRouterSettings());
   // 差分對：原型（Phase 16 重做）
   a('pcbnew.InteractiveRouter.DiffPair', () => {

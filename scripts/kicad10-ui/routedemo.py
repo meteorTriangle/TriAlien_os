@@ -6,6 +6,21 @@
 #   N4＝U1.4–J1.3（中途點擊、雙擊、Esc 的實驗）。空白處：(96～104, 108～110)。
 # 用法：routedemo.py <輸出目錄> [rules]（寫 closeup.kicad_pcb 與 closeup.kicad_pro；rules：專案檔加預定義線寬 0.5 mm、
 # 過孔 0.8／0.4，與 N1 指定的 Power 類別（間距 0.3、線寬 0.4、過孔 0.8／0.4），rec-pcb54 用）
+# Phase 16 加了三種板（第三個參數，外框與螢幕座標換算都和 closeup 相同）：
+#   obst：三條「起點 → 終點」的通道，中間放障礙物（Highlight collisions、walkaround、shove 用）。
+#     通道 1（Y=93）：S1.1 (92.5,93) → T1.1 (112.5,93)，網路 A；中間是別的網路 X1 的通孔焊盤 P1 (102.5,93)
+#       （rules 時 X1 是 Power 類別，間距 0.3，量靠近別的類別時的 Min Clearance）。
+#     通道 2（Y=102）：S2.1 (92.5,102) → T2.1 (112.5,102)，網路 B；中間是 U2 的一排 6 個 SMD 焊盤（X=102.5，
+#       Y 98.825～105.175，間距 1.27，焊盤 1.5×0.9，彼此的空隙 0.37 mm，0.2 mm 的線穿不過去），網路 X2～X7。
+#     通道 3（Y=108）：S3.1 (92.5,108) → T3.1 (112.5,108)，網路 C；中間是網路 Y 的直立走線 (100,106.5)–(100,110.5)
+#       與網路 Z 的過孔 (106,108)。
+#   quad：四層板（F.Cu、In1.Cu、In2.Cu、B.Cu），盲埋孔、微孔與換層用：
+#     V1：F 面 SMD (92.5,95) → B 面 SMD (112.5,95)；V2：F 面 SMD (92.5,100) → 通孔 (112.5,100)；
+#     V3：F 面 SMD (92.5,105) → In1／In2 只能經通孔焊盤到達的通孔 (112.5,105)；另有通孔 H1 (102.5,108) 網路 V4 當障礙。
+#   diff：差分對：D_P／D_N（S4 (92.5,96)／(92.5,97) → T4 (112.5,96)／(112.5,97)）、E+／E−（S5 (92.5,103)／(92.5,104)
+#     → T5 (112.5,103)／(112.5,104)，中間有網路 X8 的焊盤 P8 (102.5,103.5) 擋住）；rules 時 E+／E− 是 HS 類別
+#     （差分線寬 0.15、間距 0.2）。
+# 例：routedemo.py /tmp/x rules obst
 import os
 import sys
 
@@ -43,6 +58,86 @@ def uid() -> str:
 
 def font(extra: str = '') -> str:
     return f'(effects (font (size 1 1) (thickness 0.15)){extra})'
+
+
+LAYERS_QUAD = LAYERS.replace('\t\t(2 "B.Cu" signal)\n', '\t\t(4 "In1.Cu" signal)\n\t\t(6 "In2.Cu" signal)\n\t\t(2 "B.Cu" signal)\n')
+
+
+def fp(ref: str, value: str, at: tuple, pads: list, layer: str = 'F.Cu', ref_at: str = '0 -2 0') -> str:
+    """單純的封裝：pads 是 (編號, 相對 x, 相對 y, 網路, 種類, 寬, 高)，種類 smd／tht（圓形通孔，鑽孔是寬的一半）。"""
+    back = layer == 'B.Cu'
+    side = 'B' if back else 'F'
+    mirror = ' (justify mirror)' if back else ''
+    out = []
+    xs = [p[1] for p in pads]
+    ys = [p[2] for p in pads]
+    for num, x, y, net, kind, w, h in pads:
+        if kind == 'smd':
+            out.append(f'(pad "{num}" smd rect (at {x} {y}) (size {w} {h}) (layers "{side}.Cu" "{side}.Mask" "{side}.Paste") (net "{net}") {uid()})')
+        else:
+            out.append(f'(pad "{num}" thru_hole circle (at {x} {y}) (size {w} {h}) (drill {w / 2:g}) (layers "*.Cu" "*.Mask") (net "{net}") {uid()})')
+    cx0, cy0 = min(xs) - 1, min(ys) - 1
+    cx1, cy1 = max(xs) + 1, max(ys) + 1
+    pads_text = '\n\t\t'.join(out)
+    return f'''(footprint "T:{value}" (layer "{layer}") {uid()} (at {at[0]} {at[1]})
+\t\t(property "Reference" "{ref}" (at {ref_at}) (layer "{side}.SilkS") {uid()} {font(mirror)})
+\t\t(property "Value" "{value}" (at 0 2 0) (layer "{side}.Fab") (hide yes) {uid()} {font(mirror)})
+\t\t(attr {'smd' if all(p[4] == 'smd' for p in pads) else 'through_hole'})
+\t\t(fp_rect (start {cx0:g} {cy0:g}) (end {cx1:g} {cy1:g}) (stroke (width 0.05) (type solid)) (fill no) (layer "{side}.CrtYd") {uid()})
+\t\t{pads_text}
+\t)'''
+
+
+def wrap(items: list, layers: str = LAYERS) -> str:
+    body = '\n\t'.join([f'(gr_rect (start 90 90) (end 115 112) (stroke (width 0.05) (type default)) (fill no) (layer "Edge.Cuts") {uid()})'] + items)
+    return f'''(kicad_pcb
+\t(version 20260206)
+\t(generator "pcbnew")
+\t(generator_version "10.0")
+\t(general (thickness 1.6) (legacy_teardrops no))
+\t(paper "A4")
+{layers}
+\t(setup (pad_to_mask_clearance 0))
+\t{body}
+)
+'''
+
+
+def smd1(ref, x, y, net, layer='F.Cu'):
+    return fp(ref, 'PAD1', (x, y), [(1, 0, 0, net, 'smd', 1.2, 0.8)], layer)
+
+
+def tht1(ref, x, y, net, d=1.6):
+    return fp(ref, 'HOLE1', (x, y), [(1, 0, 0, net, 'tht', d, d)])
+
+
+def board_obst() -> str:
+    row = [(i + 1, 0, round(-3.175 + i * 1.27, 3), f'X{i + 2}', 'smd', 1.5, 0.9) for i in range(6)]
+    return wrap([
+        smd1('S1', 92.5, 93, 'A'), tht1('T1', 112.5, 93, 'A'), tht1('P1', 102.5, 93, 'X1'),
+        smd1('S2', 92.5, 102, 'B'), tht1('T2', 112.5, 102, 'B'), fp('U2', 'ROW6', (102.5, 102), row, ref_at='-2 -4.5 0'),
+        smd1('S3', 92.5, 108, 'C'), tht1('T3', 112.5, 108, 'C'),
+        f'(segment (start 100 106.5) (end 100 110.5) (width 0.2) (layer "F.Cu") (net "Y") {uid()})',
+        f'(via (at 106 108) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net "Z") {uid()})',
+    ])
+
+
+def board_quad() -> str:
+    return wrap([
+        smd1('S1', 92.5, 95, 'V1'), smd1('T1', 112.5, 95, 'V1', 'B.Cu'),
+        smd1('S2', 92.5, 100, 'V2'), tht1('T2', 112.5, 100, 'V2'),
+        smd1('S3', 92.5, 105, 'V3'), tht1('T3', 112.5, 105, 'V3'),
+        tht1('H1', 102.5, 108, 'V4'),
+    ], LAYERS_QUAD)
+
+
+def board_diff() -> str:
+    pair = lambda p, n: [(1, 0, 0, p, 'smd', 1.2, 0.6), (2, 0, 1, n, 'smd', 1.2, 0.6)]
+    return wrap([
+        fp('S4', 'PAIR', (92.5, 96), pair('D_P', 'D_N')), fp('T4', 'PAIR', (112.5, 96), pair('D_P', 'D_N')),
+        fp('S5', 'PAIR', (92.5, 103), pair('E+', 'E-')), fp('T5', 'PAIR', (112.5, 103), pair('E+', 'E-')),
+        tht1('P8', 102.5, 103.5, 'X8'),
+    ])
 
 
 def board() -> str:
@@ -92,8 +187,10 @@ def board() -> str:
 
 
 out = sys.argv[1]
+args = set(sys.argv[2:])
+kind = next((k for k in ('obst', 'quad', 'diff') if k in args), 'closeup')
 os.makedirs(out, exist_ok=True)
-open(os.path.join(out, 'closeup.kicad_pcb'), 'w').write(board())
+open(os.path.join(out, 'closeup.kicad_pcb'), 'w').write({'closeup': board, 'obst': board_obst, 'quad': board_quad, 'diff': board_diff}[kind]())
 PRO_RULES = '''{
   "board": {"design_settings": {"track_widths": [0.0, 0.5], "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": 0.8, "drill": 0.4}]}},
   "meta": {"filename": "closeup.kicad_pro", "version": 3},
@@ -113,5 +210,13 @@ PRO_RULES = '''{
   }
 }
 '''
-rules = len(sys.argv) > 2 and sys.argv[2] == 'rules'
-open(os.path.join(out, 'closeup.kicad_pro'), 'w').write(PRO_RULES if rules else '{}\n')
+# 各種板子的網路類別：closeup 的 N1、obst 的 X1 是 Power；diff 的 E+／E− 是 HS（差分線寬 0.15、間距 0.2）
+HS = ('      {"name": "HS", "clearance": 0.2, "track_width": 0.2, "via_diameter": 0.6, "via_drill": 0.3, "microvia_diameter": 0.3, "microvia_drill": 0.1,\n'
+      '       "diff_pair_width": 0.15, "diff_pair_gap": 0.2, "diff_pair_via_gap": 0.25, "wire_width": 6, "bus_width": 12, "line_style": 0, "priority": 1,\n'
+      '       "pcb_color": "rgba(0, 0, 0, 0.000)", "schematic_color": "rgba(0, 0, 0, 0.000)"},\n')
+ASSIGN = {'closeup': '{"N1": "Power"}', 'obst': '{"X1": "Power"}', 'quad': '{}', 'diff': '{"E+": "HS", "E-": "HS"}'}[kind]
+pro = PRO_RULES.replace('"netclass_assignments": {"N1": "Power"}', f'"netclass_assignments": {ASSIGN}')
+if kind == 'diff':
+    pro = pro.replace('    "classes": [\n', '    "classes": [\n' + HS)
+rules = 'rules' in args
+open(os.path.join(out, 'closeup.kicad_pro'), 'w').write(pro if rules else '{}\n')

@@ -69,6 +69,14 @@ describe('pcb-prefs', () => {
     ]);
   });
 
+  it('游標：選取時 50%，工具中不透明（16-0）', () => {
+    const alphas: number[] = [];
+    const c = { save() {}, restore() {}, fillRect() { alphas.push(c.globalAlpha); }, globalAlpha: 1, fillStyle: '', strokeStyle: '' } as unknown as CanvasRenderingContext2D;
+    drawCrosshair(c, 'small', 100, 100, 800, 600, '#ffffff');
+    drawCrosshair(c, 'small', 100, 100, 800, 600, '#ffffff', true);
+    expect(alphas).toEqual([0.5, 0.5, 0.5, 1, 1, 1]);
+  });
+
   it('Colors 頁的預覽板讀得進來（WebOS 自己的示範板）', () => {
     const d = BoardDoc.parse(previewBoardText());
     const b = d.shape();
