@@ -215,7 +215,7 @@
 | 拖曳、取消佈線、刪除整條、清理走線 | 16 | ❌ |  |  |
 | 長度調校（單線、差分對長度與偏移）、【v10】時域調校、【v10】調校設定檔 | 16 | 🔶 | `pcb-core/router.ts` (`buildMeander`/`lengthToDelayPs`) | 蛇形長度調校與時域延遲換算完成；畫布互動待接 |
 | 4–32 層、盲埋孔與微孔 | 16 | 🔶 | `eda-core` + `pcb-core/setup.ts` | 疊層支援 2–32 層 |
-| Freerouting（選配） | 16 | 🔶 | `pcb-core/freerouting.ts` + `freerouting.test.ts` | Specctra DSN 匯出與 SES 解析完成（預設關閉） |
+| Freerouting（選配） | 16 | 🚫 | 使用者 2026-12-10 決定先移除（PLAN Phase 16） | `pcb-core/freerouting.ts` 是之前的 DSN／SES 雛形，沒有接到介面；Specctra 的匯出與匯入在 Phase 17、18 照 KiCad 重做 |
 
 ### 1.11 3D 檢視器（14、18，PARITY §4.8）
 
