@@ -71,11 +71,15 @@ export function recordedRuns(script: string): RecordedRun[] {
   return runs;
 }
 
-/** routedemo 的板種類與專案檔：base[-種類].kicad_pcb 是 KiCad 存過的起點，rules[-種類].kicad_pro 是 rules 版的專案檔。 */
+/**
+ * routedemo 的板種類與專案檔：base[-種類][-zone].kicad_pcb 是 KiCad 存過的起點（zone：obst 加一塊覆銅，rec-pcb59），
+ * rules[-種類].kicad_pro 是 rules 版的專案檔。
+ */
 export function baseFiles(prep: readonly string[]): { board: string; project: string | null } {
   const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff');
+  const zone = prep.includes('zone') ? '-zone' : '';
   return {
-    board: path.join(ROUTE_FIXTURES, kind ? `base-${kind}.kicad_pcb` : 'base.kicad_pcb'),
+    board: path.join(ROUTE_FIXTURES, kind ? `base-${kind}${zone}.kicad_pcb` : 'base.kicad_pcb'),
     project: prep.includes('rules') ? path.join(ROUTE_FIXTURES, kind ? `rules-${kind}.kicad_pro` : 'rules.kicad_pro') : null,
   };
 }

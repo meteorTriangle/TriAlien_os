@@ -9,7 +9,8 @@ import { expectedItems, recordedRuns, RouteReplay, ROUTE_FIXTURES, routedItems }
 
 /** 不能重播或不比的實驗。 */
 const SKIP: Record<string, string> = {
-  x2t: 'KiCad 的 Walk around 繞過 U1.3、U1.4 留下三段，繞行是 16-B',
+  x2t: 'KiCad 留下三段 (93,96)→(95.5,96)→(99.5,100)→(110,100)，我們是兩段先直；規則還不清楚（rec-pcb60，D16-2）',
+  x2hl: 'Highlight collisions 時 KiCad 先斜（先往下再往右的軌跡），我們從焊盤出發不看軌跡、先直（rec-pcb60，D16-2）',
   rats: '移動封裝，不是佈線（瀏覽器實測）',
   settings: '只開設定對話框',
 };
@@ -20,6 +21,10 @@ const SCRIPTS: [string, string][] = [
   ['rec-pcb53.sh', ''],
   ['rec-pcb54.sh', ''],
   ['rec-pcb56.sh', 'pcb56-'],
+  ['rec-pcb57.sh', 'pcb57-'],
+  ['rec-pcb58.sh', 'pcb58-'],
+  ['rec-pcb59.sh', 'pcb59-'],
+  ['rec-pcb60.sh', 'pcb60-'],
 ];
 
 describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步驟重播）', () => {
@@ -38,7 +43,7 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
   }
 
   it('每支腳本的實驗都讀到了', () => {
-    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5]);
+    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8]);
   });
 });
 
@@ -100,11 +105,40 @@ describe('碰撞（16-A，rec-pcb56）', () => {
     expect(s.tool.message()[1]).toEqual(['Corner Style', 'Free-angle']);
   });
 
-  it('Walk around（預設）還沒有繞行：先照 Highlight collisions 標示、不給放（推定的過渡）', () => {
-    const s = obst().run(['start 92.5 93', 'glide 92.5 93 103.5 93', 'click 103.5 93']);
+  it('Shove 還沒有推擠：先照 Highlight collisions 標示、不給放（推定的過渡，16-I）', () => {
+    const s = obst().run(["mode 'Shove'", 'start 92.5 93', 'glide 92.5 93 103.5 93', 'click 103.5 93']);
     expect(hits(s)).toEqual(['pad:X1:0.3']);
     expect(s.tool.placed).toEqual([]);
+    expect(s.tool.message()[2]).toEqual(['Mode', 'Shove']);
+  });
+});
+
+const pts = (s: RouteReplay): number[][] => s.tool.preview()!.head.map((p) => [+p.x.toFixed(4), +p.y.toFixed(4)]);
+
+describe('Walk around（16-B4，rec-pcb57、58）', () => {
+  it('線頭即時繞過 P1、沒有碰撞；點擊固定三段（wpad）', () => {
+    const s = obst().run(['start 92.5 93', 'glide 92.5 93 106 93']);
+    expect(pts(s)).toEqual([[92.5, 93], [93.7, 91.8], [104.8, 91.8], [106, 93]]);
+    expect(hits(s)).toEqual([]);
+    expect(s.tool.blocked).toBe(false);
     expect(s.tool.message()[2]).toEqual(['Mode', 'Walk around']);
+    s.run(['click 106 93']);
+    expect(s.tool.placed.length).toBe(3);
+    expect(s.tool.routing).toBe(true);
+  });
+
+  it('游標在 P1 裡：線頭停在前面，點擊固定到那裡（wpadin）', () => {
+    const s = obst().run(['start 92.5 93', 'glide 92.5 93 102.5 93']);
+    expect(pts(s)).toEqual([[92.5, 93], [101.3, 93]]);
+    expect(s.tool.blocked).toBe(true);
+    s.run(['click 102.5 93']);
+    expect(s.tool.placed.length).toBe(1);
+  });
+
+  it('移動一次的耗時記在 lastWalkMs', () => {
+    const s = obst().run(['start 92.5 102', 'glide 92.5 102 106 102']);
+    expect(s.tool.lastWalkMs).toBeGreaterThan(0);
+    expect(s.tool.lastWalkMs).toBeLessThan(50);
   });
 });
 

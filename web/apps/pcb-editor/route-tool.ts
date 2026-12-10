@@ -11,7 +11,9 @@
 // - 碰撞（16-A，rec-pcb56）：線頭（與帶著的過孔）碰到別的網路的物件、間距不足時，那個物件畫成亮綠色、外圍一圈要求的間距；
 //   這時點擊不會固定（Allow DRC violations 勾了才放下）。Free angle mode：線頭是一條直線到游標，Corner Style 寫 Free-angle。
 //   兩個選項都只在 Highlight collisions 模式有效（對話框裡只有那時能勾）。
-// 繞行與推擠（Walk around／Shove）還沒做（16-B、16-I）：在那兩個模式下先照 Highlight collisions 的方式標示、不給放（推定的過渡）。
+// - Walk around（16-B，rec-pcb57、58，D16-2）：線頭每次移動都用 `Walker` 繞過別的網路的物件（pcb-core/walkaround.ts），
+//   點擊固定繞好的路徑；游標在障礙物裡、被板框擋住時線頭停在前面，點擊照樣固定到那裡（wpadin、wdead、wedge）。
+// 推擠（Shove）還沒做（16-I）：在那個模式下先照 Highlight collisions 的方式標示、不給放（推定的過渡）。
 import { list, newUuid, type BoardShape, type EdaEditor, type SList, type Vec2 } from '@webos/eda-core';
 import {
   headPath,
@@ -31,7 +33,7 @@ import {
   type RouteRules,
 } from '@webos/pcb-core';
 import { KiDialog, staticBox } from '@webos/kicad-ui';
-import type { Collision, Obstacle, RouteWorld } from '@webos/pcb-core';
+import { Walker, type Collision, type Obstacle, type RouteWorld } from '@webos/pcb-core';
 
 export type RouterMode = 'highlight' | 'shove' | 'walkaround';
 
@@ -263,6 +265,10 @@ interface Routing {
   rats: RouteRatsnest;
   /** 線頭（與帶著的過孔）目前的碰撞。 */
   hits: Collision[];
+  /** Walk around 用的繞行器（障礙物模型、層、線寬、這次放下的物件變了就換新的）。 */
+  walker: { world: RouteWorld; key: string; w: Walker } | null;
+  /** Walk around：線頭到不了游標（停在障礙物或板框前面）。 */
+  blocked: boolean;
 }
 
 export interface RoutePreview {
@@ -325,7 +331,7 @@ export class RouteTool {
     const s = routeStart(board, p, this.host.activeLayer());
     if (s.layer !== this.host.activeLayer()) this.host.showLayer(s.layer);
     const tracer = new PostureTracer();
-    tracer.reset(s.at, false, !this.host.settings().mousePosture || s.item?.kind === 'pad');
+    tracer.reset(s.at, false, this.ignoreTrail(s.item));
     this.r = {
       net: s.net,
       rules: netclassRules(this.host.project(), s.net),
@@ -342,8 +348,19 @@ export class RouteTool {
       lastDiagonal: null,
       rats: new RouteRatsnest(board, s.net, s.item ? [itemKey(s.item)] : []),
       hits: [],
+      walker: null,
+      blocked: false,
     };
     this.host.changed(true);
+  }
+
+  /**
+   * 這一段的姿態不看滑鼠軌跡：沒勾 Use mouse path to set track posture，或從焊盤出發且勾了 Optimize pad connections
+   * （rec-pcb52 x3、rec-pcb53 p1 先直；rec-pcb60 x3off 關掉後照軌跡先斜）。
+   */
+  private ignoreTrail(from: RouteItem | undefined): boolean {
+    const st = this.host.settings();
+    return !st.mousePosture || (from?.kind === 'pad' && st.optimizePads);
   }
 
   /** Free angle mode（只在 Highlight collisions 時有效）。 */
@@ -358,10 +375,41 @@ export class RouteTool {
     return st.mode === 'highlight' && st.allowViolations;
   }
 
-  /** 從這一段的起點到游標的線頭：45° 兩段（姿態），Free angle mode 是一條直線。 */
+  /** 最近一次繞行花的時間（ms，量測用）。 */
+  lastWalkMs = 0;
+
+  /** 這一段用的繞行器。 */
+  private walker(r: Routing): Walker {
+    const world = this.host.world();
+    const width = this.width(r);
+    const key = `${r.net}|${r.layer}|${width}|${r.placed.length}`;
+    if (!r.walker || r.walker.world !== world || r.walker.key !== key) {
+      const skip = this.skip(r);
+      r.walker = { world, key, w: new Walker({ world, net: r.net, layer: r.layer, width, skip: (o) => skip.has(o.owner) }) };
+    }
+    return r.walker.w;
+  }
+
+  /**
+   * 從這一段的起點到游標的線頭：45° 兩段（姿態），Free angle mode 是一條直線；Walk around 時繞過別的網路的物件
+   * （rec-pcb57、58）。
+   */
   private path(r: Routing): Vec2[] {
+    r.blocked = false;
     if (this.freeAngle()) return r.anchor.x === r.cursor.x && r.anchor.y === r.cursor.y ? [r.anchor] : [r.anchor, r.cursor];
+    if (this.host.settings().mode === 'walkaround') {
+      const t0 = performance.now();
+      const res = this.walker(r).walkHead(r.anchor, r.cursor, r.tracer.diagonalFirst());
+      this.lastWalkMs = performance.now() - t0;
+      r.blocked = res.blocked;
+      return res.path;
+    }
     return headPath(r.anchor, r.cursor, r.tracer.diagonalFirst());
+  }
+
+  /** Walk around：線頭停在障礙物或板框前面、到不了游標。 */
+  get blocked(): boolean {
+    return this.r?.blocked ?? false;
   }
 
   /** 重算線頭的碰撞：每一段走線在作用層、帶著的過孔在它跨過的每一層；同網路與這次放下的物件不算。 */
@@ -462,6 +510,7 @@ export class RouteTool {
     r.cursor = end;
     r.head = [end];
     r.hits = [];
+    r.blocked = false;
     r.tracer.reset(end, last ?? false, !this.host.settings().mousePosture);
     r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
     this.host.changed(true);
@@ -543,7 +592,7 @@ export class RouteTool {
       this.host.showLayer(st.layer);
     }
     r.viaTo = null;
-    r.tracer.reset(st.anchor, st.diagonal ?? false, !this.host.settings().mousePosture || (!r.steps.length && r.start?.kind === 'pad'));
+    r.tracer.reset(st.anchor, st.diagonal ?? false, this.ignoreTrail(r.steps.length ? undefined : r.start));
     r.head = this.path(r);
     r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
     this.check(r);

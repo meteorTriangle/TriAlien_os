@@ -151,7 +151,8 @@ export function isDiagonal(a: Vec2, b: Vec2): boolean {
  *   離水平／垂直 10° 以內＝先直，離 45° 斜向 10° 以內＝先斜，其他方向（直直往終點移動）維持預設。
  *   （f2 先斜 3 mm、f3 先水平、f4 先往下、f5 第一點 36.9°＝先斜；f1 26.6°、x3 第二段 −11.3°、c1 −14° 維持預設）
  * - 預設：從起點開始是先直；點擊固定之後沿用上一段固定的段的類型（x3、c1 上一段斜＝先斜，c3 上一段直＝先直）。
- * - 從焊盤出發的第一段不看軌跡（x3、p1 從 U1 的焊盤先斜著移動仍是先直；Optimize pad connections 的效果，推定）。
+ * - 從焊盤出發的第一段不看軌跡（x3、p1 從 U1 的焊盤先斜著移動仍是先直）：是 Optimize pad connections 的效果（rec-pcb60
+ *   x3off 關掉後照軌跡先斜），由呼叫端決定（RouteTool.ignoreTrail）。
  * - 回到起點附近（radius 的一半以內）重新判斷；按 / 切換後這一段不再看軌跡。
  */
 export class PostureTracer {

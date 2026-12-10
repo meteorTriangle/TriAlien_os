@@ -20,6 +20,8 @@
 #   diff：差分對：D_P／D_N（S4 (92.5,96)／(92.5,97) → T4 (112.5,96)／(112.5,97)）、E+／E−（S5 (92.5,103)／(92.5,104)
 #     → T5 (112.5,103)／(112.5,104)，中間有網路 X8 的焊盤 P8 (102.5,103.5) 擋住）；rules 時 E+／E− 是 HS 類別
 #     （差分線寬 0.15、間距 0.2）。
+#   obst zone（16-B，rec-pcb59）：obst 再加一塊網路 GND 的 F.Cu 覆銅（(95,91)–(99,95)，已填滿），在通道 1 上，
+#     看佈線時別的網路的覆銅填充算不算障礙物。
 # 例：routedemo.py /tmp/x rules obst
 import os
 import sys
@@ -111,9 +113,16 @@ def tht1(ref, x, y, net, d=1.6):
     return fp(ref, 'HOLE1', (x, y), [(1, 0, 0, net, 'tht', d, d)])
 
 
+ZONE = '''(zone (net "GND") (layer "F.Cu") {u} (hatch edge 0.5) (connect_pads (clearance 0.5)) (min_thickness 0.25)
+		(fill yes (thermal_gap 0.5) (thermal_bridge_width 0.5) (island_removal_mode 0))
+		(polygon (pts (xy 95 91) (xy 99 91) (xy 99 95) (xy 95 95)))
+		(filled_polygon (layer "F.Cu") (pts (xy 95 91) (xy 99 91) (xy 99 95) (xy 95 95))))'''
+
+
 def board_obst() -> str:
     row = [(i + 1, 0, round(-3.175 + i * 1.27, 3), f'X{i + 2}', 'smd', 1.5, 0.9) for i in range(6)]
-    return wrap([
+    zone = [ZONE.format(u=uid())] if 'zone' in args else []
+    return wrap(zone + [
         smd1('S1', 92.5, 93, 'A'), tht1('T1', 112.5, 93, 'A'), tht1('P1', 102.5, 93, 'X1'),
         smd1('S2', 92.5, 102, 'B'), tht1('T2', 112.5, 102, 'B'), fp('U2', 'ROW6', (102.5, 102), row, ref_at='-2 -4.5 0'),
         smd1('S3', 92.5, 108, 'C'), tht1('T3', 112.5, 108, 'C'),

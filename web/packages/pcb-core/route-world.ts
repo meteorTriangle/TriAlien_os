@@ -1,6 +1,7 @@
-// 佈線的障礙物模型（16-A2）：別的網路的焊盤、走線、過孔、覆銅填充、銅層圖形、板框、禁止區，各自加上要求的間距，
+// 佈線的障礙物模型（16-A2）：別的網路的焊盤、走線、過孔、銅層圖形、板框、禁止區，各自加上要求的間距，
 // 放進按層分格的索引（沿用 DRC 的片段與距離：drc/spatial.ts）。線頭的每一段、過孔都拿來問「碰到誰、差多少」。
-// 間距照 DRC 的順序（D15-18）：焊盤／封裝的本地間距 ＞ 兩邊網路類別較大者（覆銅的本地值不小於它時用它）＞ Board Setup 最小值；
+// 覆銅填充不算（rec-pcb59 zhl：Highlight collisions 穿過別的網路的覆銅不標示、點擊照放，覆銅也不重新填；16-B4 更正）。
+// 間距照 DRC 的順序（D15-18）：焊盤／封裝的本地間距 ＞ 兩邊網路類別較大者 ＞ Board Setup 最小值；
 // 差動對的 P、N 之間用類別的 diff_pair_gap；板框用 Board Setup 的 copper edge clearance、以中心線計算；禁止區（tracks／vias
 // not_allowed）碰到就算。自訂規則（.kicad_dru）還沒有接（推定與 DRC 相同，之後要錄）。
 import { placeGraphic, type BoardGraphic, type BoardShape, type SList, type Vec2 } from '@webos/eda-core';
@@ -11,9 +12,9 @@ import { NetClasses } from './drc/netclass';
 import { boardRules } from './drc/rules';
 import { ShapeGrid, graphicPieces, makeShape, padPieces, shapeDist, trackPieces, type DShape, type Piece } from './drc/spatial';
 
-export type ObstacleKind = 'pad' | 'track' | 'via' | 'zone' | 'shape' | 'edge' | 'keepout';
+export type ObstacleKind = 'pad' | 'track' | 'via' | 'shape' | 'edge' | 'keepout';
 
-/** 一個障礙物片段。`local` 是它自己的本地間距（焊盤、封裝、覆銅）；`blocks` 只對禁止區有意義。 */
+/** 一個障礙物片段。`local` 是它自己的本地間距（焊盤、封裝）；`blocks` 只對禁止區有意義。 */
 export interface Obstacle extends DShape {
   okind: ObstacleKind;
   local?: { value: number; source: string };
@@ -130,15 +131,8 @@ export class RouteWorld {
           s.blocks = blocks;
           add(s);
         }
-        continue;
       }
-      const zc = numArg(z.node.child('connect_pads')?.child('clearance'));
-      for (const f of z.filled) {
-        if (!f.layer.endsWith('.Cu') || f.pts.length < 3) continue;
-        const s = shape(z.node, z.net ?? '', f.layer, 'zone', { pts: f.pts, r: 0 });
-        if (zc !== undefined) s.local = { value: zc, source: 'zone' };
-        add(s);
-      }
+      // 覆銅填充不是佈線的障礙物（rec-pcb59）
     }
     for (const g of board.graphics) {
       if (g.kind === 'text') continue;
@@ -169,7 +163,7 @@ export class RouteWorld {
     if (o.okind === 'edge') return { value: this.edgeClearance, source: 'board setup' };
     if (o.okind === 'keepout') return { value: 0, source: 'rule area' };
     let n: { value: number; source: string };
-    if (o.local && o.okind !== 'zone') n = o.local;
+    if (o.local) n = o.local;
     else {
       const x = this.netClearance(net);
       const y = this.netClearance(o.net);
@@ -179,7 +173,6 @@ export class RouteWorld {
         const g = cls?.diffPairGap;
         if (cls && g !== undefined && g < (cls.clearance ?? 0)) n = { value: g, source: `netclass '${cls.name}' (diff pair)` };
       }
-      if (o.local && o.okind === 'zone' && o.local.value >= n.value) n = o.local;
     }
     if (this.minClearance > n.value) n = { value: this.minClearance, source: 'board minimum clearance' };
     return n;
@@ -214,6 +207,21 @@ export class RouteWorld {
       if (!prev || d < prev.dist) best.set(o.owner, { obstacle: o, need: nd.value, source: nd.source, dist: d });
     }
     return [...best.values()];
+  }
+
+  /**
+   * 範圍內（外框相交）會擋住這條網路的障礙物：同網路的不算、禁止區只算擋 `what` 的、`skip` 排除的不算（繞線用）。
+   */
+  near(layer: string, net: string, minX: number, minY: number, maxX: number, maxY: number, what: 'track' | 'via' = 'track', skip?: (o: Obstacle) => boolean): Obstacle[] {
+    const m = this.maxClearance;
+    const out: Obstacle[] = [];
+    for (const o of this.grid.near(layer, minX - m, minY - m, maxX + m, maxY + m) as Set<Obstacle>) {
+      if (net && o.net === net) continue;
+      if (o.okind === 'keepout' && !(what === 'track' ? o.blocks?.tracks : o.blocks?.vias)) continue;
+      if (skip?.(o)) continue;
+      out.push(o);
+    }
+    return out;
   }
 
   /** 一段走線（a–b，寬 width）的碰撞。 */
