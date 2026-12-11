@@ -30,7 +30,7 @@ describe('八角形', () => {
   it('圓：外切正八角形；矩形：外擴成直角（rec-pcb57 wrow）', () => {
     const owner = {} as never;
     const c = octHull([{ pts: [P(0, 0)], r: 1 }], 0.5, owner);
-    expect(c.h.every((h) => Math.abs(h - 1.5) < 1e-12)).toBe(true);
+    expect(c.h.every((h) => Math.abs(h - 1.5) < 1e-6)).toBe(true);
     expect(c.v[0]!.x).toBeCloseTo(1.5);
     expect(c.v[0]!.y).toBeCloseTo(1.5 * Math.tan(Math.PI / 8));
     const r = octHull([{ pts: [P(-1, -0.5), P(1, -0.5), P(1, 0.5), P(-1, 0.5)], r: 0 }], 0.3, owner);

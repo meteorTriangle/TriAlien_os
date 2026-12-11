@@ -5,7 +5,7 @@
 // 比較板上的走線與過孔（uuid 不比，順序不比：KiCad 依 uuid 排）。
 import { describe, expect, it } from 'vitest';
 import { fs, path } from '@webos/eda-core/testing/env';
-import { expectedItems, recordedRuns, RouteReplay, ROUTE_FIXTURES, routedItems } from './testing/route-replay';
+import { expectedItems, matchItems, recordedRuns, RouteReplay, ROUTE_FIXTURES, routedItems } from './testing/route-replay';
 
 /** 不能重播或不比的實驗。 */
 const SKIP: Record<string, string> = {
@@ -13,6 +13,12 @@ const SKIP: Record<string, string> = {
   x2hl: 'Highlight collisions 時 KiCad 先斜（先往下再往右的軌跡），我們從焊盤出發不看軌跡、先直（rec-pcb60，D16-2）',
   rats: '移動封裝，不是佈線（瀏覽器實測）',
   settings: '只開設定對話框',
+  m90: 'KiCad 那次沒有存到檔（存檔時 Ctrl+S 沒有作用，畫面上走線已經放下），同樣的結果見 m90p／keep',
+  a45: 'KiCad 一邊滑一邊算的弧：起點留一段 0.047 mm 的連接線、弧的切線長 3.953（我們 4，cyc 先滑到終點再換模式時 KiCad 也是 4），D16-3',
+  a45p: '同 a45（/ 在弧形模式沒有作用）',
+  a45b: '同 a45：起點的 0.047 mm 連接線',
+  a90b: '同 a45：先垂直時起點留一段 0.033 mm 的連接線、整條往右偏 0.0005',
+  acl: '點擊後再滑：KiCad 先留下 1 mm 的水平段（第一步游標的位置），之後的弧從那裡開始（我們從點擊處開始），D16-3',
 };
 
 /** 錄製腳本與 KiCad 存檔的檔名前綴。 */
@@ -25,6 +31,7 @@ const SCRIPTS: [string, string][] = [
   ['rec-pcb58.sh', 'pcb58-'],
   ['rec-pcb59.sh', 'pcb59-'],
   ['rec-pcb60.sh', 'pcb60-'],
+  ['rec-pcb61.sh', 'pcb61-'],
 ];
 
 describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步驟重播）', () => {
@@ -37,13 +44,14 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
       it(`${script} ${run.name}`, () => {
         const want = expectedItems(`${prefix}${run.name}.kicad_pcb`);
         expect(want.length).toBeGreaterThan(0);
-        expect(routedItems(RouteReplay.forRun(run).run(run.steps).root)).toEqual(want);
+        // 數字容許 1 nm（弧的中點取整，rec-pcb61 apad）
+        expect(matchItems(routedItems(RouteReplay.forRun(run).run(run.steps).root), want)).toEqual(want);
       });
     }
   }
 
   it('每支腳本的實驗都讀到了', () => {
-    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8]);
+    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18]);
   });
 });
 
@@ -139,6 +147,38 @@ describe('Walk around（16-B4，rec-pcb57、58）', () => {
     const s = obst().run(['start 92.5 102', 'glide 92.5 102 106 102']);
     expect(s.tool.lastWalkMs).toBeGreaterThan(0);
     expect(s.tool.lastWalkMs).toBeLessThan(50);
+  });
+});
+
+describe('轉角模式（16-C，rec-pcb61）', () => {
+  it('訊息面板的 Corner Style 跟著模式；選取工具時按鍵沒有作用（pre）', () => {
+    const s = sim().run(['key ctrl+alt+w', 'start 96 106', 'glide 96 106 104 110']);
+    expect(s.tool.message()[1]).toEqual(['Corner Style', '45-degree']);
+    s.run(['key ctrl+shift+w']);
+    expect(s.tool.message()[1]).toEqual(['Corner Style', '45-degree rounded']);
+    s.run(['key alt+w']);
+    expect(s.tool.message()[1]).toEqual(['Corner Style', '90-degree rounded']);
+    s.run(['key ctrl+slash']);
+    expect(s.tool.message()[1]).toEqual(['Corner Style', '45-degree']);
+  });
+
+  it('弧形模式的線頭：畫出來是弧上的點，終點是游標；/ 沒有作用（a45p）', () => {
+    const s = sim().run(['start 96 106', 'key ctrl+shift+w', 'glide 96 106 104 110']);
+    const before = s.tool.preview()!.head;
+    expect(before.length).toBeGreaterThan(5);
+    expect(before[before.length - 1]).toEqual({ x: 104, y: 110 });
+    s.run(['key slash']);
+    expect(s.tool.preview()!.head).toEqual(before);
+  });
+
+  it('90° 繞不過去時沒有線頭、點擊不放（w90）；弧 45 繞過 P1 不整理、不加弧（warc）', () => {
+    const s = obst().run(['start 92.5 93', 'key ctrl+alt+w', 'glide 92.5 93 106 93']);
+    expect(s.tool.preview()!.head).toEqual([{ x: 92.5, y: 93 }]);
+    expect(s.tool.blocked).toBe(true);
+    s.run(['click 106 93']);
+    expect(s.tool.placed).toEqual([]);
+    const a = obst().run(['start 92.5 93', 'key ctrl+shift+w', 'glide 92.5 93 106 93']);
+    expect(pts(a)).toEqual([[92.5, 93], [101.3, 93], [101.3, 92.5029], [102.0029, 91.8], [102.9971, 91.8], [103.7, 92.5029], [103.7, 93], [106, 93]]);
   });
 });
 

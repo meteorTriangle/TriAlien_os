@@ -6,7 +6,7 @@
 import { BoardDoc, EdaEditor, parse, serialize, type BoardShape, type SList, type Vec2 } from '@webos/eda-core';
 import { fs, path } from '@webos/eda-core/testing/env';
 import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, viaPlacement, type RouterMode, type RouterSettings } from '../route-tool';
-import { RouteWorld } from '@webos/pcb-core';
+import { nextCornerMode, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
 export const ROUTE_FIXTURES = new URL('../../../packages/pcb-core/fixtures/route/', import.meta.url).pathname;
@@ -289,6 +289,18 @@ export class RouteReplay {
         else this.active = l;
         return;
       }
+      // 轉角模式（16-C，rec-pcb61）：只在佈線工具裡有作用（pre：選取工具時按 Ctrl+Alt+W 沒有改）
+      case 'ctrl+w':
+      case 'ctrl+alt+w':
+      case 'ctrl+shift+w':
+      case 'alt+w':
+      case 'ctrl+slash': {
+        if (this.mode !== 'track') return;
+        const m: Record<string, TrackCornerMode> = { 'ctrl+w': 'mitred45', 'ctrl+alt+w': 'mitred90', 'ctrl+shift+w': 'rounded45', 'alt+w': 'rounded90' };
+        this.settings.corner = m[k] ?? nextCornerMode(this.settings.corner);
+        this.tool.cornerChanged();
+        return;
+      }
       // 預定義尺寸（推定：到頭繞回 0＝網路類別，16-D 再照錄製確認）
       case 'w':
         this.trackIdx = (this.trackIdx + 1) % this.trackSizes.length;
@@ -316,6 +328,25 @@ export function routedItems(root: SList): string[] {
     .filter((n) => n.head === 'segment' || n.head === 'via' || n.head === 'arc')
     .map((n) => serialize(n).replace(/\(uuid "[^"]*"\)/g, '').replace(/\s+/g, ' ').trim())
     .sort();
+}
+
+/**
+ * 兩份 routedItems 相同（數字容許 tol mm 的差：KiCad 的弧中點有時和我們的取整差 1 nm，rec-pcb61 apad）。不同時回傳 got，
+ * 讓 toEqual 印出差異；相同時回傳 want。
+ */
+export function matchItems(got: string[], want: string[], tol = 1.5e-6): string[] {
+  if (got.length !== want.length) return got;
+  const num = /-?\d+(?:\.\d+)?/g;
+  for (let i = 0; i < got.length; i++) {
+    const a = got[i]!;
+    const b = want[i]!;
+    if (a === b) continue;
+    if (a.replace(num, '#') !== b.replace(num, '#')) return got;
+    const na = a.match(num)!.map(Number);
+    const nb = b.match(num)!.map(Number);
+    if (na.some((v, k) => Math.abs(v - nb[k]!) > tol)) return got;
+  }
+  return want;
 }
 
 /** KiCad 存出的檔（fixtures/route/<檔名>）裡的走線、弧與過孔。 */

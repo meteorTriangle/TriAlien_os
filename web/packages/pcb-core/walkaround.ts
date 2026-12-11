@@ -67,8 +67,10 @@ export function octHull(pieces: readonly { pts: readonly Vec2[]; r: number }[], 
   const h = DIRS.map((u) => {
     let m = -Infinity;
     for (const pc of pieces) {
-      // 點、線段：外擴成外切八角形；多邊形：外擴成直角（斜方向的支撐多 (|ux|+|uy|) 倍）
-      const e = pc.pts.length >= 3 ? (pc.r + d) * (Math.abs(u.x) + Math.abs(u.y)) : pc.r + d;
+      // 點、線段：外擴成外切八角形；多邊形：外擴成直角（斜方向的支撐多 (|ux|+|uy|) 倍）。
+      // 外切八角形的倒角長 e·(2−√2) 截成整數 nm（rec-pcb61 warc：P1 的八角形頂點 92.502943，不是 92.502944）
+      const diag = u.x !== 0 && u.y !== 0;
+      const e = pc.pts.length >= 3 ? (pc.r + d) * (Math.abs(u.x) + Math.abs(u.y)) : diag ? (2 * (pc.r + d) - Math.floor((pc.r + d) * (2 - Math.SQRT2) * 1e6 + 1e-6) / 1e6) * R : pc.r + d;
       for (const p of pc.pts) m = Math.max(m, p.x * u.x + p.y * u.y + e);
     }
     return m;
@@ -185,6 +187,8 @@ export class Walker {
   private readonly hulls = new Map<object, Hull>();
   /** 八角形 → 和它重疊的合成的八角形。 */
   private readonly clusters = new Map<Hull, Hull>();
+  /** 繞過去之後整理路徑（弧形轉角模式不整理，rec-pcb61 warc 貼著八角形走）。 */
+  private smoothing = true;
 
   constructor(private readonly o: WalkOptions) {}
 
@@ -386,10 +390,10 @@ export class Walker {
       cur = r.path;
       blocked ||= r.blocked;
       // 第一輪就沒碰到：原樣（不整理，姿態是使用者的）
-      if (!r.changed) return { path: round === 0 ? cur : this.smooth(cur), blocked, stuck: false };
+      if (!r.changed) return { path: round === 0 || !this.smoothing ? cur : this.smooth(cur), blocked, stuck: false };
     }
     const stuck = cur.some((p, i) => i > 0 && !this.clear(cur[i - 1]!, p));
-    return { path: stuck ? cur : this.smooth(cur), blocked, stuck };
+    return { path: stuck || !this.smoothing ? cur : this.smooth(cur), blocked, stuck };
   }
 
   /** 把線頭（anchor 到游標的路徑）繞過障礙物：順時針、逆時針、每個取較短的，取最好的。 */
@@ -429,7 +433,8 @@ export class Walker {
    * 線頭從 anchor 用兩段 45°（diag：先斜）接到游標，再繞過障礙物。游標在障礙物裡時終點移到離游標最近、不在任何
    * 八角形裡的點（一樣近時取離進入點近的），用同一個姿態重畫（rec-pcb57 wpadin、rec-pcb58 wdead、wedge2）。
    */
-  walkHead(anchor: Vec2, cursor: Vec2, diag: boolean): WalkResult {
+  walkHead(anchor: Vec2, cursor: Vec2, diag: boolean, opts: { smooth?: boolean } = {}): WalkResult {
+    this.smoothing = opts.smooth ?? true;
     const head = headPath(anchor, cursor, diag);
     const target = this.freeTarget(head);
     if (!target) return this.walk(head);

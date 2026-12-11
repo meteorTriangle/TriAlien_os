@@ -25,3 +25,4 @@ export * from './design-block-lib';
 export * from './route';
 export * from './route-world';
 export * from './walkaround';
+export * from './corner';

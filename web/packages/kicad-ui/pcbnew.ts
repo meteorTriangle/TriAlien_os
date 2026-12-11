@@ -246,6 +246,12 @@ const PCBNEW_HOTKEY_ONLY = [
   'pcbnew.EditorControl.trackWidthDec',
   'pcbnew.EditorControl.viaSizeInc',
   'pcbnew.EditorControl.viaSizeDec',
+  // 轉角模式（16-C）：Ctrl+W、Ctrl+Alt+W、Ctrl+Shift+W、Alt+W、Ctrl+/
+  'pcbnew.InteractiveRouter.SwitchRounding45',
+  'pcbnew.InteractiveRouter.SwitchRounding90',
+  'pcbnew.InteractiveRouter.SwitchRoundingArc45',
+  'pcbnew.InteractiveRouter.SwitchRoundingArc90',
+  'pcbnew.InteractiveRouter.SwitchRoundingToNext',
 ];
 
 /**

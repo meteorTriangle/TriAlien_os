@@ -13,10 +13,20 @@
 //   兩個選項都只在 Highlight collisions 模式有效（對話框裡只有那時能勾）。
 // - Walk around（16-B，rec-pcb57、58，D16-2）：線頭每次移動都用 `Walker` 繞過別的網路的物件（pcb-core/walkaround.ts），
 //   點擊固定繞好的路徑；游標在障礙物裡、被板框擋住時線頭停在前面，點擊照樣固定到那裡（wpadin、wdead、wedge）。
+// - 轉角模式（16-C，rec-pcb61，D16-3）：45／90／弧 45／弧 90（pcb-core/corner.ts），線頭先照模式算兩段、弧形模式把轉角
+//   換成相切的弧，點擊時弧存成 (arc …)。Walk around 時：弧形模式繞過障礙物的路徑不整理、不加弧（warc 貼著八角形走）；
+//   90° 模式繞不過去時沒有線頭（w90、warc90：點擊不放任何東西）。
 // 推擠（Shove）還沒做（16-I）：在那個模式下先照 Highlight collisions 的方式標示、不給放（推定的過渡）。
-import { list, newUuid, type BoardShape, type EdaEditor, type SList, type Vec2 } from '@webos/eda-core';
+import { arcGeometry, arcToPolyline, list, newUuid, type BoardShape, type EdaEditor, type SList, type Vec2 } from '@webos/eda-core';
 import {
-  headPath,
+  CORNER_TEXT,
+  cornerPath,
+  is90,
+  isRounded,
+  roundPath,
+  segsPolyline,
+  type HeadSeg,
+  type TrackCornerMode,
   isDiagonal,
   itemKey,
   layerSpan,
@@ -50,6 +60,8 @@ export interface RouterSettings {
   optimizeEntire: boolean;
   mousePosture: boolean;
   fixAllOnClick: boolean;
+  /** Track Corner Mode（Ctrl+W 等，16-C）；KiCad 離開工具後仍保留（rec-pcb61 keep）。 */
+  corner: TrackCornerMode;
 }
 
 export const DEFAULT_ROUTER_SETTINGS: RouterSettings = {
@@ -64,6 +76,7 @@ export const DEFAULT_ROUTER_SETTINGS: RouterSettings = {
   optimizeEntire: false,
   mousePosture: true,
   fixAllOnClick: true,
+  corner: 'mitred45',
 };
 
 const MODE_TEXT: Record<RouterMode, string> = { highlight: 'Highlight collisions', shove: 'Shove', walkaround: 'Walk around' };
@@ -111,6 +124,7 @@ export async function routerSettingsDialog(cur: RouterSettings): Promise<RouterS
         optimizeEntire: gen[3]!.checked,
         mousePosture: gen[4]!.checked,
         fixAllOnClick: gen[5]!.checked,
+        corner: cur.corner,
       };
     },
   });
@@ -170,6 +184,8 @@ export async function routerSettingsDialog(cur: RouterSettings): Promise<RouterS
 /** 佈線用到的編輯動作（主程式包在一步復原裡）。 */
 export interface RouteOps {
   segment(a: Vec2, b: Vec2, width: number, layer: string, net: string): SList;
+  /** 弧形走線（16-C）。 */
+  arc(a: Vec2, mid: Vec2, b: Vec2, width: number, layer: string, net: string): SList;
   via(at: Vec2, size: number, drill: number, net: string): SList;
   /** 改走線的起點或終點。 */
   setEnd(node: SList, which: 'start' | 'end', p: Vec2): void;
@@ -182,6 +198,11 @@ export function segmentNode(a: Vec2, b: Vec2, width: number, layer: string, net:
   return list('segment', list('start', r6(a.x), r6(a.y)), list('end', r6(b.x), r6(b.y)), list('width', width), list('layer', layer), list('net', net), list('uuid', newUuid()));
 }
 
+/** 新的弧形走線（rec-pcb61 cyc：start、mid、end、width、layer、net、uuid）。 */
+export function arcNode(a: Vec2, mid: Vec2, b: Vec2, width: number, layer: string, net: string): SList {
+  return list('arc', list('start', r6(a.x), r6(a.y)), list('mid', r6(mid.x), r6(mid.y)), list('end', r6(b.x), r6(b.y)), list('width', width), list('layer', layer), list('net', net), list('uuid', newUuid()));
+}
+
 /** 新的通孔過孔（最上層到最下層）。 */
 export function viaNode(at: Vec2, size: number, drill: number, net: string, copper: readonly string[]): SList {
   return list('via', list('at', r6(at.x), r6(at.y)), list('size', size), list('drill', drill), list('layers', copper[0] ?? 'F.Cu', copper[copper.length - 1] ?? 'B.Cu'), list('net', net), list('uuid', newUuid()));
@@ -191,6 +212,7 @@ export function viaNode(at: Vec2, size: number, drill: number, net: string, copp
 export function routeOps(editor: EdaEditor, root: SList, label: string, copper: readonly string[]): RouteOps {
   return {
     segment: (a, b, width, layer, net) => editor.insert(segmentNode(a, b, width, layer, net), root, undefined, label),
+    arc: (a, mid, b, width, layer, net) => editor.insert(arcNode(a, mid, b, width, layer, net), root, undefined, label),
     via: (at, size, drill, net) => editor.insert(viaNode(at, size, drill, net, copper), root, undefined, label),
     setEnd: (node, which, p) => editor.edit(label, node, () => void node.child(which)?.items.splice(1, 2, r6(p.x), r6(p.y))),
   };
@@ -255,6 +277,9 @@ interface Routing {
   splitStart: SList | null;
   tracer: PostureTracer;
   cursor: Vec2;
+  /** 線頭的段（直線與弧）。 */
+  segs: HeadSeg[];
+  /** 線頭畫出來與檢查碰撞用的折線（弧換成短線段）。 */
   head: Vec2[];
   /** 線頭帶著過孔，放下後換到的層。 */
   viaTo: string | null;
@@ -341,6 +366,7 @@ export class RouteTool {
       splitStart: s.item?.kind === 'track' && !s.item.endpoint ? s.item.track.node : null,
       tracer,
       cursor: s.at,
+      segs: [],
       head: [s.at],
       viaTo: null,
       placed: [],
@@ -390,21 +416,43 @@ export class RouteTool {
     return r.walker.w;
   }
 
+  /** 轉角模式（Free angle mode 時不用）。 */
+  private corner(): TrackCornerMode {
+    return this.host.settings().corner ?? 'mitred45';
+  }
+
   /**
-   * 從這一段的起點到游標的線頭：45° 兩段（姿態），Free angle mode 是一條直線；Walk around 時繞過別的網路的物件
-   * （rec-pcb57、58）。
+   * 從這一段的起點到游標的線頭（r.segs 與 r.head）：照轉角模式的兩段（姿態），Free angle mode 是一條直線；Walk around 時
+   * 繞過別的網路的物件（rec-pcb57、58）。弧形模式只在沒繞（原樣的兩段）時加弧；繞過的路徑不整理（rec-pcb61 warc）。
+   * 90° 模式碰到障礙物時沒有線頭（w90、warc90）。
    */
-  private path(r: Routing): Vec2[] {
+  private route(r: Routing): void {
     r.blocked = false;
-    if (this.freeAngle()) return r.anchor.x === r.cursor.x && r.anchor.y === r.cursor.y ? [r.anchor] : [r.anchor, r.cursor];
-    if (this.host.settings().mode === 'walkaround') {
+    const mode = this.corner();
+    const posture = { diagonalFirst: r.tracer.diagonalFirst(), horizontalFirst: r.tracer.horizontalFirst(r.cursor) };
+    let sharp: Vec2[];
+    let walked = false;
+    if (this.freeAngle()) sharp = r.anchor.x === r.cursor.x && r.anchor.y === r.cursor.y ? [r.anchor] : [r.anchor, r.cursor];
+    else if (this.host.settings().mode === 'walkaround') {
       const t0 = performance.now();
-      const res = this.walker(r).walkHead(r.anchor, r.cursor, r.tracer.diagonalFirst());
+      const w = this.walker(r);
+      if (is90(mode)) {
+        sharp = cornerPath(r.anchor, r.cursor, mode, posture);
+        if (!sharp.every((p, i) => i === 0 || w.clear(sharp[i - 1]!, p))) {
+          sharp = [r.anchor];
+          r.blocked = true;
+        }
+      } else {
+        const res = w.walkHead(r.anchor, r.cursor, posture.diagonalFirst, { smooth: !isRounded(mode) });
+        sharp = res.path;
+        r.blocked = res.blocked;
+        const plain = cornerPath(r.anchor, sharp[sharp.length - 1]!, mode, posture);
+        walked = plain.length !== sharp.length || plain.some((p, i) => Math.abs(p.x - sharp[i]!.x) > 1e-9 || Math.abs(p.y - sharp[i]!.y) > 1e-9);
+      }
       this.lastWalkMs = performance.now() - t0;
-      r.blocked = res.blocked;
-      return res.path;
-    }
-    return headPath(r.anchor, r.cursor, r.tracer.diagonalFirst());
+    } else sharp = cornerPath(r.anchor, r.cursor, mode, posture);
+    r.segs = roundPath(sharp, isRounded(mode) && !walked && !this.freeAngle());
+    r.head = segsPolyline(r.segs, r.anchor);
   }
 
   /** Walk around：線頭停在障礙物或板框前面、到不了游標。 */
@@ -445,7 +493,7 @@ export class RouteTool {
     const snapped = routeSnap(this.host.board(), p, r.layer, r.net, this.skip(r));
     r.tracer.add(p, this.host.postureRadius());
     r.cursor = snapped.at;
-    r.head = this.path(r);
+    this.route(r);
     this.check(r);
     this.host.changed(false);
   }
@@ -457,14 +505,15 @@ export class RouteTool {
     const r = this.r;
     if (!r) return;
     this.move(p);
-    if (r.head.length < 2 && !r.viaTo) return;
+    // 90° 模式繞不過去時沒有線頭，點擊不放任何東西（rec-pcb61 w90）
+    if (!r.segs.length && (!r.viaTo || r.blocked)) return;
     // 碰到別的網路時不固定（rec-pcb56 hlpad、hltrk：存檔沒有新的走線）；Allow DRC violations 時照放（hlallow）
     if (r.hits.length && !this.allowViolations()) return;
     const fixAll = this.host.settings().fixAllOnClick;
-    const pts = fixAll || r.head.length <= 2 ? r.head : r.head.slice(0, 2);
-    const end = pts[pts.length - 1]!;
+    const segs = fixAll || r.segs.length <= 1 ? r.segs : r.segs.slice(0, 1);
+    const end = segs.length ? segs[segs.length - 1]!.b : r.anchor;
     const board = this.host.board();
-    const viaTo = fixAll || pts === r.head ? r.viaTo : null;
+    const viaTo = fixAll || segs === r.segs ? r.viaTo : null;
     const target = routeTarget(board, end, viaTo ? layerSpan(board.copperLayers, r.layer, viaTo) : [r.layer], r.net, this.skip(r));
     const width = this.width(r);
     const via = this.viaDims(r);
@@ -481,20 +530,19 @@ export class RouteTool {
         split(r.splitStart, r.anchor);
         r.splitStart = null;
       }
-      for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1]!;
-        const b = pts[i]!;
-        const m = i === 1 && this.host.settings().removeRedundant ? mergeTarget(board, a, b, r.layer, width, r.net) : undefined;
+      segs.forEach(({ a, b, mid }, i) => {
+        if (mid) return void placed.push(ops.arc(a, mid, b, width, r.layer, r.net));
+        const m = i === 0 && this.host.settings().removeRedundant ? mergeTarget(board, a, b, r.layer, width, r.net) : undefined;
         if (m && r.placed.includes(m.node)) ops.setEnd(m.node, Math.hypot(m.end.x - a.x, m.end.y - a.y) < 1e-6 ? 'end' : 'start', b);
         else placed.push(ops.segment(a, b, width, r.layer, r.net));
-      }
+      });
       // 終點在同網路走線的中間：切斷那條走線（推定，與過孔放在走線上相同，rec-pcb52 via2）
       if (target?.kind === 'track' && !target.endpoint) split(target.track.node, end);
       if (viaTo) placed.push(ops.via(end, via.diameter, via.drill, r.net));
     });
     r.placed.push(...placed);
     r.steps.push(before);
-    const last = pts.length >= 2 ? isDiagonal(pts[pts.length - 2]!, end) : r.lastDiagonal;
+    const last = segs.length ? endsDiagonal(segs[segs.length - 1]!) : r.lastDiagonal;
     r.lastDiagonal = last;
     r.anchor = end;
     if (viaTo) {
@@ -508,6 +556,7 @@ export class RouteTool {
       return;
     }
     r.cursor = end;
+    r.segs = [];
     r.head = [end];
     r.hits = [];
     r.blocked = false;
@@ -536,12 +585,21 @@ export class RouteTool {
     this.r = null;
   }
 
-  /** / （Switch Track Posture）。 */
+  /** / （Switch Track Posture）；弧形模式下沒有作用（rec-pcb61 a45p：按 / 之後存下來的和 a45 相同，推定）。 */
   togglePosture(): void {
     const r = this.r;
+    if (!r || isRounded(this.corner())) return;
+    r.tracer.toggle(is90(this.corner()), r.cursor);
+    this.route(r);
+    this.check(r);
+    this.host.changed(true);
+  }
+
+  /** 轉角模式換了（Ctrl+W 等）：線頭照新的模式重畫。 */
+  cornerChanged(): void {
+    const r = this.r;
     if (!r) return;
-    r.tracer.toggle();
-    r.head = this.path(r);
+    this.route(r);
     this.check(r);
     this.host.changed(true);
   }
@@ -593,7 +651,7 @@ export class RouteTool {
     }
     r.viaTo = null;
     r.tracer.reset(st.anchor, st.diagonal ?? false, this.ignoreTrail(r.steps.length ? undefined : r.start));
-    r.head = this.path(r);
+    this.route(r);
     r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
     this.check(r);
     this.host.changed(true);
@@ -632,12 +690,26 @@ export class RouteTool {
     const from = r.rules.defined ? `(from netclass '${r.rules.netclass}')` : '(from )';
     return [
       [`Routing Track: ${r.net}`, `Resolved Netclass: ${r.rules.netclass}`],
-      ['Corner Style', this.freeAngle() ? 'Free-angle' : '45-degree'],
+      ['Corner Style', this.freeAngle() ? 'Free-angle' : CORNER_TEXT[this.corner()]],
       ['Mode', MODE_TEXT[this.host.settings().mode]],
       [`Track Width: ${f4(w.width)}`, w.from],
       r.net ? [`Min Clearance: ${f4(r.rules.clearance)}`, from] : [`Min Clearance: ${f4(0)}`, '(from board minimum clearance)'],
     ];
   }
+}
+
+/** 段的結尾是斜的嗎（點擊後下一段的預設姿態，15-I）：弧看結尾的切線方向。 */
+function endsDiagonal(s: HeadSeg): boolean {
+  if (!s.mid) return isDiagonal(s.a, s.b);
+  const g = arcGeometry({ start: s.a, mid: s.mid, end: s.b });
+  let tx = -(s.b.y - g.center.y);
+  let ty = s.b.x - g.center.x;
+  if (tx * (s.b.x - s.mid.x) + ty * (s.b.y - s.mid.y) < 0) {
+    tx = -tx;
+    ty = -ty;
+  }
+  const l = Math.hypot(tx, ty) || 1;
+  return Math.abs(tx / l) > 0.1 && Math.abs(ty / l) > 0.1;
 }
 
 /**
@@ -731,7 +803,7 @@ export function drawRoutePreview(
   c: CanvasRenderingContext2D,
   pv: RoutePreview,
   scale: number,
-  o: { layerColor: (layer: string) => string; viaColor: string; ratsColor: string; placedSegments: { a: Vec2; b: Vec2; width: number; layer: string }[] },
+  o: { layerColor: (layer: string) => string; viaColor: string; ratsColor: string; placedSegments: { a: Vec2; b: Vec2; mid?: Vec2; width: number; layer: string }[] },
 ): void {
   const path = (pts: readonly Vec2[]): void => {
     c.beginPath();
@@ -745,14 +817,14 @@ export function drawRoutePreview(
     c.globalAlpha = 1;
     c.strokeStyle = FIXED_HALO;
     c.lineWidth = s.width + 2 * pv.clearance;
-    path([s.a, s.b]);
+    path(s.mid ? arcToPolyline({ start: s.a, mid: s.mid, end: s.b }, 0.001) : [s.a, s.b]);
     c.stroke();
   }
   for (const s of o.placedSegments) {
     c.globalAlpha = 0.8;
     c.strokeStyle = o.layerColor(s.layer);
     c.lineWidth = s.width;
-    path([s.a, s.b]);
+    path(s.mid ? arcToPolyline({ start: s.a, mid: s.mid, end: s.b }, 0.001) : [s.a, s.b]);
     c.stroke();
   }
   c.globalAlpha = 1;

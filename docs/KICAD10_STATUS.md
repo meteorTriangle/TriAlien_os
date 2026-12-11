@@ -210,7 +210,7 @@
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
 | 單線、差分對、佈線選取項目、從另一端、嘗試完成 | 16 | 🔶 | `pcb-core/router.ts` + `router.test.ts` + `apps/pcb-editor` | 單線的基本操作見 15-I（D15-33）；差分對仍是原型 |
-| 模式：高亮衝突、繞行、推擠；姿態、轉角模式、弧形走線 | 16 | 🔶 | D16-1、D16-2；rec-pcb56～60（`kicad10/dialogs/pcb-editor/routing.md`）；`pcb-core/route-world.ts`、`walkaround.ts` + 測試、`apps/pcb-editor/route.oracle.test.ts`（27 個實驗的存檔與 KiCad 相同）；Chromium `replay.cjs` 28 個存檔相同、畫面對照 | Highlight collisions 照 KiCad（碰撞標示、不給放、Allow DRC violations、Free angle mode）；Walk around 照 KiCad 繞過焊盤、整排焊盤、走線、過孔，停在障礙物與板框前面，覆銅不算障礙；x2t 的三段（先往下再往右的軌跡）與 Highlight 時的先斜還不同；推擠（16-I）還沒做，先照 Highlight 標示、不給放；轉角模式與弧形走線在 16-C；`router.ts` 的舊原型沒有接到佈線工具 |
+| 模式：高亮衝突、繞行、推擠；姿態、轉角模式、弧形走線 | 16 | 🔶 | D16-1、D16-2、D16-3；rec-pcb56～61（`kicad10/dialogs/pcb-editor/routing.md`）；`pcb-core/route-world.ts`、`walkaround.ts`、`corner.ts` + 測試、`apps/pcb-editor/route.oracle.test.ts`（39 個實驗的存檔與 KiCad 相同）；Chromium `replay.cjs` 40 個存檔相同、畫面對照 | Highlight collisions 照 KiCad（碰撞標示、不給放、Allow DRC violations、Free angle mode）；Walk around 照 KiCad 繞過焊盤、整排焊盤、走線、過孔，停在障礙物與板框前面，覆銅不算障礙；轉角模式 45／90／弧 45／弧 90（Ctrl+W 等、Ctrl+/）與 `(arc …)` 存檔照 KiCad（弧中點容許 1 nm）；KiCad 一邊滑一邊算時留下的起點小段（弧形模式、x2t 的三段）與 Highlight 時的先斜還不同；推擠（16-I）還沒做，先照 Highlight 標示、不給放；`router.ts` 的舊原型沒有接到佈線工具 |
 | 過孔（通孔、盲埋孔、微孔）、選層打孔、換層、via 尺寸、線寬 | 16 | 🔶 | `pcb-core/router.ts` (`ViaKind`) | 通孔／盲埋孔／微孔資料型別與手動放置完成 |
 | 拖曳、取消佈線、刪除整條、清理走線 | 16 | ❌ |  |  |
 | 長度調校（單線、差分對長度與偏移）、【v10】時域調校、【v10】調校設定檔 | 16 | 🔶 | `pcb-core/router.ts` (`buildMeander`/`lengthToDelayPs`) | 蛇形長度調校與時域延遲換算完成；畫布互動待接 |

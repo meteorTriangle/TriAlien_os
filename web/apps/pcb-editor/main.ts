@@ -61,6 +61,8 @@ import {
   type NetInspectorData,
   pcbPalette,
   routeCorner,
+  nextCornerMode,
+  type TrackCornerMode,
   routeDiffPair,
   MoveRatsnest,
   viaLayers,
@@ -816,7 +818,7 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
         layerColor: (l) => palette.layers[l]?.hex ?? '#c83434',
         viaColor: '#ececec',
         ratsColor: tintHex(palette.ratsnest.hex, 0.5),
-        placedSegments: board.tracks.filter((t) => placed.has(t.node)).map((t) => ({ a: t.start, b: t.end, width: t.width, layer: t.layer })),
+        placedSegments: board.tracks.filter((t) => placed.has(t.node)).map((t) => ({ a: t.start, b: t.end, mid: t.kind === 'arc' ? t.mid : undefined, width: t.width, layer: t.layer })),
       });
     }
   } else if (tool === 'via' && hover && cursorInside) {
@@ -3206,6 +3208,21 @@ async function main(): Promise<void> {
   a('pcbnew.InteractiveRouter.SwitchPosture', () => router.togglePosture(), () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.PlaceVia', () => router.toggleVia(), () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.UndoLastSegment', () => router.undoLast(), () => tool === 'track' && router.routing);
+  // 轉角模式（16-C，rec-pcb61）：只在佈線工具裡有作用（pre：選取工具時按 Ctrl+Alt+W 沒有改），離開工具後保留（keep），
+  // Ctrl+/ 依 45 → 弧 45 → 90 → 弧 90 切換（cyc）
+  const setCorner = (m: TrackCornerMode): void => {
+    routerSettings = { ...routerSettings, corner: m };
+    saveRouterSettings(routerSettings);
+    router.cornerChanged();
+  };
+  for (const [id, m] of [
+    ['pcbnew.InteractiveRouter.SwitchRounding45', 'mitred45'],
+    ['pcbnew.InteractiveRouter.SwitchRounding90', 'mitred90'],
+    ['pcbnew.InteractiveRouter.SwitchRoundingArc45', 'rounded45'],
+    ['pcbnew.InteractiveRouter.SwitchRoundingArc90', 'rounded90'],
+  ] as const)
+    a(id, () => setCorner(m), () => tool === 'track', () => routerSettings.corner === m);
+  a('pcbnew.InteractiveRouter.SwitchRoundingToNext', () => setCorner(nextCornerMode(routerSettings.corner)), () => tool === 'track');
   // 預定義線寬／過孔尺寸（W／Shift+W、'／\，rec-pcb54 tw、vw）：Track／Via 下拉換到下一個或上一個，0 是「use netclass」；
   // 到頭繞回（推定，16-D 照錄製確認）。佈線中換了，線頭的寬度跟著變（widthOf 每次重讀）。
   const stepSize = (sel: HTMLSelectElement, n: number, d: number): void => {

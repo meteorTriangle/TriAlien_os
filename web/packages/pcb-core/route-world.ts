@@ -179,7 +179,7 @@ export class RouteWorld {
   }
 
   /**
-   * 形狀 `p`（在 `layer` 上、屬於 `net`）碰到的障礙物：同網路的不算；沒有網路的線頭碰到什麼都算（推定）。
+   * 形狀 `p`（在 `layer` 上、屬於 `net`）碰到的障礙物：同網路的不算；沒有網路的線頭碰到沒有網路的走線、過孔不算，其他都算（sameNet）。
    * `what` 是走線還是過孔（禁止區分開擋）。`skip` 排除特定物件（例如起點那條要切開的走線）。
    */
   hits(p: Piece, layer: string, net: string, what: 'track' | 'via' = 'track', skip?: (o: Obstacle) => boolean): Collision[] {
@@ -196,7 +196,7 @@ export class RouteWorld {
     const m = p.r + this.maxClearance;
     const best = new Map<SList, Collision>();
     for (const o of this.grid.near(layer, minX - m, minY - m, maxX + m, maxY + m) as Set<Obstacle>) {
-      if (net && o.net === net) continue;
+      if (sameNet(net, o)) continue;
       if (o.okind === 'keepout' && !(what === 'track' ? o.blocks?.tracks : o.blocks?.vias)) continue;
       if (skip?.(o)) continue;
       const nd = this.need(net, o);
@@ -216,7 +216,7 @@ export class RouteWorld {
     const m = this.maxClearance;
     const out: Obstacle[] = [];
     for (const o of this.grid.near(layer, minX - m, minY - m, maxX + m, maxY + m) as Set<Obstacle>) {
-      if (net && o.net === net) continue;
+      if (sameNet(net, o)) continue;
       if (o.okind === 'keepout' && !(what === 'track' ? o.blocks?.tracks : o.blocks?.vias)) continue;
       if (skip?.(o)) continue;
       out.push(o);
@@ -241,6 +241,15 @@ export class RouteWorld {
         }
     return out;
   }
+}
+
+/**
+ * 同網路（不是障礙物）。沒有網路的線頭碰到別的東西都算（推定），但沒有網路的走線與過孔不算：rec-pcb61 keep 第二條沒有網路
+ * 的線（90° 模式）照樣穿過第一條沒有網路的線放下。
+ */
+function sameNet(net: string, o: Obstacle): boolean {
+  if (net) return o.net === net;
+  return !o.net && (o.okind === 'track' || o.okind === 'via');
 }
 
 function expandLayers(layers: readonly string[], copper: readonly string[]): string[] {

@@ -160,7 +160,10 @@ export class PostureTracer {
   private dflt = false;
   private ignore = false;
   private decided: boolean | null = null;
+  /** 軌跡第一次離開時的方向：水平、垂直、斜（90° 模式用，16-C）。 */
+  private axis: 'h' | 'v' | 'd' | null = null;
   private manual: boolean | null = null;
+  private manualH: boolean | null = null;
   static readonly TOLERANCE_DEG = 10;
 
   reset(origin: Vec2, diagonalDefault: boolean, ignoreTrail: boolean): void {
@@ -168,33 +171,51 @@ export class PostureTracer {
     this.dflt = diagonalDefault;
     this.ignore = ignoreTrail;
     this.decided = null;
+    this.axis = null;
     this.manual = null;
+    this.manualH = null;
   }
 
   add(p: Vec2, radius: number): void {
-    if (this.manual !== null || this.ignore) return;
+    if (this.manual !== null || this.manualH !== null || this.ignore) return;
     const dx = Math.abs(p.x - this.origin.x);
     const dy = Math.abs(p.y - this.origin.y);
     const d = Math.hypot(dx, dy);
     if (d < radius / 2) {
       this.decided = null;
+      this.axis = null;
       return;
     }
     if (this.decided !== null || d < radius) return;
     const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
     const tol = PostureTracer.TOLERANCE_DEG;
-    if (ang <= tol || ang >= 90 - tol) this.decided = false;
-    else if (Math.abs(ang - 45) <= tol) this.decided = true;
-    else this.decided = this.dflt;
+    if (ang <= tol || ang >= 90 - tol) {
+      this.decided = false;
+      this.axis = ang <= tol ? 'h' : 'v';
+    } else if (Math.abs(ang - 45) <= tol) {
+      this.decided = true;
+      this.axis = 'd';
+    } else this.decided = this.dflt;
   }
 
   diagonalFirst(): boolean {
     return this.manual ?? this.decided ?? this.dflt;
   }
 
-  /** / （Switch Track Posture）。 */
-  toggle(): void {
-    this.manual = !this.diagonalFirst();
+  /**
+   * 90° 模式先走水平嗎（rec-pcb61）：軌跡先往水平／垂直走就先走那個方向（m90t），否則先走比較長的軸（a90、a90b），
+   * / 換成另一個（m90p）。
+   */
+  horizontalFirst(to: Vec2): boolean {
+    if (this.manualH !== null) return this.manualH;
+    if (this.axis === 'h' || this.axis === 'v') return this.axis === 'h';
+    return Math.abs(to.x - this.origin.x) >= Math.abs(to.y - this.origin.y);
+  }
+
+  /** / （Switch Track Posture）；90° 模式換先走的軸。 */
+  toggle(ninety = false, to?: Vec2): void {
+    if (ninety && to) this.manualH = !this.horizontalFirst(to);
+    else this.manual = !this.diagonalFirst();
   }
 }
 
