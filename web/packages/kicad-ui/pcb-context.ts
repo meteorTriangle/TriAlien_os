@@ -14,6 +14,8 @@ import groupMd from './kicad10/pcbnew-context-group.md?raw';
 import noneMd from './kicad10/pcbnew-context-none.md?raw';
 import padFootprintMd from './kicad10/pcbnew-context-pad-footprint.md?raw';
 import padMd from './kicad10/pcbnew-context-pad.md?raw';
+import routerIdleMd from './kicad10/pcbnew-context-router-idle.md?raw';
+import routerMd from './kicad10/pcbnew-context-router.md?raw';
 import shapeMd from './kicad10/pcbnew-context-shape.md?raw';
 import textMd from './kicad10/pcbnew-context-text.md?raw';
 import trackMd from './kicad10/pcbnew-context-track.md?raw';
@@ -68,6 +70,16 @@ export const PCB_CONTEXT_MENUS: Readonly<Record<PcbContextKind, MenuEntry[]>> = 
   'group-pad': parseMenuMarkdown(groupPadMd),
   zone: parseMenuMarkdown(zoneMd),
   shape: parseMenuMarkdown(shapeMd),
+};
+
+/**
+ * Route Single Track 工具的右鍵選單（rec-pcb62，16-D）：`routing` 是佈線中（ctxr），`idle` 是工具待命、還沒開始（ctxi，
+ * 多了 Route Single Track、Route Differential Pair、Break Track、Drag 45 Degree Mode、Drag Free Angle）。KiCad 兩種狀態下
+ * Finish、Undo Last Segment…都不停用。Select Track/Via Width 子選單的內容隨專案的預定義尺寸產生（App 以 DynamicItem 提供）。
+ */
+export const PCB_ROUTER_MENUS: Readonly<Record<'routing' | 'idle', MenuEntry[]>> = {
+  routing: parseMenuMarkdown(routerMd),
+  idle: parseMenuMarkdown(routerIdleMd),
 };
 
 /** 子選單的內容隨狀態產生：App 以 DynamicItem 提供（Locking 的 Lock／Unlock 也依選取的狀態換）。 */
@@ -179,6 +191,26 @@ export const PCB_CONTEXT_ACTIONS: Readonly<Record<string, string>> = {
   'Push Pad Properties to Other Pads': 'pcbnew.PadTool.PushPadSettings',
   'Get and Move Footprint': 'pcbnew.InteractiveEdit.FindMove',
   'Grid/Grid Origin': 'common.Control.editGridOrigin',
+  // 佈線工具的選單（PCB_ROUTER_MENUS）
+  Cancel: 'common.Interactive.cancel',
+  Finish: 'common.Interactive.finish',
+  'Route Single Track': 'pcbnew.InteractiveRouter.SingleTrack',
+  'Route Differential Pair': 'pcbnew.InteractiveRouter.DiffPair',
+  'Undo Last Segment': 'pcbnew.InteractiveRouter.UndoLastSegment',
+  'Place Through Via': 'pcbnew.InteractiveRouter.PlaceVia',
+  'Place Blind/Buried Via': 'pcbnew.InteractiveRouter.PlaceBlindVia',
+  'Place Microvia': 'pcbnew.InteractiveRouter.PlaceMicroVia',
+  'Select Layer and Place Through Via': 'pcbnew.InteractiveRouter.SelLayerAndPlaceVia',
+  'Select Layer and Place Blind/Buried Via': 'pcbnew.InteractiveRouter.SelLayerAndPlaceBlindVia',
+  'Select Layer and Place Micro Via': 'pcbnew.InteractiveRouter.SelLayerAndPlaceMicroVia',
+  'Switch Track Posture': 'pcbnew.InteractiveRouter.SwitchPosture',
+  'Track Corner Mode/Track Corner Mode Switch': 'pcbnew.InteractiveRouter.SwitchRoundingToNext',
+  'Track Corner Mode/Track Corner Mode 45': 'pcbnew.InteractiveRouter.SwitchRounding45',
+  'Track Corner Mode/Track Corner Mode Arc 45': 'pcbnew.InteractiveRouter.SwitchRoundingArc45',
+  'Track Corner Mode/Track Corner Mode 90': 'pcbnew.InteractiveRouter.SwitchRounding90',
+  'Track Corner Mode/Track Corner Mode Arc 90': 'pcbnew.InteractiveRouter.SwitchRoundingArc90',
+  'Interactive Router Settings': 'pcbnew.InteractiveRouter.SettingsDialog',
+  'Update All Tuning Patterns': 'pcbnew.Generator.regenerateAllTuning',
 };
 
 registerMenuLabels(PCB_CONTEXT_ACTIONS);

@@ -167,6 +167,7 @@ export type { SchContextKind } from './sch-context';
 export {
   PCB_CONTEXT_ACTIONS,
   PCB_CONTEXT_DYNAMIC,
+  PCB_ROUTER_MENUS,
   PCB_CONTEXT_GENERIC,
   PCB_CONTEXT_MENUS,
   PCB_CONTEXT_MULTI,

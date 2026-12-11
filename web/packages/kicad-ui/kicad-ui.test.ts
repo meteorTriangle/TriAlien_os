@@ -6,6 +6,7 @@ import {
   PCB_CONTEXT_ACTIONS,
   PCB_CONTEXT_GENERIC,
   PCB_CONTEXT_MENUS,
+  PCB_ROUTER_MENUS,
   withLeaveGroup,
   PCB_GRID_PRESETS,
   SCH_CONTEXT_ACTIONS,
@@ -468,12 +469,14 @@ describe('PCB editor context menus (recorded from KiCad 10)', () => {
 
   it('every recorded selection has a context menu file and it parses', () => {
     const files = readdirSync(dir).filter((f) => f.startsWith('pcbnew-context-') && f.endsWith('.md'));
-    expect(files.map((f) => f.slice('pcbnew-context-'.length, -3)).sort()).toEqual([...kinds].sort());
+    expect(files.map((f) => f.slice('pcbnew-context-'.length, -3)).sort()).toEqual([...kinds, 'router', 'router-idle'].sort());
     for (const k of kinds) expect(PCB_CONTEXT_MENUS[k].length, k).toBeGreaterThan(5);
+    expect(PCB_ROUTER_MENUS.routing.length).toBeGreaterThan(5);
   });
 
   it('the context map only uses recorded paths and real KiCad action names, and recorded keys match the action defaults', () => {
-    const all = new Set(kinds.flatMap((k) => paths(PCB_CONTEXT_MENUS[k])));
+    const menus = [...kinds.map((k) => PCB_CONTEXT_MENUS[k]), PCB_ROUTER_MENUS.routing, PCB_ROUTER_MENUS.idle];
+    const all = new Set(menus.flatMap((m) => paths(m)));
     const hk = new Map(parseHotkeys(KICAD10_HOTKEYS).map((h) => [h.id, h.key]));
     for (const [p, id] of Object.entries(PCB_CONTEXT_ACTIONS)) {
       expect(all.has(p), p).toBe(true);
@@ -492,7 +495,7 @@ describe('PCB editor context menus (recorded from KiCad 10)', () => {
         }
       }
     };
-    for (const k of kinds) walk(PCB_CONTEXT_MENUS[k], '');
+    for (const m of menus) walk(m, '');
     expect(checked).toBeGreaterThan(100);
   });
 

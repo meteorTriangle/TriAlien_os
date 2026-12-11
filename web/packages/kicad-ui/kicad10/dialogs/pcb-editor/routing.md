@@ -248,3 +248,64 @@ closeup 板（線寬 0.2）的空白處與 obst 板（rules）。熱鍵：Ctrl+W
 整數 nm 的取法同上），點擊時存成 `(arc (start) (mid) (end) …)`；Walk around 時弧形模式不整理、繞過的路徑不加弧，90° 模式碰到
 障礙物時沒有線頭。`route.oracle.test.ts` 照錄製腳本重播 rec-pcb61 的 12 個實驗存檔相同（數字容許 1 nm）；Chromium `replay.cjs`
 同樣 12 個相同，a45、a45p、a45b、a90b、acl 是上面「一邊滑一邊算」的差異。截圖對照（cyc-1、warc-mid）：弧形線頭與繞行的形狀相同。
+
+## 線寬、過孔尺寸與佈線中的右鍵選單（16-D，rec-pcb62）
+
+routedemo 板的 `rules sizes` 版：專案檔的預定義線寬 0.25／0.5／0.8、過孔 0.8/0.4、1.0/0.5（第 0 筆是「use netclass」），
+N1 是 Power 類別（線寬 0.4）。frame 讀 Track／Via 下拉的文字，存檔看線寬。
+
+| 實驗 | 操作 | KiCad |
+|---|---|---|
+| wcyc／wback | 選取工具時 W 四次、Shift+W；Shift+W 兩次 | 0.25 → 0.5 → 0.8 → netclass → 0.8；netclass → 0.8 → 0.5（到頭繞回），之後佈的線用選到的寬度 |
+| vcyc | ' 三次、\ 一次 | 0.8/0.4 → 1.0/0.5 → netclass → 1.0/0.5；V 放的過孔 1.0/0.5 |
+| wroute | U1.2 出發，佈線中 W、W，點擊，Shift+W，雙擊 | 第一下 W 下拉不動（還是 netclass 0.2），第二下才 0.25；已固定的段 0.25，Shift+W 之後的兩段 0.2 |
+| wpow | N1（Power）出發後按 W 一次 | 下拉不動，線 0.4 (from netclass 'Power') |
+| wr3／wrsw | 佈線中 W 三次；Shift+W 兩次 | netclass、0.25、0.5（結束後再按 W 是 0.8）；netclass、0.8 |
+| wrpre | 先在待命時按 W（0.25），佈線中再按 W | 還是 0.25：佈線中第一下 W／Shift+W 一律不換 |
+| wtwice | 第一條佈完，第二條佈線中按 W | 第二條的第一下也不換（每次佈線都一樣） |
+| vr | 佈線中 ' 兩次 | 第一下就換（0.8/0.4、1.0/0.5）：過孔沒有這回事 |
+| wauto | 先佈一條 0.25 的線，選 0.5，從它的端點接著佈 | `Track Width: 0.2500 mm (from existing track)`，存成一條 0.25 的線（和前一條合併）；沒有網路但 Min Clearance 是 `0.2000 mm (from netclass 'Default')` |
+| wnoauto | 同上，先關掉工具列的 Automatically select track width | `0.5000 mm (from user choice)`，接著的段 0.5 |
+| qdlg | 佈線中按 Q | 「Track and Via Dimensions」274×223：Track width: 0.2、Via diameter: 0.5、Via hole: 0.3（mm），分隔線下 Cancel、OK；Esc 之後照常佈線 |
+| qset | Q，打 0.33，Enter | 兩個下拉都變空白，`Track Width: 0.3300 mm (from user choice)`，線 0.33 |
+| qpow／qidle | Power 網路佈線中按 Q；待命時選了 0.5 與過孔再按 Q | 都是 0.2／0.5／0.3：初值和目前的線寬、下拉無關 |
+| qvia | Q 設 0.33、0.9、0.45（Tab 換欄），V，再按 Q | 過孔 0.9/0.45、兩邊的線 0.33；第二次 Q 顯示 0.33／0.9／0.45（記住上次的值） |
+| qw | Q 設 0.33 之後按 W | 第一下就換到 0.25（從原本的 netclass 往下一個），Via 下拉回到原本的 netclass |
+| ctxr／ctxi | 佈線中／工具待命時按右鍵 | 見下 |
+| ctxw／ctxv | 佈線中右鍵 › Select Track/Via Width › Track 0.8000 mm；Via 1.0000 mm, hole 0.5000 mm | 直接換（不會像 W 那樣吃掉第一下），Track／Via 下拉跟著變；線 0.8、過孔 1.0/0.5 |
+| ctxww | 選單選 0.8 之後按 W | 第一下就換（0.8 → netclass）：選單選過之後 W 不再被吃掉 |
+| ctxnc | 選了 0.5 之後，Power 網路佈線中選 Use Net Class Values | 兩個下拉回到 netclass，工具列的 Automatically select track width 按鈕彈起，線 0.4 |
+| ctxcu | Use Custom Values… | 開同一個 Track and Via Dimensions（0.2／0.5／0.3），打 0.44 Enter 後線 0.44 |
+| ctxst | Use Starting Track Width（本來就勾著） | 還是勾著（單選，不是切換） |
+| ctxw2 | 待命時 W、佈線中再 W，各讀一次選單 | 兩次都只勾 Use Starting Track Width |
+
+**右鍵選單**（`kicad10/pcbnew-context-router.md`、`-router-idle.md`）：Cancel、Finish `End`、Undo Last Segment `Back`、
+Place Through Via `V`、Place Blind/Buried Via、Place Microvia、Select Layer and Place Through／Blind/Buried／Micro Via…、
+Switch Track Posture `/`、**Track Corner Mode**（Switch 與四種模式，勾目前的）、**Select Track/Via Width**、
+Interactive Router Settings…、Update All Tuning Patterns、Zoom、Grid。工具待命時（ctxi）多了 Route Single Track、
+Route Differential Pair、Break Track、Drag 45 Degree Mode、Drag Free Angle。沒有項目是停用的（還沒佈線時 Finish、
+Undo Last Segment 也能按）。
+
+**Select Track/Via Width 的勾選**：前三項是單選——Use Starting Track Width 就是工具列的 Automatically select track width
+按鈕；Use Net Class Values 把兩個下拉設回 netclass 並把那個按鈕彈起；Use Custom Values… 開 Q 的對話框，OK 後只勾它
+（工具列按鈕還按著）。按鈕按著時下面的線寬、過孔一個都不勾（選了 0.8 也不勾，ctxw-2）；按鈕彈起時勾目前的線寬與過孔
+（ctxnc-2：Track netclass width、Via netclass values）。
+
+觀察：
+
+- **循環**：W／Shift+W、'／\ 到頭繞回，第 0 項是 netclass（選取工具、佈線中都一樣）。佈線中換了，線頭跟著變，已固定的段不變。
+- **佈線中第一下 W**：每次佈線的第一下 W／Shift+W 不換下拉（不管之前選了什麼），第二下才開始換；過孔的 '／\ 沒有；用著自訂
+  尺寸（qw）或這次佈線已經從選單選過線寬（ctxww）時第一下就換。看起來是 KiCad 把第一下當成「改用下拉的線寬、不再沿用
+  起點走線的寬度」，錄到的都是自動線寬按鈕按著的時候。
+- **自動線寬**：從既有走線開始時，按鈕按著就用那條走線的寬度（下拉選了別的也一樣，`(from existing track)`），彈起時用下拉的
+  （`(from user choice)`）；接著佈的段和那條走線共線同寬時合併成一條（wauto）。沒有網路但從走線開始時，Min Clearance 是
+  Default 類別的 0.2000（不是 board minimum clearance）。
+- **Q**：對話框的三個值是上次設的自訂值（一開始 0.2、0.5、0.3，和目前的線寬、下拉無關），OK 後線寬與過孔都用自訂的、
+  兩個下拉變空白；之後按 W 從原本的位置往下一個，Via 下拉回到原本的選項。
+
+我們的做法（16-D2、D3，D16-4）：`main.ts` 記 trackIdx／viaIdx、自訂尺寸與自動線寬按鈕，下拉只是顯示（自訂時空白）；
+佈線中第一下 W 照上面的條件吃掉（`widthKeySwallowed`，並讓這次佈線不再沿用起點走線的寬度）；`route-tool.ts` 的
+`trackViaSizeDialog` 是 Q 的對話框，`widthOf` 照自動線寬按鈕決定起點走線的寬度；佈線工具的右鍵選單照錄製（Select
+Track/Via Width 的項目照專案的預定義尺寸產生，勾選如上），Finish（End）推定是固定到游標後結束（沒錄到）。
+`route.oracle.test.ts` 照錄製腳本重播 rec-pcb62 的 27 個實驗存檔相同（5 個 KiCad 也沒放東西的比對同樣是空的）；
+Chromium `replay.cjs` 27 個相同（含右鍵選單點選、Q 對話框打字、工具列按鈕）。

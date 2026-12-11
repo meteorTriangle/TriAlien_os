@@ -10,6 +10,14 @@
 
 ## Phase 16：PCB 進階佈線與調校 — 進行中
 
+- **2026-12-11**：**16-D 線寬、過孔尺寸、佈線中的右鍵選單**（D16-4）。
+  - **W／Shift+W、'／\**：預定義線寬與過孔一格一格換，到頭繞回「use netclass」；佈線中換了，線頭跟著變。
+  - **和 KiCad 一樣的小地方**：每次佈線中第一下 W 不換（第二下才換），過孔的鍵沒有這回事；從既有走線接著佈時用那條線的寬度（工具列的 Automatically select track width 按著時），接著的段和它合併成一條。
+  - **Q**：Track and Via Dimensions 對話框（線寬、過孔直徑、孔徑），OK 後改用自訂尺寸，兩個下拉變空白；對話框記得上次的值。
+  - **佈線中按右鍵**：KiCad 的佈線選單（Finish、Undo Last Segment、放過孔、Switch Track Posture、Track Corner Mode、Select Track/Via Width、Interactive Router Settings、Zoom、Grid），Select Track/Via Width 照專案的預定義尺寸列出，勾選和 KiCad 相同。
+  - **驗證**：KiCad 錄了 27 個實驗，重播後存檔都相同（瀏覽器實測也相同）；對話框與選單的截圖對照相同。
+  - **還沒做**：選單裡的盲埋孔、微孔、選層打孔（16-E）、Break Track、拖曳（16-G、16-H）、調校（16-K）是灰的。
+
 - **2026-12-11**：**16-C 轉角模式與弧形走線**（D16-3）。
   - **四種模式**：Ctrl+W（45°）、Ctrl+Alt+W（90°）、Ctrl+Shift+W（弧 45）、Alt+W（弧 90），Ctrl+/ 依序切換；訊息面板的 Corner Style 跟著變，離開工具後保留。
   - **90°**：水平、垂直兩段，預設先走比較長的方向，/ 換另一個，滑鼠先往哪個方向走就先走那個。

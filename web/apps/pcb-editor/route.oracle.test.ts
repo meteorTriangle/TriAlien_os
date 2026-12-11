@@ -32,7 +32,11 @@ const SCRIPTS: [string, string][] = [
   ['rec-pcb59.sh', 'pcb59-'],
   ['rec-pcb60.sh', 'pcb60-'],
   ['rec-pcb61.sh', 'pcb61-'],
+  ['rec-pcb62.sh', 'pcb62-'],
 ];
+
+/** KiCad 也沒有放下任何東西的實驗（只看對話框、選單，或 Esc 取消）：比對我們同樣是空的。 */
+const EMPTY = new Set(['qdlg', 'ctxr', 'ctxi', 'qpow', 'qidle']);
 
 describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步驟重播）', () => {
   for (const [script, prefix] of SCRIPTS) {
@@ -43,7 +47,7 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
       }
       it(`${script} ${run.name}`, () => {
         const want = expectedItems(`${prefix}${run.name}.kicad_pcb`);
-        expect(want.length).toBeGreaterThan(0);
+        if (!EMPTY.has(run.name)) expect(want.length).toBeGreaterThan(0);
         // 數字容許 1 nm（弧的中點取整，rec-pcb61 apad）
         expect(matchItems(routedItems(RouteReplay.forRun(run).run(run.steps).root), want)).toEqual(want);
       });
@@ -51,7 +55,7 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
   }
 
   it('每支腳本的實驗都讀到了', () => {
-    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18]);
+    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27]);
   });
 });
 
@@ -223,5 +227,65 @@ describe('佈線狀態', () => {
   it('飛線從線頭接到最近、還沒接上的同網路焊盤（rec-pcb52 x3-fixed：J1.3）', () => {
     const s = sim().run(['start 93 100', 'glide 93 100 100 106', 'click 100 106']);
     expect(s.tool.preview()?.ratsTo).toEqual({ from: { x: 100, y: 106 }, to: { x: 110, y: 103 } });
+  });
+});
+
+describe('線寬與過孔尺寸（16-D，rec-pcb62）', () => {
+  const sizes = (): RouteReplay => new RouteReplay(base(), JSON.parse(fs.readFileSync(path.join(ROUTE_FIXTURES, 'rules-sizes.kicad_pro'), 'utf8')));
+
+  it('W／Shift+W、\'／\\ 到頭繞回 0＝網路類別（wcyc、wback、vcyc）', () => {
+    const s = sizes().run(['key w', 'key w', 'key w']);
+    expect(s.trackIdx).toBe(3);
+    s.run(['key w']);
+    expect(s.trackIdx).toBe(0);
+    s.run(['key shift+w']);
+    expect(s.trackIdx).toBe(3);
+    const v = sizes().run(['key apostrophe', 'key apostrophe', 'key apostrophe']);
+    expect(v.viaIdx).toBe(0);
+    v.run(['key backslash']);
+    expect(v.viaIdx).toBe(2);
+  });
+
+  it('佈線中第一下 W 不換，之後才換；每次佈線都一樣；過孔沒有（wroute、wr3、wtwice、vr）', () => {
+    const s = sizes().run(['start 93 96', 'glide 93 96 100 96', 'key w']);
+    expect(s.trackIdx).toBe(0);
+    expect(s.tool.message()[3]).toEqual(['Track Width: 0.2000 mm', "(from netclass 'Default')"]);
+    s.run(['key w']);
+    expect(s.trackIdx).toBe(1);
+    expect(s.tool.message()[3]).toEqual(['Track Width: 0.2500 mm', '(from user choice)']);
+    s.run(['dclick 100 96', 'key Escape', 'start 96 108', 'glide 96 108 100 108', 'key w']);
+    expect(s.trackIdx).toBe(1);
+    const v = sizes().run(['start 96 106', 'glide 96 106 100 106', 'key apostrophe']);
+    expect(v.viaIdx).toBe(1);
+  });
+
+  it('從既有走線開始：Automatically select track width 按著時用它的寬度，關掉時用下拉的（wauto-1、wnoauto-1）', () => {
+    const a = sizes().run(['key w', 'start 96 106', 'glide 96 106 100 106', 'dclick 100 106', 'key w', 'start 100 106', 'glide 100 106 104 106']);
+    expect(a.tool.message().slice(3)).toEqual([
+      ['Track Width: 0.2500 mm', '(from existing track)'],
+      ['Min Clearance: 0.2000 mm', "(from netclass 'Default')"],
+    ]);
+    const n = sizes();
+    n.autoWidth = false;
+    n.run(['key w', 'start 96 106', 'glide 96 106 100 106', 'dclick 100 106', 'key w', 'start 100 106', 'glide 100 106 104 106']);
+    expect(n.tool.message()[3]).toEqual(['Track Width: 0.5000 mm', '(from user choice)']);
+  });
+
+  it('Q 設 0.33：線寬與過孔都改用自訂的，來源是 user choice（qset-after）', () => {
+    const s = sizes().run(['start 96 106', 'glide 96 106 100 106', 'key q', 'key ctrl+a', 'typ 0.33', 'key Return']);
+    expect(s.useCustom).toBe(true);
+    expect(s.tool.message()[3]).toEqual(['Track Width: 0.3300 mm', '(from user choice)']);
+    const c = sizes().run(['start 96 106', 'glide 96 106 100 106', 'key q', 'key Escape']);
+    expect(c.useCustom).toBe(false);
+    expect(c.tool.routing).toBe(true);
+  });
+
+  it('Q 的初值是上次設的自訂值，和目前的線寬、下拉無關（qpow、qidle、qvia-dlg2）', () => {
+    const p = sizes().run(['start 93 94', 'glide 93 94 100 94', 'key q']);
+    expect(p.tool.message()[3]).toEqual(['Track Width: 0.4000 mm', "(from netclass 'Power')"]);
+    p.run(['key Escape']);
+    expect(p.custom).toEqual({ track: 0.2, viaDiameter: 0.5, viaDrill: 0.3 });
+    const v = sizes().run(['start 96 106', 'glide 96 106 100 106', 'key q', 'key ctrl+a', 'typ 0.33', 'key Tab', 'key ctrl+a', 'typ 0.9', 'key Tab', 'key ctrl+a', 'typ 0.45', 'key Return']);
+    expect(v.custom).toEqual({ track: 0.33, viaDiameter: 0.9, viaDrill: 0.45 });
   });
 });

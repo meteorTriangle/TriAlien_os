@@ -130,6 +130,7 @@ import {
   PCBNEW_MENU_ACTIONS,
   PCBNEW_SCOPES,
   PCB_CONTEXT_ACTIONS,
+  PCB_ROUTER_MENUS,
   COORD_ROW,
   PropertyGrid,
   SelectionFilter,
@@ -194,7 +195,7 @@ import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
-import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, viaPlacement, type RouterSettings } from './route-tool';
+import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type RouterSettings } from './route-tool';
 import type { BlockRef, PlaceOptions } from '../shared/design-blocks';
 import { generateRuleAreasDialog, repeatLayoutDialog } from './multichannel-dialogs';
 import { align, centerOf, createArray, distribute, duplicateNodes, moveExact, packPlan, positionRelative, setLock, swap, type PlacementHost } from './placement-ui';
@@ -349,14 +350,103 @@ let moving: {
 } | null = null;
 
 // ─── 手動佈線（15-I，D15-33） ───
-/** Track／Via 下拉選的預定義尺寸（第 0 項是 use netclass）。 */
+/**
+ * 線寬與過孔尺寸的來源（16-D，rec-pcb62）：Track／Via 下拉選的預定義尺寸（trackIdx、viaIdx，第 0 項是 use netclass），
+ * 或 Q（Custom Track/Via Size）設的自訂值——這時兩個下拉都是空白，線寬與過孔都用自訂的（qset、qvia）；之後按 W 從原本的
+ * 位置往下一個，Via 下拉回到原本的選項（qw）。
+ */
+let trackIdx = 0;
+let viaIdx = 0;
+let customSize: CustomTrackVia = { track: 0.2, viaDiameter: 0.5, viaDrill: 0.3 };
+let useCustomSize = false;
+/** 工具列的 Automatically select track width（預設按下；右鍵選單的 Use Starting Track Width）。 */
+let autoTrackWidth = true;
 function trackOverride(): number | null {
-  const i = Number(trackSel.value);
-  return i >= 1 && i < sizes.trackWidths.length ? sizes.trackWidths[i]! : null;
+  if (useCustomSize) return customSize.track;
+  return trackIdx >= 1 && trackIdx < sizes.trackWidths.length ? sizes.trackWidths[trackIdx]! : null;
 }
 function viaOverride(): { diameter: number; drill: number } | null {
-  const i = Number(viaSel.value);
-  return i >= 1 && i < sizes.vias.length ? sizes.vias[i]! : null;
+  if (useCustomSize) return { diameter: customSize.viaDiameter, drill: customSize.viaDrill };
+  return viaIdx >= 1 && viaIdx < sizes.vias.length ? sizes.vias[viaIdx]! : null;
+}
+/** Track／Via 下拉顯示目前的選項（自訂時空白）。 */
+function showSizes(): void {
+  trackIdx = Math.min(trackIdx, Math.max(0, sizes.trackWidths.length - 1));
+  viaIdx = Math.min(viaIdx, Math.max(0, sizes.vias.length - 1));
+  if (useCustomSize) trackSel.selectedIndex = viaSel.selectedIndex = -1;
+  else {
+    trackSel.value = String(trackIdx);
+    viaSel.value = String(viaIdx);
+  }
+}
+/** 換了尺寸：下拉、線頭與訊息面板跟著變。 */
+function sizesChanged(): void {
+  showSizes();
+  if (router.routing) msgPanel.set(router.message());
+  actionsRef?.notify();
+  requestDraw();
+}
+function selectTrackSize(i: number): void {
+  useCustomSize = false;
+  trackIdx = i;
+  sizesChanged();
+}
+function selectViaSize(i: number): void {
+  useCustomSize = false;
+  viaIdx = i;
+  sizesChanged();
+}
+/**
+ * 佈線中第一下 W／Shift+W 不換（wroute、wpow、wr3、wrsw、wrpre：之前選了什麼都一樣），只是之後不再沿用起點走線的寬度，
+ * 第二下才一格一格換；用著 Q 的自訂尺寸時第一下就換（qw）；這次佈線已經從右鍵選單選過線寬時也照換（ctxww）；過孔的
+ * '／\ 沒有這回事（vr）。推定和 Automatically select track width 有關（錄到的都是按著的時候），關掉時第一下也照換。
+ * 回傳 true＝這一下被吃掉。
+ */
+let widthKeySession = -1;
+function widthKeySwallowed(): boolean {
+  if (!router.routing) return false;
+  router.chooseWidth();
+  if (widthKeySession === router.session) return false;
+  widthKeySession = router.session;
+  return autoTrackWidth && !useCustomSize;
+}
+
+/** 右鍵選單 Use Net Class Values：兩個下拉回到 netclass，並關掉 Automatically select track width（ctxnc：工具列按鈕彈起）。 */
+function useNetclassSizes(): void {
+  useCustomSize = false;
+  autoTrackWidth = false;
+  trackIdx = viaIdx = 0;
+  sizesChanged();
+}
+function setAutoTrackWidth(on: boolean): void {
+  autoTrackWidth = on;
+  sizesChanged();
+}
+/**
+ * 右鍵選單 Select Track/Via Width 的勾選（rec-pcb62）：自訂尺寸時只勾 Use Custom Values（ctxcu-2，工具列的自動線寬
+ * 按鈕還按著）；否則自動線寬按著時只勾 Use Starting Track Width，選了 0.8 也不勾（ctxr、ctxw-2）；關掉時勾目前的線寬與
+ * 過孔，兩個都是 netclass 時也勾 Use Net Class Values（ctxnc-2）。
+ */
+function sizeChecks(): { starting: boolean; netclass: boolean; custom: boolean; track: number; via: number } {
+  const plain = !useCustomSize && !autoTrackWidth;
+  return {
+    starting: autoTrackWidth && !useCustomSize,
+    netclass: plain && trackIdx === 0 && viaIdx === 0,
+    custom: useCustomSize,
+    track: plain ? trackIdx : -1,
+    via: plain ? viaIdx : -1,
+  };
+}
+/**
+ * Q：Track and Via Dimensions 對話框；欄位是上次設的自訂值（一開始 0.2、0.5、0.3，和目前的線寬無關：rec-pcb62 qpow 在
+ * Power 網路 0.4 的線上按 Q 也是 0.2），OK 後改用自訂尺寸。
+ */
+async function openCustomSize(): Promise<void> {
+  const r = await trackViaSizeDialog(customSize);
+  if (!r) return;
+  customSize = r;
+  useCustomSize = true;
+  sizesChanged();
 }
 /**
  * 佈線的障礙物模型（16-A2）：板子或專案檔換了才重建。佈線中（固定、Backspace）板子的變動都是這條網路自己的物件，
@@ -376,6 +466,7 @@ const router = new RouteTool({
   showLayer: (l) => showActiveLayer(l),
   settings: () => routerSettings,
   trackWidth: trackOverride,
+  autoTrackWidth: () => autoTrackWidth,
   viaSize: viaOverride,
   commit: (label, fn) => {
     editor.history.transaction(label, () => fn(routeOps(editor, doc.root, label, board.copperLayers)));
@@ -944,6 +1035,7 @@ function fillCombos(): void {
   };
   combo(trackSel, trackWidthChoices(sizes));
   combo(viaSel, viaChoices(sizes));
+  showSizes();
   fillLayers();
 }
 
@@ -2853,10 +2945,12 @@ const attrFlag = (fp: SList, flag: string): boolean => (fp.child('attr')?.atoms(
 
 /**
  * KiCad 的右鍵：游標下的物件不在選取中就改選它，空白處清除選取；再依選取物件組合 KiCad 10 記錄的選單（kicad-ui 的
- * PCB_CONTEXT_MENUS）。繪圖工具中與移動中不開（KiCad 這時是工具自己的選單，尚未記錄）。
+ * PCB_CONTEXT_MENUS）。Route Single Track 時是佈線工具的選單（openRouterMenu）；其他繪圖工具中與移動中不開（KiCad 這時是
+ * 工具自己的選單，尚未記錄）。
  */
 let ctxClearOnCancel = false;
 function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
+  if (ctxMenu && tool === 'track' && !moving && !picking) return openRouterMenu(e);
   if (!ctxMenu || tool !== 'select' || moving || picking) return;
   ctxClearOnCancel = false;
   const tol = 4 / view.scale;
@@ -2886,6 +2980,64 @@ function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
     const all = fps.length > 0 && fps.every((fp) => attrFlag(fp, flag));
     dyn[`Attributes/${label}`] = { checked: all, enabled: fps.length > 0, run: () => editNodes('Footprint Attributes', fps, () => fps.forEach((fp) => setFootprintAttr(fp, flag, !all))) };
   }
+  menu = viewSubmenus(menu, dyn);
+  ctxMenu.open(menu, e.clientX, e.clientY, dyn);
+}
+
+/**
+ * Route Single Track 的右鍵選單（rec-pcb62 ctxr：佈線中；ctxi：工具待命）。Select Track/Via Width 子選單照專案的預定義
+ * 尺寸列出「Track 0.2500 mm」「Via 0.8000 mm, hole 0.4000 mm」（第 0 筆是 netclass），勾選見 sizeChecks。
+ */
+function openRouterMenu(e: MouseEvent): void {
+  if (!ctxMenu) return;
+  let menu = router.routing ? PCB_ROUTER_MENUS.routing : PCB_ROUTER_MENUS.idle;
+  const dyn: Record<string, DynamicItem> = {};
+  const SW = 'Select Track/Via Width';
+  const tpl = (m: MenuEntry): m is Extract<MenuEntry, { type: 'item' }> => m.type === 'item';
+  const f4 = (v: number): string => v.toFixed(4);
+  menu = menu.map((m): MenuEntry => {
+    if (m.type !== 'menu' || m.label !== SW) return m;
+    const head = m.items.slice(0, m.items.findIndex((x) => x.type === 'separator'));
+    const item = (label: string): MenuEntry => ({ type: 'item', label, key: '', checkable: true });
+    const tracks = sizes.trackWidths.map((w, i) => item(i === 0 ? 'Track netclass width' : `Track ${f4(w)} mm`));
+    const vias = sizes.vias.map((v, i) => item(i === 0 ? 'Via netclass values' : `Via ${f4(v.diameter)} mm, hole ${f4(v.drill)} mm`));
+    return { ...m, items: [...head.filter(tpl), { type: 'separator' }, ...tracks, { type: 'separator' }, ...vias] };
+  });
+  const c = sizeChecks();
+  // 上面三項是單選（ctxst：已經勾著時再選還是勾著）；Use Starting Track Width 就是工具列的自動線寬按鈕
+  dyn[`${SW}/Use Starting Track Width`] = {
+    checked: c.starting,
+    run: () => {
+      useCustomSize = false;
+      setAutoTrackWidth(true);
+    },
+  };
+  dyn[`${SW}/Use Net Class Values`] = { checked: c.netclass, run: () => useNetclassSizes() };
+  dyn[`${SW}/Use Custom Values`] = { checked: c.custom, run: () => void openCustomSize() };
+  sizes.trackWidths.forEach((w, i) => {
+    dyn[`${SW}/${i === 0 ? 'Track netclass width' : `Track ${f4(w)} mm`}`] = {
+      checked: c.track === i,
+      run: () => {
+        // 佈線中從選單選線寬：直接換（ctxw），之後的 W 也不再吃掉第一下（ctxww）
+        widthKeySwallowed();
+        selectTrackSize(i);
+      },
+    };
+  });
+  sizes.vias.forEach((v, i) => {
+    dyn[`${SW}/${i === 0 ? 'Via netclass values' : `Via ${f4(v.diameter)} mm, hole ${f4(v.drill)} mm`}`] = { checked: c.via === i, run: () => selectViaSize(i) };
+  });
+  // KiCad 的佈線選單不停用任何項目（ctxi：還沒開始時 Finish、Undo Last Segment 也能按，只是沒有作用）
+  for (const p of ['Finish', 'Undo Last Segment', 'Switch Track Posture', 'Place Through Via']) {
+    const id = PCB_CONTEXT_ACTIONS[p]!;
+    dyn[p] = { run: () => void actionsRef?.run(id) };
+  }
+  menu = viewSubmenus(menu, dyn);
+  ctxMenu.open(menu, e.clientX, e.clientY, dyn);
+}
+
+/** 右鍵選單共同的 Zoom、Grid 子選單：勾選目前的倍率與格點，Grid 的格點清單取自 Preferences › Grids。 */
+function viewSubmenus(menu: MenuEntry[], dyn: Record<string, DynamicItem>): MenuEntry[] {
   // Zoom：勾選最接近目前倍率的一項
   const z = kicadZoom(view.scale);
   const nearest = ZOOM_STEPS.reduce((b, x) => (Math.abs(Math.log(x / z)) < Math.abs(Math.log(b / z)) ? x : b), ZOOM_STEPS[0]!);
@@ -2918,7 +3070,7 @@ function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
       run: () => setGrid(mm),
     };
   }
-  ctxMenu.open(menu, e.clientX, e.clientY, dyn);
+  return menu;
 }
 
 // ── 設計區塊（15-H3b） ──────────────────────────────────────────────────
@@ -3223,18 +3375,25 @@ async function main(): Promise<void> {
   ] as const)
     a(id, () => setCorner(m), () => tool === 'track', () => routerSettings.corner === m);
   a('pcbnew.InteractiveRouter.SwitchRoundingToNext', () => setCorner(nextCornerMode(routerSettings.corner)), () => tool === 'track');
-  // 預定義線寬／過孔尺寸（W／Shift+W、'／\，rec-pcb54 tw、vw）：Track／Via 下拉換到下一個或上一個，0 是「use netclass」；
-  // 到頭繞回（推定，16-D 照錄製確認）。佈線中換了，線頭的寬度跟著變（widthOf 每次重讀）。
-  const stepSize = (sel: HTMLSelectElement, n: number, d: number): void => {
+  // 預定義線寬／過孔尺寸（W／Shift+W、'／\，rec-pcb54 tw、vw，rec-pcb62）：Track／Via 下拉換到下一個或上一個，0 是
+  // 「use netclass」，到頭繞回（wcyc、wback、vcyc）。佈線中換了，線頭的寬度跟著變（widthOf 每次重讀），已固定的段不變（wroute）。
+  const stepTrack = (d: number): void => {
+    const n = sizes.trackWidths.length;
     if (n < 1) return;
-    sel.value = String((((Number(sel.value) || 0) + d) % n + n) % n);
-    requestDraw();
+    if (widthKeySwallowed()) return sizesChanged();
+    selectTrackSize((((trackIdx + d) % n) + n) % n);
   };
-  a('pcbnew.EditorControl.trackWidthInc', () => stepSize(trackSel, sizes.trackWidths.length, 1));
-  a('pcbnew.EditorControl.trackWidthDec', () => stepSize(trackSel, sizes.trackWidths.length, -1));
-  a('pcbnew.EditorControl.viaSizeInc', () => stepSize(viaSel, sizes.vias.length, 1));
-  a('pcbnew.EditorControl.viaSizeDec', () => stepSize(viaSel, sizes.vias.length, -1));
+  const stepVia = (d: number): void => {
+    const n = sizes.vias.length;
+    if (n >= 1) selectViaSize((((viaIdx + d) % n) + n) % n);
+  };
+  a('pcbnew.EditorControl.trackWidthInc', () => stepTrack(1));
+  a('pcbnew.EditorControl.trackWidthDec', () => stepTrack(-1));
+  a('pcbnew.EditorControl.viaSizeInc', () => stepVia(1));
+  a('pcbnew.EditorControl.viaSizeDec', () => stepVia(-1));
   a('pcbnew.InteractiveRouter.SettingsDialog', () => void openRouterSettings());
+  a('pcbnew.InteractiveRouter.CustomTrackViaSize', () => void openCustomSize(), () => tool === 'track');
+  a('pcbnew.EditorControl.autoTrackWidth', () => setAutoTrackWidth(!autoTrackWidth), undefined, () => autoTrackWidth);
   // 差分對：原型（Phase 16 重做）
   a('pcbnew.InteractiveRouter.DiffPair', () => {
     tool = tool === 'diffpair' ? 'select' : 'diffpair';
@@ -3409,7 +3568,8 @@ async function main(): Promise<void> {
   zoneTool('pcbnew.InteractiveDrawing.ruleArea', 'rule');
   const outlining = (): boolean => (tool === 'draw' || tool === 'zone') && drawTool.active === 'poly';
   a('pcbnew.InteractiveDrawing.closeOutline', () => drawTool.finish(), outlining);
-  a('common.Interactive.finish', () => drawTool.finish(), outlining);
+  // Finish（End）：畫多邊形時閉合；佈線中固定到游標後結束這一條（16-D，佈線的右鍵選單也有）
+  a('common.Interactive.finish', () => (tool === 'track' && router.routing ? router.finishHere() : drawTool.finish()), () => outlining() || (tool === 'track' && router.routing));
   a('pcbnew.InteractiveDrawing.deleteLastPoint', () => drawTool.backspace(), outlining);
   const mode = (id: string, m: LineMode): void => a(id, () => ((lineMode = m), updatePreview(), actions.notify()), undefined, () => lineMode === m);
   mode('pcbnew.EditorControl.lineModeFree', 'free');
@@ -3540,6 +3700,21 @@ async function main(): Promise<void> {
     requestDraw();
   });
   layerSel.addEventListener('change', () => setActiveLayer(layerSel.value));
+  // Track／Via 下拉：選預定義尺寸；最後一項 Edit Pre-defined Sizes... 開 Board Setup 那一頁（下拉回到原來的選項）
+  for (const [sel, n, pick] of [
+    [trackSel, () => sizes.trackWidths.length, selectTrackSize],
+    [viaSel, () => sizes.vias.length, selectViaSize],
+  ] as const) {
+    sel.addEventListener('change', () => {
+      const i = Number(sel.value);
+      if (i < n()) pick(i);
+      else {
+        showSizes();
+        void openBoardSetup('Pre-defined Sizes');
+      }
+      canvas.focus();
+    });
+  }
   app.append(
     menubar.el,
     tbTop.el,

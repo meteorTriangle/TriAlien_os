@@ -5,7 +5,7 @@
 // 螢幕換算：板座標 (X, Y) → (660 + (X − 100)·28.3, 312 + (Y − 95)·28.3) 取整（awk 的 %d），再換回板座標吸附 0.5 mm 格點。
 import { BoardDoc, EdaEditor, parse, serialize, type BoardShape, type SList, type Vec2 } from '@webos/eda-core';
 import { fs, path } from '@webos/eda-core/testing/env';
-import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, viaPlacement, type RouterMode, type RouterSettings } from '../route-tool';
+import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, viaPlacement, type CustomTrackVia, type RouterMode, type RouterSettings } from '../route-tool';
 import { nextCornerMode, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
@@ -73,14 +73,14 @@ export function recordedRuns(script: string): RecordedRun[] {
 
 /**
  * routedemo 的板種類與專案檔：base[-種類][-zone].kicad_pcb 是 KiCad 存過的起點（zone：obst 加一塊覆銅，rec-pcb59），
- * rules[-種類].kicad_pro 是 rules 版的專案檔。
+ * rules[-種類].kicad_pro 是 rules 版的專案檔（rules-sizes：再加預定義線寬 0.25／0.5／0.8 與兩種過孔，rec-pcb62）。
  */
 export function baseFiles(prep: readonly string[]): { board: string; project: string | null } {
   const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff');
   const zone = prep.includes('zone') ? '-zone' : '';
   return {
     board: path.join(ROUTE_FIXTURES, kind ? `base-${kind}${zone}.kicad_pcb` : 'base.kicad_pcb'),
-    project: prep.includes('rules') ? path.join(ROUTE_FIXTURES, kind ? `rules-${kind}.kicad_pro` : 'rules.kicad_pro') : null,
+    project: prep.includes('rules') ? path.join(ROUTE_FIXTURES, kind ? `rules-${kind}.kicad_pro` : prep.includes('sizes') ? 'rules-sizes.kicad_pro' : 'rules.kicad_pro') : null,
   };
 }
 
@@ -107,6 +107,16 @@ export class RouteReplay {
   at: Vec2 = { x: 100, y: 100 };
   trackIdx = 0;
   viaIdx = 0;
+  /** Q 設的自訂尺寸（16-D，rec-pcb62 qset）：useCustom 時線寬與過孔都用它。 */
+  custom: CustomTrackVia = { track: 0.2, viaDiameter: 0.5, viaDrill: 0.3 };
+  useCustom = false;
+  /** 工具列的 Automatically select track width（rec-pcb62 wnoauto 點 (226,100) 關掉）。 */
+  autoWidth = true;
+  private screen: [number, number] | null = null;
+  /** 佈線中第一下 W／Shift+W 不換（rec-pcb62 wr3）：記住已經吃掉第一下的那次佈線。 */
+  private sizeKeySession = -1;
+  /** 開著的 Track and Via Dimensions 對話框：三個欄位的文字、焦點、是否全選。 */
+  private dlg: { f: string[]; i: number; all: boolean } | null = null;
   private board;
   private world: { board: BoardShape; w: RouteWorld } | null = null;
   /** Interactive Router Settings（錄製的 `mode` 步驟會改）。 */
@@ -134,8 +144,9 @@ export class RouteReplay {
         this.active = l;
       },
       settings: () => this.settings,
-      trackWidth: () => (this.trackIdx > 0 ? this.trackSizes[this.trackIdx] ?? null : null),
+      trackWidth: () => (this.useCustom ? this.custom.track : this.trackIdx > 0 ? this.trackSizes[this.trackIdx] ?? null : null),
       viaSize: () => this.viaOverride(),
+      autoTrackWidth: () => this.autoWidth,
       commit: (label, fn) => {
         this.editor.history.transaction(label, () => fn(routeOps(this.editor, this.doc.root, label, this.board.copperLayers)));
         this.board = this.doc.shape();
@@ -155,6 +166,7 @@ export class RouteReplay {
 
   /** Via 下拉選的預定義尺寸（0＝網路類別）。 */
   private viaOverride(): { diameter: number; drill: number } | null {
+    if (this.useCustom) return { diameter: this.custom.viaDiameter, drill: this.custom.viaDrill };
     return this.viaIdx > 0 ? this.viaSizes[this.viaIdx] ?? null : null;
   }
 
@@ -209,6 +221,34 @@ export class RouteReplay {
       case 'dlg':
       case 'sleep':
         return;
+      // 右側工具列：只認得 Route Single Track（y 245，rec-pcb62 ctxi、qidle）
+      case 'tb':
+        if (n[0] !== 245) throw new Error(`重播不支援的步驟：${s}`);
+        if (this.tool.routing) this.tool.stop();
+        this.mode = 'track';
+        return;
+      // 右鍵選單（16-D，rec-pcb62）：ctx 只是讀出選單；ctxdo 執行其中一項（只認得 Select Track/Via Width 子選單）
+      case 'ctx':
+        return;
+      case 'ctxdo':
+        // 路徑用 / 分隔；KiCad 的標籤本身有 / 時（Select Track/Via Width）錄製腳本改用「 > 」分隔
+        this.menuItem((quoted(s)[0] ?? '').split(' > ').join('/'));
+        return;
+      // 直接用 xdotool 點螢幕：只認得工具列的 Automatically select track width (226,100)（rec-pcb62 wnoauto）
+      case 'xdotool':
+        if (args[0] === 'mousemove') this.screen = [n[1]!, n[2]!];
+        else if (args[0] === 'click' && this.screen?.[0] === 226 && this.screen[1] === 100) this.autoWidth = !this.autoWidth;
+        else throw new Error(`重播不支援的步驟：${s}`);
+        return;
+      // 對話框裡打字（rec-pcb62 qset）：全選時取代，否則接在後面
+      case 'typ': {
+        const d = this.dlg;
+        if (!d) throw new Error('重播：typ 時沒有對話框');
+        const text = s.trim().slice(3).trim();
+        d.f[d.i] = d.all ? text : d.f[d.i] + text;
+        d.all = false;
+        return;
+      }
       default:
         throw new Error(`重播不支援的步驟：${s}`);
     }
@@ -256,8 +296,67 @@ export class RouteReplay {
     } else throw new Error('重播不支援沒有工具時的點選');
   }
 
+  /** 佈線工具右鍵選單 Select Track/Via Width 的一項（main.ts 的 openRouterMenu）。 */
+  private menuItem(p: string): void {
+    const m = /^Select Track\/Via Width\/(.*)$/.exec(p);
+    if (!m) throw new Error(`重播不支援的選單項目：${p}`);
+    const label = m[1]!.replace(/(\.\.\.|…)$/, '');
+    const f4 = (v: number): string => v.toFixed(4);
+    const ti = this.trackSizes.findIndex((w, i) => label === (i === 0 ? 'Track netclass width' : `Track ${f4(w)} mm`));
+    const vi = this.viaSizes.findIndex((v, i) => label === (i === 0 ? 'Via netclass values' : `Via ${f4(v.diameter)} mm, hole ${f4(v.drill)} mm`));
+    if (ti >= 0) {
+      // 佈線中選線寬：之後的 W 不再吃掉第一下（ctxww）
+      if (this.tool.routing) {
+        this.tool.chooseWidth();
+        this.sizeKeySession = this.tool.session;
+      }
+      this.trackIdx = ti;
+      this.useCustom = false;
+    } else if (vi >= 0) {
+      this.viaIdx = vi;
+      this.useCustom = false;
+    } else if (label === 'Use Net Class Values') {
+      this.trackIdx = this.viaIdx = 0;
+      this.useCustom = false;
+      this.autoWidth = false;
+    } else if (label === 'Use Custom Values') this.key('q');
+    else if (label === 'Use Starting Track Width') {
+      this.autoWidth = true;
+      this.useCustom = false;
+    }
+    else throw new Error(`重播不認得的選單項目：${p}`);
+  }
+
+  /** Track and Via Dimensions 對話框開著時的鍵：Ctrl+A 全選、Tab 下一欄、Enter 確定、Esc 取消。 */
+  private dialogKey(k: string): void {
+    const d = this.dlg!;
+    switch (k) {
+      case 'ctrl+a':
+        d.all = true;
+        return;
+      case 'Tab':
+        d.i = (d.i + 1) % d.f.length;
+        d.all = true;
+        return;
+      case 'Return': {
+        const v = d.f.map(Number);
+        this.dlg = null;
+        if (v.some((x) => !(x > 0))) return;
+        this.custom = { track: v[0]!, viaDiameter: v[1]!, viaDrill: v[2]! };
+        this.useCustom = true;
+        return;
+      }
+      case 'Escape':
+        this.dlg = null;
+        return;
+      default:
+        throw new Error(`重播：對話框裡不支援的鍵 ${k}`);
+    }
+  }
+
   /** xdotool 的鍵名。 */
   key(k: string): void {
+    if (this.dlg) return this.dialogKey(k);
     const routing = this.mode === 'track' && this.tool.routing;
     switch (k) {
       case 'x':
@@ -301,20 +400,38 @@ export class RouteReplay {
         this.tool.cornerChanged();
         return;
       }
-      // 預定義尺寸（推定：到頭繞回 0＝網路類別，16-D 再照錄製確認）
+      // 預定義尺寸（rec-pcb62）：到頭繞回 0＝網路類別；佈線中第一下 W／Shift+W 不換（wr3、wrsw、wrpre），過孔沒有（vr）、
+      // 用著自訂尺寸時也沒有（qw）
       case 'w':
-        this.trackIdx = (this.trackIdx + 1) % this.trackSizes.length;
-        return;
       case 'shift+w':
-      case 'W':
-        this.trackIdx = (this.trackIdx + this.trackSizes.length - 1) % this.trackSizes.length;
+      case 'W': {
+        if (routing) {
+          this.tool.chooseWidth();
+          if (this.sizeKeySession !== this.tool.session) {
+            this.sizeKeySession = this.tool.session;
+            // 用著 Q 的自訂尺寸時第一下就換（qw）；關掉自動線寬時推定也照換
+            if (this.autoWidth && !this.useCustom) return;
+          }
+        }
+        const n = this.trackSizes.length;
+        this.trackIdx = (this.trackIdx + (k === 'w' ? 1 : n - 1)) % n;
+        this.useCustom = false;
         return;
+      }
       case 'apostrophe':
-        this.viaIdx = (this.viaIdx + 1) % this.viaSizes.length;
+      case 'backslash': {
+        const n = this.viaSizes.length;
+        this.viaIdx = (this.viaIdx + (k === 'apostrophe' ? 1 : n - 1)) % n;
+        this.useCustom = false;
         return;
-      case 'backslash':
-        this.viaIdx = (this.viaIdx + this.viaSizes.length - 1) % this.viaSizes.length;
+      }
+      // Custom Track/Via Size（Q）：只在佈線工具裡；欄位的初值是上次設的自訂值（qpow：和目前的線寬無關）
+      case 'q': {
+        if (this.mode !== 'track') return;
+        const c = this.custom;
+        this.dlg = { f: [String(c.track), String(c.viaDiameter), String(c.viaDrill)], i: 0, all: true };
         return;
+      }
       default:
         throw new Error(`重播不支援的鍵：${k}`);
     }

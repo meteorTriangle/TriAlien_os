@@ -42,7 +42,7 @@ import {
   type RouteItem,
   type RouteRules,
 } from '@webos/pcb-core';
-import { KiDialog, staticBox } from '@webos/kicad-ui';
+import { formGrid, KiDialog, staticBox, UnitCtrl, type LengthUnits } from '@webos/kicad-ui';
 import { Walker, type Collision, type Obstacle, type RouteWorld } from '@webos/pcb-core';
 
 export type RouterMode = 'highlight' | 'shove' | 'walkaround';
@@ -181,6 +181,41 @@ export async function routerSettingsDialog(cur: RouterSettings): Promise<RouterS
   return ok ? result : null;
 }
 
+/** Q 設定的自訂線寬與過孔（mm）。 */
+export interface CustomTrackVia {
+  track: number;
+  viaDiameter: number;
+  viaDrill: number;
+}
+
+/**
+ * Custom Track/Via Size（Q）的「Track and Via Dimensions」對話框（rec-pcb62 qdlg，274×223）：三列「Track width:」、
+ * 「Via diameter:」、「Via hole:」，欄位右邊是單位，分隔線下 Cancel、OK。開啟時焦點在線寬欄、游標在開頭（不選取）；
+ * Enter 等於 OK。
+ */
+export async function trackViaSizeDialog(cur: CustomTrackVia, units?: () => LengthUnits): Promise<CustomTrackVia | null> {
+  let result: CustomTrackVia | null = null;
+  const d: KiDialog = new KiDialog({
+    title: 'Track and Via Dimensions',
+    className: 'pcb-track-via-size',
+    units,
+    onOk: () => {
+      const v = [track.value, dia.value, drill.value];
+      if (v.some((x) => x === null || !(x > 0))) return false;
+      result = { track: v[0]!, viaDiameter: v[1]!, viaDrill: v[2]! };
+    },
+  });
+  const track = new UnitCtrl(d, cur.track, { label: 'Track width:' });
+  const dia = new UnitCtrl(d, cur.viaDiameter, { label: 'Via diameter:' });
+  const drill = new UnitCtrl(d, cur.viaDrill, { label: 'Via hole:' });
+  const rows = [track, dia, drill].flatMap((c) => [c.labelEl!, c.el, c.unitEl]);
+  d.body.append(formGrid('auto 1fr auto', ...rows));
+  d.initialFocus = track.el;
+  d.selectInitial = false;
+  const ok = await d.show();
+  return ok ? result : null;
+}
+
 /** 佈線用到的編輯動作（主程式包在一步復原裡）。 */
 export interface RouteOps {
   segment(a: Vec2, b: Vec2, width: number, layer: string, net: string): SList;
@@ -243,8 +278,10 @@ export interface RouteHost {
   /** 只換作用層（工具列、Appearance），不經過佈線。 */
   showLayer(layer: string): void;
   settings(): RouterSettings;
-  /** Track 下拉選了預定義線寬（null＝use netclass width）。 */
+  /** Track 下拉選了預定義線寬或 Q 的自訂線寬（null＝use netclass width）。 */
   trackWidth(): number | null;
+  /** 工具列的 Automatically select track width（預設按下）：從既有走線開始時用它的寬度（rec-pcb62 wauto）。 */
+  autoTrackWidth?(): boolean;
   viaSize(): { diameter: number; drill: number } | null;
   /** 一步復原；結束後主程式重建板子（host.board() 拿到新的）。 */
   commit(label: string, fn: (ops: RouteOps) => void): void;
@@ -275,6 +312,8 @@ interface Routing {
   start?: RouteItem;
   /** 起點在走線中間：第一次固定時切斷。 */
   splitStart: SList | null;
+  /** 這次佈線按過 W／Shift+W：不再沿用起點走線的寬度。 */
+  chosen?: boolean;
   tracer: PostureTracer;
   cursor: Vec2;
   /** 線頭的段（直線與弧）。 */
@@ -313,6 +352,8 @@ const f4 = (v: number): string => `${v.toFixed(4)} mm`;
 
 export class RouteTool {
   private r: Routing | null = null;
+  /** 開始過幾次佈線（主程式用來分辨「這次佈線」，例如佈線中第一下 W 不換線寬，rec-pcb62）。 */
+  session = 0;
 
   constructor(private readonly host: RouteHost) {}
 
@@ -330,14 +371,20 @@ export class RouteTool {
   }
 
   /**
-   * 線寬與來源（rec-pcb54）：Track 下拉選了預定義線寬＝「(from user choice)」；從走線上開始＝那條走線的寬度
-   * 「(from existing track)」；否則是網路類別的。
+   * 線寬與來源（rec-pcb54、rec-pcb62）：從走線上開始、Automatically select track width 按著（預設）＝那條走線的寬度
+   * 「(from existing track)」，Track 下拉選了別的也一樣（wauto），這次佈線按過 W 才換；否則 Track 下拉的預定義線寬或
+   * Q 的自訂線寬＝「(from user choice)」；都沒有是網路類別的。
    */
   private widthOf(r: Routing): { width: number; from: string } {
+    if (r.start?.kind === 'track' && !r.chosen && (this.host.autoTrackWidth?.() ?? true)) return { width: r.start.track.width, from: '(from existing track)' };
     const o = this.host.trackWidth();
     if (o !== null) return { width: o, from: '(from user choice)' };
-    if (r.start?.kind === 'track') return { width: r.start.track.width, from: '(from existing track)' };
     return { width: r.rules.trackWidth, from: `(from netclass '${r.rules.netclass}')` };
+  }
+
+  /** 佈線中按了 W／Shift+W（第一下不換下拉，只是改用下拉的線寬，rec-pcb62）。 */
+  chooseWidth(): void {
+    if (this.r) this.r.chosen = true;
   }
 
   private width(r: Routing): number {
@@ -352,6 +399,7 @@ export class RouteTool {
   begin(p: Vec2): void {
     // 還沒進入佈線前先取一次障礙物模型：板子改過就重建（佈線中主程式沿用同一個）
     this.host.world();
+    this.session++;
     const board = this.host.board();
     const s = routeStart(board, p, this.host.activeLayer());
     if (s.layer !== this.host.activeLayer()) this.host.showLayer(s.layer);
@@ -533,7 +581,9 @@ export class RouteTool {
       segs.forEach(({ a, b, mid }, i) => {
         if (mid) return void placed.push(ops.arc(a, mid, b, width, r.layer, r.net));
         const m = i === 0 && this.host.settings().removeRedundant ? mergeTarget(board, a, b, r.layer, width, r.net) : undefined;
-        if (m && r.placed.includes(m.node)) ops.setEnd(m.node, Math.hypot(m.end.x - a.x, m.end.y - a.y) < 1e-6 ? 'end' : 'start', b);
+        // 和這次放的段合併；從既有走線的端點接著佈時也和那條合併（rec-pcb62 wauto：存成一條 96→104）
+        const fromStart = r.start?.kind === 'track' && r.start.endpoint && r.start.track.node === m?.node;
+        if (m && (r.placed.includes(m.node) || fromStart)) ops.setEnd(m.node, Math.hypot(m.end.x - a.x, m.end.y - a.y) < 1e-6 ? 'end' : 'start', b);
         else placed.push(ops.segment(a, b, width, r.layer, r.net));
       });
       // 終點在同網路走線的中間：切斷那條走線（推定，與過孔放在走線上相同，rec-pcb52 via2）
@@ -563,6 +613,13 @@ export class RouteTool {
     r.tracer.reset(end, last ?? false, !this.host.settings().mousePosture);
     r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
     this.host.changed(true);
+  }
+
+  /** Finish（End、右鍵選單）：像在游標處雙擊，固定到游標後結束（推定，沒有錄到）。 */
+  finishHere(): void {
+    if (!this.r) return;
+    this.click(this.r.cursor);
+    this.finish();
   }
 
   /** 雙擊：固定後結束（rec-pcb52 x4：線頭懸空）。 */
@@ -693,7 +750,8 @@ export class RouteTool {
       ['Corner Style', this.freeAngle() ? 'Free-angle' : CORNER_TEXT[this.corner()]],
       ['Mode', MODE_TEXT[this.host.settings().mode]],
       [`Track Width: ${f4(w.width)}`, w.from],
-      r.net ? [`Min Clearance: ${f4(r.rules.clearance)}`, from] : [`Min Clearance: ${f4(0)}`, '(from board minimum clearance)'],
+      // 沒有網路但從既有走線開始時也是類別的間距（rec-pcb62 wauto-1：0.2000 (from netclass 'Default')）
+      r.net || r.start?.kind === 'track' ? [`Min Clearance: ${f4(r.rules.clearance)}`, from] : [`Min Clearance: ${f4(0)}`, '(from board minimum clearance)'],
     ];
   }
 }

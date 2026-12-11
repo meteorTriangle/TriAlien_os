@@ -252,6 +252,8 @@ const PCBNEW_HOTKEY_ONLY = [
   'pcbnew.InteractiveRouter.SwitchRoundingArc45',
   'pcbnew.InteractiveRouter.SwitchRoundingArc90',
   'pcbnew.InteractiveRouter.SwitchRoundingToNext',
+  // Custom Track/Via Size（16-D，Q；也在佈線工具的右鍵選單 Select Track/Via Width › Use Custom Values…）
+  'pcbnew.InteractiveRouter.CustomTrackViaSize',
 ];
 
 /**

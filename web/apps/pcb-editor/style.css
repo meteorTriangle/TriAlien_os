@@ -521,3 +521,11 @@
 .pcb-router-settings .pcb-rs-sub { margin-left: 23px; }
 .pcb-router-settings .pcb-rs-general > .kd-checkbox + .kd-checkbox { margin-top: 7px; }
 .pcb-router-settings .pcb-rs-general > .kd-checkbox:nth-of-type(4) { margin-top: 35px; }
+/* Track and Via Dimensions（Q，rec-pcb62 qdlg：274×223，標籤 x 11、欄位 x 105 寬 121 高 34、單位 x 231，列距 44，
+   分隔線 y 172，Cancel／OK 85×34 在 x 80、171） */
+.pcb-track-via-size { width: 274px; }
+.pcb-track-via-size .kd-body { padding: 15px 16px 13px 10px; border-bottom: 2px solid var(--kd-sep, #d5d5d5); }
+.pcb-track-via-size .kd-grid { grid-template-columns: 89px 121px auto !important; gap: 10px 5px; }
+.pcb-track-via-size .kd-grid > .kd-text { width: 121px; height: 34px; box-sizing: border-box; }
+.pcb-track-via-size .kd-buttons { padding: 5px 18px 10px; }
+.pcb-track-via-size .kd-buttons .kd-btn { width: 85px; }

@@ -22,6 +22,7 @@
 #     （差分線寬 0.15、間距 0.2）。
 #   obst zone（16-B，rec-pcb59）：obst 再加一塊網路 GND 的 F.Cu 覆銅（(95,91)–(99,95)，已填滿），在通道 1 上，
 #     看佈線時別的網路的覆銅填充算不算障礙物。
+#   sizes（16-D，配 rules）：預定義線寬 0.25／0.5／0.8、過孔 0.8/0.4、1.0/0.5。
 # 例：routedemo.py /tmp/x rules obst
 import os
 import sys
@@ -227,5 +228,9 @@ ASSIGN = {'closeup': '{"N1": "Power"}', 'obst': '{"X1": "Power"}', 'quad': '{}',
 pro = PRO_RULES.replace('"netclass_assignments": {"N1": "Power"}', f'"netclass_assignments": {ASSIGN}')
 if kind == 'diff':
     pro = pro.replace('    "classes": [\n', '    "classes": [\n' + HS)
+# sizes（16-D）：預定義尺寸多幾個，看 W／Shift+W、'／\ 循環到頭時怎麼辦
+if 'sizes' in args:
+    pro = pro.replace('"track_widths": [0.0, 0.5], "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": 0.8, "drill": 0.4}]',
+                      '"track_widths": [0.0, 0.25, 0.5, 0.8], "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": 0.8, "drill": 0.4}, {"diameter": 1.0, "drill": 0.5}]')
 rules = 'rules' in args
 open(os.path.join(out, 'closeup.kicad_pro'), 'w').write(pro if rules else '{}\n')

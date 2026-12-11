@@ -46,6 +46,8 @@ export class KiDialog {
   readonly units: () => LengthUnits;
   /** 開啟時拿焦點的元素（預設：第一個文字欄位）。 */
   initialFocus: HTMLElement | null = null;
+  /** 開啟時選取焦點欄位的內容（預設）；false 時游標放在開頭（Track and Via Dimensions，rec-pcb62 qdlg）。 */
+  selectInitial = true;
   private commits: (() => void)[] = [];
   private popups: (() => boolean)[] = [];
   private resolve: ((ok: boolean) => void) | null = null;
@@ -95,7 +97,10 @@ export class KiDialog {
     const focus = (): void => {
       if (f) {
         f.focus();
-        if (f instanceof HTMLInputElement || f instanceof HTMLTextAreaElement) f.select();
+        if (f instanceof HTMLInputElement || f instanceof HTMLTextAreaElement) {
+          if (this.selectInitial) f.select();
+          else f.setSelectionRange(0, 0);
+        }
       } else this.okBtn?.focus();
     };
     focus();
