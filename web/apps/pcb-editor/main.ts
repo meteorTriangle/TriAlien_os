@@ -195,7 +195,8 @@ import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
-import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type RouterSettings } from './route-tool';
+import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type RouterSettings, type ViaType } from './route-tool';
+import { layerPairDialog, layerPairIcon, nextLayerPair, readLayerPairPresets, selectLayerDialog, writeLayerPairPresets, type LayerPair, type LayerPairPreset } from './layer-pair';
 import type { BlockRef, PlaceOptions } from '../shared/design-blocks';
 import { generateRuleAreasDialog, repeatLayoutDialog } from './multichannel-dialogs';
 import { align, centerOf, createArray, distribute, duplicateNodes, moveExact, packPlan, positionRelative, setLock, swap, type PlacementHost } from './placement-ui';
@@ -361,6 +362,17 @@ let customSize: CustomTrackVia = { track: 0.2, viaDiameter: 0.5, viaDrill: 0.3 }
 let useCustomSize = false;
 /** 工具列的 Automatically select track width（預設按下；右鍵選單的 Use Starting Track Width）。 */
 let autoTrackWidth = true;
+/**
+ * 層對（16-E，rec-pcb63）：Route › Set Layer Pair… 或 Shift+V 設的；null＝還沒設過（工具列的 Set Layer Pair 是一般的層
+ * 圖示，層對是最上、最下層，shiftv）。預設存在專案檔 board.layer_pairs（preset）；層對本身不存檔（pair12 的 .kicad_prl 沒有）。
+ */
+let layerPair: LayerPair | null = null;
+let layerPairPresets: LayerPairPreset[] = [];
+function currentLayerPair(): LayerPair {
+  const cu = board.copperLayers;
+  if (layerPair && cu.includes(layerPair[0]) && cu.includes(layerPair[1])) return layerPair;
+  return [cu[0] ?? 'F.Cu', cu[cu.length - 1] ?? 'B.Cu'];
+}
 function trackOverride(): number | null {
   if (useCustomSize) return customSize.track;
   return trackIdx >= 1 && trackIdx < sizes.trackWidths.length ? sizes.trackWidths[trackIdx]! : null;
@@ -448,6 +460,64 @@ async function openCustomSize(): Promise<void> {
   useCustomSize = true;
   sizesChanged();
 }
+
+/** 對話框裡的銅層（名稱用板上的層名，顏色是 Appearance 的層色）。 */
+function copperRowInfo(ids: readonly string[]): { id: string; name: string; color: string }[] {
+  return ids.map((id) => ({ id, name: layerRows.find((r) => r.id === id)?.name ?? id, color: layerColorOf(id) ?? '#808080' }));
+}
+
+/**
+ * Select Layer and Place … Via（<、Alt+<、右鍵，rec-pcb63 sel、selb、selm）：通孔列出全部銅層，盲埋孔與微孔不列目前這一層；
+ * 選了就讓線頭帶著那種過孔到選的層（selc、selbc、selmc）。
+ */
+async function selectLayerAndPlaceVia(type: ViaType): Promise<void> {
+  const cur = router.layer;
+  if (!cur) return;
+  const ids = type === 'through' ? board.copperLayers : board.copperLayers.filter((l) => l !== cur);
+  const layer = await selectLayerDialog(copperRowInfo(ids), board.copperLayers, lastClient);
+  canvas.focus();
+  if (layer && router.routing) router.placeViaTo(layer, type);
+}
+
+/** Route › Set Layer Pair…（rec-pcb63 pairdlg、pair12、preset）。 */
+async function openLayerPairDialog(): Promise<void> {
+  const r = await layerPairDialog(copperRowInfo(board.copperLayers), currentLayerPair(), layerPairPresets);
+  canvas.focus();
+  if (!r) return;
+  layerPair = r.pair;
+  const before = JSON.stringify(writeLayerPairPresets(layerPairPresets));
+  layerPairPresets = r.presets;
+  const after = writeLayerPairPresets(layerPairPresets);
+  if (JSON.stringify(after) !== before) {
+    const p = (project ?? (project = {})) as { board?: Record<string, unknown> };
+    p.board ??= {};
+    p.board.layer_pairs = after;
+    projectChanged.add('board.layer_pairs');
+    updateTitle();
+  }
+  refreshPairButton();
+}
+
+/** Shift+V：換到下一組層對（nextLayerPair；沒有預設時不動）。 */
+function cycleLayerPair(): void {
+  const next = nextLayerPair(currentLayerPair(), layerPairPresets, board.copperLayers);
+  if (!next) return;
+  layerPair = next;
+  refreshPairButton();
+}
+
+/** 工具列的 Set Layer Pair：設過層對之後畫成層對的兩個顏色（rec-pcb63 pair12-after），之前是一般的層圖示（shiftv-1）。 */
+function refreshPairButton(): void {
+  const btn = document.querySelector<HTMLElement>('[data-action="pcbnew.InteractiveRouter.SelectLayerPair"]');
+  if (!btn) return;
+  btn.querySelector('.pcb-pair-icon')?.remove();
+  const svg = btn.querySelector('svg');
+  if (svg) svg.style.display = layerPair ? 'none' : '';
+  if (!layerPair) return;
+  const p = currentLayerPair();
+  const icon = layerPairIcon(layerColorOf(p[0]) ?? '#808080', layerColorOf(p[1]) ?? '#808080', 22);
+  btn.append(icon);
+}
 /**
  * 佈線的障礙物模型（16-A2）：板子或專案檔換了才重建。佈線中（固定、Backspace）板子的變動都是這條網路自己的物件，
  * 同網路本來就不算障礙，所以沿用（jetson 7.7 萬個片段重建要 0.5 s，查一次線頭 < 0.4 ms）。
@@ -468,6 +538,7 @@ const router = new RouteTool({
   trackWidth: trackOverride,
   autoTrackWidth: () => autoTrackWidth,
   viaSize: viaOverride,
+  layerPair: currentLayerPair,
   commit: (label, fn) => {
     editor.history.transaction(label, () => fn(routeOps(editor, doc.root, label, board.copperLayers)));
     docChanged();
@@ -1257,6 +1328,9 @@ function setBoard(d: BoardDoc, path: string, proj: unknown, files: { text: strin
   project = proj;
   gdefaults = boardDefaults(proj);
   sizes = predefinedSizes(proj);
+  layerPair = null;
+  layerPairPresets = readLayerPairPresets(proj, board.copperLayers);
+  refreshPairButton();
   layerRows = pcbLayerRows(board);
   layerSig = layerSignature();
   if (!isBoardLayer(model.active)) model.active = board.copperLayers[0] ?? 'F.Cu';
@@ -2990,7 +3064,8 @@ function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
  */
 function openRouterMenu(e: MouseEvent): void {
   if (!ctxMenu) return;
-  let menu = router.routing ? PCB_ROUTER_MENUS.routing : PCB_ROUTER_MENUS.idle;
+  // 佈線中有網路時多了 Clear Net Highlighting、Route From Other End、Attempt Finish（rec-pcb63 selm：從 S1 焊盤出發）
+  let menu = router.routing ? (router.net ? PCB_ROUTER_MENUS.routingNet : PCB_ROUTER_MENUS.routing) : PCB_ROUTER_MENUS.idle;
   const dyn: Record<string, DynamicItem> = {};
   const SW = 'Select Track/Via Width';
   const tpl = (m: MenuEntry): m is Extract<MenuEntry, { type: 'item' }> => m.type === 'item';
@@ -3028,7 +3103,9 @@ function openRouterMenu(e: MouseEvent): void {
     dyn[`${SW}/${i === 0 ? 'Via netclass values' : `Via ${f4(v.diameter)} mm, hole ${f4(v.drill)} mm`}`] = { checked: c.via === i, run: () => selectViaSize(i) };
   });
   // KiCad 的佈線選單不停用任何項目（ctxi：還沒開始時 Finish、Undo Last Segment 也能按，只是沒有作用）
-  for (const p of ['Finish', 'Undo Last Segment', 'Switch Track Posture', 'Place Through Via']) {
+  const always = ['Finish', 'Undo Last Segment', 'Switch Track Posture', 'Place Through Via', 'Place Blind/Buried Via', 'Place Microvia'];
+  for (const k of ['Through', 'Blind/Buried', 'Micro']) always.push(`Select Layer and Place ${k} Via`);
+  for (const p of always) {
     const id = PCB_CONTEXT_ACTIONS[p]!;
     dyn[p] = { run: () => void actionsRef?.run(id) };
   }
@@ -3320,7 +3397,12 @@ async function main(): Promise<void> {
   a('pcbnew.Control.layerNext', () => stepLayer(1));
   a('pcbnew.Control.layerPrev', () => stepLayer(-1));
   // V：佈線中是 Place Through Via（KiCad 的佈線工具先處理自己的鍵；兩個動作都綁 V，Toggle Layer 在熱鍵表裡排前面）
-  a('pcbnew.Control.layerToggle', () => (tool === 'track' && router.routing ? router.toggleVia() : setActiveLayer(model.active === board.copperLayers[0] ? board.copperLayers[board.copperLayers.length - 1]! : board.copperLayers[0]!)));
+  // 待命時在層對的兩層之間切換（推定：沒有錄到設了層對之後的 V）
+  a('pcbnew.Control.layerToggle', () => {
+    if (tool === 'track' && router.routing) return router.toggleVia();
+    const [top, bottom] = currentLayerPair();
+    setActiveLayer(model.active === top ? bottom : top);
+  });
   for (let i = 1; i <= 30; i++) a(`pcbnew.Control.layerInner${i}`, () => setActiveLayer(`In${i}.Cu`), () => board.copperLayers.includes(`In${i}.Cu`));
   a('common.Control.gridNext', () => stepGrid(1));
   a('common.Control.gridPrev', () => stepGrid(-1));
@@ -3359,6 +3441,14 @@ async function main(): Promise<void> {
   }, undefined, () => tool === 'track');
   a('pcbnew.InteractiveRouter.SwitchPosture', () => router.togglePosture(), () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.PlaceVia', () => router.toggleVia(), () => tool === 'track' && router.routing);
+  // 盲埋孔與微孔（16-E，rec-pcb63）：往層對的另一層；選層打孔（<、Alt+<、右鍵）開 Select Layer。待命時按 < 沒有作用（seli）
+  a('pcbnew.InteractiveRouter.PlaceBlindVia', () => router.toggleVia('blind'), () => tool === 'track' && router.routing);
+  a('pcbnew.InteractiveRouter.PlaceMicroVia', () => router.toggleVia('micro'), () => tool === 'track' && router.routing);
+  a('pcbnew.InteractiveRouter.SelLayerAndPlaceVia', () => void selectLayerAndPlaceVia('through'), () => tool === 'track' && router.routing);
+  a('pcbnew.InteractiveRouter.SelLayerAndPlaceBlindVia', () => void selectLayerAndPlaceVia('blind'), () => tool === 'track' && router.routing);
+  a('pcbnew.InteractiveRouter.SelLayerAndPlaceMicroVia', () => void selectLayerAndPlaceVia('micro'), () => tool === 'track' && router.routing);
+  a('pcbnew.InteractiveRouter.SelectLayerPair', () => void openLayerPairDialog());
+  a('pcbnew.Control.layerPairPresetCycle', () => cycleLayerPair());
   a('pcbnew.InteractiveRouter.UndoLastSegment', () => router.undoLast(), () => tool === 'track' && router.routing);
   // 轉角模式（16-C，rec-pcb61）：只在佈線工具裡有作用（pre：選取工具時按 Ctrl+Alt+W 沒有改），離開工具後保留（keep），
   // Ctrl+/ 依 45 → 弧 45 → 90 → 弧 90 切換（cyc）
@@ -3687,6 +3777,7 @@ async function main(): Promise<void> {
     [tbTop, tbAux, tbLeft, tbRight].forEach((old, i) => old.el.replaceWith(next[i].el));
     [tbTop, tbAux, tbLeft, tbRight] = next;
     actions.notify();
+    refreshPairButton();
   };
   gridSel.addEventListener('change', () => {
     gridStep = Number(gridSel.value);

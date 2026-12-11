@@ -22,6 +22,7 @@
 #     （差分線寬 0.15、間距 0.2）。
 #   obst zone（16-B，rec-pcb59）：obst 再加一塊網路 GND 的 F.Cu 覆銅（(95,91)–(99,95)，已填滿），在通道 1 上，
 #     看佈線時別的網路的覆銅填充算不算障礙物。
+#   quad six（16-E，rec-pcb63）：同 quad，但是六層（In1～In4）。
 #   sizes（16-D，配 rules）：預定義線寬 0.25／0.5／0.8、過孔 0.8/0.4、1.0/0.5。
 # 例：routedemo.py /tmp/x rules obst
 import os
@@ -64,6 +65,7 @@ def font(extra: str = '') -> str:
 
 
 LAYERS_QUAD = LAYERS.replace('\t\t(2 "B.Cu" signal)\n', '\t\t(4 "In1.Cu" signal)\n\t\t(6 "In2.Cu" signal)\n\t\t(2 "B.Cu" signal)\n')
+LAYERS_SIX = LAYERS.replace('\t\t(2 "B.Cu" signal)\n', ''.join(f'\t\t({4 + 2 * i} "In{i + 1}.Cu" signal)\n' for i in range(4)) + '\t\t(2 "B.Cu" signal)\n')
 
 
 def fp(ref: str, value: str, at: tuple, pads: list, layer: str = 'F.Cu', ref_at: str = '0 -2 0') -> str:
@@ -138,7 +140,7 @@ def board_quad() -> str:
         smd1('S2', 92.5, 100, 'V2'), tht1('T2', 112.5, 100, 'V2'),
         smd1('S3', 92.5, 105, 'V3'), tht1('T3', 112.5, 105, 'V3'),
         tht1('H1', 102.5, 108, 'V4'),
-    ], LAYERS_QUAD)
+    ], LAYERS_SIX if 'six' in args else LAYERS_QUAD)
 
 
 def board_diff() -> str:

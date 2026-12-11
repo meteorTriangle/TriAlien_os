@@ -16,6 +16,7 @@ import padFootprintMd from './kicad10/pcbnew-context-pad-footprint.md?raw';
 import padMd from './kicad10/pcbnew-context-pad.md?raw';
 import routerIdleMd from './kicad10/pcbnew-context-router-idle.md?raw';
 import routerMd from './kicad10/pcbnew-context-router.md?raw';
+import routerNetMd from './kicad10/pcbnew-context-router-net.md?raw';
 import shapeMd from './kicad10/pcbnew-context-shape.md?raw';
 import textMd from './kicad10/pcbnew-context-text.md?raw';
 import trackMd from './kicad10/pcbnew-context-track.md?raw';
@@ -76,9 +77,11 @@ export const PCB_CONTEXT_MENUS: Readonly<Record<PcbContextKind, MenuEntry[]>> = 
  * Route Single Track 工具的右鍵選單（rec-pcb62，16-D）：`routing` 是佈線中（ctxr），`idle` 是工具待命、還沒開始（ctxi，
  * 多了 Route Single Track、Route Differential Pair、Break Track、Drag 45 Degree Mode、Drag Free Angle）。KiCad 兩種狀態下
  * Finish、Undo Last Segment…都不停用。Select Track/Via Width 子選單的內容隨專案的預定義尺寸產生（App 以 DynamicItem 提供）。
+ * `routingNet` 是佈線的線有網路時（rec-pcb63 selm，16-E）：多了 Clear Net Highlighting、Route From Other End、Attempt Finish。
  */
-export const PCB_ROUTER_MENUS: Readonly<Record<'routing' | 'idle', MenuEntry[]>> = {
+export const PCB_ROUTER_MENUS: Readonly<Record<'routing' | 'routingNet' | 'idle', MenuEntry[]>> = {
   routing: parseMenuMarkdown(routerMd),
+  routingNet: parseMenuMarkdown(routerNetMd),
   idle: parseMenuMarkdown(routerIdleMd),
 };
 
@@ -194,6 +197,9 @@ export const PCB_CONTEXT_ACTIONS: Readonly<Record<string, string>> = {
   // 佈線工具的選單（PCB_ROUTER_MENUS）
   Cancel: 'common.Interactive.cancel',
   Finish: 'common.Interactive.finish',
+  'Clear Net Highlighting': 'pcbnew.EditorControl.clearHighlight',
+  'Route From Other End': 'pcbnew.InteractiveRouter.ContinueFromEnd',
+  'Attempt Finish': 'pcbnew.InteractiveRouter.AttemptFinish',
   'Route Single Track': 'pcbnew.InteractiveRouter.SingleTrack',
   'Route Differential Pair': 'pcbnew.InteractiveRouter.DiffPair',
   'Undo Last Segment': 'pcbnew.InteractiveRouter.UndoLastSegment',

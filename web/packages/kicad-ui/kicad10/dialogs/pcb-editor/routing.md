@@ -309,3 +309,61 @@ Undo Last Segment 也能按）。
 Track/Via Width 的項目照專案的預定義尺寸產生，勾選如上），Finish（End）推定是固定到游標後結束（沒錄到）。
 `route.oracle.test.ts` 照錄製腳本重播 rec-pcb62 的 27 個實驗存檔相同（5 個 KiCad 也沒放東西的比對同樣是空的）；
 Chromium `replay.cjs` 27 個相同（含右鍵選單點選、Q 對話框打字、工具列按鈕）。
+
+## 過孔種類、換層、層對（16-E，rec-pcb63）
+
+錄製：`scripts/kicad10-ui/dialogs/rec-pcb63.sh`，routedemo `rules quad`（F.Cu、In1.Cu、In2.Cu、B.Cu；Default 類別過孔 0.6/0.3、
+微孔 0.3/0.1，預定義過孔 0.8/0.4）與 `rules quad six`（六層），41 個實驗（三輪：先看結果與對話框，再點對話框，最後補
+Label、位置、按兩下）。S1 是 F 面 SMD (92.5,95)、T1 是 B 面 SMD (112.5,95)、T2 是通孔 (112.5,100)。
+
+**過孔的種類與跨層（存檔）**
+
+| 鍵 | 目標層 | 存檔 | 尺寸 |
+|---|---|---|---|
+| V（Place Through Via） | 在最上層時到最下層，否則到最上層；**不看層對**（pair12：層對 In1／In2 時在 In1 按 V 還是到 F.Cu） | `(via (at …) … (layers "F.Cu" "B.Cu"))` | Via 下拉、Q 或類別 |
+| Alt+Shift+V（Place Blind/Buried Via） | 層對的另一層；目前不在層對裡時到層對的上層（in1b：In1 → F.Cu；sixb：In2 → F.Cu） | `(via blind (at …) …)`，layers 是目前這一層到目標層、照疊層順序（blindb：B 面出發也存 "F.Cu" "B.Cu"；pair12b：內層之間也存 blind，沒有 buried） | 同 V（blindsz：0.8/0.4） |
+| Ctrl+V（Place Microvia） | 同 Alt+Shift+V（micro：F → B 也照放，不檢查相鄰層） | `(via micro (at …) …)` | 類別的微孔尺寸，不看 Via 下拉（microsz：0.3/0.1） |
+
+- 預設的層對是 F.Cu／B.Cu，所以四層板上 Alt+Shift+V、Ctrl+V 從 F 面出發也是 F–B 的盲孔、微孔（blind、micro）。
+- 帶著過孔時工具列的層不換，放下才換（blind-v、micro-v 都還是 F.Cu）；線頭的過孔畫法和通孔一樣，只是微孔比較小。
+- **帶著過孔時再按任何一種過孔鍵都是取消**（vtwice：V 兩下沒有過孔；vthenb：V 之後 Alt+Shift+V 也沒有）。
+
+**換層（+／−、PgUp／PgDn）**
+
+- 待命時 + 依疊層順序往下一層、− 往上一層，到頭繞回（plusi：F → In1 → In2 → B → F，− 從 F 到 B；sixopen：六層 F → In1 →
+  In2 → In3 → In4 → B → F）；PgUp／PgDn 是最上、最下層。層下拉的最上層是「F.Cu (PgUp)」、最下層是「B.Cu (PgDn)」。
+- 佈線中按 + 等於換到那一層並帶一個通孔，工具列的層**立刻**換（plusr-1：In1.Cu）。**這一段的起點到得了那一層時不打孔、整段換層**：
+  起點是剛放的通孔（plusr 第二下：In1 上按 + → 整段 In2，不多放過孔；pgr：PgDn 放孔後 PgUp 回 F.Cu 也不打孔，留下一個兩邊
+  都在 F.Cu 的通孔）、通孔焊盤或空白處；起點是走線的端點時要打孔（plusr 第三下、sixr 的 −）。
+- V 之後按 +：過孔改成到 + 的那一層（vplus：從工具列的 F.Cu 往下一層 In1.Cu，通孔，接著佈在 In1）。
+
+**Select Layer（<、Alt+<、右鍵 Select Layer and Place Micro Via...）**
+
+- 只在佈線中（seli：選取工具時按 < 沒有對話框）。標題「Select Layer」，170×158（四層）／170×133（三層）；一列一層：色塊（20 寬）、
+  名稱、最上層與最下層後面是「(PgUp)」「(PgDn)」，列高 25，第一列在框內 (16,35)。
+- 通孔（<）列出全部銅層；盲埋孔（Alt+<）與微孔不列目前這一層（selb：In1、In2、B；sel1：在 In1 時是 F、In2、B）。
+- 第一次開在游標正中，之後同一次開啟中開在上次的位置（selpos：游標移到 (104,99) 再按 <，還是在 (575,234)；sel1 → sel1t 同）。
+  游標下的那一列反白（開啟時游標剛好在第二列上，看起來像預選了 In1／In2）。
+- 點一列就選定：線頭帶著那種過孔到選的層，工具列的層要等放下才換（selc：In2 → 通孔、接著佈在 In2；selbc：盲孔 F–In2；selmc：
+  微孔 F–In1）。通孔選目前這一層也照放、留在這一層（selsame）。**Enter 沒有作用**（selret：對話框沒關，接著的點擊點到游標下
+  的 In1.Cu）；Esc 取消。
+
+**Select Copper Layer Pair（Route › Set Layer Pair…）與 Shift+V**
+
+- 625×214：左邊「Top/Front layer:」「Bottom/Back layer:」兩欄銅層（勾選框＋色塊＋名稱，一欄只勾一個，預設 F.Cu／B.Cu），中間藍色
+  箭頭把這一對加到右邊「Copper Layer Pair Presets」表格（欄：Ena...、圖示、Layers「In1.Cu / In2.Cu」、Label），表格下面是刪除鈕；
+  Cancel、OK。開啟時表格的高度照列數（preset-dlg2：兩列時框變 669×233），對話框裡新增的列要捲動。
+- 層對本身不存檔（pair12 的 .kicad_prl、.kicad_pro 都沒有）；預設存在 `.kicad_pro` 的 `board.layer_pairs`：
+  `[{"bottomLayer": 6, "enabled": true, "topLayer": 4}, …]`（層的 id：F.Cu 0、B.Cu 2、InN 2N+2），Label 有填時多 `"name"`
+  （presetlbl：`{"bottomLayer": 6, "enabled": true, "name": "inner", "topLayer": 4}`）。
+- 工具列的 Set Layer Pair 按鈕：還沒設過層對時是一般的疊層圖示（藍、紅、灰），設了之後是斜切的兩色塊（左上是上層、右下是下層）。
+- **Shift+V**（Cycle Layer Pair Presets）：最外兩層再接預設，依序循環（preset：預設 In1/In2、F/In2，目前 F/In2 時依序 F/B →
+  In1/In2 → F/In2）；沒有預設時不動（shiftv）。層下拉不變。停用的預設是否跳過沒錄到（presetlbl 想取消 Ena 時表格已經往右捲，
+  沒點到），我們推定跳過。
+
+**佈線中的右鍵選單（有網路時）**：從焊盤出發（網路 V1）時多了 Clear Net Highlighting（和分隔線）、Route From Other End（Ctrl+E）、
+Attempt Finish（F）（selm，`kicad10/pcbnew-context-router-net.md`；後兩項在 16-F）。
+
+**重播**：`route.oracle.test.ts` 41 個實驗存檔都和 KiCad 相同（12 個 KiCad 也是空的），另外比對 +／− 的層順序、帶過孔時工具列的層、
+Select Layer 列出的層、預設的 JSON、Shift+V 的順序；Chromium `replay.cjs` 41 個存檔相同，三個有預設的 `.kicad_pro` 的
+`layer_pairs` 相同。

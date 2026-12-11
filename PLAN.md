@@ -298,7 +298,7 @@ restart: { policy: on_failure, max_retries: 5, backoff: "1s..60s" }
 - WebGL2 渲染沿用 `@webos/gl2d`；DRC 在 Worker 且增量。（15-B 改用 Canvas 2D 分批繪製，原因與量測見 DECISIONS D15-4。）
 - **驗收**：原（2 層、200 元件、1000 pad 測試板「載入→編輯→存檔」真 KiCad 開啟正確；平移縮放 ≥ 30 fps）＋ DRC 在 KiCad demo 全部電路板上與 `kicad-cli pcb drc` 的違規類型、數量、位置一致（差異逐條說明）；覆銅填充結果與 KiCad 10.0.8 的填充多邊形面積誤差 < 0.1%。
 
-### Phase 16：PCB 進階佈線與調校【進行中：16-0、16-A、16-B、16-C、16-D 完成】
+### Phase 16：PCB 進階佈線與調校【進行中：16-0、16-A、16-B、16-C、16-D、16-E 完成】
 - 範圍：PARITY §4.7（高亮衝突／繞行／推擠、差分對、轉角模式、弧形走線、全部過孔類型與換層、拖曳、長度與偏移調校、**時域調校**、調校設定檔、最多 32 層）。
 - 【使用者 2026-12-10】**Freerouting 先移除**：不移植它的原始碼（GPL-3.0，翻譯成 TS／Go 仍是衍生作品，也違反「只看輸出、重寫」的做法），也不做 docker 服務；之後要不要做自動佈線另外決定。Specctra DSN 匯出屬 Phase 18（PARITY §4.9）、SES 匯入屬 Phase 17（§4.11），不受影響；KiCad 自己的 Attempt Finish（F／Shift+F）在 16-F 用我們自己的繞行佈線器做。
 - **驗收**：原（密集走線、BGA 逃逸、差分對三案例 DRC clean；互動路由單次 < 50 ms）＋ 調校後的長度／延遲與 KiCad 10.0.8 對同一走線的計算值一致（誤差 < 0.01 mm／0.1 ps）。

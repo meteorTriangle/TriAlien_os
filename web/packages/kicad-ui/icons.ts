@@ -197,7 +197,11 @@ export const ICONS: Readonly<Record<string, Svg>> = {
   'pcbnew.EditorControl.importNetlist': page() + text(12.5, 17, 'N', B, 9) + path('M12 23 V19', R, 1.5),
   'pcbnew.EditorControl.showEeschema': opamp(G),
   'pcbnew.EditorControl.autoTrackWidth': path('M3 17 H10 L14 9 H21', R, 3.5) + text(18, 22, 'A', B, 8),
-  'pcbnew.InteractiveRouter.SelectLayerPair': rect(3, 4, 12, 9, R, '#f7baba', 1.5) + rect(9, 11, 12, 9, B, '#cfdcf5', 1.5),
+  // 還沒設層對時是疊起來的三層（rec-pcb63 shiftv-1：藍、紅、灰）；設了之後 App 換成層對的兩個顏色
+  'pcbnew.InteractiveRouter.SelectLayerPair':
+    '<polygon points="12,13 21,17 12,21 3,17" fill="#c8c8c8" stroke="#a0a0a0" stroke-width="0.8"/>' +
+    '<polygon points="12,8.5 21,12.5 12,16.5 3,12.5" fill="#d93a49" stroke="#9e2430" stroke-width="0.8"/>' +
+    '<polygon points="12,3 21,7.5 12,12 3,7.5" fill="#3fb6ef" stroke="#1b86c4" stroke-width="0.8"/>',
   'pcbnew.Control.showRatsnest': dot(4, 18, 2.5, R) + dot(20, 6, 2.5, R) + dot(19, 19, 2.5, R) + line(4, 18, 20, 6, '#1aa0c8', 1.2) + line(20, 6, 19, 19, '#1aa0c8', 1.2),
   'pcbnew.Control.ratsnestLineMode': dot(4, 18, 2.5, R) + dot(20, 6, 2.5, R) + path('M4 18 Q6 6 20 6', '#1aa0c8', 1.2),
   'pcbnew.EditorControl.toggleNetHighlight': path('M3 18 H10 L15 9 H21', '#f2d33a', 5) + path('M3 18 H10 L15 9 H21', R, 2),

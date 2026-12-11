@@ -17,7 +17,7 @@
 //   換成相切的弧，點擊時弧存成 (arc …)。Walk around 時：弧形模式繞過障礙物的路徑不整理、不加弧（warc 貼著八角形走）；
 //   90° 模式繞不過去時沒有線頭（w90、warc90：點擊不放任何東西）。
 // 推擠（Shove）還沒做（16-I）：在那個模式下先照 Highlight collisions 的方式標示、不給放（推定的過渡）。
-import { arcGeometry, arcToPolyline, list, newUuid, type BoardShape, type EdaEditor, type SList, type Vec2 } from '@webos/eda-core';
+import { arcGeometry, arcToPolyline, list, newUuid, sym, type BoardShape, type EdaEditor, type SList, type Vec2 } from '@webos/eda-core';
 import {
   CORNER_TEXT,
   cornerPath,
@@ -216,12 +216,24 @@ export async function trackViaSizeDialog(cur: CustomTrackVia, units?: () => Leng
   return ok ? result : null;
 }
 
+/**
+ * 過孔種類（16-E，rec-pcb63）：through 一律跨最上到最下層；blind（Alt+Shift+V、Alt+<，內層之間的埋孔也存成 blind，pair12b）
+ * 與 micro（Ctrl+V）跨目前這一層到目標層。
+ */
+export type ViaType = 'through' | 'blind' | 'micro';
+
+/** 過孔要放的種類與跨的層（through 時 layers 省略＝最上、最下層）。 */
+export interface ViaSpec {
+  type?: ViaType;
+  layers?: readonly [string, string];
+}
+
 /** 佈線用到的編輯動作（主程式包在一步復原裡）。 */
 export interface RouteOps {
   segment(a: Vec2, b: Vec2, width: number, layer: string, net: string): SList;
   /** 弧形走線（16-C）。 */
   arc(a: Vec2, mid: Vec2, b: Vec2, width: number, layer: string, net: string): SList;
-  via(at: Vec2, size: number, drill: number, net: string): SList;
+  via(at: Vec2, size: number, drill: number, net: string, spec?: ViaSpec): SList;
   /** 改走線的起點或終點。 */
   setEnd(node: SList, which: 'start' | 'end', p: Vec2): void;
 }
@@ -238,9 +250,20 @@ export function arcNode(a: Vec2, mid: Vec2, b: Vec2, width: number, layer: strin
   return list('arc', list('start', r6(a.x), r6(a.y)), list('mid', r6(mid.x), r6(mid.y)), list('end', r6(b.x), r6(b.y)), list('width', width), list('layer', layer), list('net', net), list('uuid', newUuid()));
 }
 
-/** 新的通孔過孔（最上層到最下層）。 */
-export function viaNode(at: Vec2, size: number, drill: number, net: string, copper: readonly string[]): SList {
-  return list('via', list('at', r6(at.x), r6(at.y)), list('size', size), list('drill', drill), list('layers', copper[0] ?? 'F.Cu', copper[copper.length - 1] ?? 'B.Cu'), list('net', net), list('uuid', newUuid()));
+/**
+ * 新的過孔：通孔是最上層到最下層；盲埋孔與微孔是 `(via blind …)`／`(via micro …)`，layers 照疊層順序（上面的在前，
+ * rec-pcb63 blindb：B 面出發的盲孔也存成 "F.Cu" "B.Cu"）。
+ */
+export function viaNode(at: Vec2, size: number, drill: number, net: string, copper: readonly string[], spec: ViaSpec = {}): SList {
+  const type = spec.type ?? 'through';
+  const top = copper[0] ?? 'F.Cu';
+  const bottom = copper[copper.length - 1] ?? 'B.Cu';
+  let layers: [string, string] = [top, bottom];
+  if (type !== 'through' && spec.layers) {
+    const [a, b] = spec.layers;
+    layers = copper.indexOf(a) <= copper.indexOf(b) ? [a, b] : [b, a];
+  }
+  return list('via', ...(type === 'through' ? [] : [sym(type)]), list('at', r6(at.x), r6(at.y)), list('size', size), list('drill', drill), list('layers', ...layers), list('net', net), list('uuid', newUuid()));
 }
 
 /** 用編輯器（可復原）實作 RouteOps；要在 history.transaction 裡呼叫。 */
@@ -248,7 +271,7 @@ export function routeOps(editor: EdaEditor, root: SList, label: string, copper: 
   return {
     segment: (a, b, width, layer, net) => editor.insert(segmentNode(a, b, width, layer, net), root, undefined, label),
     arc: (a, mid, b, width, layer, net) => editor.insert(arcNode(a, mid, b, width, layer, net), root, undefined, label),
-    via: (at, size, drill, net) => editor.insert(viaNode(at, size, drill, net, copper), root, undefined, label),
+    via: (at, size, drill, net, spec) => editor.insert(viaNode(at, size, drill, net, copper, spec), root, undefined, label),
     setEnd: (node, which, p) => editor.edit(label, node, () => void node.child(which)?.items.splice(1, 2, r6(p.x), r6(p.y))),
   };
 }
@@ -283,6 +306,11 @@ export interface RouteHost {
   /** 工具列的 Automatically select track width（預設按下）：從既有走線開始時用它的寬度（rec-pcb62 wauto）。 */
   autoTrackWidth?(): boolean;
   viaSize(): { diameter: number; drill: number } | null;
+  /**
+   * 層對（Route › Set Layer Pair…、Shift+V 循環預設，16-E）：[上, 下]。盲埋孔與微孔往層對的另一層（目前不在層對裡時往上層）；
+   * 通孔不看層對（rec-pcb63 pair12：層對 In1／In2 時在 In1 按 V 還是換到 F.Cu）。沒有時是最上、最下層。
+   */
+  layerPair?(): readonly [string, string];
   /** 一步復原；結束後主程式重建板子（host.board() 拿到新的）。 */
   commit(label: string, fn: (ops: RouteOps) => void): void;
   /** 復原上一步（Undo Last Segment）。 */
@@ -297,6 +325,7 @@ export interface RouteHost {
 
 interface Step {
   anchor: Vec2;
+  anchorLayers: readonly string[];
   layer: string;
   diagonal: boolean | null;
   placed: number;
@@ -322,6 +351,13 @@ interface Routing {
   head: Vec2[];
   /** 線頭帶著過孔，放下後換到的層。 */
   viaTo: string | null;
+  /** 帶著的過孔的種類。 */
+  viaType: ViaType;
+  /**
+   * 這一段的起點不用打孔就到得了的層（rec-pcb63 plusr、pgr、sixr：起點是剛放下的通孔時，+／PgUp 直接把線頭換層、不再放
+   * 過孔；起點是走線的端點時要打孔）。開始時是起點物件的層（空白處開始是全部）。
+   */
+  anchorLayers: readonly string[];
   /** 這次佈線放下的走線與過孔。 */
   placed: SList[];
   steps: Step[];
@@ -391,8 +427,25 @@ export class RouteTool {
     return this.widthOf(r).width;
   }
 
+  /** 帶著的過孔的尺寸：微孔是類別的微孔尺寸（rec-pcb63 microsz：選了 Via 下拉也一樣），其他照 Via 下拉、Q 或類別。 */
   private viaDims(r: Routing): { diameter: number; drill: number } {
+    if (r.viaType === 'micro') return { diameter: r.rules.microviaDiameter, drill: r.rules.microviaDrill };
     return this.host.viaSize() ?? { diameter: r.rules.viaDiameter, drill: r.rules.viaDrill };
+  }
+
+  /** 帶著的過孔跨過的層：通孔是全部，盲埋孔與微孔是目前這一層到目標層。 */
+  private viaSpan(r: Routing): string[] {
+    const cu = this.host.board().copperLayers;
+    if (!r.viaTo || r.viaType === 'through') return [...cu];
+    return layerSpan(cu, r.layer, r.viaTo);
+  }
+
+  /** V／Alt+Shift+V／Ctrl+V 的目標層（rec-pcb63）：通孔在最上層時往最下層，否則往最上層；盲埋孔與微孔照層對。 */
+  private viaTarget(layer: string, type: ViaType): string {
+    const cu = this.host.board().copperLayers;
+    const outer: readonly [string, string] = [cu[0]!, cu[cu.length - 1]!];
+    const [top, bottom] = type === 'through' ? outer : this.host.layerPair?.() ?? outer;
+    return layer === top ? bottom : top;
   }
 
   /** 在 p（已吸附格點）開始佈線。 */
@@ -417,6 +470,8 @@ export class RouteTool {
       segs: [],
       head: [s.at],
       viaTo: null,
+      viaType: 'through',
+      anchorLayers: s.item ? s.item.layers : board.copperLayers,
       placed: [],
       steps: [],
       lastDiagonal: null,
@@ -519,7 +574,7 @@ export class RouteTool {
       for (const c of cs) if (!out.has(c.obstacle.owner)) out.set(c.obstacle.owner, c);
     };
     for (let i = 1; i < r.head.length; i++) add(world.segmentHits(r.head[i - 1]!, r.head[i]!, width, r.layer, r.net, ignore));
-    if (r.viaTo) add(world.viaHits(r.head[r.head.length - 1]!, this.viaDims(r).diameter, layerSpan(this.host.board().copperLayers, r.layer, r.viaTo), r.net, ignore));
+    if (r.viaTo) add(world.viaHits(r.head[r.head.length - 1]!, this.viaDims(r).diameter, this.viaSpan(r), r.net, ignore));
     r.hits = [...out.values()];
   }
 
@@ -562,11 +617,13 @@ export class RouteTool {
     const end = segs.length ? segs[segs.length - 1]!.b : r.anchor;
     const board = this.host.board();
     const viaTo = fixAll || segs === r.segs ? r.viaTo : null;
-    const target = routeTarget(board, end, viaTo ? layerSpan(board.copperLayers, r.layer, viaTo) : [r.layer], r.net, this.skip(r));
+    const span = viaTo ? this.viaSpan(r) : [r.layer];
+    const target = routeTarget(board, end, span, r.net, this.skip(r));
     const width = this.width(r);
     const via = this.viaDims(r);
+    const viaSpec: ViaSpec = { type: r.viaType, layers: [r.layer, viaTo ?? r.layer] };
     const placed: SList[] = [];
-    const before: Step = { anchor: r.anchor, layer: r.layer, diagonal: r.lastDiagonal, placed: r.placed.length };
+    const before: Step = { anchor: r.anchor, anchorLayers: r.anchorLayers, layer: r.layer, diagonal: r.lastDiagonal, placed: r.placed.length };
     this.host.commit('Route Track', (ops) => {
       const split = (node: SList, at: Vec2): void => {
         const t = board.tracks.find((x) => x.node === node);
@@ -588,16 +645,18 @@ export class RouteTool {
       });
       // 終點在同網路走線的中間：切斷那條走線（推定，與過孔放在走線上相同，rec-pcb52 via2）
       if (target?.kind === 'track' && !target.endpoint) split(target.track.node, end);
-      if (viaTo) placed.push(ops.via(end, via.diameter, via.drill, r.net));
+      if (viaTo) placed.push(ops.via(end, via.diameter, via.drill, r.net, viaSpec));
     });
     r.placed.push(...placed);
     r.steps.push(before);
     const last = segs.length ? endsDiagonal(segs[segs.length - 1]!) : r.lastDiagonal;
     r.lastDiagonal = last;
     r.anchor = end;
+    r.anchorLayers = span;
     if (viaTo) {
       r.layer = viaTo;
       r.viaTo = null;
+      r.viaType = 'through';
       this.host.showLayer(viaTo);
     }
     if (target) {
@@ -661,25 +720,59 @@ export class RouteTool {
     this.host.changed(true);
   }
 
-  /** V（Place Through Via）：線頭帶一個過孔，放下後換到另一層（兩層板是 F.Cu／B.Cu 互換）。 */
-  toggleVia(): void {
+  /**
+   * V（Place Through Via）、Alt+Shift+V（Place Blind/Buried Via）、Ctrl+V（Place Microvia）：線頭帶一個過孔，放下後換到
+   * 目標層（viaTarget）；工具列的層要等放下才換（rec-pcb54 x6-via、rec-pcb63 blind-v）。已經帶著過孔時，按哪一種都是取消
+   * （rec-pcb63 vtwice：V 兩下；vthenb：V 之後 Alt+Shift+V，都沒有過孔）。
+   */
+  toggleVia(type: ViaType = 'through'): void {
     const r = this.r;
     if (!r) return;
-    const cu = this.host.board().copperLayers;
-    r.viaTo = r.viaTo ? null : r.layer === cu[0] ? cu[cu.length - 1]! : cu[0]!;
+    if (r.viaTo) {
+      r.viaTo = null;
+      r.viaType = 'through';
+    } else {
+      r.viaTo = this.viaTarget(r.layer, type);
+      r.viaType = type;
+    }
     this.check(r);
     this.host.changed(true);
   }
 
   /**
-   * 佈線中換層（PgUp／PgDn、層下拉）：還沒固定、起點不限層時整條換層（rec-pcb53 lay：空白處開始按 PgDn，兩段都在 B.Cu、
-   * 沒有過孔）；否則在線頭帶一個過孔到那一層（推定）。
+   * Select Layer and Place … Via（<、Alt+<、右鍵）：對話框選的層（rec-pcb63 selc、selbc、selmc）。通孔選目前這一層時也放
+   * 過孔、留在這一層（selsame）；工具列的層要等放下才換。
+   */
+  placeViaTo(layer: string, type: ViaType): void {
+    const r = this.r;
+    if (!r) return;
+    r.viaTo = layer;
+    r.viaType = type;
+    this.check(r);
+    this.host.changed(true);
+  }
+
+  /** 帶著的過孔（主程式畫工具列與測試用）。 */
+  get pendingVia(): { to: string; type: ViaType } | null {
+    return this.r?.viaTo ? { to: this.r.viaTo, type: this.r.viaType } : null;
+  }
+
+  /** 佈線中的層（帶著過孔時是放下前的層）。 */
+  get layer(): string | null {
+    return this.r?.layer ?? null;
+  }
+
+  /**
+   * 佈線中換層（PgUp／PgDn、+／−、層下拉）：這一段的起點到得了那一層時整段換層、不打孔（rec-pcb53 lay：空白處開始按
+   * PgDn，兩段都在 B.Cu；rec-pcb63 plusr、pgr：起點是剛放的通孔時也一樣）；否則線頭帶一個通孔到那一層（plusr 第三下、
+   * sixr）。換回目前這一層時取消帶著的過孔（推定）。
    */
   switchLayer(layer: string): void {
     const r = this.r;
-    if (!r || layer === r.layer) return;
-    const free = !r.start || r.start.layers.includes(layer);
-    if (!r.placed.length && free) {
+    if (!r) return;
+    r.viaType = 'through';
+    if (layer === r.layer) r.viaTo = null;
+    else if (r.anchorLayers.includes(layer)) {
       r.layer = layer;
       r.viaTo = null;
     } else r.viaTo = layer;
@@ -701,12 +794,14 @@ export class RouteTool {
     this.host.undo();
     r.placed.length = st.placed;
     r.anchor = st.anchor;
+    r.anchorLayers = st.anchorLayers;
     r.lastDiagonal = st.diagonal;
     if (st.layer !== r.layer) {
       r.layer = st.layer;
       this.host.showLayer(st.layer);
     }
     r.viaTo = null;
+    r.viaType = 'through';
     r.tracer.reset(st.anchor, st.diagonal ?? false, this.ignoreTrail(r.steps.length ? undefined : r.start));
     this.route(r);
     r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);

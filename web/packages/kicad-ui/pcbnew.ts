@@ -254,6 +254,12 @@ const PCBNEW_HOTKEY_ONLY = [
   'pcbnew.InteractiveRouter.SwitchRoundingToNext',
   // Custom Track/Via Size（16-D，Q；也在佈線工具的右鍵選單 Select Track/Via Width › Use Custom Values…）
   'pcbnew.InteractiveRouter.CustomTrackViaSize',
+  // 過孔種類與選層打孔（16-E）：Alt+Shift+V、Ctrl+V、<、Alt+<（V 由 Toggle Layer 在佈線中轉給 Place Through Via）
+  'pcbnew.InteractiveRouter.PlaceBlindVia',
+  'pcbnew.InteractiveRouter.PlaceMicroVia',
+  'pcbnew.InteractiveRouter.SelLayerAndPlaceVia',
+  'pcbnew.InteractiveRouter.SelLayerAndPlaceBlindVia',
+  'pcbnew.InteractiveRouter.SelLayerAndPlaceMicroVia',
 ];
 
 /**

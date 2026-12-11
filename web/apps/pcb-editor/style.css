@@ -529,3 +529,47 @@
 .pcb-track-via-size .kd-grid > .kd-text { width: 121px; height: 34px; box-sizing: border-box; }
 .pcb-track-via-size .kd-buttons { padding: 5px 18px 10px; }
 .pcb-track-via-size .kd-buttons .kd-btn { width: 85px; }
+
+/* Select Layer（16-E，rec-pcb63 sel：170×158，列高 25，色塊 20 寬；第一列在框內 (16,35)） */
+.kd-dialog.pcb-select-layer { width: 170px; min-width: 170px; }
+.pcb-select-layer .kd-body { padding: 15px 15px 15px 15px; border-bottom: 2px solid var(--kd-sep, #d5d5d5); gap: 0; }
+.pcb-select-layer .kd-buttons { padding: 0; height: 3px; }
+.pcb-layer-list { width: 138px; background: #fff; border: 1px solid #fff; outline: none; }
+.pcb-layer-row { display: flex; align-items: center; height: 25px; cursor: default; }
+.pcb-layer-row .pcb-layer-swatch { flex: none; width: 20px; height: 25px; }
+.pcb-layer-row .pcb-layer-name { flex: none; width: 55px; padding-left: 6px; }
+.pcb-layer-row .pcb-layer-hint { flex: 1; padding-right: 5px; }
+.pcb-layer-row:hover .pcb-layer-name, .pcb-layer-row:hover .pcb-layer-hint { background: #3584e4; color: #fff; }
+.pcb-layer-row .pcb-layer-name, .pcb-layer-row .pcb-layer-hint { height: 25px; line-height: 25px; }
+
+/* Select Copper Layer Pair（rec-pcb63 pairdlg：625×214；兩欄 102／126 寬、列高 25；箭頭 36×34；預設框 289×130，表格 277 寬） */
+.kd-dialog.pcb-layer-pair { width: max-content; min-width: 625px; }
+.pcb-layer-pair .kd-body { padding: 5px 11px 0 15px; }
+.pcb-pair-main { display: flex; align-items: flex-start; }
+.pcb-pair-col { flex: none; margin-top: 5px; }
+.pcb-pair-col:first-child { width: 102px; margin-right: 20px; }
+.pcb-pair-col:nth-child(2) { width: 126px; }
+.pcb-pair-title { height: 17px; line-height: 17px; margin-bottom: 5px; white-space: nowrap; }
+.pcb-pair-layers { background: #fff; height: 103px; }
+.pcb-pair-layer { display: flex; align-items: center; height: 25px; gap: 0; }
+.pcb-pair-layer input { margin: 0 6px 0 3px; width: 14px; height: 14px; }
+.pcb-pair-layer .pcb-layer-swatch { width: 20px; height: 25px; margin-right: 6px; }
+.kd-dialog .pcb-pair-add { flex: none; width: 36px; height: 34px; margin: 50px 10px 0 15px; color: #1d7fd0; }
+.kd-dialog .pcb-pair-add svg { stroke-width: 3; color: #1d7fd0; }
+.pcb-layer-pair .kd-box { flex: none; min-width: 289px; min-height: 130px; box-sizing: border-box; margin: 0; padding: 4px 5px 5px; }
+.pcb-pair-grid { min-width: 277px; border: 1px solid #c8c8c8; background: #fff; }
+.pcb-pair-grow { display: grid; grid-template-columns: 52px 34px 104px minmax(85px, 1fr); align-items: center; height: 29px; }
+.pcb-pair-ghead { height: 25px; background: #f2f2f2; color: #8a8a8a; border-bottom: 1px solid #d0d0d0; }
+.pcb-pair-ghead > span { padding: 0 6px; border-right: 1px solid #d0d0d0; text-align: center; }
+.pcb-pair-ghead > span:first-child { text-align: left; }
+.pcb-pair-gbody { overflow: auto; }
+.pcb-pair-grow.selected { background: #dbe8f8; }
+.pcb-pair-en { padding-left: 4px; }
+.pcb-pair-ic { display: flex; justify-content: center; }
+.pcb-pair-names { white-space: nowrap; }
+.kd-dialog .pcb-pair-grow input.pcb-pair-label { border: none; border-radius: 0; box-shadow: none; background: transparent; width: 100%; min-width: 0; height: 27px; padding: 0 4px; font: inherit; }
+.pcb-pair-names { padding: 0 6px; }
+.pcb-pair-delbar { margin-top: 10px; }
+.pcb-pair-delbar .kd-ibtn { width: 24px; height: 24px; }
+.pcb-layer-pair .kd-buttons { padding: 15px 11px 10px; }
+.pcb-layer-pair .kd-buttons .kd-btn { width: 85px; }

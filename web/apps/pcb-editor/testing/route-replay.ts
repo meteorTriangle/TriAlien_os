@@ -5,7 +5,8 @@
 // 螢幕換算：板座標 (X, Y) → (660 + (X − 100)·28.3, 312 + (Y − 95)·28.3) 取整（awk 的 %d），再換回板座標吸附 0.5 mm 格點。
 import { BoardDoc, EdaEditor, parse, serialize, type BoardShape, type SList, type Vec2 } from '@webos/eda-core';
 import { fs, path } from '@webos/eda-core/testing/env';
-import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, viaPlacement, type CustomTrackVia, type RouterMode, type RouterSettings } from '../route-tool';
+import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, viaPlacement, type CustomTrackVia, type RouterMode, type RouterSettings, type ViaType } from '../route-tool';
+import { nextLayerPair, type LayerPair, type LayerPairPreset } from '../layer-pair';
 import { nextCornerMode, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
@@ -73,13 +74,15 @@ export function recordedRuns(script: string): RecordedRun[] {
 
 /**
  * routedemo 的板種類與專案檔：base[-種類][-zone].kicad_pcb 是 KiCad 存過的起點（zone：obst 加一塊覆銅，rec-pcb59），
- * rules[-種類].kicad_pro 是 rules 版的專案檔（rules-sizes：再加預定義線寬 0.25／0.5／0.8 與兩種過孔，rec-pcb62）。
+ * rules[-種類].kicad_pro 是 rules 版的專案檔（rules-sizes：再加預定義線寬 0.25／0.5／0.8 與兩種過孔，rec-pcb62）；
+ * quad six（rec-pcb63）是六層的 quad，起點板是 base-six.kicad_pcb（KiCad 開過、只按了 + 的 sixopen），專案檔同 quad。
  */
 export function baseFiles(prep: readonly string[]): { board: string; project: string | null } {
   const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff');
   const zone = prep.includes('zone') ? '-zone' : '';
+  const board = kind === 'quad' && prep.includes('six') ? 'six' : `${kind}${zone}`;
   return {
-    board: path.join(ROUTE_FIXTURES, kind ? `base-${kind}${zone}.kicad_pcb` : 'base.kicad_pcb'),
+    board: path.join(ROUTE_FIXTURES, kind ? `base-${board}.kicad_pcb` : 'base.kicad_pcb'),
     project: prep.includes('rules') ? path.join(ROUTE_FIXTURES, kind ? `rules-${kind}.kicad_pro` : prep.includes('sizes') ? 'rules-sizes.kicad_pro' : 'rules.kicad_pro') : null,
   };
 }
@@ -117,6 +120,17 @@ export class RouteReplay {
   private sizeKeySession = -1;
   /** 開著的 Track and Via Dimensions 對話框：三個欄位的文字、焦點、是否全選。 */
   private dlg: { f: string[]; i: number; all: boolean } | null = null;
+  /** 層對與預設（16-E，rec-pcb63）：null＝還沒設過（最上、最下層）。 */
+  pair: LayerPair | null = null;
+  presets: LayerPairPreset[] = [];
+  /**
+   * 開著的 Select Layer（列出的層、要放的過孔、框的上緣在螢幕上的 y）或 Select Copper Layer Pair（兩欄勾的層、預設、選到的
+   * 列、Label 欄正在輸入的文字）。座標照 KiCad 的版面（dlgclick 是相對於框的左上角）。
+   */
+  private sel: { layers: string[]; type: ViaType; top: number } | null = null;
+  private pairDlg: { top: string; bottom: string; presets: LayerPairPreset[]; row: number; typing: string | null } | null = null;
+  /** Select Layer 在這次開啟中的位置（KiCad 記得對話框的位置：rec-pcb63 selpos）。 */
+  private selTop: number | null = null;
   private board;
   private world: { board: BoardShape; w: RouteWorld } | null = null;
   /** Interactive Router Settings（錄製的 `mode` 步驟會改）。 */
@@ -147,6 +161,7 @@ export class RouteReplay {
       trackWidth: () => (this.useCustom ? this.custom.track : this.trackIdx > 0 ? this.trackSizes[this.trackIdx] ?? null : null),
       viaSize: () => this.viaOverride(),
       autoTrackWidth: () => this.autoWidth,
+      layerPair: () => this.currentPair(),
       commit: (label, fn) => {
         this.editor.history.transaction(label, () => fn(routeOps(this.editor, this.doc.root, label, this.board.copperLayers)));
         this.board = this.doc.shape();
@@ -162,6 +177,16 @@ export class RouteReplay {
       },
       changed: () => undefined,
     });
+  }
+
+  /** 開著的 Select Layer 列出的層（測試用）。 */
+  get selectList(): string[] | null {
+    return this.sel ? [...this.sel.layers] : null;
+  }
+
+  currentPair(): LayerPair {
+    const cu = this.board.copperLayers;
+    return this.pair ?? [cu[0]!, cu[cu.length - 1]!];
   }
 
   /** Via 下拉選的預定義尺寸（0＝網路類別）。 */
@@ -221,6 +246,17 @@ export class RouteReplay {
       case 'dlg':
       case 'sleep':
         return;
+      // 選單列：只認得 Route › Set Layer Pair…（rec-pcb63）
+      case 'menu': {
+        const m = quoted(s)[0];
+        if (m !== 'Route/Set Layer Pair...') throw new Error(`重播不支援的步驟：${s}`);
+        const [top, bottom] = this.currentPair();
+        this.pairDlg = { top, bottom, presets: this.presets.map((p) => ({ ...p })), row: -1, typing: null };
+        return;
+      }
+      case 'dlgclick':
+        this.dialogClick(n[0]!, n[1]!);
+        return;
       // 右側工具列：只認得 Route Single Track（y 245，rec-pcb62 ctxi、qidle）
       case 'tb':
         if (n[0] !== 245) throw new Error(`重播不支援的步驟：${s}`);
@@ -240,8 +276,12 @@ export class RouteReplay {
         else if (args[0] === 'click' && this.screen?.[0] === 226 && this.screen[1] === 100) this.autoWidth = !this.autoWidth;
         else throw new Error(`重播不支援的步驟：${s}`);
         return;
-      // 對話框裡打字（rec-pcb62 qset）：全選時取代，否則接在後面
+      // 對話框裡打字（rec-pcb62 qset）：全選時取代，否則接在後面；層對預設的 Label 欄（rec-pcb63 presetlbl）
       case 'typ': {
+        if (this.pairDlg?.typing !== null && this.pairDlg?.typing !== undefined) {
+          this.pairDlg.typing += s.trim().slice(3).trim();
+          return;
+        }
         const d = this.dlg;
         if (!d) throw new Error('重播：typ 時沒有對話框');
         const text = s.trim().slice(3).trim();
@@ -280,12 +320,73 @@ export class RouteReplay {
     }
   }
 
+  /**
+   * 對話框裡點一下（座標相對於 KiCad 的框，rec-pcb63）。Select Layer：第一列的中心在 y 47、列高 25。Select Copper Layer
+   * Pair：上層欄的勾選框 x 26、下層欄 x 148，列的中心 y 64+25i；箭頭 (297,92) 加入預設；OK (569,187)；預設表格第一列
+   * 的中心 y 87、列高 29，Ena 欄 x 341，Label 欄 x 597（點了之後打字是 Label）。
+   */
+  private dialogClick(x: number, y: number): void {
+    if (this.sel) return this.pickRow(Math.floor((y - 35) / 25));
+    const d = this.pairDlg;
+    if (!d) throw new Error('重播：dlgclick 時沒有對話框');
+    this.commitLabel();
+    const cu = this.board.copperLayers;
+    const row = Math.floor((y - 52) / 25);
+    if (Math.abs(x - 26) < 10 && cu[row]) d.top = cu[row]!;
+    else if (Math.abs(x - 148) < 10 && cu[row]) d.bottom = cu[row]!;
+    else if (Math.abs(x - 297) < 18 && Math.abs(y - 92) < 17) d.presets.push({ top: d.top, bottom: d.bottom, enabled: true, label: '' });
+    else if (Math.abs(x - 569) < 43 && Math.abs(y - 187) < 17) {
+      this.pair = [d.top, d.bottom];
+      this.presets = d.presets;
+      this.pairDlg = null;
+    } else if (x >= 331 && x < 608 && y >= 73) {
+      const r = Math.floor((y - 73) / 29);
+      if (!d.presets[r]) return;
+      d.row = r;
+      // KiCad 編輯 Label 之後表格往右捲，Ena 欄捲出去了（presetlbl-1：之後點 Ena 的位置沒有改到勾選）
+      if (x >= 560) d.typing = '';
+    } else throw new Error(`重播：Select Copper Layer Pair 不認得的位置 (${x},${y})`);
+  }
+
+  /** Label 欄打完字（Enter 或點別的地方）。 */
+  private commitLabel(): void {
+    const d = this.pairDlg;
+    if (!d || d.typing === null) return;
+    if (d.typing && d.presets[d.row]) d.presets[d.row]!.label = d.typing;
+    d.typing = null;
+  }
+
+  /** Select Layer 選了第 i 列：線頭帶著那種過孔到那一層。 */
+  private pickRow(i: number): void {
+    const d = this.sel!;
+    const layer = d.layers[i];
+    if (!layer) return;
+    this.sel = null;
+    this.tool.placeViaTo(layer, d.type);
+  }
+
+  /** 開 Select Layer：通孔列出全部銅層，盲埋孔與微孔不列目前這一層；第一次開在游標正中（框高 58+25n）。 */
+  private openSelect(type: ViaType): void {
+    const cur = this.tool.layer;
+    if (!cur) return;
+    const cu = this.board.copperLayers;
+    const layers = type === 'through' ? [...cu] : cu.filter((l) => l !== cur);
+    const h = 58 + 25 * layers.length;
+    this.selTop ??= Math.round(screenPx(this.at.x, this.at.y)[1] + 1 - h / 2);
+    this.sel = { layers, type, top: this.selTop };
+  }
+
   private moveTo(x: number, y: number): void {
     this.at = cursorAt(x, y);
     if (this.mode === 'track' && this.tool.routing) this.tool.move(this.at);
   }
 
   private click(): void {
+    // Select Layer 開著時點的是游標下的那一列（rec-pcb63 selret：Enter 沒有關掉對話框，接著的點擊選了 In1.Cu）
+    if (this.sel) {
+      const y = screenPx(this.at.x, this.at.y)[1];
+      return this.pickRow(Math.floor((y - this.sel.top - 35) / 25));
+    }
     if (this.mode === 'track') {
       if (this.tool.routing) this.tool.click(this.at);
       else this.tool.begin(this.at);
@@ -298,6 +399,7 @@ export class RouteReplay {
 
   /** 佈線工具右鍵選單 Select Track/Via Width 的一項（main.ts 的 openRouterMenu）。 */
   private menuItem(p: string): void {
+    if (/^Select Layer and Place Micro Via(\.\.\.|…)?$/.test(p)) return this.openSelect('micro');
     const m = /^Select Track\/Via Width\/(.*)$/.exec(p);
     if (!m) throw new Error(`重播不支援的選單項目：${p}`);
     const label = m[1]!.replace(/(\.\.\.|…)$/, '');
@@ -357,6 +459,18 @@ export class RouteReplay {
   /** xdotool 的鍵名。 */
   key(k: string): void {
     if (this.dlg) return this.dialogKey(k);
+    if (this.sel) {
+      // Select Layer：Enter 沒有作用（selret），Esc 取消
+      if (k === 'Escape') this.sel = null;
+      else if (k !== 'Return') throw new Error(`重播：Select Layer 裡不支援的鍵 ${k}`);
+      return;
+    }
+    if (this.pairDlg) {
+      if (k === 'Return') this.commitLabel();
+      else if (k === 'Escape') this.pairDlg = null;
+      else throw new Error(`重播：Select Copper Layer Pair 裡不支援的鍵 ${k}`);
+      return;
+    }
     const routing = this.mode === 'track' && this.tool.routing;
     switch (k) {
       case 'x':
@@ -371,10 +485,13 @@ export class RouteReplay {
         if (this.mode === 'via') this.mode = 'select';
         else if (this.mode === 'track' && !this.tool.cancel()) this.mode = 'select';
         return;
-      case 'v':
+      // 待命時 V（Toggle Layer）在層對的兩層之間切換（推定：沒有錄到設了層對之後的 V）
+      case 'v': {
+        const [top, bottom] = this.currentPair();
         if (routing) this.tool.toggleVia();
-        else this.active = this.active === 'F.Cu' ? 'B.Cu' : 'F.Cu';
+        else this.active = this.active === top ? bottom : top;
         return;
+      }
       case 'slash':
         if (routing) this.tool.togglePosture();
         return;
@@ -383,9 +500,36 @@ export class RouteReplay {
         return;
       case 'Next':
       case 'Prior': {
-        const l = k === 'Next' ? 'B.Cu' : 'F.Cu';
+        const cu = this.board.copperLayers;
+        const l = k === 'Next' ? cu[cu.length - 1]! : cu[0]!;
         if (routing) this.tool.switchLayer(l);
         else this.active = l;
+        return;
+      }
+      // + ／ −（16-E，rec-pcb63 plusi、sixopen）：依疊層順序換作用層、到頭繞回；佈線中照 switchLayer 換層或打孔
+      case 'plus':
+      case 'minus': {
+        const cu = this.board.copperLayers;
+        const i = cu.indexOf(this.active);
+        const l = cu[(i + (k === 'plus' ? 1 : cu.length - 1)) % cu.length]!;
+        if (routing) this.tool.switchLayer(l);
+        else this.active = l;
+        return;
+      }
+      case 'alt+shift+v':
+        if (routing) this.tool.toggleVia('blind');
+        return;
+      case 'ctrl+v':
+        if (routing) this.tool.toggleVia('micro');
+        return;
+      // 選層打孔：只在佈線中（seli：選取工具時按 < 沒有對話框）
+      case 'less':
+      case 'alt+less':
+        if (routing) this.openSelect(k === 'less' ? 'through' : 'blind');
+        return;
+      case 'shift+v': {
+        const next = nextLayerPair(this.currentPair(), this.presets, this.board.copperLayers);
+        if (next) this.pair = next;
         return;
       }
       // 轉角模式（16-C，rec-pcb61）：只在佈線工具裡有作用（pre：選取工具時按 Ctrl+Alt+W 沒有改）

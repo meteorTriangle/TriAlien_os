@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { fs, path } from '@webos/eda-core/testing/env';
 import { expectedItems, matchItems, recordedRuns, RouteReplay, ROUTE_FIXTURES, routedItems } from './testing/route-replay';
+import { nextLayerPair, readLayerPairPresets, writeLayerPairPresets } from './layer-pair';
 
 /** 不能重播或不比的實驗。 */
 const SKIP: Record<string, string> = {
@@ -33,10 +34,11 @@ const SCRIPTS: [string, string][] = [
   ['rec-pcb60.sh', 'pcb60-'],
   ['rec-pcb61.sh', 'pcb61-'],
   ['rec-pcb62.sh', 'pcb62-'],
+  ['rec-pcb63.sh', 'pcb63-'],
 ];
 
 /** KiCad 也沒有放下任何東西的實驗（只看對話框、選單，或 Esc 取消）：比對我們同樣是空的。 */
-const EMPTY = new Set(['qdlg', 'ctxr', 'ctxi', 'qpow', 'qidle']);
+const EMPTY = new Set(['qdlg', 'ctxr', 'ctxi', 'qpow', 'qidle', ...'pairdlg plusi preset presetlbl sel1 selb seli sel selm selpos shiftv sixopen'.split(' ')]);
 
 describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步驟重播）', () => {
   for (const [script, prefix] of SCRIPTS) {
@@ -55,7 +57,7 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
   }
 
   it('每支腳本的實驗都讀到了', () => {
-    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27]);
+    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41]);
   });
 });
 
@@ -287,5 +289,66 @@ describe('線寬與過孔尺寸（16-D，rec-pcb62）', () => {
     expect(p.custom).toEqual({ track: 0.2, viaDiameter: 0.5, viaDrill: 0.3 });
     const v = sizes().run(['start 96 106', 'glide 96 106 100 106', 'key q', 'key ctrl+a', 'typ 0.33', 'key Tab', 'key ctrl+a', 'typ 0.9', 'key Tab', 'key ctrl+a', 'typ 0.45', 'key Return']);
     expect(v.custom).toEqual({ track: 0.33, viaDiameter: 0.9, viaDrill: 0.45 });
+  });
+});
+
+describe('過孔種類、換層、層對（16-E，rec-pcb63）', () => {
+  const quad = (six = false): RouteReplay =>
+    new RouteReplay(
+      fs.readFileSync(path.join(ROUTE_FIXTURES, six ? 'base-six.kicad_pcb' : 'base-quad.kicad_pcb'), 'utf8'),
+      JSON.parse(fs.readFileSync(path.join(ROUTE_FIXTURES, 'rules-quad.kicad_pro'), 'utf8')),
+    );
+  const steps = (s: RouteReplay, ks: string[]): string[] => ks.map((k) => (s.run([`key ${k}`]), s.active));
+
+  it('待命時 +／− 依疊層順序換作用層、到頭繞回；PgDn／PgUp 是最下、最上層（plusi、sixopen）', () => {
+    expect(steps(quad(), ['plus', 'plus', 'plus', 'plus', 'minus', 'minus'])).toEqual(['In1.Cu', 'In2.Cu', 'B.Cu', 'F.Cu', 'B.Cu', 'In2.Cu']);
+    expect(steps(quad(true), ['plus', 'plus', 'plus', 'plus', 'plus', 'plus', 'Next', 'Prior'])).toEqual(['In1.Cu', 'In2.Cu', 'In3.Cu', 'In4.Cu', 'B.Cu', 'F.Cu', 'B.Cu', 'F.Cu']);
+  });
+
+  it('佈線中 + 立刻換工具列的層；V、Alt+Shift+V、Ctrl+V、選層打孔要等放下才換（plusr-1、blind-v、micro-v、selc-after）', () => {
+    const go = ['start 92.5 95', 'glide 92.5 95 100 95'];
+    expect(quad().run([...go, 'key plus']).active).toBe('In1.Cu');
+    for (const k of ['v', 'alt+shift+v', 'ctrl+v']) expect(quad().run([...go, `key ${k}`]).active, k).toBe('F.Cu');
+    const s = quad().run([...go, 'key less', 'dlgclick 65 97']);
+    expect(s.active).toBe('F.Cu');
+    expect(s.tool.pendingVia).toEqual({ to: 'In2.Cu', type: 'through' });
+  });
+
+  it('Select Layer：通孔列出全部銅層，盲埋孔與微孔不列目前這一層（sel、selb、selm-dlg、sel1、sel1t）', () => {
+    const go = ['start 92.5 95', 'glide 92.5 95 100 95'];
+    expect(quad().run([...go, 'key less']).selectList).toEqual(['F.Cu', 'In1.Cu', 'In2.Cu', 'B.Cu']);
+    expect(quad().run([...go, 'key alt+less']).selectList).toEqual(['In1.Cu', 'In2.Cu', 'B.Cu']);
+    expect(quad().run([...go, "ctxdo selm 'Select Layer and Place Micro Via...'"]).selectList).toEqual(['In1.Cu', 'In2.Cu', 'B.Cu']);
+    const in1 = ['key plus', 'start 112.5 100', 'glide 112.5 100 106 100'];
+    expect(quad().run([...in1, 'key alt+less']).selectList).toEqual(['F.Cu', 'In2.Cu', 'B.Cu']);
+    expect(quad().run([...in1, 'key less']).selectList).toEqual(['F.Cu', 'In1.Cu', 'In2.Cu', 'B.Cu']);
+    // 待命時按 < 沒有對話框（seli）
+    expect(quad().run(['key less']).selectList).toBeNull();
+  });
+
+  it('層對預設存在專案檔 board.layer_pairs，鍵和 KiCad 相同（preset、presetlbl）', () => {
+    const p = quad().run(recordedRuns('rec-pcb63.sh').find((r) => r.name === 'preset')!.steps);
+    expect(writeLayerPairPresets(p.presets)).toEqual([
+      { bottomLayer: 6, enabled: true, topLayer: 4 },
+      { bottomLayer: 6, enabled: true, topLayer: 0 },
+    ]);
+    const l = quad().run(recordedRuns('rec-pcb63.sh').find((r) => r.name === 'presetlbl')!.steps);
+    expect(writeLayerPairPresets(l.presets)).toEqual([
+      { bottomLayer: 6, enabled: true, name: 'inner', topLayer: 4 },
+      { bottomLayer: 6, enabled: true, topLayer: 0 },
+    ]);
+    expect(readLayerPairPresets({ board: { layer_pairs: writeLayerPairPresets(l.presets) } }, ['F.Cu', 'In1.Cu', 'In2.Cu', 'B.Cu'])).toEqual(l.presets);
+  });
+
+  it('Shift+V：最外兩層再接啟用的預設，依序循環；沒有預設時不動（preset-sv1～3、shiftv）', () => {
+    const run = recordedRuns('rec-pcb63.sh').find((r) => r.name === 'preset')!;
+    const at = run.steps.indexOf('frame preset-after');
+    const s = quad().run(run.steps.slice(0, at));
+    expect(s.currentPair()).toEqual(['F.Cu', 'In2.Cu']);
+    const seq = [1, 2, 3].map(() => (s.run(['key shift+v']), s.currentPair().join('/')));
+    expect(seq).toEqual(['F.Cu/B.Cu', 'In1.Cu/In2.Cu', 'F.Cu/In2.Cu']);
+    const n = quad().run(['key shift+v']);
+    expect(n.pair).toBeNull();
+    expect(nextLayerPair(['F.Cu', 'B.Cu'], [{ top: 'In1.Cu', bottom: 'In2.Cu', enabled: false, label: '' }], ['F.Cu', 'In1.Cu', 'In2.Cu', 'B.Cu'])).toBeNull();
   });
 });
