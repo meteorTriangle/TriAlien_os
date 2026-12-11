@@ -282,6 +282,9 @@ const PCBNEW_CONTEXT_ONLY = [
   // 16-G：Unroute Selected、Break Track（走線、焊盤、封裝的右鍵；Break Track 也在佈線工具待命時的右鍵）
   'pcbnew.InteractiveSelection.unrouteSelected',
   'pcbnew.InteractiveRouter.BreakTrack',
+  // 16-H：Drag 45 Degree Mode（D）、Drag Free Angle（G）（走線、過孔的右鍵與佈線工具待命時；封裝的拖曳還沒做）
+  'pcbnew.InteractiveRouter.Drag45Degree',
+  'pcbnew.InteractiveRouter.DragFreeAngle',
   'pcbnew.Array.createArray',
   'pcbnew.EditorControl.toggleLock',
   'pcbnew.EditorControl.lock',

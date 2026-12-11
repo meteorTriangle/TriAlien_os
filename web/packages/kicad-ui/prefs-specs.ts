@@ -301,7 +301,6 @@ export const PCB_EDITING_SPEC: FormSpec = {
               { value: 'drag45', label: 'Drag (45 degree mode)' },
               { value: 'dragFree', label: 'Drag (free angle)' },
             ],
-            disabled: 'Dragging tracks with the router is not implemented yet.',
           },
           { kind: 'radio', key: 'flip', label: 'Flip board items:', inline: true, default: 'lr', options: [{ value: 'lr', label: 'Left/right' }, { value: 'tb', label: 'Top/bottom' }] },
           check('freePads', 'Allow free pads', false, 'Pads always move with their footprint.'),

@@ -199,6 +199,7 @@ import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
 import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, selectedRoutePads, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type RouterSettings, type ViaType } from './route-tool';
+import { applyDrag, DragSession, dragStart, type DragMode } from './track-drag';
 import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, selectedCopper, unrouteSelection } from './track-connect';
 import { applyCleanupPlan, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from './track-cleanup';
 import { cleanupTracksDialog } from './cleanup-dialog';
@@ -626,6 +627,19 @@ function routeBaseCompiled(): CompiledBoard | null {
   const key = `${net}|${router.placed.length}`;
   if (routeBase && routeBase.key === key && routeBase.prims === scene.prims) return routeBase.compiled;
   const placed = new Set<SList>(router.placed);
+  const netRats = (p: Prim): boolean => p.layer === 'ratsnest' && p.net === net;
+  if (router.placed.length === 0 || routeRats?.net !== net) routeRats = { net, prims: scene.prims.filter(netRats) };
+  const frozen = routeRats.prims;
+  const at = scene.prims.findIndex(netRats);
+  const src = scene.prims.filter((p) => !netRats(p));
+  src.splice(at < 0 ? src.length : at, 0, ...frozen);
+  const prims = netFocusPrims(src.filter((p) => !(p.node && placed.has(p.node))), net);
+  routeBase = { compiled: compileBoard(prims, () => new Path2D()), key, prims: scene.prims };
+  return routeBase.compiled;
+}
+
+/** 佈線、拖曳中的底圖：網路 net 的物件提亮 0.5，其他 RGB×0.5（見 routeBaseCompiled）。 */
+function netFocusPrims(src: readonly Prim[], net: string): Prim[] {
   const nodes = new Set<SList>();
   for (const t of board.tracks) if (t.net === net) nodes.add(t.node);
   for (const v of board.vias) if (v.net === net) nodes.add(v.node);
@@ -633,26 +647,16 @@ function routeBaseCompiled(): CompiledBoard | null {
   // 焊盤的間距外框、孔、編號是另外的圖元（node 是焊盤）：跟著焊盤一起提亮（rec-pcb52 x1-mid：J1.1 的外框變淺粉紅、孔變灰）
   for (const p of scene.prims) if (p.kind === 'pad' && p.pad.net === net && p.node) nodes.add(p.node);
   const dim = (hex: string): string => scaleHex(hex, 0.5);
-  const netRats = (p: Prim): boolean => p.layer === 'ratsnest' && p.net === net;
-  if (router.placed.length === 0 || routeRats?.net !== net) routeRats = { net, prims: scene.prims.filter(netRats) };
-  const frozen = routeRats.prims;
-  const at = scene.prims.findIndex(netRats);
-  const src = scene.prims.filter((p) => !netRats(p));
-  src.splice(at < 0 ? src.length : at, 0, ...frozen);
-  const prims = src
-    .filter((p) => !(p.node && placed.has(p.node)))
-    .map((p): Prim => {
-      const mine = p.kind === 'pad' ? p.pad.net === net : p.layer === 'ratsnest' ? p.net === net : !!p.node && nodes.has(p.node);
-      if (p.kind === 'hole') return mine ? { ...p, color: tintHex(p.color, 0.5), ringColor: tintHex(p.ringColor, 0.5) } : { ...p, color: dim(p.color), ringColor: dim(p.ringColor) };
-      if (mine && p.layer === 'ratsnest') {
-        // 半透明的飛線先疊到背景上再提亮、不透明（rec-pcb52 x3-fixed：U1.4→J1.3 約 (128,163,173)，平常 (31,127,140)）
-        return { ...p, color: tintHex(overHex(p.color, p.alpha, palette.background.hex), 0.5), alpha: 1 } as Prim;
-      }
-      if (mine) return p.layer === 'padnum' ? p : ({ ...p, color: tintHex(p.color, 0.5) } as Prim);
-      return { ...p, color: dim(p.color) } as Prim;
-    });
-  routeBase = { compiled: compileBoard(prims, () => new Path2D()), key, prims: scene.prims };
-  return routeBase.compiled;
+  return src.map((p): Prim => {
+    const mine = p.kind === 'pad' ? p.pad.net === net : p.layer === 'ratsnest' ? p.net === net : !!p.node && nodes.has(p.node);
+    if (p.kind === 'hole') return mine ? { ...p, color: tintHex(p.color, 0.5), ringColor: tintHex(p.ringColor, 0.5) } : { ...p, color: dim(p.color), ringColor: dim(p.ringColor) };
+    if (mine && p.layer === 'ratsnest') {
+      // 半透明的飛線先疊到背景上再提亮、不透明（rec-pcb52 x3-fixed：U1.4→J1.3 約 (128,163,173)，平常 (31,127,140)）
+      return { ...p, color: tintHex(overHex(p.color, p.alpha, palette.background.hex), 0.5), alpha: 1 } as Prim;
+    }
+    if (mine) return p.layer === 'padnum' ? p : ({ ...p, color: tintHex(p.color, 0.5) } as Prim);
+    return { ...p, color: dim(p.color) } as Prim;
+  });
 }
 
 /** RGB 乘上 k（變暗）。 */
@@ -939,7 +943,7 @@ function draw(): void {
     view = fitView(fitBox(), w, hh, FIT_MARGIN);
     fitted = true;
   }
-  if (interacting > 0 && snapshot && lastDrawMs > 30 && !moving) {
+  if (interacting > 0 && snapshot && lastDrawMs > 30 && !moving && !trackDrag) {
     // 用上一張圖：新視圖下舊圖的位置與比例
     const k = view.scale / snapshot.view.scale;
     const flip = model.flip ? -1 : 1;
@@ -950,11 +954,11 @@ function draw(): void {
     ctx.fillRect(0, 0, pw, ph);
     ctx.drawImage(snapshot.bitmap, dx, dy, snapshot.bitmap.width * k, snapshot.bitmap.height * k);
   } else {
-    const rb = moving ? null : routeBaseCompiled();
-    const st = drawBoard(ctx, moving ? moving.base : rb ?? compiled, view, w, hh, dpr, {
+    const rb = moving || trackDrag ? null : routeBaseCompiled();
+    const st = drawBoard(ctx, moving ? moving.base : trackDrag ? trackDrag.base : rb ?? compiled, view, w, hh, dpr, {
       background: palette.background.hex,
       grid: gridShown() ? { step: gridStep, color: palette.grid.hex, origin: gridOrigin(), minSpacing: prefs.minGridSpacing, style: prefs.gridStyle, thickness: prefs.gridThickness } : null,
-      boardArea: boardArea && model.objects.boardAreaShadow !== false ? { path: boardArea, ...areaColor(), ...(rb ? { color: scaleHex(areaColor().color, 0.5) } : {}) } : null,
+      boardArea: boardArea && model.objects.boardAreaShadow !== false ? { path: boardArea, ...areaColor(), ...(rb || trackDrag ? { color: scaleHex(areaColor().color, 0.5) } : {}) } : null,
       layerAlpha: layerAlphaOf,
       flip: model.flip,
       overlay: drawOverlay,
@@ -1027,6 +1031,7 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
     c.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
   }
   if (drawPreview) drawItems(c, drawPreview.items, scale, undefined, la);
+  if (trackDrag) drawTrackDrag(c, scale);
   drawDrcMarkers(c, scale);
   if (tool === 'track') {
     const pv = router.preview();
@@ -2054,6 +2059,72 @@ function breakTrackAt(p: { x: number; y: number } | null): void {
   editor.history.transaction('Break Track', () => breakTrackOps(routeOps(editor, doc.root, 'Break Track', board.copperLayers), hit));
   selected = [];
   docChanged();
+}
+
+/**
+ * 拖曳走線（16-H，track-drag）：D／G（熱鍵在游標處，右鍵選單在按右鍵的地方）、選取工具按住走線或過孔拖（Preferences ›
+ * Editing Options › Track mouse-drag mode，預設 Drag (45 degree mode)）。拖曳中藏掉整條舊線，新的線用佈線線頭的顏色畫；
+ * 點擊（按住拖的是放開）固定，Esc 取消。Walk around 模式時 D 會繞過障礙物（Router Settings）。
+ */
+let trackDrag: { s: DragSession; base: CompiledBoard; mouse: boolean } | null = null;
+
+function startTrackDrag(mode: DragMode, p: { x: number; y: number } | null, mouse: boolean): boolean {
+  if (!p || (tool !== 'select' && tool !== 'track') || moving || router.routing || trackDrag) return false;
+  const st = dragStart(board, snap(p), mode, model.active);
+  if (!st) return false;
+  const s = new DragSession(st, { mode, world: routerSettings.mode === 'walkaround' ? routeWorld() : null, optimizeEntire: routerSettings.optimizeEntire });
+  const hidden = s.hidden;
+  // 底圖同佈線中：拖的網路提亮、其他變暗（rec-pcb67 dobst2-mid）
+  const src = scene.prims.filter((q) => !(q.node && hidden.has(q.node)));
+  trackDrag = { s, base: compileBoard(s.net ? netFocusPrims(src, s.net) : src, () => new Path2D()), mouse };
+  setSelection([]);
+  requestDraw();
+  actionsRef?.notify();
+  return true;
+}
+
+function finishTrackDrag(commit: boolean): void {
+  const d = trackDrag;
+  trackDrag = null;
+  if (d && commit && d.s.changed) {
+    const label = 'Drag';
+    editor.history.transaction(label, () => {
+      const ops = routeOps(editor, doc.root, label, board.copperLayers);
+      applyDrag({ segment: ops.segment, remove: ops.remove, moveVia: (node, at) => editor.edit(label, node, () => void node.child('at')?.items.splice(1, 2, at.x, at.y)) }, d.s.result);
+    });
+    selected = [];
+    docChanged();
+  }
+  requestDraw();
+  actionsRef?.notify();
+}
+
+/** 拖曳中的線（層的顏色、原本的線寬）與過孔（淺灰的圓、孔是背景色；rec-pcb67 dvia-mid）。 */
+function drawTrackDrag(c: CanvasRenderingContext2D, scale: number): void {
+  const r = trackDrag!.s.result;
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  for (const { line, pts } of r.lines) {
+    if (pts.length < 2) continue;
+    c.strokeStyle = palette.layers[line.layer]?.hex ?? '#c83434';
+    c.lineWidth = Math.max(line.width, 1 / scale);
+    c.beginPath();
+    pts.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
+    c.stroke();
+  }
+  if (r.via) {
+    const { at, via } = { at: r.via.at, via: r.via.via };
+    c.fillStyle = '#c8c8c8';
+    c.beginPath();
+    c.arc(at.x, at.y, via.size / 2, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = palette.background.hex;
+    c.beginPath();
+    c.arc(at.x, at.y, via.drill / 2, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
 }
 
 /** Cleanup Tracks and Vias 的選項（KiCad 記住上次的勾選）。 */
@@ -3591,6 +3662,11 @@ async function main(): Promise<void> {
   a('pcbnew.InteractiveEdit.deleteFull', () => deleteCopper('Delete Full Track', fullTrackSelection(board, selected)), hasCopperSel);
   a('pcbnew.GlobalEdit.cleanupTracksAndVias', () => void openCleanupTracks(), () => tool === 'select' && !moving);
   a('pcbnew.InteractiveRouter.BreakTrack', () => breakTrackAt(ctxPoint ?? (hover ? snap(hover) : null)), () => tool === 'select' || (tool === 'track' && !router.routing));
+  // 拖曳（16-H，rec-pcb67／68）：熱鍵在游標處；從右鍵選單（游標在選單上、不在畫布裡）是按右鍵的地方
+  const dragAt = (): { x: number; y: number } | null => (cursorInside && hoverRaw ? hoverRaw : ctxPoint);
+  const canDrag = (): boolean => (tool === 'select' || tool === 'track') && !moving && !trackDrag && !router.routing;
+  a('pcbnew.InteractiveRouter.Drag45Degree', () => void startTrackDrag('45', dragAt(), false), canDrag);
+  a('pcbnew.InteractiveRouter.DragFreeAngle', () => void startTrackDrag('free', dragAt(), false), canDrag);
   // 盲埋孔與微孔（16-E，rec-pcb63）：往層對的另一層；選層打孔（<、Alt+<、右鍵）開 Select Layer。待命時按 < 沒有作用（seli）
   a('pcbnew.InteractiveRouter.PlaceBlindVia', () => router.toggleVia('blind'), () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.PlaceMicroVia', () => router.toggleVia('micro'), () => tool === 'track' && router.routing);
@@ -3697,7 +3773,8 @@ async function main(): Promise<void> {
       const pk = picking;
       picking = null;
       pk.resolve(null);
-    } else if (moving) finishMove(false);
+    } else if (trackDrag) finishTrackDrag(false);
+    else if (moving) finishMove(false);
     else if (dragBox) dragBox = null;
     else if (tool === 'draw') {
       if (!drawTool.cancel()) endTools();
@@ -4016,6 +4093,11 @@ function attachMouse(): void {
       return;
     }
     if (e.button !== 0) return;
+    // D／G 拖曳中：點擊固定（選取工具與佈線工具待命時都可以拖）
+    if (trackDrag) {
+      if (!trackDrag.mouse) finishTrackDrag(true);
+      return;
+    }
     const mods = { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
     if (tool === 'draw' || (tool === 'zone' && pendingZone)) {
       drawTool.click(world(pos(e)), mods);
@@ -4136,12 +4218,18 @@ function attachMouse(): void {
         // 不論焊盤原本有沒有選取；訊息面板上面是焊盤、下面是封裝）。群組裡的封裝的焊盤已經換成群組，會移動整個群組。
         const fpPick = hit.fp ? picks.byNode.get(hit.fp) : undefined;
         setSelection(fpPick ? [fpPick, hit] : [hit]);
+      } else if (hit && (hit.kind === 'track' || hit.kind === 'via') && prefs.trackDrag !== 'move' && startTrackDrag(prefs.trackDrag === 'dragFree' ? 'free' : '45', press.raw, true)) {
+        // 按住走線或過孔拖：路由器的拖曳（Track mouse-drag mode，rec-pcb67 mdrag）
       } else if (hit) {
         if (!selected.includes(hit) && !(hit.fp && selected.some((s) => s.node === hit.fp))) setSelection([hit]);
         startMove('drag', press.raw);
       } else dragBox = { a: press.raw, b: press.raw, crossing: false };
     }
     if (moving) updateMove(hoverRaw);
+    if (trackDrag) {
+      trackDrag.s.update(snap(hoverRaw));
+      requestDraw();
+    }
     if (dragBox && press) {
       dragBox.b = hoverRaw;
       // 方向看螢幕：翻面檢視時世界座標左右相反
@@ -4179,6 +4267,7 @@ function attachMouse(): void {
       press = null;
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
       if (moving && moving.mode === 'drag') finishMove(true);
+      else if (trackDrag?.mouse) finishTrackDrag(true);
       else if (dragBox) {
         const b = dragBox;
         dragBox = null;

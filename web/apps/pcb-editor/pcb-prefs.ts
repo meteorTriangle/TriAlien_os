@@ -32,6 +32,8 @@ export interface PcbPrefs {
   /** 度。 */
   rotateStep: number;
   flip: 'lr' | 'tb';
+  /** Editing Options › Track mouse-drag mode（16-H）：選取工具按住走線拖時。 */
+  trackDrag: 'move' | 'drag45' | 'dragFree';
   escClearsHighlight: boolean;
   /** Ctrl 點擊：切換選取，或高亮焊盤／走線的網路。 */
   ctrlClick: 'toggle' | 'highlight';
@@ -60,6 +62,7 @@ function fromValues(display: Record<string, unknown>, editing: Record<string, un
     padClearance: d.padClearance === true,
     rotateStep: Number(e.rotateStep),
     flip: e.flip === 'tb' ? 'tb' : 'lr',
+    trackDrag: e.trackDrag === 'move' || e.trackDrag === 'dragFree' ? e.trackDrag : 'drag45',
     escClearsHighlight: e.escClearsHighlight === true,
     ctrlClick: e.ctrlClick === 'highlight' ? 'highlight' : 'toggle',
     pageLimits: e.pageLimits === true,

@@ -192,7 +192,7 @@
 |---|---|---|---|---|
 | 資料模型與連通性（eda-core） | 12 | ✅ | Phase 12：18 塊板的飛線數與 kicad-cli 相同 |  |
 | 電路板檢視 | 10、15 | 🔶 | D15-1、D15-4；`pcb-core/scene.oracle.test.ts`（closeup 與 6 個變化、14 塊示範板、vme-wren、jetson 與 `kicad-cli pcb export svg` 逐層比對）、`board-canvas.test.ts`；Chromium 對照 rec-pcb 截圖 | `apps/pcb-editor` 的畫布（Canvas 2D 分批）；字型是 Helvetica 不是 Newstroke；小於 1.5 px 的文字不畫 |
-| 選取與基本編輯（點選、框選、Selection Filter、移動、旋轉、翻面、刪除、復原、Properties、訊息面板、存檔順序） | 15 | 🔶 | D15-5、D15-6；`pcb-core/board-edit.oracle.test.ts`（67 個運算結果與 KiCad 逐位元組相同）、`board-select.test.ts`（錄製的點選、框選、旋轉中心與 11 個 GUI 操作的存檔）、`save-order.test.ts`；Chromium `pcb15c.cjs` | 拖曳走線是平移（KiCad 是佈線器的 45° 拖曳，Phase 16）；標註的旋轉與翻面在 15-D；Properties 的 Net 不能改；移動中不能旋轉；復原後 uuid 不換（KiCad 會換） |
+| 選取與基本編輯（點選、框選、Selection Filter、移動、旋轉、翻面、刪除、復原、Properties、訊息面板、存檔順序） | 15 | 🔶 | D15-5、D15-6；`pcb-core/board-edit.oracle.test.ts`（67 個運算結果與 KiCad 逐位元組相同）、`board-select.test.ts`（錄製的點選、框選、旋轉中心與 11 個 GUI 操作的存檔）、`save-order.test.ts`；Chromium `pcb15c.cjs` | 標註的旋轉與翻面在 15-D；Properties 的 Net 不能改；移動中不能旋轉；復原後 uuid 不換（KiCad 會換） |
 | 電路板設定（全部分頁，含【v10】調校設定檔、【v10】圖形化規則編輯器） | 15 | 🔶 | D15-22；`pcb-core/stackup.test.ts`（2／4／6 層預設疊層與 KiCad 逐位元組相同）、`apps/pcb-editor/project-file.test.ts`；Chromium 照 rec-pcb20／21 操作 23 個實驗並存檔，22 個與 KiCad 逐位元組相同，另一個是刻意差異 | 15-G1：18 頁讀寫（只寫開過的頁、疊層、銅層數、Text Variables 寫進板子、網路類別、自訂規則檢查）。尚未支援的按鈕先停用：Add User Defined Layer、增刪介電層、材料清單、Import Settings、Import colors、調校設定檔與元件類別的新增；圖形化規則編輯器未做 |
 | 放置與排列（封裝、打包移動、陣列、相對定位、精確移動、翻面、鎖定、群組、【v10】設計區塊、【v9】多通道） | 15 | 🔶 | D15-25、D15-26、D15-27、D15-28；`apps/pcb-editor/placement.oracle.test.ts`（31 項，與 KiCad 10.0.8 存出的檔相同）、`pcb-core/multichannel.oracle.test.ts`（10 項）、`pcb-core/design-block.oracle.test.ts`（16 項）、`pcb-core/net-propagate.test.ts`、`eda-core/geom/stroke-font.test.ts`（文字排版外框 66 筆）；Chromium 照錄製操作 81 個實驗 | 15-H1：右鍵選單、Move Exactly、Position Relative To、Create Array、Align／Distribute、Lock、Duplicate、Swap、Pack and Move；15-H2：群組（建立、解散、加入、移出、進入／離開、巢狀、Group Properties、命名群組的標題列）、移動後走線與過孔跟著焊盤改網路、焊盤的 M 與拖曳、多選的訊息面板；15-H3a：多通道（產生規則區、Repeat Layout、規則區 Placement 頁，規則區的顯示、點選、Properties 與訊息面板）；15-H3b：設計區塊（面板、存成區塊、放置、連結群組的 Place／Save to Linked／Apply Design Block Layout、Properties／刪除／新庫／釘選，PCB 的 Preferences 有路徑與庫表管理）。預覽沒有格點 |
 | 繪圖（含【v10】圓角矩形、條碼、網紋填充、精確點編輯；尺寸標註、匯入圖形） | 15 | 🔶 | D15-7～D15-11；`apps/pcb-editor/draw.gui.test.ts` 59 項（rec-pcb9～pcb12 的 59 個 KiCad 存檔）、`pcb-core/board-edit.oracle.test.ts`（dimlab 9 個運算）、`dimension.test.ts`、`barcode/kicad.test.ts`（205 個 kicad-cli 條碼符號）、`barcode.oracle.test.ts`、`table.test.ts`；Chromium `pcb15d.cjs`、`pcb15d2.cjs`（App 裡畫完存檔與 KiCad 相同） | 線、弧、矩形（含圓角）、圓、多邊形、貝茲、文字、文字方塊、覆銅／規則區域／非銅區、五種標註、點、條碼（五種碼制）、表格與它們的屬性對話框；Data Matrix 4/62 個符號內容不同（大小相同）；表格加減欄列與合併格子、匯入圖形、拖曳編輯點改形狀未做 |
@@ -214,7 +214,7 @@
 | 模式：高亮衝突、繞行、推擠；姿態、轉角模式、弧形走線 | 16 | 🔶 | D16-1、D16-2、D16-3；rec-pcb56～61（`kicad10/dialogs/pcb-editor/routing.md`）；`pcb-core/route-world.ts`、`walkaround.ts`、`corner.ts` + 測試、`apps/pcb-editor/route.oracle.test.ts`（39 個實驗的存檔與 KiCad 相同）；Chromium `replay.cjs` 40 個存檔相同、畫面對照 | Highlight collisions 照 KiCad（碰撞標示、不給放、Allow DRC violations、Free angle mode）；Walk around 照 KiCad 繞過焊盤、整排焊盤、走線、過孔，停在障礙物與板框前面，覆銅不算障礙；轉角模式 45／90／弧 45／弧 90（Ctrl+W 等、Ctrl+/）與 `(arc …)` 存檔照 KiCad（弧中點容許 1 nm）；KiCad 一邊滑一邊算時留下的起點小段（弧形模式、x2t 的三段）與 Highlight 時的先斜還不同；推擠（16-I）還沒做，先照 Highlight 標示、不給放；`router.ts` 的舊原型沒有接到佈線工具 |
 | 過孔（通孔、盲埋孔、微孔）、選層打孔、換層、via 尺寸、線寬 | 16 | ✅ | D16-4、D16-5；rec-pcb62、rec-pcb63（`kicad10/dialogs/pcb-editor/routing.md`）；`apps/pcb-editor/route-tool.ts`、`layer-pair.ts`、`main.ts`；`route.oracle.test.ts`（68 個實驗的存檔與 KiCad 相同）；Chromium `replay.cjs` 68 個相同 | 線寬與過孔尺寸：W／Shift+W、'／\ 循環（佈線中第一下 W 照 KiCad 不換）、自動線寬、Q 的 Track and Via Dimensions 對話框、Track／Via 下拉、佈線選單（Select Track/Via Width 的勾選）照 KiCad；通孔、盲埋孔、微孔（V、Alt+Shift+V、Ctrl+V）的目標層與存檔、+／−／PgUp／PgDn 換層（四層、六層）、佈線中換層何時打孔、Select Layer（<、Alt+<、右鍵）、Select Copper Layer Pair 對話框與預設（`.kicad_pro` 的 `layer_pairs`）、Shift+V、工具列的層對圖示照 KiCad；停用的預設 Shift+V 是否跳過沒錄到（推定跳過） |
 | 取消佈線、刪除整條、切斷走線、清理走線 | 16 | ✅ | D16-7；rec-pcb65、rec-pcb66（`kicad10/dialogs/pcb-editor/routing.md`）；`apps/pcb-editor/track-connect.ts`、`track-cleanup.ts`、`cleanup-dialog.ts`；`route.oracle.test.ts`（rec-pcb65 30 個實驗的存檔與 KiCad 相同、Build Changes 的清單）；Chromium `replay.cjs` 30 個相同 | Back（Unroute Segment）、右鍵 Unroute Selected、Shift+Del（Delete Full Track）、Break Track、Tools › Cleanup Tracks & Vias（七個清理項目、篩選、清單、Update PCB）照 KiCad；Refill zones 與清單點一列時在板上標示沒做；Filter by net／net class 沒有錄到 |
-| 拖曳 | 16 | ❌ |  | 16-H |
+| 拖曳走線（D 45°、G 自由角度、選取工具按住拖） | 16 | ✅ | D16-8；rec-pcb67、rec-pcb68（`kicad10/dialogs/pcb-editor/routing.md`）；`apps/pcb-editor/track-drag.ts`；`route.oracle.test.ts`（28 個實驗的存檔與 KiCad 相同）；Chromium `replay.cjs` 28 個相同 | 拖一段、轉角、過孔，Walk around 繞過障礙物，Optimize entire track being dragged，右鍵與 Preferences 的 Track mouse-drag mode 照 KiCad；拖封裝帶走線、Shove 模式的拖曳（16-I）沒做 |
 | 長度調校（單線、差分對長度與偏移）、【v10】時域調校、【v10】調校設定檔 | 16 | 🔶 | `pcb-core/router.ts` (`buildMeander`/`lengthToDelayPs`) | 蛇形長度調校與時域延遲換算完成；畫布互動待接 |
 | 4–32 層、盲埋孔與微孔 | 16 | 🔶 | `eda-core` + `pcb-core/setup.ts` | 疊層支援 2–32 層 |
 | Freerouting（選配） | 16 | 🚫 | 使用者 2026-12-10 決定先移除（PLAN Phase 16） | `pcb-core/freerouting.ts` 是之前的 DSN／SES 雛形，沒有接到介面；Specctra 的匯出與匯入在 Phase 17、18 照 KiCad 重做 |
@@ -279,7 +279,7 @@
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
 | 2.10 PCB 編輯器 | 15、16 | 205 | 65 | 140 |
-| 2.11 PCB 編輯器右鍵選單（13 種選取的聯集） | 15 | 148 | 88 | 60 |
+| 2.11 PCB 編輯器右鍵選單（13 種選取的聯集） | 15 | 148 | 90 | 58 |
 | 2.12 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.13 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.14 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1447,7 +1447,7 @@ Phase 15；記錄：`kicad10/pcbnew-context-*.md`。已遷移到 KiCad 框架（
 | Unroute Selected |  | 🔶 | `pcbnew.InteractiveSelection.unrouteSelected` | 12 種物件 |
 | Unroute Segment | `Back` | 🔶 | `pcbnew.InteractiveSelection.unrouteSegment` | 12 種物件 |
 | Attempt Finish Selected (Autoroute) | `Shift+F` | 🔶 | `pcbnew.InteractiveRouter.Autoroute` | 12 種物件 |
-| Drag 45 Degree Mode | `D` | ❌ | `pcbnew.InteractiveRouter.Drag45Degree` | 尚未實作；4 種物件 |
+| Drag 45 Degree Mode | `D` | 🔶 | `pcbnew.InteractiveRouter.Drag45Degree` | 4 種物件 |
 | Rotate Counterclockwise | `R` | 🔶 | `pcbnew.InteractiveEdit.rotateCcw` | 17 種物件 |
 | Rotate Clockwise | `Shift+R` | 🔶 | `pcbnew.InteractiveEdit.rotateCw` | 17 種物件 |
 | Change Side / Flip | `F` | 🔶 | `pcbnew.InteractiveEdit.flip` | 17 種物件 |
@@ -1500,7 +1500,7 @@ Phase 15；記錄：`kicad10/pcbnew-context-*.md`。已遷移到 KiCad 框架（
 | Mirror Horizontally |  | ❌ | `pcbnew.InteractiveEdit.mirrorHoriontally` | 尚未實作；8 種物件 |
 | Mirror Vertically |  | ❌ | `pcbnew.InteractiveEdit.mirrorVertically` | 尚未實作；8 種物件 |
 | Break Track |  | 🔶 | `pcbnew.InteractiveRouter.BreakTrack` | 2 種物件 |
-| Drag Free Angle | `G` | ❌ | `pcbnew.InteractiveRouter.DragFreeAngle` | 尚未實作；2 種物件 |
+| Drag Free Angle | `G` | 🔶 | `pcbnew.InteractiveRouter.DragFreeAngle` | 2 種物件 |
 | Fillet Tracks |  | ❌ | `pcbnew.InteractiveEdit.filletTracks` | 尚未實作；3 種物件 |
 | Create from Selection › Create Polygon from Selection... |  | ❌ | `pcbnew.Convert.convertToPoly` | 尚未實作；5 種物件 |
 | Create from Selection › Create Zone from Selection... |  | ❌ | `pcbnew.Convert.convertToZone` | 尚未實作；5 種物件 |

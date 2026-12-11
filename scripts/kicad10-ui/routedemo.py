@@ -29,6 +29,9 @@
 #   routed dirty（16-G，Cleanup Tracks & Vias）：再加 N2 的懸空短線 (100,96)→(100,98)、N1 重複的一段 (98,94)→(103,94)、N4 上只接
 #     一層的過孔 (100,103)、N3 重疊的第二個過孔 (103,104)、J1.3 焊盤裡的短線 (109.7,103)→(110.3,103)（N4）、接到別的網路的
 #     N2 短線 (106,96)→(106,94)（碰到 N1）。
+#   routed drag（16-H，rec-pcb67，拖曳）：同 routed，但 N3 改成 F 面 (93,98)→(97,98)→(99,100)、過孔 (99,100)、B 面 →(106,107)
+#     （routed 的 N3 斜線在 (102,103) 和 N4 交叉，拖曳實驗要一塊沒有短路的板子）。
+#   shove（16-I，rec-pcb69，推擠）：見 board_shove()；shove stop 在匯流排下面加一個焊盤。
 # 例：routedemo.py /tmp/x rules obst
 import os
 import sys
@@ -157,6 +160,28 @@ def board_diff() -> str:
     ])
 
 
+def board_shove() -> str:
+    # 16-I：A1 (92.5,96.5) → A2 (112.5,96.5) 網路 A；下面三條 U 形的匯流排 P1／P2／P3（水平段 y=96.6、97.0、97.4，間距 0.4＝
+    # 線寬 0.2＋間距 0.2，剛好不碰；兩頭往下到 y=100、懸空）；沿 y=96.5 佈 A 會把 P1 推下 0.3、P2、P3 跟著推。
+    # 網路 V 的獨立過孔 (102,94.6)（沿 y=95 佈線會碰到）；網路 X 的焊盤 (102,93.2)（沿 y=93.5 佈線會碰到）；
+    # 網路 Q 的懸空走線 (99,95.5)-(106,95.5)（拖它往下推匯流排）。stop：匯流排下面再加網路 Y 的焊盤 (102,98.1)（1.0×0.4，
+    # 上緣 97.9，P3 只能推到 97.6）。
+    bus = []
+    for k, net in enumerate(('P1', 'P2', 'P3')):
+        y = round(96.6 + 0.4 * k, 1)
+        xl, xr = round(97 + 0.4 * k, 1), round(108 - 0.4 * k, 1)
+        bus += [seg((xl, 100), (xl, y), net), seg((xl, y), (xr, y), net), seg((xr, y), (xr, 100), net)]
+    extra = [fp('Y1', 'PADY', (102, 98.1), [(1, 0, 0, 'Y', 'smd', 1.0, 0.4)])] if 'stop' in args else []
+    return wrap([
+        smd1('A1', 92.5, 96.5, 'A'), smd1('A2', 112.5, 96.5, 'A'),
+        *bus,
+        f'(via (at 102 94.6) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net "V") {uid()})',
+        fp('X1', 'PADX', (102, 93.2), [(1, 0, 0, 'X', 'smd', 1.0, 0.6)]),
+        seg((99, 95.5), (106, 95.5), 'Q'),
+        *extra,
+    ])
+
+
 def seg(a, b, net, layer='F.Cu'):
     return f'(segment (start {a[0]} {a[1]}) (end {b[0]} {b[1]}) (width 0.2) (layer "{layer}") (net "{net}") {uid()})'
 
@@ -166,10 +191,13 @@ def via(at, net):
 
 
 def routed_items() -> list:
+    n3 = [seg((93, 98), (97, 98), 'N3'), seg((97, 98), (103, 104), 'N3'), via((103, 104), 'N3'), seg((103, 104), (106, 107), 'N3', 'B.Cu')]
+    if 'drag' in args:
+        n3 = [seg((93, 98), (97, 98), 'N3'), seg((97, 98), (99, 100), 'N3'), via((99, 100), 'N3'), seg((99, 100), (106, 107), 'N3', 'B.Cu')]
     items = [
         seg((93, 94), (98, 94), 'N1'), seg((98, 94), (103, 94), 'N1'), seg((103, 94), (110, 94), 'N1'),
         seg((93, 96), (106, 96), 'N2'), seg((106, 96), (110, 100), 'N2'),
-        seg((93, 98), (97, 98), 'N3'), seg((97, 98), (103, 104), 'N3'), via((103, 104), 'N3'), seg((103, 104), (106, 107), 'N3', 'B.Cu'),
+        *n3,
         seg((93, 100), (96, 103), 'N4'), seg((96, 103), (110, 103), 'N4'),
     ]
     if 'dirty' in args:
@@ -230,9 +258,9 @@ def board() -> str:
 
 out = sys.argv[1]
 args = set(sys.argv[2:])
-kind = next((k for k in ('obst', 'quad', 'diff') if k in args), 'closeup')
+kind = next((k for k in ('obst', 'quad', 'diff', 'shove') if k in args), 'closeup')
 os.makedirs(out, exist_ok=True)
-open(os.path.join(out, 'closeup.kicad_pcb'), 'w').write({'closeup': board, 'obst': board_obst, 'quad': board_quad, 'diff': board_diff}[kind]())
+open(os.path.join(out, 'closeup.kicad_pcb'), 'w').write({'closeup': board, 'obst': board_obst, 'quad': board_quad, 'diff': board_diff, 'shove': board_shove}[kind]())
 PRO_RULES = '''{
   "board": {"design_settings": {"track_widths": [0.0, 0.5], "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": 0.8, "drill": 0.4}]}},
   "meta": {"filename": "closeup.kicad_pro", "version": 3},
@@ -256,7 +284,7 @@ PRO_RULES = '''{
 HS = ('      {"name": "HS", "clearance": 0.2, "track_width": 0.2, "via_diameter": 0.6, "via_drill": 0.3, "microvia_diameter": 0.3, "microvia_drill": 0.1,\n'
       '       "diff_pair_width": 0.15, "diff_pair_gap": 0.2, "diff_pair_via_gap": 0.25, "wire_width": 6, "bus_width": 12, "line_style": 0, "priority": 1,\n'
       '       "pcb_color": "rgba(0, 0, 0, 0.000)", "schematic_color": "rgba(0, 0, 0, 0.000)"},\n')
-ASSIGN = {'closeup': '{"N1": "Power"}', 'obst': '{"X1": "Power"}', 'quad': '{}', 'diff': '{"E+": "HS", "E-": "HS"}'}[kind]
+ASSIGN = {'closeup': '{"N1": "Power"}', 'obst': '{"X1": "Power"}', 'quad': '{}', 'diff': '{"E+": "HS", "E-": "HS"}', 'shove': '{}'}[kind]
 pro = PRO_RULES.replace('"netclass_assignments": {"N1": "Power"}', f'"netclass_assignments": {ASSIGN}')
 if kind == 'diff':
     pro = pro.replace('    "classes": [\n', '    "classes": [\n' + HS)

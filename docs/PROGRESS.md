@@ -10,6 +10,15 @@
 
 ## Phase 16：PCB 進階佈線與調校 — 進行中
 
+- **2026-12-11**：**16-H 拖曳走線**（D16-8）。
+  - **D（Drag 45 Degree Mode）**：游標放在走線上按 D，拖一段時相鄰的段跟著調整、保持 45°；放在轉角上拖轉角；放在過孔上拖過孔，接在上面的走線跟著重畫。點一下固定，Esc 取消。
+  - **G（Drag Free Angle）**：自由角度，轉角和過孔直接跟著游標；拖一段時動的是比較近的那個轉角（和 KiCad 一樣，連線頭也會被拖離焊盤）。
+  - **選取工具直接按住走線拖**：和 D 一樣（Preferences › Editing Options › Track mouse-drag mode 可以改成 Move 或 Drag (free angle)）；右鍵選單的 Drag 45 Degree Mode、Drag Free Angle 也能用。
+  - **Walk around**：拖出來的線碰到別的走線或過孔時繞過去。
+  - **Interactive Router Settings › Optimize entire track being dragged**：勾了之後整條線順便合併轉角，和 KiCad 一樣。
+  - **驗證**：KiCad 錄了 28 個實驗，重播後存檔都相同（瀏覽器實測也相同）；拖曳中的畫面截圖對照。
+  - **還沒做**：拖封裝時帶著走線、Shove 模式的拖曳（16-I）；Smooth dragged segments 關掉時和 KiCad 錄到的結果一樣，沒有另外的差別。
+
 - **2026-12-11**：**16-G 選取連線、取消佈線、切斷走線、清理走線**（D16-7）。
   - **U（Select/Expand Connection）**：第一次沿著走線選到交叉點、過孔或焊盤為止；再按一次經過過孔選到焊盤為止；再按一次經過焊盤。
   - **Back、Unroute Selected、Shift+Del**：Back 刪選取的那段；右鍵 Unroute Selected 把選取的走線、焊盤或封裝連著的走線與過孔刪到焊盤為止；Shift+Del 刪到交叉點、過孔或焊盤為止。

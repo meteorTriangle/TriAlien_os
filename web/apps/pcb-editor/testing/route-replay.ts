@@ -10,6 +10,7 @@ import { nextLayerPair, type LayerPair, type LayerPairPreset } from '../layer-pa
 import { nextCornerMode, routeItemsAt, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
 import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, selectedCopper, unrouteSelection } from '../track-connect';
 import { applyCleanupPlan, cleanupOptionsFrom, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from '../track-cleanup';
+import { applyDrag, DragSession, dragStart, type DragMode } from '../track-drag';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
 export const ROUTE_FIXTURES = new URL('../../../packages/pcb-core/fixtures/route/', import.meta.url).pathname;
@@ -52,6 +53,8 @@ function splitStatements(line: string): string[] {
  * rec-pcb65 的 `$(cl 名稱 九個0/1)`：和腳本裡的 cl() 一樣展開成開對話框、設勾選框（opts）、Build Changes、Update PCB。
  */
 function expandCleanup(steps: string): string {
+  // rec-pcb67／68 的 `$(drag 鍵 x0 y0 x1 y1)`：移過去按鍵、滑過去、點擊固定、Esc
+  steps = steps.replace(/\$\(drag (\S+) (\S+) (\S+) (\S+) (\S+)\)/g, (_, k: string, x0: string, y0: string, x1: string, y1: string) => `move ${x0} ${y0}; key ${k}; glide ${x0} ${y0} ${x1} ${y1}; frame mid; click ${x1} ${y1}; key Escape`);
   return steps.replace(/\$\(cl (\S+) ([01 ]+)\)/g, (_, n: string, f: string) => `menu 'Tools/Cleanup Tracks & Vias...'; dlg ${n}-0; opts ${f.trim()}; dlg ${n}-set; dlgclick 640 528; dlg ${n}-list; dlgclick 640 528; frame ${n}-after`);
 }
 
@@ -88,7 +91,8 @@ export function recordedRuns(script: string): RecordedRun[] {
  */
 export function baseFiles(prep: readonly string[]): { board: string; project: string | null } {
   // routed（16-G，rec-pcb65）：先佈好四條的板；dirty 再加重複、短路、懸空…的走線（KiCad 開過存出的 brkv、cln）
-  if (prep.includes('routed')) return { board: path.join(ROUTE_FIXTURES, prep.includes('dirty') ? 'base-routed-dirty.kicad_pcb' : 'base-routed.kicad_pcb'), project: null };
+  // routed drag（16-H，rec-pcb67／68）：N3 改走不和 N4 交叉的路（KiCad 開過、按 Esc 取消拖曳後存出的 desc）
+  if (prep.includes('routed')) return { board: path.join(ROUTE_FIXTURES, prep.includes('dirty') ? 'base-routed-dirty.kicad_pcb' : prep.includes('drag') ? 'base-routed-drag.kicad_pcb' : 'base-routed.kicad_pcb'), project: null };
   const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff');
   const zone = prep.includes('zone') ? '-zone' : '';
   const board = kind === 'quad' && prep.includes('six') ? 'six' : `${kind}${zone}`;
@@ -147,6 +151,8 @@ export class RouteReplay {
   private cleanOpts: CleanupOptions = { ...DEFAULT_CLEANUP };
   /** 右鍵選單打開的位置（Break Track 用）。 */
   private ctxAt: Vec2 | null = null;
+  /** 拖曳中（16-H：D、G、選取工具按住走線拖）。 */
+  private drag: DragSession | null = null;
   /** 選取工具點選的物件（16-F：焊盤或封裝，給 Shift+X／Shift+E／Shift+F 用）。 */
   selection: { node: SList; kind: string }[] = [];
   /** Route Selected 等還沒佈的焊盤（main.ts 的 routeQueue）。 */
@@ -249,6 +255,13 @@ export class RouteReplay {
         return;
       case 'glide':
         for (let i = 1; i <= 8; i++) this.moveTo(n[0]! + ((n[2]! - n[0]!) * i) / 8, n[1]! + ((n[3]! - n[1]!) * i) / 8);
+        return;
+      // 選取工具按住走線拖到 (x1,y1) 放開（rec-pcb67 mdrag；Preferences 的預設 Drag (45 degree mode)）
+      case 'mdrag':
+        this.moveTo(n[0]!, n[1]!);
+        this.startDrag('45');
+        for (let i = 1; i <= 8; i++) this.moveTo(n[0]! + ((n[2]! - n[0]!) * i) / 8, n[1]! + ((n[3]! - n[1]!) * i) / 8);
+        this.endDrag(true);
         return;
       case 'click':
         this.moveTo(n[0]!, n[1]!);
@@ -432,10 +445,35 @@ export class RouteReplay {
 
   private moveTo(x: number, y: number): void {
     this.at = cursorAt(x, y);
-    if (this.mode === 'track' && this.tool.routing) this.tool.move(this.at);
+    if (this.drag) this.drag.update(this.at);
+    else if (this.mode === 'track' && this.tool.routing) this.tool.move(this.at);
+  }
+
+  /** 在游標處開始拖曳（同 main.ts 的 startTrackDrag）。 */
+  private startDrag(mode: DragMode): void {
+    const st = dragStart(this.board, this.at, mode, this.active);
+    if (!st) return;
+    const walk = this.settings.mode === 'walkaround';
+    if (walk && this.world?.board !== this.board) this.world = { board: this.board, w: new RouteWorld(this.board, this.project) };
+    this.drag = new DragSession(st, { mode, world: walk ? this.world!.w : null, optimizeEntire: this.settings.optimizeEntire });
+  }
+
+  /** 結束拖曳：commit＝點擊固定（有改到才寫回），否則取消。 */
+  private endDrag(commit: boolean): void {
+    const d = this.drag;
+    this.drag = null;
+    if (!d || !commit || !d.changed) return;
+    const label = 'Drag';
+    this.editor.history.transaction(label, () => {
+      const ops = routeOps(this.editor, this.doc.root, label, this.board.copperLayers);
+      applyDrag({ segment: ops.segment, remove: ops.remove, moveVia: (node, at) => this.editor.edit(label, node, () => void node.child('at')?.items.splice(1, 2, at.x, at.y)) }, d.result);
+    });
+    this.board = this.doc.shape();
+    this.selection = [];
   }
 
   private click(): void {
+    if (this.drag) return this.endDrag(true);
     // Select Layer 開著時點的是游標下的那一列（rec-pcb63 selret：Enter 沒有關掉對話框，接著的點擊選了 In1.Cu）
     if (this.sel) {
       const y = screenPx(this.at.x, this.at.y)[1];
@@ -605,7 +643,16 @@ export class RouteReplay {
       return;
     }
     const routing = this.mode === 'track' && this.tool.routing;
+    if (this.drag) {
+      if (k === 'Escape') return this.endDrag(false);
+      throw new Error(`重播：拖曳中不支援的鍵 ${k}`);
+    }
     switch (k) {
+      // D／G（16-H）：選取工具待命時從游標下的走線或過孔開始拖
+      case 'd':
+      case 'g':
+        if (this.mode === 'select') this.startDrag(k === 'd' ? '45' : 'free');
+        return;
       case 'x':
         this.mode = 'track';
         if (!this.tool.routing) this.tool.begin(this.at);

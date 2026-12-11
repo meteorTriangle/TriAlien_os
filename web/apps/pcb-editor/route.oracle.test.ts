@@ -41,6 +41,8 @@ const SCRIPTS: [string, string][] = [
   ['rec-pcb63.sh', 'pcb63-'],
   ['rec-pcb64.sh', 'pcb64-'],
   ['rec-pcb65.sh', 'pcb65-'],
+  ['rec-pcb67.sh', 'pcb67-'],
+  ['rec-pcb68.sh', 'pcb68-'],
 ];
 
 /** KiCad 也沒有放下任何東西的實驗（只看對話框、選單，或 Esc 取消）：比對我們同樣是空的。 */
@@ -63,7 +65,7 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
   }
 
   it('每支腳本的實驗都讀到了', () => {
-    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41, 20, 30]);
+    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41, 20, 30, 24, 4]);
   });
 });
 

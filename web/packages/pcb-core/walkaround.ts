@@ -173,6 +173,12 @@ export interface WalkOptions {
   skip?: (o: Obstacle) => boolean;
   /** 一次繞行最多花的時間（ms）；超過時線頭停在第一個障礙物前面（推定）。預設 30。 */
   budgetMs?: number;
+  /**
+   * 互相重疊的八角形怎麼合（16-H）：overlap（預設，佈線用）＝所有直接或間接重疊的一次合成一個；touch（拖曳用）＝從碰到的
+   * 那一個開始，沿著它繞的那一段邊碰到別的八角形才合進來，再重繞（rec-pcb67 dobst2：N2 往下拖過 N3 時貼著 N3 的走線與
+   * 過孔繞，旁邊和 N3 走線的八角形重疊、但繞的路上碰不到的 U1.3 焊盤不算，八角形的上緣是走線的 97.6 不是焊盤的 97.3）。
+   */
+  cluster?: 'overlap' | 'touch';
 }
 
 type Side = 'cw' | 'ccw' | 'short';
@@ -291,7 +297,7 @@ export class Walker {
       const seen = new Set<Hull>();
       for (const m of this.hullsNear([rest[s]!, rest[s + 1]!])) {
         if (insideHull(m, start) || !clip(m, rest[s]!, rest[s + 1]!)) continue;
-        let hl = this.clusterOf(m);
+        let hl = this.o.cluster === 'touch' ? m : this.clusterOf(m);
         if (hl !== m && (insideHull(hl, start) || insideHull(hl, end))) hl = m;
         if (seen.has(hl)) continue;
         seen.add(hl);
@@ -310,12 +316,13 @@ export class Walker {
     let changed = false;
     for (let iter = 0; iter < 64; iter++) {
       if (performance.now() > this.deadline) return { path: dedupe([...out, ...rest.slice(1)]), blocked: false, changed: true };
-      const hit = this.firstHit(rest);
+      let hit = this.firstHit(rest);
       if (!hit) {
         out.push(...rest.slice(1));
         return { path: dedupe(out), blocked: false, changed };
       }
       changed = true;
+      if (this.o.cluster === 'touch' && !hit.hl.wall) hit = this.grow(hit, rest, side);
       out.push(...rest.slice(1, hit.s0 + 1));
       const e = lerp(rest[hit.s0]!, rest[hit.s0 + 1]!, hit.t0);
       out.push(e);
@@ -327,6 +334,39 @@ export class Walker {
       rest = [x, ...rest.slice(hit.s1 + 1)];
     }
     return { path: dedupe(out), blocked: false, changed };
+  }
+
+  /**
+   * cluster: 'touch'：從碰到的八角形開始，照 side 沿邊繞的那一段碰到別的八角形（不含包住起點的、板框）就合進來再繞，
+   * 直到沿邊的路上沒有別的八角形（最多 16 輪）。
+   */
+  private grow(hit: Hit, rest: readonly Vec2[], side: Side): Hit {
+    const start = rest[0]!;
+    const members: Hull[] = [hit.hl];
+    let cur = hit;
+    for (let round = 0; round < 16; round++) {
+      const e = lerp(rest[cur.s0]!, rest[cur.s0 + 1]!, cur.t0);
+      if (cur.k0 < 0 || cur.endInside) return cur;
+      const x = lerp(rest[cur.s1]!, rest[cur.s1 + 1]!, cur.t1);
+      const [f, b] = walks(cur.hl, e, cur.k0, x, cur.k1);
+      const edge = [e, ...(side === 'cw' ? f : side === 'ccw' ? b : plen([e, ...f]) <= plen([e, ...b]) ? f : b)];
+      const add = new Set<Hull>();
+      for (let i = 0; i + 1 < edge.length; i++)
+        for (const m of this.hullsNear([edge[i]!, edge[i + 1]!]))
+          if (!m.wall && !members.includes(m) && !insideHull(m, start) && clip(m, edge[i]!, edge[i + 1]!)) add.add(m);
+      if (!add.size) return cur;
+      members.push(...add);
+      const hl = fromH(
+        DIRS.map((_, k) => Math.max(...members.map((m) => m.h[k]!))),
+        hit.hl.owner,
+        false,
+      );
+      hl.members = [...members];
+      const next = this.crossing(hl, rest);
+      if (!next) return cur;
+      cur = next;
+    }
+    return cur;
   }
 
   /** 線段有沒有穿過任何八角形的內部。 */
@@ -397,7 +437,8 @@ export class Walker {
   }
 
   /** 把線頭（anchor 到游標的路徑）繞過障礙物：順時針、逆時針、每個取較短的，取最好的。 */
-  walk(path: readonly Vec2[]): WalkResult {
+  walk(path: readonly Vec2[], opts: { smooth?: boolean } = {}): WalkResult {
+    if (opts.smooth !== undefined) this.smoothing = opts.smooth;
     this.deadline = performance.now() + (this.o.budgetMs ?? 30);
     const goal = path[path.length - 1]!;
     let best: { r: WalkResult; key: number[] } | null = null;
