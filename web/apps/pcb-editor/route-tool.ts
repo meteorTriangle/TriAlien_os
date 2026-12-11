@@ -16,7 +16,9 @@
 // - 轉角模式（16-C，rec-pcb61，D16-3）：45／90／弧 45／弧 90（pcb-core/corner.ts），線頭先照模式算兩段、弧形模式把轉角
 //   換成相切的弧，點擊時弧存成 (arc …)。Walk around 時：弧形模式繞過障礙物的路徑不整理、不加弧（warc 貼著八角形走）；
 //   90° 模式繞不過去時沒有線頭（w90、warc90：點擊不放任何東西）。
-// 推擠（Shove）還沒做（16-I）：在那個模式下先照 Highlight collisions 的方式標示、不給放（推定的過渡）。
+// - Shove（16-I，rec-pcb69、70，D16-9）：線頭先繞過焊盤等固定物，再用 `ShoveEngine`（track-shove.ts）推開別的網路的走線與
+//   過孔，游標拉回時回彈（ShoveStack），點擊時把推過的線、過孔一起寫回；推不動時（被推的線卡在焊盤之間、推太多次）照
+//   Highlight collisions 標示碰撞、不給放（推定）。
 import { arcGeometry, arcToPolyline, list, newUuid, sym, type BoardShape, type EdaEditor, type SList, type Vec2 } from '@webos/eda-core';
 import {
   CORNER_TEXT,
@@ -44,6 +46,7 @@ import {
 } from '@webos/pcb-core';
 import { formGrid, KiDialog, staticBox, UnitCtrl, type LengthUnits } from '@webos/kicad-ui';
 import { Walker, type Collision, type Obstacle, type RouteWorld } from '@webos/pcb-core';
+import { applyShove, EMPTY_SHOVE, ShoveEngine, ShoveStack, shoveHidden, type ShoveHead, type ShoveResult, type ShoveState } from './track-shove';
 
 export type RouterMode = 'highlight' | 'shove' | 'walkaround';
 
@@ -238,6 +241,8 @@ export interface RouteOps {
   setEnd(node: SList, which: 'start' | 'end', p: Vec2): void;
   /** 刪掉一條走線（終點和同一條線上的舊段合併時，16-F）。 */
   remove(node: SList): void;
+  /** 移動過孔（推擠推開的，16-I；uuid 不變）。 */
+  moveVia(node: SList, at: Vec2): void;
 }
 
 const r6 = (v: number): number => Math.round(v * 1e6) / 1e6;
@@ -276,6 +281,7 @@ export function routeOps(editor: EdaEditor, root: SList, label: string, copper: 
     via: (at, size, drill, net, spec) => editor.insert(viaNode(at, size, drill, net, copper, spec), root, undefined, label),
     setEnd: (node, which, p) => editor.edit(label, node, () => void node.child(which)?.items.splice(1, 2, r6(p.x), r6(p.y))),
     remove: (node) => editor.remove(node, root, label),
+    moveVia: (node, at) => editor.edit(label, node, () => void node.child('at')?.items.splice(1, 2, r6(at.x), r6(at.y))),
   };
 }
 
@@ -314,6 +320,31 @@ export function placeViaOps(ops: RouteOps, board: BoardShape, v: { at: Vec2; net
     ops.segment(v.at, t.end, t.width, t.layer, t.net ?? '');
   }
   ops.via(v.at, v.size, v.drill, v.net);
+}
+
+/**
+ * Shove 時沒有網路的線頭（16-I，rec-pcb70）：游標 0.5 mm 內有別的網路的走線或過孔時吸到它上面——走線吸到中心線上最近的點、
+ * 過孔吸到中心，取最近的（sv100：(100,95) 吸到 Q 的 (100,95.5)；sv105：(102,95) 吸到過孔 V 的中心 (102,94.6)）。
+ * 有網路的線頭不會（sw0：(97.5,96.5) 離 P1 只有 0.1 也沒吸過去）；別的模式沒有量，先只在 Shove 做（推定）。
+ */
+export function snapOtherNet(board: BoardShape, p: Vec2, layer: string, skip: ReadonlySet<object>): Vec2 {
+  let best: { d: number; at: Vec2 } | null = null;
+  for (const t of board.tracks) {
+    if (t.layer !== layer || t.kind !== 'segment' || !t.net || skip.has(t.node)) continue;
+    const dx = t.end.x - t.start.x;
+    const dy = t.end.y - t.start.y;
+    const l2 = dx * dx + dy * dy;
+    const k = l2 < 1e-18 ? 0 : Math.max(0, Math.min(1, ((p.x - t.start.x) * dx + (p.y - t.start.y) * dy) / l2));
+    const q = { x: r6(t.start.x + dx * k), y: r6(t.start.y + dy * k) };
+    const d = Math.hypot(p.x - q.x, p.y - q.y) - t.width / 2;
+    if (d <= 0.5 + 1e-9 && (!best || d < best.d)) best = { d, at: q };
+  }
+  for (const v of board.vias) {
+    if (!v.net || skip.has(v.node)) continue;
+    const d = Math.hypot(p.x - v.at.x, p.y - v.at.y) - v.size / 2;
+    if (d <= 0.5 + 1e-9 && (!best || d < best.d)) best = { d, at: v.at };
+  }
+  return best ? { ...best.at } : p;
 }
 
 export interface RouteHost {
@@ -395,6 +426,11 @@ interface Routing {
   walker: { world: RouteWorld; key: string; w: Walker } | null;
   /** Walk around：線頭到不了游標（停在障礙物或板框前面）。 */
   blocked: boolean;
+  /** Shove（16-I）：推擠器與回彈的堆疊（障礙物模型、層、線寬、這次放下的物件變了就換新的）。 */
+  shover: { world: RouteWorld; key: string; eng: ShoveEngine; stack: ShoveStack } | null;
+  /** Shove：目前推出來的狀態（點擊時一起寫回）、推得動。 */
+  shove: ShoveState;
+  shoveOk: boolean;
 }
 
 export interface RoutePreview {
@@ -408,6 +444,8 @@ export interface RoutePreview {
   placed: readonly SList[];
   /** 碰到的物件（在碰到的那一層的所有片段）與要求的間距：畫成亮綠色加間距外框。 */
   hits: { pieces: readonly Obstacle[]; need: number }[];
+  /** Shove（16-I）：被推開的線（新的點）與過孔、要藏起來的舊物件。 */
+  shoved?: { lines: { pts: readonly Vec2[]; width: number; layer: string; net: string }[]; vias: { at: Vec2; size: number; drill: number }[]; hidden: ReadonlySet<object>; clearance: number };
 }
 
 const f4 = (v: number): string => `${v.toFixed(4)} mm`;
@@ -505,6 +543,9 @@ export class RouteTool {
       hits: [],
       walker: null,
       blocked: false,
+      shover: null,
+      shove: EMPTY_SHOVE,
+      shoveOk: true,
     };
     this.host.changed(true);
   }
@@ -532,6 +573,17 @@ export class RouteTool {
 
   /** 最近一次繞行花的時間（ms，量測用）。 */
   lastWalkMs = 0;
+  /** 最近一次推擠的結果（測試用）。 */
+  lastShove: ShoveResult | null = null;
+  private hiddenCache: { st: ShoveState; set: Set<object> } | null = null;
+
+  /** 推擠中被推動的線與過孔原本的節點（底圖藏掉、改畫推過的位置）；沒有推動時 null。 */
+  shovedNodes(): ReadonlySet<object> | null {
+    const r = this.r;
+    if (!r || this.host.settings().mode !== 'shove' || (!r.shove.lines.size && !r.shove.vias.size)) return null;
+    if (this.hiddenCache?.st !== r.shove) this.hiddenCache = { st: r.shove, set: shoveHidden(r.shove) };
+    return this.hiddenCache.set;
+  }
 
   /** 這一段用的繞行器。 */
   private walker(r: Routing): Walker {
@@ -579,9 +631,70 @@ export class RouteTool {
         walked = plain.length !== sharp.length || plain.some((p, i) => Math.abs(p.x - sharp[i]!.x) > 1e-9 || Math.abs(p.y - sharp[i]!.y) > 1e-9);
       }
       this.lastWalkMs = performance.now() - t0;
+    } else if (this.host.settings().mode === 'shove') {
+      const t0 = performance.now();
+      sharp = this.shoveRoute(r, mode, posture);
+      const plain = cornerPath(r.anchor, sharp[sharp.length - 1]!, mode, posture);
+      walked = plain.length !== sharp.length || plain.some((p, i) => Math.abs(p.x - sharp[i]!.x) > 1e-9 || Math.abs(p.y - sharp[i]!.y) > 1e-9);
+      this.lastWalkMs = performance.now() - t0;
     } else sharp = cornerPath(r.anchor, r.cursor, mode, posture);
     r.segs = roundPath(sharp, isRounded(mode) && !walked && !this.freeAngle());
     r.head = segsPolyline(r.segs, r.anchor);
+  }
+
+  /** 這一段用的推擠器。 */
+  private shover(r: Routing): { eng: ShoveEngine; stack: ShoveStack } {
+    const world = this.host.world();
+    const width = this.width(r);
+    const st = this.host.settings();
+    const key = `${r.net}|${r.layer}|${width}|${r.placed.length}|${st.shoveVias}`;
+    if (!r.shover || r.shover.world !== world || r.shover.key !== key) {
+      const skip = this.skip(r);
+      const eng = new ShoveEngine({ board: this.host.board(), world, layer: r.layer, shoveVias: st.shoveVias, skip: (o) => skip.has(o.owner) });
+      r.shover = { world, key, eng, stack: new ShoveStack(eng) };
+      r.shove = EMPTY_SHOVE;
+    }
+    return r.shover;
+  }
+
+  /**
+   * Shove（16-I，rec-pcb69、70）：線頭先繞過焊盤等推不動的東西（spad：從較短的下面繞），再推開碰到的走線與過孔（見
+   * track-shove）。碰到不能推的過孔（Shove vias 關掉）時線頭像 Walk around 一樣繞過它與旁邊的東西（sviaoff）。
+   */
+  private shoveRoute(r: Routing, mode: TrackCornerMode, posture: { diagonalFirst: boolean; horizontalFirst: boolean }): Vec2[] {
+    const width = this.width(r);
+    const { eng, stack } = this.shover(r);
+    const skip = this.skip(r);
+    let head = cornerPath(r.anchor, r.cursor, mode, posture);
+    if (!is90(mode)) {
+      const solids = new Walker({ world: this.host.world(), net: r.net, layer: r.layer, width, skip: (o) => skip.has(o.owner) || o.okind === 'track' || o.okind === 'via' });
+      const w = solids.walkHead(r.anchor, r.cursor, posture.diagonalFirst, { smooth: !isRounded(mode) });
+      if (!w.stuck) {
+        head = w.path;
+        r.blocked = w.blocked;
+      }
+    }
+    const h: ShoveHead = { pts: head, width, net: r.net };
+    const base = stack.base(h);
+    let res: ShoveResult = { state: base, ok: true };
+    if (eng.headCollides(base, h)) {
+      res = eng.shove(base, h);
+      if (!res.ok && res.blocker === 'via' && !is90(mode)) {
+        const all = new Walker({ world: eng.worldOf(base), net: r.net, layer: r.layer, width, skip: (o) => skip.has(o.owner) });
+        const w = all.walkHead(r.anchor, r.cursor, posture.diagonalFirst, { smooth: !isRounded(mode) });
+        if (!w.stuck) {
+          head = w.path;
+          r.blocked = w.blocked;
+          const h2: ShoveHead = { pts: head, width, net: r.net };
+          res = eng.headCollides(base, h2) ? eng.shove(base, h2) : { state: base, ok: true };
+        }
+      }
+      if (res.ok) stack.push(res.state);
+    }
+    r.shove = res.ok ? res.state : base;
+    r.shoveOk = res.ok;
+    this.lastShove = res;
+    return head;
   }
 
   /** Walk around：線頭停在障礙物或板框前面、到不了游標。 */
@@ -591,6 +704,10 @@ export class RouteTool {
 
   /** 重算線頭的碰撞：每一段走線在作用層、帶著的過孔在它跨過的每一層；同網路與這次放下的物件不算。 */
   private check(r: Routing): void {
+    if (this.host.settings().mode === 'shove' && r.shoveOk && !r.viaTo) {
+      r.hits = [];
+      return;
+    }
     const world = this.host.world();
     const skip = this.skip(r);
     const ignore = (o: Obstacle): boolean => skip.has(o.owner);
@@ -624,7 +741,7 @@ export class RouteTool {
   private headTo(p: Vec2, trail: boolean): void {
     const r = this.r;
     if (!r) return;
-    const snapped = routeSnap(this.host.board(), p, r.layer, r.net, this.skip(r));
+    const snapped = r.net ? routeSnap(this.host.board(), p, r.layer, r.net, this.skip(r)) : { at: this.host.settings().mode === 'shove' ? snapOtherNet(this.host.board(), p, r.layer, this.skip(r)) : p };
     if (trail) r.tracer.add(p, this.host.postureRadius());
     r.cursor = snapped.at;
     this.route(r);
@@ -660,6 +777,7 @@ export class RouteTool {
     const via = this.viaDims(r);
     const viaSpec: ViaSpec = { type: r.viaType, layers: [r.layer, viaTo ?? r.layer] };
     const placed: SList[] = [];
+    const shoved = this.host.settings().mode === 'shove' ? r.shove : EMPTY_SHOVE;
     const before: Step = { anchor: r.anchor, anchorLayers: r.anchorLayers, layer: r.layer, diagonal: r.lastDiagonal, placed: r.placed.length };
     this.host.commit('Route Track', (ops) => {
       const split = (node: SList, at: Vec2): void => {
@@ -690,6 +808,8 @@ export class RouteTool {
       // 終點在同網路走線的中間：切斷那條走線（推定，與過孔放在走線上相同，rec-pcb52 via2）
       if (target?.kind === 'track' && !target.endpoint) split(target.track.node, end);
       if (viaTo) placed.push(ops.via(end, via.diameter, via.drill, r.net, viaSpec));
+      // Shove：推開的線與過孔一起寫回（rec-pcb69 sw0）
+      if (shoved.lines.size || shoved.vias.size) applyShove(ops, shoved);
     });
     r.placed.push(...placed);
     r.steps.push(before);
@@ -714,6 +834,9 @@ export class RouteTool {
     r.head = [end];
     r.hits = [];
     r.blocked = false;
+    r.shover = null;
+    r.shove = EMPTY_SHOVE;
+    r.shoveOk = true;
     r.tracer.reset(end, last ?? false, !this.host.settings().mousePosture);
     r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
     this.host.changed(true);
@@ -935,6 +1058,16 @@ export class RouteTool {
       ratsTo: to ? { from: end, to } : null,
       placed: r.placed,
       hits: r.hits.map((h) => ({ pieces: this.host.world().piecesOf(h.obstacle.owner, h.obstacle.layer), need: h.need })),
+      ...(this.shovedNodes()
+        ? {
+            shoved: {
+              lines: [...r.shove.lines].map(([l, pts]) => ({ pts, width: l.width, layer: l.layer, net: l.net })),
+              vias: [...r.shove.vias].map(([v, at]) => ({ at, size: v.size, drill: v.drill })),
+              hidden: this.shovedNodes()!,
+              clearance: r.rules.clearance,
+            },
+          }
+        : {}),
     };
   }
 
@@ -1060,6 +1193,52 @@ function drawHitHalos(c: CanvasRenderingContext2D, pv: RoutePreview): void {
   c.restore();
 }
 
+/**
+ * 推擠中被推動的線與過孔（16-I，rec-pcb69 swmid-mid）：間距外框 (59,64,71)＝FIXED_HALO 疊背景、線本身 (174,59,63)，
+ * 和已固定的段同一種畫法（層色 80%，算出來 (172,54,56)）；原本的位置在底圖藏掉。
+ */
+function drawShoved(
+  c: CanvasRenderingContext2D,
+  sh: NonNullable<RoutePreview['shoved']>,
+  o: { layerColor: (layer: string) => string; viaColor: string },
+): void {
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  const path = (pts: readonly Vec2[]): void => {
+    c.beginPath();
+    pts.forEach((p, i) => (i === 0 ? c.moveTo(p.x, p.y) : c.lineTo(p.x, p.y)));
+  };
+  c.strokeStyle = FIXED_HALO;
+  for (const l of sh.lines) {
+    c.lineWidth = l.width + 2 * sh.clearance;
+    path(l.pts);
+    c.stroke();
+  }
+  c.fillStyle = FIXED_HALO;
+  for (const v of sh.vias) {
+    c.beginPath();
+    c.arc(v.at.x, v.at.y, v.size / 2 + sh.clearance, 0, Math.PI * 2);
+    c.arc(v.at.x, v.at.y, v.size / 2, 0, Math.PI * 2, true);
+    c.fill();
+  }
+  c.globalAlpha = 0.8;
+  for (const l of sh.lines) {
+    c.strokeStyle = o.layerColor(l.layer);
+    c.lineWidth = l.width;
+    path(l.pts);
+    c.stroke();
+  }
+  c.fillStyle = o.viaColor;
+  for (const v of sh.vias) {
+    c.beginPath();
+    c.arc(v.at.x, v.at.y, v.size / 2, 0, Math.PI * 2);
+    c.arc(v.at.x, v.at.y, v.drill / 2, 0, Math.PI * 2, true);
+    c.fill();
+  }
+  c.restore();
+}
+
 /** 在世界座標的畫布上畫佈線中的線頭、已固定的段、帶著的過孔與飛線。 */
 export function drawRoutePreview(
   c: CanvasRenderingContext2D,
@@ -1090,6 +1269,7 @@ export function drawRoutePreview(
     c.stroke();
   }
   c.globalAlpha = 1;
+  if (pv.shoved) drawShoved(c, pv.shoved, o);
   // 碰到的物件：要求的間距外框在線頭的外框底下，亮綠色的本體蓋在線頭外框上、線頭本體底下（hlpad-mid、hltrk-mid）
   drawHitHalos(c, pv);
   if (pv.head.length >= 2) {

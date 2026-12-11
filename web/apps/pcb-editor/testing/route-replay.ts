@@ -10,6 +10,7 @@ import { nextLayerPair, type LayerPair, type LayerPairPreset } from '../layer-pa
 import { nextCornerMode, routeItemsAt, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
 import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, selectedCopper, unrouteSelection } from '../track-connect';
 import { applyCleanupPlan, cleanupOptionsFrom, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from '../track-cleanup';
+import { ShoveEngine, ShoveStack } from '../track-shove';
 import { applyDrag, DragSession, dragStart, type DragMode } from '../track-drag';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
@@ -92,6 +93,11 @@ export function recordedRuns(script: string): RecordedRun[] {
 export function baseFiles(prep: readonly string[]): { board: string; project: string | null } {
   // routed（16-G，rec-pcb65）：先佈好四條的板；dirty 再加重複、短路、懸空…的走線（KiCad 開過存出的 brkv、cln）
   // routed drag（16-H，rec-pcb67／68）：N3 改走不和 N4 交叉的路（KiCad 開過、按 Esc 取消拖曳後存出的 desc）
+  // shove（16-I，rec-pcb69／70）：stop 加焊盤 Y、noq 拿掉 Q、via=<y> 移過孔 V（routedemo 產生的板，比對只看走線與過孔）
+  if (prep.includes('shove')) {
+    const via = prep.find((a) => a.startsWith('via='))?.slice(4);
+    return { board: path.join(ROUTE_FIXTURES, `base-shove${prep.includes('stop') ? '-stop' : ''}${prep.includes('noq') ? '-noq' : ''}${via ? `-via${via}` : ''}.kicad_pcb`), project: null };
+  }
   if (prep.includes('routed')) return { board: path.join(ROUTE_FIXTURES, prep.includes('dirty') ? 'base-routed-dirty.kicad_pcb' : prep.includes('drag') ? 'base-routed-drag.kicad_pcb' : 'base-routed.kicad_pcb'), project: null };
   const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff');
   const zone = prep.includes('zone') ? '-zone' : '';
@@ -277,7 +283,8 @@ export class RouteReplay {
         for (const k of args) this.key(k);
         return;
       case 'mode':
-        this.setMode(quoted(s.slice(4)));
+        // 名稱可以加引號或不加（rec-pcb69：mode Shove 'Shove vias'）
+        this.setMode([...s.trim().slice(4).matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? ''));
         return;
       case 'frame':
       case 'shot':
@@ -454,8 +461,10 @@ export class RouteReplay {
     const st = dragStart(this.board, this.at, mode, this.active);
     if (!st) return;
     const walk = this.settings.mode === 'walkaround';
-    if (walk && this.world?.board !== this.board) this.world = { board: this.board, w: new RouteWorld(this.board, this.project) };
-    this.drag = new DragSession(st, { mode, world: walk ? this.world!.w : null, optimizeEntire: this.settings.optimizeEntire });
+    const shove = this.settings.mode === 'shove' && mode === '45' && st.kind !== 'via';
+    if ((walk || shove) && this.world?.board !== this.board) this.world = { board: this.board, w: new RouteWorld(this.board, this.project) };
+    const engine = shove ? new ShoveEngine({ board: this.board, world: this.world!.w, layer: st.line.layer, shoveVias: this.settings.shoveVias }) : null;
+    this.drag = new DragSession(st, { mode, world: walk ? this.world!.w : null, optimizeEntire: this.settings.optimizeEntire, shove: engine ? { engine, stack: new ShoveStack(engine) } : null });
   }
 
   /** 結束拖曳：commit＝點擊固定（有改到才寫回），否則取消。 */

@@ -171,13 +171,16 @@ def board_shove() -> str:
         y = round(96.6 + 0.4 * k, 1)
         xl, xr = round(97 + 0.4 * k, 1), round(108 - 0.4 * k, 1)
         bus += [seg((xl, 100), (xl, y), net), seg((xl, y), (xr, y), net), seg((xr, y), (xr, 100), net)]
+    # via=<y>：過孔改放在 (102,y)；noq：不放 Q（16-I 推過孔的量）
     extra = [fp('Y1', 'PADY', (102, 98.1), [(1, 0, 0, 'Y', 'smd', 1.0, 0.4)])] if 'stop' in args else []
+    vy = next((a[4:] for a in args if a.startswith('via=')), '94.6')
+    q = [] if 'noq' in args else [seg((99, 95.5), (106, 95.5), 'Q')]
     return wrap([
         smd1('A1', 92.5, 96.5, 'A'), smd1('A2', 112.5, 96.5, 'A'),
         *bus,
-        f'(via (at 102 94.6) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net "V") {uid()})',
+        f'(via (at 102 {vy}) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net "V") {uid()})',
         fp('X1', 'PADX', (102, 93.2), [(1, 0, 0, 'X', 'smd', 1.0, 0.6)]),
-        seg((99, 95.5), (106, 95.5), 'Q'),
+        *q,
         *extra,
     ])
 

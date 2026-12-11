@@ -200,6 +200,7 @@ import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
 import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, selectedRoutePads, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type RouterSettings, type ViaType } from './route-tool';
 import { applyDrag, DragSession, dragStart, type DragMode } from './track-drag';
+import { ShoveEngine, ShoveStack, shoveHidden } from './track-shove';
 import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, selectedCopper, unrouteSelection } from './track-connect';
 import { applyCleanupPlan, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from './track-cleanup';
 import { cleanupTracksDialog } from './cleanup-dialog';
@@ -312,7 +313,7 @@ let trackStart: { x: number; y: number } | null = null;
 /** Interactive Router Settings（Ctrl+<）。 */
 let routerSettings: RouterSettings = loadRouterSettings();
 /** 佈線中、有網路時：變暗的底圖（同網路的物件提亮），板子或網路改了就重編。 */
-let routeBase: { compiled: CompiledBoard; key: string; prims: readonly Prim[] } | null = null;
+let routeBase: { compiled: CompiledBoard; key: string; prims: readonly Prim[]; hidden: ReadonlySet<object> | null } | null = null;
 /** 佈線開始時這個網路的飛線：KiCad 佈線中不重算（rec-pcb52 x3-fixed：點一下固定一段後，U1.4→J1.3 的飛線還在、提亮）。 */
 let routeRats: { net: string; prims: Prim[] } | null = null;
 let actionsRef: ActionManager | undefined;
@@ -623,19 +624,32 @@ function routeChanged(): void {
  */
 function routeBaseCompiled(): CompiledBoard | null {
   const net = tool === 'track' ? router.net : null;
-  if (!net) return null;
+  // 推擠中被推動的線與過孔：原本的位置藏掉（drawShoved 畫推過的位置）；沒有網路的線頭也一樣
+  const hidden = tool === 'track' ? router.shovedNodes() : null;
+  if (!net && !hidden) return null;
   const key = `${net}|${router.placed.length}`;
-  if (routeBase && routeBase.key === key && routeBase.prims === scene.prims) return routeBase.compiled;
+  if (routeBase && routeBase.key === key && sameSet(routeBase.hidden, hidden) && routeBase.prims === scene.prims) return routeBase.compiled;
   const placed = new Set<SList>(router.placed);
-  const netRats = (p: Prim): boolean => p.layer === 'ratsnest' && p.net === net;
-  if (router.placed.length === 0 || routeRats?.net !== net) routeRats = { net, prims: scene.prims.filter(netRats) };
-  const frozen = routeRats.prims;
-  const at = scene.prims.findIndex(netRats);
-  const src = scene.prims.filter((p) => !netRats(p));
-  src.splice(at < 0 ? src.length : at, 0, ...frozen);
-  const prims = netFocusPrims(src.filter((p) => !(p.node && placed.has(p.node))), net);
-  routeBase = { compiled: compileBoard(prims, () => new Path2D()), key, prims: scene.prims };
+  const gone = (p: Prim): boolean => !!p.node && (placed.has(p.node) || !!hidden?.has(p.node));
+  let src: Prim[];
+  if (net) {
+    const netRats = (p: Prim): boolean => p.layer === 'ratsnest' && p.net === net;
+    if (router.placed.length === 0 || routeRats?.net !== net) routeRats = { net, prims: scene.prims.filter(netRats) };
+    const frozen = routeRats.prims;
+    const at = scene.prims.findIndex(netRats);
+    src = scene.prims.filter((p) => !netRats(p));
+    src.splice(at < 0 ? src.length : at, 0, ...frozen);
+    src = netFocusPrims(src.filter((p) => !gone(p)), net);
+  } else src = scene.prims.filter((p) => !gone(p));
+  routeBase = { compiled: compileBoard(src, () => new Path2D()), key, prims: scene.prims, hidden: hidden ? new Set(hidden) : null };
   return routeBase.compiled;
+}
+
+function sameSet(a: ReadonlySet<object> | null, b: ReadonlySet<object> | null): boolean {
+  if (!a || !b) return a === b;
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
 }
 
 /** 佈線、拖曳中的底圖：網路 net 的物件提亮 0.5，其他 RGB×0.5（見 routeBaseCompiled）。 */
@@ -958,7 +972,7 @@ function draw(): void {
     const st = drawBoard(ctx, moving ? moving.base : trackDrag ? trackDrag.base : rb ?? compiled, view, w, hh, dpr, {
       background: palette.background.hex,
       grid: gridShown() ? { step: gridStep, color: palette.grid.hex, origin: gridOrigin(), minSpacing: prefs.minGridSpacing, style: prefs.gridStyle, thickness: prefs.gridThickness } : null,
-      boardArea: boardArea && model.objects.boardAreaShadow !== false ? { path: boardArea, ...areaColor(), ...(rb || trackDrag ? { color: scaleHex(areaColor().color, 0.5) } : {}) } : null,
+      boardArea: boardArea && model.objects.boardAreaShadow !== false ? { path: boardArea, ...areaColor(), ...((rb && router.net) || trackDrag ? { color: scaleHex(areaColor().color, 0.5) } : {}) } : null,
       layerAlpha: layerAlphaOf,
       flip: model.flip,
       overlay: drawOverlay,
@@ -2066,21 +2080,45 @@ function breakTrackAt(p: { x: number; y: number } | null): void {
  * Editing Options › Track mouse-drag mode，預設 Drag (45 degree mode)）。拖曳中藏掉整條舊線，新的線用佈線線頭的顏色畫；
  * 點擊（按住拖的是放開）固定，Esc 取消。Walk around 模式時 D 會繞過障礙物（Router Settings）。
  */
-let trackDrag: { s: DragSession; base: CompiledBoard; mouse: boolean } | null = null;
+let trackDrag: { s: DragSession; base: CompiledBoard; mouse: boolean; shoved: ReadonlySet<object> | null } | null = null;
 
 function startTrackDrag(mode: DragMode, p: { x: number; y: number } | null, mouse: boolean): boolean {
   if (!p || (tool !== 'select' && tool !== 'track') || moving || router.routing || trackDrag) return false;
   const st = dragStart(board, snap(p), mode, model.active);
   if (!st) return false;
-  const s = new DragSession(st, { mode, world: routerSettings.mode === 'walkaround' ? routeWorld() : null, optimizeEntire: routerSettings.optimizeEntire });
-  const hidden = s.hidden;
-  // 底圖同佈線中：拖的網路提亮、其他變暗（rec-pcb67 dobst2-mid）
-  const src = scene.prims.filter((q) => !(q.node && hidden.has(q.node)));
-  trackDrag = { s, base: compileBoard(s.net ? netFocusPrims(src, s.net) : src, () => new Path2D()), mouse };
+  // Shove 模式的 D（45 度、拖線段或轉角）推開別的線（16-I，rec-pcb69 sdrag）；G 和拖過孔不推
+  const shove = routerSettings.mode === 'shove' && mode === '45' && st.kind !== 'via';
+  const engine = shove ? new ShoveEngine({ board, world: routeWorld(), layer: st.line.layer, shoveVias: routerSettings.shoveVias }) : null;
+  const s = new DragSession(st, {
+    mode,
+    world: routerSettings.mode === 'walkaround' ? routeWorld() : null,
+    optimizeEntire: routerSettings.optimizeEntire,
+    shove: engine ? { engine, stack: new ShoveStack(engine) } : null,
+  });
+  trackDrag = { s, base: dragBase(s, null), mouse, shoved: null };
   setSelection([]);
   requestDraw();
   actionsRef?.notify();
   return true;
+}
+
+/** 拖曳中的底圖：藏掉整條舊線與被推動的線，拖的網路提亮、其他變暗（rec-pcb67 dobst2-mid）。 */
+function dragBase(s: DragSession, shoved: ReadonlySet<object> | null): CompiledBoard {
+  const hidden = s.hidden;
+  const src = scene.prims.filter((q) => !(q.node && (hidden.has(q.node) || shoved?.has(q.node))));
+  return compileBoard(s.net ? netFocusPrims(src, s.net) : src, () => new Path2D());
+}
+
+/** 拖曳中推動的物件變了：重做底圖。 */
+function updateTrackDrag(p: { x: number; y: number }): void {
+  const d = trackDrag!;
+  d.s.update(p);
+  const st = d.s.result.shove;
+  const nodes = st && (st.lines.size || st.vias.size) ? shoveHidden(st) : null;
+  if (!sameSet(d.shoved, nodes)) {
+    d.shoved = nodes;
+    d.base = dragBase(d.s, nodes);
+  }
 }
 
 function finishTrackDrag(commit: boolean): void {
@@ -2105,7 +2143,9 @@ function drawTrackDrag(c: CanvasRenderingContext2D, scale: number): void {
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  for (const { line, pts } of r.lines) {
+  // Shove 模式推動的線和拖的線同一種畫法、沒有間距外框（rec-pcb69 sdrag-mid：都是 (166,52,56)）
+  const shoved = [...(r.shove?.lines ?? [])].map(([line, pts]) => ({ line, pts }));
+  for (const { line, pts } of [...r.lines, ...shoved]) {
     if (pts.length < 2) continue;
     c.strokeStyle = palette.layers[line.layer]?.hex ?? '#c83434';
     c.lineWidth = Math.max(line.width, 1 / scale);
@@ -2113,18 +2153,20 @@ function drawTrackDrag(c: CanvasRenderingContext2D, scale: number): void {
     pts.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)));
     c.stroke();
   }
-  if (r.via) {
-    const { at, via } = { at: r.via.at, via: r.via.via };
-    c.fillStyle = '#c8c8c8';
-    c.beginPath();
-    c.arc(at.x, at.y, via.size / 2, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = palette.background.hex;
-    c.beginPath();
-    c.arc(at.x, at.y, via.drill / 2, 0, Math.PI * 2);
-    c.fill();
-  }
+  for (const [via, at] of r.shove?.vias ?? []) drawDragVia(c, via, at);
+  if (r.via) drawDragVia(c, r.via.via, r.via.at);
   c.restore();
+}
+
+function drawDragVia(c: CanvasRenderingContext2D, via: Via, at: { x: number; y: number }): void {
+  c.fillStyle = '#c8c8c8';
+  c.beginPath();
+  c.arc(at.x, at.y, via.size / 2, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = palette.background.hex;
+  c.beginPath();
+  c.arc(at.x, at.y, via.drill / 2, 0, Math.PI * 2);
+  c.fill();
 }
 
 /** Cleanup Tracks and Vias 的選項（KiCad 記住上次的勾選）。 */
@@ -4227,7 +4269,7 @@ function attachMouse(): void {
     }
     if (moving) updateMove(hoverRaw);
     if (trackDrag) {
-      trackDrag.s.update(snap(hoverRaw));
+      updateTrackDrag(snap(hoverRaw));
       requestDraw();
     }
     if (dragBox && press) {

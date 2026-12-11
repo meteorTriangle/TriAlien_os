@@ -20,6 +20,7 @@
 import { pointSegmentDistance, type BoardShape, type Track, type Vec2, type Via } from '@webos/eda-core';
 import { headPath, isDiagonal, type RouteWorld, Walker } from '@webos/pcb-core';
 import { CopperGraph } from './track-connect';
+import type { ShoveEngine, ShoveStack, ShoveState } from './track-shove';
 
 export type DragMode = '45' | 'free';
 
@@ -40,6 +41,8 @@ export type DragStart =
 export interface DragResult {
   lines: { line: DragLine; pts: Vec2[] }[];
   via?: { via: Via; at: Vec2 };
+  /** Shove 模式（16-I，rec-pcb69 sdrag）：拖的線推開的別的線與過孔。 */
+  shove?: ShoveState;
 }
 
 const EPS = 1e-6;
@@ -249,6 +252,8 @@ export interface DragOptions {
   /** Walk around 模式時繞過障礙物（D 才繞）。 */
   world?: RouteWorld | null;
   optimizeEntire?: boolean;
+  /** Shove 模式：拖的線（段、轉角）推開別的東西（16-I）。 */
+  shove?: { engine: ShoveEngine; stack: ShoveStack } | null;
 }
 
 /** 拖曳中的狀態：update(游標) 算出新的線。 */
@@ -283,9 +288,24 @@ export class DragSession {
     this.result = this.compute(cursor);
   }
 
+  /** Shove：拖到的線當線頭推（回彈同佈線）；推不動時線停在上一個位置（推定）。 */
+  private shove(r: DragResult): DragResult {
+    const sh = this.opts.shove;
+    if (!sh || this.start.kind === 'via' || r.lines.length !== 1) return r;
+    const { line, pts } = r.lines[0]!;
+    const head = { pts, width: line.width, net: line.net, line };
+    const base = sh.stack.base(head);
+    if (!sh.engine.headCollides(base, head)) return { ...r, shove: base };
+    const res = sh.engine.shove(base, head);
+    if (!res.ok) return this.result ?? { ...r, shove: base };
+    sh.stack.push(res.state);
+    return { ...r, shove: res.state };
+  }
+
   /** 有沒有改到東西。 */
   get changed(): boolean {
     const r = this.result;
+    if (r.shove && (r.shove.lines.size || r.shove.vias.size)) return true;
     if (r.via && !near(r.via.at, r.via.via.at, EPS)) return true;
     return r.lines.some(({ line, pts }) => pts.length !== line.pts.length || pts.some((p, i) => !near(p, line.pts[i]!, EPS)));
   }
@@ -330,10 +350,12 @@ export class DragSession {
         q[s.vertex] = c;
         pts = simplify(q);
       } else pts = dragCorner45(line.pts, s.vertex, c);
+      if (this.opts.shove) return this.shove({ lines: [{ line, pts }] });
       pts = this.walk(line, pts);
       return { lines: [{ line, pts: this.optimize(line, pts, [c]) }] };
     }
     let pts = dragSegment45(line.pts, s.seg, s.grab, cursor);
+    if (this.opts.shove) return this.shove({ lines: [{ line, pts }] });
     pts = this.walk(line, pts);
     // 拖的那一段：新位置上和原本平行的段（找不到時不整理）
     const A = line.pts[s.seg]!;
@@ -353,9 +375,14 @@ export interface DragOps {
   moveVia(node: Via['node'], at: Vec2): void;
 }
 
-/** 固定：拖到的線整條刪掉重建，過孔移過去（uuid 不變，dvia）。 */
+/** 固定：拖到的線整條刪掉重建，過孔移過去（uuid 不變，dvia）；Shove 推開的線與過孔一起寫回。 */
 export function applyDrag(ops: DragOps, r: DragResult): void {
   for (const { line } of r.lines) for (const t of line.tracks) ops.remove(t.node);
   for (const { line, pts } of r.lines) for (let i = 1; i < pts.length; i++) ops.segment(pts[i - 1]!, pts[i]!, line.width, line.layer, line.net);
   if (r.via) ops.moveVia(r.via.via.node, r.via.at);
+  if (r.shove) {
+    for (const [l] of r.shove.lines) for (const t of l.tracks) ops.remove(t.node);
+    for (const [l, pts] of r.shove.lines) for (let i = 1; i < pts.length; i++) ops.segment(pts[i - 1]!, pts[i]!, l.width, l.layer, l.net);
+    for (const [v, at] of r.shove.vias) ops.moveVia(v.node, at);
+  }
 }

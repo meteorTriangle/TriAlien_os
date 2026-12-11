@@ -85,7 +85,7 @@ export function insideHull(hl: Hull, p: Vec2): boolean {
 }
 
 /** 線段 a→b 穿過八角形內部的參數區間與進出的邊（Cyrus–Beck）；沒有穿過內部時是 null。 */
-function clip(hl: Hull, a: Vec2, b: Vec2): { t0: number; t1: number; k0: number; k1: number } | null {
+export function clip(hl: Hull, a: Vec2, b: Vec2): { t0: number; t1: number; k0: number; k1: number } | null {
   let tin = -Infinity;
   let tout = Infinity;
   let k0 = -1;
@@ -126,7 +126,7 @@ const same = (a: Vec2, b: Vec2): boolean => Math.abs(a.x - b.x) < 1e-9 && Math.a
 const plen = (pts: readonly Vec2[]): number => pts.reduce((s, p, i) => (i ? s + dist(pts[i - 1]!, p) : 0), 0);
 
 /** 從邊 i 上的 e 沿八角形走到邊 j 上的 x：正向（v[i]、v[i+1]…）與反向（v[i−1]、v[i−2]…），回傳中間的頂點加上 x。 */
-function walks(hl: Hull, e: Vec2, i: number, x: Vec2, j: number): [Vec2[], Vec2[]] {
+export function walks(hl: Hull, e: Vec2, i: number, x: Vec2, j: number): [Vec2[], Vec2[]] {
   const fwd: Vec2[] = [];
   const bwd: Vec2[] = [];
   if (i === j) {
@@ -143,7 +143,7 @@ function walks(hl: Hull, e: Vec2, i: number, x: Vec2, j: number): [Vec2[], Vec2[
   return [dedupe([e, ...fwd]).slice(1), dedupe([e, ...bwd]).slice(1)];
 }
 
-function dedupe(pts: readonly Vec2[]): Vec2[] {
+export function dedupe(pts: readonly Vec2[]): Vec2[] {
   const out: Vec2[] = [];
   for (const p of pts) if (!out.length || !same(out[out.length - 1]!, p)) out.push(p);
   // 共線的中間點去掉
@@ -521,6 +521,37 @@ export class Walker {
     }
     return best ? best.p : entry;
   }
+}
+
+/**
+ * 推擠（16-I）：被推的線 path 繞過一組八角形（推它的線每一段各一個）。沿著路徑找第一個穿過的八角形，從進入點沿邊（side：
+ * cw＝v[k] 遞增的方向）走到最後離開的點，接著原本的路徑，重複到沒有穿過的為止。端點在八角形裡、繞不完時是 null。
+ */
+export function walkAroundHulls(path: readonly Vec2[], hulls: readonly Hull[], side: 'cw' | 'ccw'): Vec2[] | null {
+  let cur = dedupe(path);
+  if (cur.length < 2) return null;
+  type H = { hl: Hull; s0: number; t0: number; k0: number; s1: number; t1: number; k1: number };
+  for (let round = 0; round < 48; round++) {
+    let best = null as H | null;
+    for (const hl of hulls) {
+      if (insideHull(hl, cur[0]!) || insideHull(hl, cur[cur.length - 1]!)) return null;
+      let hit = null as H | null;
+      for (let s = 0; s + 1 < cur.length; s++) {
+        const c = clip(hl, cur[s]!, cur[s + 1]!);
+        if (!c) continue;
+        if (!hit) hit = { hl, s0: s, t0: c.t0, k0: c.k0, s1: s, t1: c.t1, k1: c.k1 };
+        else Object.assign(hit, { s1: s, t1: c.t1, k1: c.k1 });
+      }
+      if (hit && (!best || hit.s0 + hit.t0 < best.s0 + best.t0 - 1e-12)) best = hit;
+    }
+    if (!best) return cur;
+    if (best.k0 < 0 || best.k1 < 0) return null;
+    const e = lerp(cur[best.s0]!, cur[best.s0 + 1]!, best.t0);
+    const x = lerp(cur[best.s1]!, cur[best.s1 + 1]!, best.t1);
+    const [f, b] = walks(best.hl, e, best.k0, x, best.k1);
+    cur = dedupe([...cur.slice(0, best.s0 + 1), e, ...(side === 'cw' ? f : b), ...cur.slice(best.s1 + 1)]);
+  }
+  return null;
 }
 
 function less(a: readonly number[], b: readonly number[]): boolean {
