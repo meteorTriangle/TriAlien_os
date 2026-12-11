@@ -7,6 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { fs, path } from '@webos/eda-core/testing/env';
 import { expectedItems, matchItems, recordedRuns, RouteReplay, ROUTE_FIXTURES, routedItems } from './testing/route-replay';
 import { nextLayerPair, readLayerPairPresets, writeLayerPairPresets } from './layer-pair';
+import { BoardDoc } from '@webos/eda-core';
+import { cleanupPlan, cleanupOptionsFrom } from './track-cleanup';
+import { fmtArea, trackStats, tracksArea, tracksLength } from './copper-area';
+import { defaultStackup } from '@webos/pcb-core';
 
 /** 不能重播或不比的實驗。 */
 const SKIP: Record<string, string> = {
@@ -36,10 +40,11 @@ const SCRIPTS: [string, string][] = [
   ['rec-pcb62.sh', 'pcb62-'],
   ['rec-pcb63.sh', 'pcb63-'],
   ['rec-pcb64.sh', 'pcb64-'],
+  ['rec-pcb65.sh', 'pcb65-'],
 ];
 
 /** KiCad 也沒有放下任何東西的實驗（只看對話框、選單，或 Esc 取消）：比對我們同樣是空的。 */
-const EMPTY = new Set(['qdlg', 'ctxr', 'ctxi', 'qpow', 'qidle', ...'pairdlg plusi preset presetlbl sel1 selb seli sel selm selpos shiftv sixopen rsfp rsrat rsnone rsendfp ctrle0 fin3'.split(' ')]);
+const EMPTY = new Set(['qdlg', 'ctxr', 'ctxi', 'qpow', 'qidle', ...'pairdlg plusi preset presetlbl sel1 selb seli sel selm selpos shiftv sixopen rsfp rsrat rsnone rsendfp ctrle0 fin3 unfp'.split(' ')]);
 
 describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步驟重播）', () => {
   for (const [script, prefix] of SCRIPTS) {
@@ -58,7 +63,7 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
   }
 
   it('每支腳本的實驗都讀到了', () => {
-    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41, 20]);
+    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41, 20, 30]);
   });
 });
 
@@ -402,5 +407,103 @@ describe('從選取開始佈線、從另一端、嘗試完成（16-F，rec-pcb64
     expect(routedItems(s.root)).toHaveLength(1);
     const end = upTo('ctrle', 'ctrle-2');
     expect([end.mode, end.tool.routing]).toEqual(['select', false]);
+  });
+});
+
+describe('選取連線、取消佈線、切斷走線、清理走線（16-G，rec-pcb65／66）', () => {
+  const board = (file: string): string => fs.readFileSync(path.join(ROUTE_FIXTURES, file), 'utf8');
+  const routed = (): RouteReplay => new RouteReplay(board('base-routed.kicad_pcb'));
+  /** 選取的走線與過孔：「N3 93,98>97,98」「N3 V103,104」。 */
+  const picked = (s: RouteReplay): string[] =>
+    s.selection.map(({ node: n }) => {
+      const net = n.child('net')?.argText(0) ?? '';
+      if (n.head === 'via') return `${net} V${n.child('at')!.argNum(0)},${n.child('at')!.argNum(1)}`;
+      const p = (k: string): string => `${n.child(k)!.argNum(0)},${n.child(k)!.argNum(1)}`;
+      return `${net} ${p('start')}>${p('end')}`;
+    });
+
+  it('U 三段：走線串到過孔停、經過過孔到焊盤停、之後不再變多（uvia1-u、uvia2-u）', () => {
+    const s = routed().run(['click 95 98']);
+    expect(picked(s)).toEqual(['N3 93,98>97,98']);
+    s.run(['key u']);
+    expect(picked(s)).toEqual(['N3 93,98>97,98', 'N3 97,98>103,104']);
+    s.run(['key u']);
+    expect(picked(s).sort()).toEqual(['N3 103,104>106,107', 'N3 93,98>97,98', 'N3 97,98>103,104', 'N3 V103,104']);
+    s.run(['key u']);
+    expect(picked(s)).toHaveLength(4);
+  });
+
+  it('點在焊盤中心、走線的起點上選的是走線（upad-sel）', () => {
+    expect(picked(routed().run(['click 93 98']))).toEqual(['N3 93,98>97,98']);
+  });
+
+  it('Break Track：原本的 uuid 留給後一段，前一段是新的（brk）', () => {
+    const s = routed().run(["ctxdo brk 'Break Track' 101 94"]);
+    const segs = s.root.children('segment').filter((n) => n.child('net')?.argText(0) === 'N1');
+    const old = segs.find((n) => n.child('uuid')?.argText(0) === 'c2000000-0000-0000-0000-000000000023')!;
+    expect([old.child('start')!.argNum(0), old.child('end')!.argNum(0)]).toEqual([101, 103]);
+    expect(segs).toHaveLength(4);
+  });
+
+  // Build Changes 的清單：KiCad 讀的是 routedemo 產生的檔（物件順序和 KiCad 存檔後不同），清單照那個順序
+  const preview = (flags: string): string[] => {
+    const b = BoardDoc.parse(board('routedemo-routed-dirty.kicad_pcb')).shape();
+    return cleanupPlan(b, cleanupOptionsFrom(flags.split(' ').map(Number)), [], undefined, true).changes.flatMap((c) => [c.title, ...c.items.map((t) => `  ${t}`)]);
+  };
+  const DUP = ['Remove duplicate track', '  Track [N1] on F.Cu, length 5.0000 mm'];
+  const SHORTS = ['N1] on F.Cu, length 7.0000', 'N3] on F.Cu, length 8.4853', 'N4] on F.Cu, length 14.0000', 'N2] on F.Cu, length 2.0000'].flatMap((t) => ['Remove track shorting two nets', `  Track [${t} mm`]);
+
+  it('沒勾任何選項也刪重複的走線（cl0-list）；短路的四條依板上的順序（clnets-list）', () => {
+    expect(preview('0 0 0 0 0 0 0 0 0')).toEqual(DUP);
+    expect(preview('0 1 0 0 0 0 0 0 0')).toEqual([...DUP, ...SHORTS]);
+  });
+
+  it('合併列出兩組，第二組的 …34 還是 5 mm（clmerge-list）', () => {
+    const five = '  Track [N1] on F.Cu, length 5.0000 mm';
+    expect(preview('0 0 0 0 1 0 0 0 0')).toEqual([...DUP, 'Merge co-linear tracks', five, five, 'Merge co-linear tracks', five, '  Track [N1] on F.Cu, length 7.0000 mm']);
+  });
+
+  it('全勾：預覽不連鎖，順序是重複、過孔、合併、短路、焊盤裡、懸空、只接到一層（rec-pcb66 clscroll）', () => {
+    const five = '  Track [N1] on F.Cu, length 5.0000 mm';
+    expect(preview('0 1 1 1 1 1 1 0 0')).toEqual([
+      ...DUP,
+      'Remove redundant via',
+      '  Via [N3] on F.Cu - B.Cu',
+      'Merge co-linear tracks',
+      five,
+      five,
+      ...SHORTS,
+      'Remove track inside pad',
+      '  Track [N4] on F.Cu, length 0.6000 mm',
+      'Remove track not connected at both ends',
+      '  Track [N2] on F.Cu, length 2.0000 mm',
+      'Remove via connected on less than 2 layers',
+      '  Via [N4] on F.Cu - B.Cu',
+    ]);
+  });
+
+  it('多選走線的長度與面積、單一走線的 Routed Length 與 Copper Area 和 KiCad 的訊息面板相同', () => {
+    const b = BoardDoc.parse(board('base-routed.kicad_pcb')).shape();
+    const net = (n: string) => b.tracks.filter((t) => t.net === n);
+    // useg-u1：N1 三段共線；uvia1-u：N3 的兩段 F 面（45° 轉角）
+    expect([tracksLength(net('N1')).toFixed(4), fmtArea(tracksArea(net('N1')))]).toEqual(['17.0000', '3.429 mm²']);
+    const f3 = net('N3').filter((t) => t.layer === 'F.Cu');
+    expect([tracksLength(f3).toFixed(4), fmtArea(tracksArea(f3))]).toEqual(['12.4853', '2.526 mm²']);
+    // upad-sel：N3 第一段，整條加過孔（預設疊層 1.58）
+    const stack = defaultStackup(b.copperLayers, 1.6, () => true);
+    const s3 = trackStats(b, f3.find((t) => t.start.x === 93)!.node, stack)!;
+    expect([s3.routed.toFixed(4), fmtArea(s3.area)]).toEqual(['18.3079', '0.829 mm²']);
+    // clsel-list：dirty 板 N4 的長段（同網路三段，含焊盤裡的短段）
+    const d = BoardDoc.parse(board('base-routed-dirty.kicad_pcb')).shape();
+    const s4 = trackStats(d, d.tracks.find((t) => t.net === 'N4' && t.start.x === 96)!.node, stack)!;
+    expect([s4.routed.toFixed(4), fmtArea(s4.area)]).toEqual(['18.8426', '2.829 mm²']);
+  });
+
+  it('Selected items only：清單只列選取的，Update PCB 什麼都沒刪（clsel-list、clsel）', () => {
+    const b = BoardDoc.parse(board('base-routed-dirty.kicad_pcb')).shape();
+    const n4 = b.tracks.find((t) => t.net === 'N4' && t.start.x === 96 && t.end.x === 110)!;
+    const opts = cleanupOptionsFrom([0, 1, 1, 1, 1, 1, 1, 0, 1]);
+    expect(cleanupPlan(b, opts, [{ node: n4.node }], undefined, true).changes).toEqual([{ title: 'Remove track shorting two nets', items: ['Track [N4] on F.Cu, length 14.0000 mm'] }]);
+    expect(routedItems(new RouteReplay(board('base-routed-dirty.kicad_pcb')).run(recordedRuns('rec-pcb65.sh').find((r) => r.name === 'clsel')!.steps).root)).toEqual(routedItems(BoardDoc.parse(board('base-routed-dirty.kicad_pcb')).root));
   });
 });

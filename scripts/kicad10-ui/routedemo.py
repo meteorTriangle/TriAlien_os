@@ -24,6 +24,11 @@
 #     看佈線時別的網路的覆銅填充算不算障礙物。
 #   quad six（16-E，rec-pcb63）：同 quad，但是六層（In1～In4）。
 #   sizes（16-D，配 rules）：預定義線寬 0.25／0.5／0.8、過孔 0.8/0.4、1.0/0.5。
+#   routed（16-G，rec-pcb65，closeup 板）：四個網路先佈好：N1 三段共線 (93,94)→(98,94)→(103,94)→(110,94)；N2 (93,96)→(106,96)→
+#     (110,100)；N3 F 面 (93,98)→(97,98)→(103,104)、過孔 (103,104)、B 面 (103,104)→(106,107)；N4 (93,100)→(96,103)→(110,103)。
+#   routed dirty（16-G，Cleanup Tracks & Vias）：再加 N2 的懸空短線 (100,96)→(100,98)、N1 重複的一段 (98,94)→(103,94)、N4 上只接
+#     一層的過孔 (100,103)、N3 重疊的第二個過孔 (103,104)、J1.3 焊盤裡的短線 (109.7,103)→(110.3,103)（N4）、接到別的網路的
+#     N2 短線 (106,96)→(106,94)（碰到 N1）。
 # 例：routedemo.py /tmp/x rules obst
 import os
 import sys
@@ -152,6 +157,29 @@ def board_diff() -> str:
     ])
 
 
+def seg(a, b, net, layer='F.Cu'):
+    return f'(segment (start {a[0]} {a[1]}) (end {b[0]} {b[1]}) (width 0.2) (layer "{layer}") (net "{net}") {uid()})'
+
+
+def via(at, net):
+    return f'(via (at {at[0]} {at[1]}) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net "{net}") {uid()})'
+
+
+def routed_items() -> list:
+    items = [
+        seg((93, 94), (98, 94), 'N1'), seg((98, 94), (103, 94), 'N1'), seg((103, 94), (110, 94), 'N1'),
+        seg((93, 96), (106, 96), 'N2'), seg((106, 96), (110, 100), 'N2'),
+        seg((93, 98), (97, 98), 'N3'), seg((97, 98), (103, 104), 'N3'), via((103, 104), 'N3'), seg((103, 104), (106, 107), 'N3', 'B.Cu'),
+        seg((93, 100), (96, 103), 'N4'), seg((96, 103), (110, 103), 'N4'),
+    ]
+    if 'dirty' in args:
+        items += [
+            seg((100, 96), (100, 98), 'N2'), seg((98, 94), (103, 94), 'N1'), via((100, 103), 'N4'), via((103, 104), 'N3'),
+            seg((109.7, 103), (110.3, 103), 'N4'), seg((106, 96), (106, 94), 'N2'),
+        ]
+    return items
+
+
 def board() -> str:
     smd = lambda num, y, net: f'(pad "{num}" smd rect (at 0 {y}) (size 1.2 0.8) (layers "F.Cu" "F.Mask" "F.Paste") (net "{net}") {uid()})'
     tht = lambda num, y, net: f'(pad "{num}" thru_hole circle (at 0 {y}) (size 1.6 1.6) (drill 0.8) (layers "*.Cu" "*.Mask") (net "{net}") {uid()})'
@@ -184,6 +212,8 @@ def board() -> str:
 		(pad "1" smd rect (at 0 0) (size 1.2 0.8) (layers "B.Cu" "B.Mask" "B.Paste") (net "N3") {uid()})
 	)''',
     ]
+    if 'routed' in args:
+        items += routed_items()
     body = '\n\t'.join(items)
     return f'''(kicad_pcb
 	(version 20260206)

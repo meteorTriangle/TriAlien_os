@@ -8,6 +8,8 @@ import { fs, path } from '@webos/eda-core/testing/env';
 import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, selectedRoutePads, viaPlacement, type CustomTrackVia, type RouterMode, type RouterSettings, type ViaType } from '../route-tool';
 import { nextLayerPair, type LayerPair, type LayerPairPreset } from '../layer-pair';
 import { nextCornerMode, routeItemsAt, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
+import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, selectedCopper, unrouteSelection } from '../track-connect';
+import { applyCleanupPlan, cleanupOptionsFrom, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from '../track-cleanup';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
 export const ROUTE_FIXTURES = new URL('../../../packages/pcb-core/fixtures/route/', import.meta.url).pathname;
@@ -46,6 +48,13 @@ function splitStatements(line: string): string[] {
   return out;
 }
 
+/**
+ * rec-pcb65 的 `$(cl 名稱 九個0/1)`：和腳本裡的 cl() 一樣展開成開對話框、設勾選框（opts）、Build Changes、Update PCB。
+ */
+function expandCleanup(steps: string): string {
+  return steps.replace(/\$\(cl (\S+) ([01 ]+)\)/g, (_, n: string, f: string) => `menu 'Tools/Cleanup Tracks & Vias...'; dlg ${n}-0; opts ${f.trim()}; dlg ${n}-set; dlgclick 640 528; dlg ${n}-list; dlgclick 640 528; frame ${n}-after`);
+}
+
 /** 讀出錄製腳本的實驗（跟著前面的 PREP='…routedemo.py "…" 參數…' 或 `board 參數` 取 routedemo 的參數）。 */
 export function recordedRuns(script: string): RecordedRun[] {
   const text = fs.readFileSync(path.join(REC_DIR, script), 'utf8');
@@ -66,7 +75,7 @@ export function recordedRuns(script: string): RecordedRun[] {
         continue;
       }
       const r = /^run\s+(\S+)\s+(['"])([\s\S]*)\2$/.exec(st);
-      if (r) runs.push({ script, name: r[1]!, steps: splitStatements(r[3]!), prep: [...prep] });
+      if (r) runs.push({ script, name: r[1]!, steps: splitStatements(expandCleanup(r[3]!)), prep: [...prep] });
     }
   }
   return runs;
@@ -78,6 +87,8 @@ export function recordedRuns(script: string): RecordedRun[] {
  * quad six（rec-pcb63）是六層的 quad，起點板是 base-six.kicad_pcb（KiCad 開過、只按了 + 的 sixopen），專案檔同 quad。
  */
 export function baseFiles(prep: readonly string[]): { board: string; project: string | null } {
+  // routed（16-G，rec-pcb65）：先佈好四條的板；dirty 再加重複、短路、懸空…的走線（KiCad 開過存出的 brkv、cln）
+  if (prep.includes('routed')) return { board: path.join(ROUTE_FIXTURES, prep.includes('dirty') ? 'base-routed-dirty.kicad_pcb' : 'base-routed.kicad_pcb'), project: null };
   const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff');
   const zone = prep.includes('zone') ? '-zone' : '';
   const board = kind === 'quad' && prep.includes('six') ? 'six' : `${kind}${zone}`;
@@ -131,6 +142,11 @@ export class RouteReplay {
   private pairDlg: { top: string; bottom: string; presets: LayerPairPreset[]; row: number; typing: string | null } | null = null;
   /** Select Layer 在這次開啟中的位置（KiCad 記得對話框的位置：rec-pcb63 selpos）。 */
   private selTop: number | null = null;
+  /** 開著的 Cleanup Tracks and Vias（16-G）：按過 Build Changes 沒有；勾選框的狀態（KiCad 會記住，下次開還是一樣）。 */
+  private cleanDlg: { built: boolean } | null = null;
+  private cleanOpts: CleanupOptions = { ...DEFAULT_CLEANUP };
+  /** 右鍵選單打開的位置（Break Track 用）。 */
+  private ctxAt: Vec2 | null = null;
   /** 選取工具點選的物件（16-F：焊盤或封裝，給 Shift+X／Shift+E／Shift+F 用）。 */
   selection: { node: SList; kind: string }[] = [];
   /** Route Selected 等還沒佈的焊盤（main.ts 的 routeQueue）。 */
@@ -260,6 +276,10 @@ export class RouteReplay {
       // 選單列：只認得 Route › Set Layer Pair…（rec-pcb63）
       case 'menu': {
         const m = quoted(s)[0];
+        if (m === 'Tools/Cleanup Tracks & Vias...') {
+          this.cleanDlg = { built: false };
+          return;
+        }
         if (m !== 'Route/Set Layer Pair...') throw new Error(`重播不支援的步驟：${s}`);
         const [top, bottom] = this.currentPair();
         this.pairDlg = { top, bottom, presets: this.presets.map((p) => ({ ...p })), row: -1, typing: null };
@@ -267,6 +287,11 @@ export class RouteReplay {
       }
       case 'dlgclick':
         this.dialogClick(n[0]!, n[1]!);
+        return;
+      // Cleanup Tracks and Vias 的九個勾選框（rec-pcb65 的 opts）
+      case 'opts':
+        if (!this.cleanDlg) throw new Error('重播：opts 時沒有 Cleanup 對話框');
+        this.cleanOpts = cleanupOptionsFrom(n);
         return;
       // 右側工具列：只認得 Route Single Track（y 245，rec-pcb62 ctxi、qidle）
       case 'tb':
@@ -277,10 +302,18 @@ export class RouteReplay {
       // 右鍵選單（16-D，rec-pcb62）：ctx 只是讀出選單；ctxdo 執行其中一項（只認得 Select Track/Via Width 子選單）
       case 'ctx':
         return;
-      case 'ctxdo':
+      case 'ctxdo': {
+        // ctxdo <名稱> <路徑> [x y]：給了位置時先移過去按右鍵（選取工具：游標下沒有選取中的物件時改選它）
+        const xy = s.slice(s.lastIndexOf("'") + 1).trim().split(/\s+/).filter(Boolean).map(Number);
+        if (xy.length === 2) {
+          this.at = cursorAt(xy[0]!, xy[1]!);
+          if (this.mode === 'select') this.select(true);
+        }
+        this.ctxAt = { ...this.at };
         // 路徑用 / 分隔；KiCad 的標籤本身有 / 時（Select Track/Via Width）錄製腳本改用「 > 」分隔
         this.menuItem((quoted(s)[0] ?? '').split(' > ').join('/'));
         return;
+      }
       // 直接用 xdotool 點螢幕：只認得工具列的 Automatically select track width (226,100)（rec-pcb62 wnoauto）
       case 'xdotool':
         if (args[0] === 'mousemove') this.screen = [n[1]!, n[2]!];
@@ -338,6 +371,16 @@ export class RouteReplay {
    */
   private dialogClick(x: number, y: number): void {
     if (this.sel) return this.pickRow(Math.floor((y - 35) / 25));
+    if (this.cleanDlg) {
+      // Build Changes (577,512 127×34)；Build 之後同一個位置是 Update PCB
+      if (!(x >= 577 && x < 704 && y >= 512 && y < 546)) throw new Error(`重播：Cleanup 對話框不認得的位置 (${x},${y})`);
+      if (!this.cleanDlg.built) this.cleanDlg.built = true;
+      else {
+        this.cleanDlg = null;
+        this.applyCleanup();
+      }
+      return;
+    }
     const d = this.pairDlg;
     if (!d) throw new Error('重播：dlgclick 時沒有對話框');
     this.commitLabel();
@@ -412,10 +455,15 @@ export class RouteReplay {
    * 選取工具的點選（16-F）：游標下的焊盤，否則封裝（焊盤外框加 1 mm 的範圍，routedemo 的 courtyard），否則什麼都沒選
    * （rec-pcb64 rsrat：飛線點不到）。
    */
-  private select(): void {
-    const pad = routeItemsAt(this.board, this.at).find((it) => it.kind === 'pad');
-    if (pad?.kind === 'pad') {
-      this.selection = [{ node: pad.pad.pad.node, kind: 'pad' }];
+  private select(keep = false): void {
+    // 右鍵（ctxdo）：游標下有選取中的物件時保留選取
+    const items = routeItemsAt(this.board, this.at);
+    const sel = new Set(this.selection.map((x) => x.node));
+    if (keep && items.some((it) => sel.has(it.kind === 'pad' ? it.pad.pad.node : it.kind === 'via' ? it.via.node : it.track.node))) return;
+    // 過孔、走線、焊盤（走線蓋在焊盤上時選走線，rec-pcb65 upad-sel；pickAt 的順序）
+    const it = items.find((x) => x.kind === 'via') ?? items.find((x) => x.kind === 'track') ?? items.find((x) => x.kind === 'pad');
+    if (it) {
+      this.selection = [it.kind === 'pad' ? { node: it.pad.pad.node, kind: 'pad' } : it.kind === 'via' ? { node: it.via.node, kind: 'via' } : { node: it.track.node, kind: 'track' }];
       return;
     }
     const f = this.board.footprints.find((fp) => {
@@ -446,9 +494,38 @@ export class RouteReplay {
     }
   }
 
+  /** 刪掉一組走線與過孔（Delete、Back、Unroute Selected、Shift+Del）。 */
+  private removeCopper(label: string, nodes: SList[]): void {
+    if (nodes.length) {
+      this.editor.history.transaction(label, () => this.editor.remove(nodes, this.doc.root, label));
+      this.board = this.doc.shape();
+    }
+    this.selection = [];
+  }
+
+  /** Cleanup Tracks and Vias 的 Update PCB。 */
+  private applyCleanup(): void {
+    // Update PCB 時 KiCad 的選取已經清掉了：勾著 Selected items only 時清單有列出、但實際什麼都沒刪（rec-pcb65 clsel）
+    const plan = cleanupPlan(this.board, this.cleanOpts, []);
+    if (!plan.remove.length && !plan.edits.length) return;
+    this.editor.history.transaction('Cleanup Tracks and Vias', () => applyCleanupPlan(routeOps(this.editor, this.doc.root, 'Cleanup Tracks and Vias', this.board.copperLayers), plan));
+    this.board = this.doc.shape();
+    this.selection = [];
+  }
+
   /** 佈線工具右鍵選單 Select Track/Via Width 的一項（main.ts 的 openRouterMenu）。 */
   private menuItem(p: string): void {
     if (/^Select Layer and Place Micro Via(\.\.\.|…)?$/.test(p)) return this.openSelect('micro');
+    if (p === 'Unroute Selected') return this.removeCopper(p, unrouteSelection(this.board, this.selection));
+    if (p === 'Break Track') {
+      if (this.mode === 'track' && this.tool.routing) return;
+      const hit = breakPoint(this.board, this.ctxAt ?? this.at, this.active);
+      if (!hit) return;
+      this.editor.history.transaction(p, () => breakTrackOps(routeOps(this.editor, this.doc.root, p, this.board.copperLayers), hit));
+      this.board = this.doc.shape();
+      this.selection = [];
+      return;
+    }
     const m = /^Select Track\/Via Width\/(.*)$/.exec(p);
     if (!m) throw new Error(`重播不支援的選單項目：${p}`);
     const label = m[1]!.replace(/(\.\.\.|…)$/, '');
@@ -508,6 +585,13 @@ export class RouteReplay {
   /** xdotool 的鍵名。 */
   key(k: string): void {
     if (this.dlg) return this.dialogKey(k);
+    if (this.cleanDlg) {
+      // Enter 是 Build Changes（預設按鈕，clnok：對話框還開著）；Esc 取消
+      if (k === 'Escape') this.cleanDlg = null;
+      else if (k === 'Return') this.cleanDlg.built = true;
+      else throw new Error(`重播：Cleanup 對話框裡不支援的鍵 ${k}`);
+      return;
+    }
     if (this.sel) {
       // Select Layer：Enter 沒有作用（selret），Esc 取消
       if (k === 'Escape') this.sel = null;
@@ -577,8 +661,21 @@ export class RouteReplay {
       case 'slash':
         if (routing) this.tool.togglePosture();
         return;
+      // 選取工具：Back 是 Unroute Segment（16-G，rec-pcb65 back）
       case 'BackSpace':
         if (routing) this.tool.undoLast();
+        else if (this.mode === 'select') this.removeCopper('Unroute Segment', selectedCopper(this.board, this.selection));
+        return;
+      // U（Select/Expand Connection）、Delete、Shift+Del（Delete Full Track）（16-G，rec-pcb65）
+      case 'u':
+        if (this.mode === 'select')
+          this.selection = expandConnection(this.board, this.selection).map((node) => ({ node, kind: node.head === 'via' ? 'via' : 'track' }));
+        return;
+      case 'Delete':
+        if (this.mode === 'select') this.removeCopper('Delete', selectedCopper(this.board, this.selection));
+        return;
+      case 'shift+Delete':
+        if (this.mode === 'select') this.removeCopper('Delete Full Track', fullTrackSelection(this.board, this.selection));
         return;
       case 'Next':
       case 'Prior': {

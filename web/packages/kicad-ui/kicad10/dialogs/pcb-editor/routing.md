@@ -413,4 +413,74 @@ N2＝U1.2–J1.2、N3＝U1.3–B1.1（要換層）、N4＝U1.4–J1.3。另外 4
 
 **重播**：`route.oracle.test.ts` 20 個實驗存檔都和 KiCad 相同（6 個 KiCad 也是空的），另外比對佈封裝時的順序、Shift+E 的起點與游標、
 F 失敗時的線頭與游標、Shift+F 停在哪一條、Ctrl+E 的起點與結束後回到選取工具；Chromium `replay.cjs` 20 個存檔相同，截圖對照。
-瀏覽器裡的差別：雙擊的第二下 KiCad 選到走線、開了 Track & Via Properties，我們選到 J1.1 的焊盤、沒開對話框（點選的優先順序，16-G）。
+瀏覽器裡的差別：雙擊的第二下 KiCad 選到走線、開了 Track & Via Properties，我們選到 J1.1 的焊盤、沒開對話框（點選的優先順序；16-G 已改成走線優先）。
+
+## 選取連線、取消佈線、切斷走線、清理走線（16-G，rec-pcb65／66）
+
+錄製：`scripts/kicad10-ui/dialogs/rec-pcb65.sh`（30 個實驗）、`rec-pcb66.sh`（Cleanup 清單捲動，3 個）。routedemo `routed`：closeup
+板加先佈好的四條——N1 三段共線 (93,94)→(98,94)→(103,94)→(110,94)；N2 (93,96)→(106,96)→(110,100)；N3 F 面 (93,98)→(97,98)→
+(103,104)、過孔 (103,104)、B 面 →(106,107)（B1.1）；N4 (93,100)→(96,103)→(110,103)（N3 的斜段和 N4 在 (102,103) 交叉）。
+`routed dirty` 再加：N2 的短線 (100,96)→(100,98)（一端懸空）、N1 中段的重複 (98,94)→(103,94)、N4 走線中間的過孔 (100,103)、
+N3 的第二個過孔 (103,104)、J1.3 焊盤裡的 N4 短段 (109.7,103)→(110.3,103)、碰到 N1 的 N2 段 (106,96)→(106,94)。
+
+**點選的優先順序**：走線蓋在焊盤上時選走線（upad-sel：點在 U1.3 中心、N3 的起點，屬性面板是 Track）；16-F 雙擊結束佈線的
+第二下也是這樣。過孔仍然最優先。
+
+**Select/Expand Connection（U）**：說明是「expands an existing selection to junctions, pads, or entire connections」。
+
+- 第一次：沿著走線串走到交叉點為止——端點上有焊盤、過孔、或兩條以上別的走線就停，過孔不選（useg：N1 三段全選，udel1 按 Delete
+  刪掉三段；uvia1：N3 的兩段 F 面，停在過孔）。
+- 選取沒有變多時下一段：經過過孔（過孔也選）、走到焊盤為止（uvia2：N3 整條，含過孔與 B 面）；再下一段經過焊盤（推定；錄製的
+  板子上第三次和第二次一樣，useg-u3）。
+- 從焊盤或封裝開始時從那些焊盤出發，焊盤本身不留在選取裡（推定，沒有錄到純粹選焊盤的情形）。
+
+**Back（Unroute Segment，選取工具）**：只刪選取的那段（back：N1 中段；backvia：N3 第一段）。佈線中 Back 仍是 Undo Last Segment。
+
+**Unroute Selected（右鍵）**：選取的物件經過過孔、到焊盤為止的走線與過孔全部刪掉（unsel：N1 三段；unselv：N3 整條含過孔；
+unfp：選 U1 封裝，四條全部刪掉）。
+
+**Delete Full Track（Shift+Del）**：第一段（到交叉點、過孔、焊盤）的走線刪掉（delfull：N3 的兩段 F 面，過孔與 B 面留著；delfull1：
+N1 三段）。
+
+**Break Track（選取工具與佈線工具待命時的右鍵）**：游標下的線段在按右鍵的位置（吸附格點）切成兩段，原本的 uuid 留給後一段
+（brk：(98,94)-(103,94) 在 101 切成新的 (98,94)-(101,94) 與原本的 (101,94)-(103,94)；brkr：佈線工具待命時在 101.5）。在過孔上沒有
+作用（brkv）；不是互動工具，之後的點擊是一般的點選（brkc）。游標不在中心線上時切在投影點（推定）。
+
+**Tools › Cleanup Tracks & Vias…**（cln：722×556）
+
+- Actions（都預設不勾，KiCad 記住上次的勾選）：Refill zones before and after cleanup、Delete tracks connecting different nets、
+  Delete redundant vias、Delete vias connected on only one layer、Merge co-linear tracks、Delete tracks unconnected at one end、
+  Delete tracks fully inside pads。Filter Items：Filter items by net（網路選擇）、by net class、by layer（下拉，預設 F.Cu）、
+  Selected items only。下面「Changes to be applied:」清單；按鈕 Cancel、Build Changes（預設按鈕），Build 之後同一個位置是
+  Update PCB（clnok：Enter 是 Build Changes，對話框還開著）。
+- 清單每一項一組：標題（粗體）與物件說明「Track [N1] on F.Cu, length 5.0000 mm」「Via [N3] on F.Cu - B.Cu」。標題：
+  Remove duplicate track、Remove redundant via、Merge co-linear tracks（兩段）、Remove track shorting two nets、
+  Remove track inside pad、Remove track not connected at both ends、Remove via connected on less than 2 layers；清單依這個順序
+  （clscroll-s1～s6）。
+- **重複的走線一定刪**（cl0：沒勾任何選項也列出、刪掉）：兩段相同的刪掉檔案順序在前的（…23），重複的過孔（Delete redundant vias）
+  也是（…29）。
+- 接到不同網路（clnets）：和別的網路的銅碰到的走線都刪——交叉的 N3 斜段、N4 長段兩條都刪；N2 那段碰到 N1，N1 末段與它都刪。
+- 只接到一層的過孔（clone）：N4 走線中間的過孔。焊盤裡的走線（clpads）：J1.3 裡的 N4 短段。懸空（cldang）：N2 的短線；
+  碰到別的網路的銅也算有接（N2 那段不算懸空）。
+- 合併（clmerge）：N1 三段合成 (93,94)→(110,94)，留下 …34（重複的那段）的 uuid；清單列兩組（…34 與 …22、…34 與 …24），
+  第二組的 …34 仍寫 5 mm（Build Changes 只是預覽）。
+- 全勾（clall）：N2 的兩段以外全部刪光——短路先刪，N1 剩下的兩段合併後懸空、N3 的過孔只剩 B 面、B 面那段接著懸空，一輪一輪刪；
+  只清 F.Cu（cllayer）：同上但 B 面那段留著（過孔跨 F.Cu 所以照樣刪）。只勾短路與懸空（rec-pcb66 clsd）：J1.3 裡的短段在 N4
+  長段被刪後只接到焊盤，也當懸空刪掉；過孔與 B 面留著。
+- Build Changes 的清單不連鎖（clscroll）：短路的 N1 末段不參與合併，但懸空、只接到一層的判斷還算這些標記的物件（N3 的過孔不列、
+  懸空只列 N2 的短線）。
+- Selected items only（clsel：選 N4 長段）：清單只列它（重複的 N1 也不列），但 **Update PCB 什麼都沒刪**——那時選取已經清掉。
+- 沒做：Refill zones、清單點一列時在板上標示。
+
+**訊息面板**（U 之後常看到）：
+
+- 兩條走線：兩個物件描述、Actual Clearance（接在一起是 0.0000 mm）、Selected 2D Length、Selected 2D Copper Area（uvia1-u：
+  12.4853 mm、2.526 mm²）。三條以上：Track｜3、Net、Resolved Netclass、長度、面積（useg-u1：17.0000 mm、3.429 mm²）。種類不同：
+  Selected Items｜4 (Track: 3, Via: 1)、Net、Resolved Netclass、長度、面積（uvia2-u：16.7279 mm、3.66 mm²）。
+- 單一走線多了 Routed Length 與 Copper Area（upad-sel：N3 第一段 18.3079 mm、0.829 mm²；clsel-list：N4 長段 18.8426 mm、
+  2.829 mm²）。Routed Length＝同網路整條連線的走線長度加上過孔跨過的疊層厚度（預設疊層 F.Cu→B.Cu 0.035＋1.51＋0.035＝1.58）。
+- 面積是各段長圓的聯集，圓用誤差 0.005 mm 的內接多邊形（線寬 0.2 是 10 邊：3.4＋10 邊形 0.0294＝3.429），各層分開算再加總；
+  顯示到小數三位、去掉尾端的 0。有過孔時的面積（3.66）試過的算法都對不上，先不顯示面積那一欄。
+
+**重播**：`route.oracle.test.ts` rec-pcb65 30 個實驗存檔都和 KiCad 相同（unfp KiCad 也是空的），另外比對 U 三段的選取、點在焊盤上
+選走線、Break Track 的 uuid、Build Changes 的清單（cl0、clnets、clmerge、全勾的 clscroll、clsel）；Chromium `replay.cjs`。

@@ -6,7 +6,7 @@
 // 原型保留的：Board Setup、DRC、覆銅填充、手動單線／過孔與 3D 視窗。
 import '@webos/kicad-ui/style.css';
 import './style.css';
-import { BoardDoc, EdaEditor, SList, atomText, list, serialize, sym, unescapeLabel, uuidOf, type BoardShape, type Via } from '@webos/eda-core';
+import { BoardDoc, EdaEditor, SList, atomText, list, segmentSegmentDistance, serialize, sym, unescapeLabel, uuidOf, type BoardShape, type Via } from '@webos/eda-core';
 import { drawEditHandles, fitView, kicadZoom, parseBoardColor, scaleFromKicadZoom, screenToWorld, zoomAt, type View } from '@webos/fp-editor';
 import {
   DEFAULT_CONSTRAINTS,
@@ -57,6 +57,9 @@ import {
   inspectBoardNets,
   netRefs,
   netclassResolver,
+  readStackup,
+  defaultStackup,
+  type Stackup,
   unescapeNetName,
   type NetInspectorData,
   pcbPalette,
@@ -196,6 +199,10 @@ import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
 import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, selectedRoutePads, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type RouterSettings, type ViaType } from './route-tool';
+import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, selectedCopper, unrouteSelection } from './track-connect';
+import { applyCleanupPlan, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from './track-cleanup';
+import { cleanupTracksDialog } from './cleanup-dialog';
+import { fmtArea, trackStats, tracksArea, tracksLength } from './copper-area';
 import { layerPairDialog, layerPairIcon, nextLayerPair, readLayerPairPresets, selectLayerDialog, writeLayerPairPresets, type LayerPair, type LayerPairPreset } from './layer-pair';
 import type { BlockRef, PlaceOptions } from '../shared/design-blocks';
 import { generateRuleAreasDialog, repeatLayoutDialog } from './multichannel-dialogs';
@@ -1711,7 +1718,14 @@ function propsHost(): PropsHost {
     layerColor: (id) => palette.layers[id]?.hex,
     edit: (name, targets, fn) => editNodes(name, targets, fn),
     rules: { clearance: cls?.clearance ?? constraints.minClearanceMm, trackWidth: cls?.track_width ?? 0.2, minTrackWidth: constraints.minTrackWidthMm, minAnnular: constraints.minAnnularRingMm },
+    trackStats: (node) => trackStats(board, node, boardStackup()),
   };
+}
+
+/** 板子的疊層：檔案裡有 (stackup) 就用它，否則是 KiCad 的預設疊層（過孔長度用）。 */
+function boardStackup(): Stackup {
+  const names = new Set(board.layers.map((l) => l.name));
+  return readStackup(doc.root.child('setup')) ?? defaultStackup(board.copperLayers, board.thickness || 1.6, (c) => names.has(c));
 }
 
 /** 選取改變：Properties、訊息面板、高亮。 */
@@ -1741,21 +1755,31 @@ function selectionChanged(): void {
  * 多選時的訊息面板：兩個物件時上面是後選的、下面是先選的物件描述（rec-pcb28 two-sel：P2 再 Shift 加選 B1 →「Footprint B1」
  * 「Footprint P2」；rec-pcb6 shift：兩條走線；rec-pcb30 grpadd2：「Unnamed Group, 2 members」「Pad 1 [N3] of P1 on F.Cu」）。
  * 三個以上同種物件是種類與數量（rec-pcb28 three-sel：Footprint｜3）。種類不同時見下面（rec-pcb31 msgmix）。
- * 兩條走線時 KiCad 另有 Selected 2D Length、Selected 2D Copper Area 兩欄，還沒做。
+ * 選了走線時另有 Selected 2D Length、Selected 2D Copper Area（16-G）。
  */
 function multiMessage(items: readonly Pickable[]): [string, string][] {
   const n = items.length;
-  if (n === 2) return [[selectionDescription(items[1]!), selectionDescription(items[0]!)]];
+  // 選了走線時加 Selected 2D Length 與 Selected 2D Copper Area（rec-pcb65 useg-u1、uvia1-u、uvia2-u；有過孔時的面積對不上，不顯示）
+  const tracks = items.filter((it) => it.kind === 'track' || it.kind === 'arc').map((it) => board.tracks.find((t) => t.node === it.node)).filter((t): t is NonNullable<typeof t> => !!t);
+  const sizes: [string, string][] = tracks.length ? [['Selected 2D Length', `${tracksLength(tracks).toFixed(4)} mm`]] : [];
+  if (tracks.length && tracks.length === n) sizes.push(['Selected 2D Copper Area', fmtArea(tracksArea(tracks))]);
+  const netRows = (): [string, string][] => {
+    const nets = new Set(items.map((it) => netNameOf(it.node)).filter((x) => x));
+    return nets.size === 1 ? [['Net', unescapeNetName([...nets][0]!)], ['Resolved Netclass', 'Default']] : [];
+  };
+  if (n === 2) {
+    // 兩條走線：中間是 Actual Clearance（uvia1-u：接在一起的 0.0000 mm）
+    const clr: [string, string][] = tracks.length === 2 ? [['Actual Clearance', `${Math.max(0, segmentSegmentDistance(tracks[0]!.start, tracks[0]!.end, tracks[1]!.start, tracks[1]!.end) - (tracks[0]!.width + tracks[1]!.width) / 2).toFixed(4)} mm`]] : [];
+    return [[selectionDescription(items[1]!), selectionDescription(items[0]!)], ...clr, ...sizes];
+  }
   const counts = new Map<string, number>();
   for (const it of items) counts.set(kindTitle(it), (counts.get(kindTitle(it)) ?? 0) + 1);
-  if (counts.size === 1) return [[kindTitle(items[0]!), String(n)]];
+  // 三條以上的走線：Track｜3、Net、Resolved Netclass（useg-u1）
+  if (counts.size === 1) return [[kindTitle(items[0]!), String(n)], ...(tracks.length ? [...netRows(), ...sizes] : [])];
   // 種類不同：「3 (Text: 1, Track: 1, Via: 1)」，有網路的物件都在同一個網路時加 Net 與 Resolved Netclass
   // （rec-pcb31 msgmix-sel；種類依字母排是推定，KiCad 另有 Selected 2D Total Area 沒做）
   const kinds = [...counts].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, c]) => `${k}: ${c}`);
-  const out: [string, string][] = [['Selected Items', `${n} (${kinds.join(', ')})`]];
-  const nets = new Set(items.map((it) => netNameOf(it.node)).filter((x) => x));
-  if (nets.size === 1) out.push(['Net', unescapeNetName([...nets][0]!)], ['Resolved Netclass', 'Default']);
-  return out;
+  return [['Selected Items', `${n} (${kinds.join(', ')})`], ...netRows(), ...sizes];
 }
 
 /** 物件的網路名稱（`(net "N1")` 或舊格式 `(net 3 "N1")`）；沒有網路是空字串。 */
@@ -2000,6 +2024,62 @@ function flipSelection(): void {
   if (!c) return;
   // Editing Options › Flip board items：Left/right（預設）或 Top/bottom
   applyOp('flip', selected, { k: 'flip', c, dir: prefs.flip });
+}
+
+/** 右鍵選單打開的位置（吸附格點）：Break Track 用。 */
+let ctxPoint: { x: number; y: number } | null = null;
+
+/** 選取的走線、弧、過孔、焊盤、封裝（U、Unroute Selected、Shift+Del 從它們出發）。 */
+const COPPER_KINDS = new Set(['track', 'arc', 'via', 'pad', 'footprint']);
+const hasCopperSel = (): boolean => tool === 'select' && !moving && selected.some((it) => COPPER_KINDS.has(it.kind));
+
+/** U（Select/Expand Connection，16-G）：選取換成連到的走線與過孔（三段，見 track-connect）。 */
+function selectConnection(): void {
+  const nodes = expandConnection(board, selected);
+  setSelection(nodes.map((n) => picks.byNode.get(n)).filter((x): x is Pickable => !!x));
+}
+
+/** 刪掉一組走線與過孔（Back、Unroute Selected、Shift+Del），一個復原步驟。 */
+function deleteCopper(label: string, nodes: SList[]): void {
+  if (!nodes.length) return;
+  editor.history.transaction(label, () => editor.remove(nodes, doc.root, label));
+  selected = [];
+  docChanged();
+}
+
+/** Break Track：游標下的線段在該處切成兩段（rec-pcb65 brk）；不在線段上、在端點或過孔上時不動。 */
+function breakTrackAt(p: { x: number; y: number } | null): void {
+  const hit = p ? breakPoint(board, p, model.active) : undefined;
+  if (!hit) return;
+  editor.history.transaction('Break Track', () => breakTrackOps(routeOps(editor, doc.root, 'Break Track', board.copperLayers), hit));
+  selected = [];
+  docChanged();
+}
+
+/** Cleanup Tracks and Vias 的選項（KiCad 記住上次的勾選）。 */
+const cleanupOpts: CleanupOptions = { ...DEFAULT_CLEANUP };
+
+/** Tools › Cleanup Tracks & Vias…（16-G，rec-pcb65 cl*）：Build Changes 列出清單、Update PCB 清理（一個復原步驟）。 */
+async function openCleanupTracks(): Promise<void> {
+  if (moving || router.routing) return;
+  const nets = [...new Set([...board.tracks, ...board.vias, ...board.footprints.flatMap((f) => f.pads)].map((x) => x.net ?? '').filter((n) => n))].sort();
+  const ns = (project as { net_settings?: { classes?: { name?: unknown }[] } } | undefined)?.net_settings;
+  const classes = (ns?.classes ?? []).map((c) => String(c.name ?? '')).filter((n) => n);
+  const netclassOf = netclassResolver(project);
+  const res = await cleanupTracksDialog({
+    options: cleanupOpts,
+    nets,
+    netclasses: classes.length ? classes : ['Default'],
+    layers: copperRowInfo(board.copperLayers),
+    build: (o) => cleanupPlan(board, o, selected, netclassOf, true).changes,
+  });
+  if (!res) return;
+  // Update PCB 時選取已經清掉：勾著 Selected items only 時清單有列出、但實際什麼都沒刪（rec-pcb65 clsel）
+  setSelection([]);
+  const plan = cleanupPlan(board, res, [], netclassOf);
+  if (!plan.remove.length && !plan.edits.length) return;
+  editor.history.transaction('Cleanup Tracks and Vias', () => applyCleanupPlan(routeOps(editor, doc.root, 'Cleanup Tracks and Vias', board.copperLayers), plan));
+  docChanged();
 }
 
 /** Delete：頂層物件整個刪除；封裝的欄位與焊盤不能刪（KiCad 在板上也不讓刪）。 */
@@ -3074,6 +3154,8 @@ const attrFlag = (fp: SList, flag: string): boolean => (fp.child('attr')?.atoms(
  */
 let ctxClearOnCancel = false;
 function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
+  // Break Track 切在按右鍵的位置（吸附格點，rec-pcb65 brk、brkr）
+  ctxPoint = snap(p);
   if (ctxMenu && tool === 'track' && !moving && !picking) return openRouterMenu(e);
   if (!ctxMenu || tool !== 'select' || moving || picking) return;
   ctxClearOnCancel = false;
@@ -3501,6 +3583,14 @@ async function main(): Promise<void> {
   }, () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.AttemptFinish', () => void router.attemptFinish(), () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.PlaceVia', () => router.toggleVia(), () => tool === 'track' && router.routing);
+  // 選取連線、取消佈線、刪除整條、切斷走線（16-G，rec-pcb65）。Back 在佈線中是 Undo Last Segment、畫多邊形時是
+  // Delete Last Point（同一個鍵，誰可以執行就給誰）
+  a('pcbnew.InteractiveSelection.SelectConnection', () => selectConnection(), hasCopperSel);
+  a('pcbnew.InteractiveSelection.unrouteSegment', () => deleteCopper('Unroute Segment', selectedCopper(board, selected)), () => tool === 'select' && !moving && selected.some((it) => it.kind === 'track' || it.kind === 'arc' || it.kind === 'via'));
+  a('pcbnew.InteractiveSelection.unrouteSelected', () => deleteCopper('Unroute Selected', unrouteSelection(board, selected)), hasCopperSel);
+  a('pcbnew.InteractiveEdit.deleteFull', () => deleteCopper('Delete Full Track', fullTrackSelection(board, selected)), hasCopperSel);
+  a('pcbnew.GlobalEdit.cleanupTracksAndVias', () => void openCleanupTracks(), () => tool === 'select' && !moving);
+  a('pcbnew.InteractiveRouter.BreakTrack', () => breakTrackAt(ctxPoint ?? (hover ? snap(hover) : null)), () => tool === 'select' || (tool === 'track' && !router.routing));
   // 盲埋孔與微孔（16-E，rec-pcb63）：往層對的另一層；選層打孔（<、Alt+<、右鍵）開 Select Layer。待命時按 < 沒有作用（seli）
   a('pcbnew.InteractiveRouter.PlaceBlindVia', () => router.toggleVia('blind'), () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.PlaceMicroVia', () => router.toggleVia('micro'), () => tool === 'track' && router.routing);

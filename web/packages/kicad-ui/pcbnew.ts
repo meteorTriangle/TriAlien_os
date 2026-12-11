@@ -267,15 +267,21 @@ const PCBNEW_HOTKEY_ONLY = [
   'pcbnew.InteractiveRouter.Autoroute',
   'pcbnew.InteractiveRouter.ContinueFromEnd',
   'pcbnew.InteractiveRouter.AttemptFinish',
+  // 選取連線、刪除整條、取消佈線一段（16-G）：U、Shift+Del、Back（佈線中 Back 是 Undo Last Segment）
+  'pcbnew.InteractiveSelection.SelectConnection',
+  'pcbnew.InteractiveEdit.deleteFull',
+  'pcbnew.InteractiveSelection.unrouteSegment',
 ];
 
 /**
- * 只在右鍵選單（與熱鍵）出現的放置動作（15-H1，pcbnew-context-*.md）。右鍵選單的其他動作還沒實作，先不登錄熱鍵
- * （例如 Back 的 Unroute Segment 會和畫多邊形時的 Delete Last Point 搶鍵）。
+ * 只在右鍵選單（與熱鍵）出現的放置動作（15-H1，pcbnew-context-*.md）。右鍵選單的其他動作還沒實作的先不登錄熱鍵。
  */
 const PCBNEW_CONTEXT_ONLY = [
   'pcbnew.InteractiveEdit.moveExact',
   'pcbnew.PositionRelative.positionRelative',
+  // 16-G：Unroute Selected、Break Track（走線、焊盤、封裝的右鍵；Break Track 也在佈線工具待命時的右鍵）
+  'pcbnew.InteractiveSelection.unrouteSelected',
+  'pcbnew.InteractiveRouter.BreakTrack',
   'pcbnew.Array.createArray',
   'pcbnew.EditorControl.toggleLock',
   'pcbnew.EditorControl.lock',

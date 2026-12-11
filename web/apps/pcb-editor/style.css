@@ -573,3 +573,26 @@
 .pcb-pair-delbar .kd-ibtn { width: 24px; height: 24px; }
 .pcb-layer-pair .kd-buttons { padding: 15px 11px 10px; }
 .pcb-layer-pair .kd-buttons .kd-btn { width: 85px; }
+
+/* Cleanup Tracks and Vias（16-G，rec-pcb65 cln：722×556；清單 698×221） */
+.kd-dialog.pcb-cleanup { width: 722px; }
+.pcb-cleanup .kd-body { padding: 6px 11px 0 11px; }
+.pcb-cleanup-top { display: flex; gap: 10px; }
+.pcb-cleanup-top .kd-box { flex: 1 1 0; display: block; margin: 0; padding: 2px 8px 8px; min-height: 222px; box-sizing: border-box; }
+.pcb-cleanup-check { display: flex; align-items: center; gap: 6px; height: 26px; white-space: nowrap; }
+.pcb-cleanup-check input { margin: 0 2px 0 0; }
+.pcb-cleanup-gap { height: 7px; }
+.pcb-cleanup-frow { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 37px; }
+.pcb-cleanup-combo { width: 140px; height: 32px; }
+.pcb-cleanup-layer { display: inline-flex; align-items: center; gap: 4px; }
+.pcb-cleanup-layer { position: relative; }
+.pcb-cleanup-layer .pcb-layer-swatch { position: absolute; left: 7px; top: 9px; width: 14px; height: 14px; pointer-events: none; }
+.pcb-cleanup-layer .pcb-cleanup-combo { padding-left: 24px; }
+.pcb-cleanup-caption { margin: 14px 0 6px; }
+.pcb-cleanup-list { height: 221px; overflow: auto; border: 1px solid #c8c8c8; background: #fff; outline: none; }
+.pcb-cleanup-row { height: 23px; line-height: 23px; white-space: nowrap; cursor: default; }
+.pcb-cleanup-head { font-weight: bold; padding-left: 4px; }
+.pcb-cleanup-item { padding-left: 40px; }
+.pcb-cleanup-row.selected { background: #3584e4; color: #fff; }
+.pcb-cleanup-twist { display: inline-block; width: 18px; text-align: center; }
+.pcb-cleanup .kd-buttons { padding: 6px 11px 10px; }

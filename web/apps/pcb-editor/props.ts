@@ -11,6 +11,7 @@ import { LINE_STYLES, rowMaker, roRow, type Row, type RowGroup } from '../shared
 import { ARROWS, PRECISION, UNITS } from './dim-dialog';
 import { applyCellSpec, readCellSpec, type CellSpec } from './table-dialogs';
 import { ISLANDS, PADS, applyZone, zoneKindOf, zoneSpecOf, type ZoneSpec } from './zone-dialogs';
+import { fmtArea } from './copper-area';
 
 export interface PropsHost {
   root: SList;
@@ -27,6 +28,8 @@ export interface PropsHost {
   edit(name: string, targets: SList[], fn: () => void): void;
   /** 設計規則（Default 網路類別）。 */
   rules: { clearance: number; trackWidth: number; minTrackWidth: number; minAnnular: number };
+  /** 走線的 Routed Length 與 Copper Area（16-G，copper-area.ts）。 */
+  trackStats?(node: SList): { routed: number; area: number } | null;
 }
 
 const r6 = (v: number): number => mm(nm(v));
@@ -941,7 +944,10 @@ function baseRows(it: Pickable, host: PropsHost): RowGroup[] {
 const f4 = (v: number): string => `${v.toFixed(4)} mm`;
 const deg = (a: number): string => String(Math.round(a * 10) / 10);
 
-/** 走線的 Copper Area、Routed Length 沒做（KiCad 的值與多邊形化、疊構厚度有關，還沒量）。 */
+/**
+ * 走線的 Routed Length（同網路整條連線的長度，過孔加上疊層的厚度）與 Copper Area（rec-pcb65 upad-sel：N3 第一段 18.3079 mm、
+ * 0.829 mm²；clsel-list：N4 長段 2.829 mm²），見 copper-area.ts。
+ */
 export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
   const n = it.node;
   const net = n.text('net') ?? '';
@@ -958,6 +964,10 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
         ['Layer', host.layerName(n.text('layer') ?? '')],
         ['Width', f4(num(n, 'width'))],
         ['Segment Length', f4(Math.hypot(e.x - s.x, e.y - s.y))],
+        ...((): [string, string][] => {
+          const st = host.trackStats?.(n);
+          return st ? [['Routed Length', f4(st.routed)], ['Copper Area', fmtArea(st.area)]] : [];
+        })(),
         ruleClr,
         [`Width Constraints: min ${f4(host.rules.minTrackWidth)}; opt ${f4(host.rules.trackWidth)}`, "(from netclass 'Default')"],
       ];

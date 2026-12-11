@@ -270,6 +270,9 @@ export function pickAt(idx: PickIndex, p: Vec2, tol: number, accept: (it: Pickab
     // 0.1 mm，KiCad 選了規則區；推定）
     else if (it.hull && pointPolygonDistance(p, it.hull) <= tol) hits.push({ it, rank: HULL_NEAR });
   }
+  // 走線蓋在焊盤上時選走線（rec-pcb65 upad-sel：點在 U1.3 中心、N3 走線的起點，KiCad 選了走線；rec-pcb64 雙擊結束佈線的
+  // 第二下也選了剛佈的走線）：排在焊盤前、過孔後
+  if (hits.some((h) => h.it.kind === 'pad')) for (const h of hits) if (h.it.kind === 'track' || h.it.kind === 'arc') h.rank = RANK.pad - 0.1;
   return hits.sort((a, b) => a.rank - b.rank || area(a.it.box) - area(b.it.box)).map((h) => h.it);
 }
 
