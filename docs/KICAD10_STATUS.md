@@ -209,7 +209,7 @@
 
 | 功能 | Phase | 狀態 | 驗收證據 | 備註 |
 |---|---|---|---|---|
-| 單線、差分對、佈線選取項目、從另一端、嘗試完成 | 16 | 🔶 | `pcb-core/router.ts` + `router.test.ts` + `apps/pcb-editor` | 單線的基本操作見 15-I（D15-33）；差分對仍是原型 |
+| 單線、差分對、佈線選取項目、從另一端、嘗試完成 | 16 | 🔶 | D15-33、D16-6；rec-pcb52～54、rec-pcb64（`kicad10/dialogs/pcb-editor/routing.md`）；`apps/pcb-editor/route-tool.ts`、`main.ts`；`route.oracle.test.ts`（rec-pcb64 20 個實驗的存檔與 KiCad 相同）；Chromium `replay.cjs` 20 個相同 | 單線見 15-I（D15-33）；Route Selected（Shift+X）、From Other End（Shift+E）、Attempt Finish Selected（Shift+F）、Route From Other End（Ctrl+E）、Attempt Finish（F）照 KiCad；差分對仍是原型（16-J） |
 | 模式：高亮衝突、繞行、推擠；姿態、轉角模式、弧形走線 | 16 | 🔶 | D16-1、D16-2、D16-3；rec-pcb56～61（`kicad10/dialogs/pcb-editor/routing.md`）；`pcb-core/route-world.ts`、`walkaround.ts`、`corner.ts` + 測試、`apps/pcb-editor/route.oracle.test.ts`（39 個實驗的存檔與 KiCad 相同）；Chromium `replay.cjs` 40 個存檔相同、畫面對照 | Highlight collisions 照 KiCad（碰撞標示、不給放、Allow DRC violations、Free angle mode）；Walk around 照 KiCad 繞過焊盤、整排焊盤、走線、過孔，停在障礙物與板框前面，覆銅不算障礙；轉角模式 45／90／弧 45／弧 90（Ctrl+W 等、Ctrl+/）與 `(arc …)` 存檔照 KiCad（弧中點容許 1 nm）；KiCad 一邊滑一邊算時留下的起點小段（弧形模式、x2t 的三段）與 Highlight 時的先斜還不同；推擠（16-I）還沒做，先照 Highlight 標示、不給放；`router.ts` 的舊原型沒有接到佈線工具 |
 | 過孔（通孔、盲埋孔、微孔）、選層打孔、換層、via 尺寸、線寬 | 16 | ✅ | D16-4、D16-5；rec-pcb62、rec-pcb63（`kicad10/dialogs/pcb-editor/routing.md`）；`apps/pcb-editor/route-tool.ts`、`layer-pair.ts`、`main.ts`；`route.oracle.test.ts`（68 個實驗的存檔與 KiCad 相同）；Chromium `replay.cjs` 68 個相同 | 線寬與過孔尺寸：W／Shift+W、'／\ 循環（佈線中第一下 W 照 KiCad 不換）、自動線寬、Q 的 Track and Via Dimensions 對話框、Track／Via 下拉、佈線選單（Select Track/Via Width 的勾選）照 KiCad；通孔、盲埋孔、微孔（V、Alt+Shift+V、Ctrl+V）的目標層與存檔、+／−／PgUp／PgDn 換層（四層、六層）、佈線中換層何時打孔、Select Layer（<、Alt+<、右鍵）、Select Copper Layer Pair 對話框與預設（`.kicad_pro` 的 `layer_pairs`）、Shift+V、工具列的層對圖示照 KiCad；停用的預設 Shift+V 是否跳過沒錄到（推定跳過） |
 | 拖曳、取消佈線、刪除整條、清理走線 | 16 | ❌ |  |  |
@@ -277,7 +277,7 @@
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
 | 2.10 PCB 編輯器 | 15、16 | 205 | 64 | 141 |
-| 2.11 PCB 編輯器右鍵選單（13 種選取的聯集） | 15 | 148 | 81 | 67 |
+| 2.11 PCB 編輯器右鍵選單（13 種選取的聯集） | 15 | 148 | 84 | 64 |
 | 2.12 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.13 圖框編輯器 | 18A | 81 | 0 | 81 |
 | 2.14 圖片轉換器 | 18A | 55 | 0 | 55 |
@@ -1440,11 +1440,11 @@ Phase 15；記錄：`kicad10/pcbnew-context-*.md`。已遷移到 KiCad 框架（
 | Select › Grab Nearest Unconnected Footprints | `Shift+O` | ❌ | `pcbnew.InteractiveSelection.GrabUnconnected` | 尚未實作；17 種物件 |
 | Move | `M` | 🔶 | `pcbnew.InteractiveMove.move` | 17 種物件 |
 | Move with Reference... |  | ❌ | `pcbnew.InteractiveMove.moveWithReference` | 尚未實作；17 種物件 |
-| Route Selected | `Shift+X` | ❌ | `pcbnew.InteractiveRouter.RouteSelected` | 尚未實作；12 種物件 |
-| Route Selected From Other End | `Shift+E` | ❌ | `pcbnew.InteractiveRouter.RouteSelectedFromEnd` | 尚未實作；12 種物件 |
+| Route Selected | `Shift+X` | 🔶 | `pcbnew.InteractiveRouter.RouteSelected` | 12 種物件 |
+| Route Selected From Other End | `Shift+E` | 🔶 | `pcbnew.InteractiveRouter.RouteSelectedFromEnd` | 12 種物件 |
 | Unroute Selected |  | ❌ | `pcbnew.InteractiveSelection.unrouteSelected` | 尚未實作；12 種物件 |
 | Unroute Segment | `Back` | ❌ | `pcbnew.InteractiveSelection.unrouteSegment` | 尚未實作；12 種物件 |
-| Attempt Finish Selected (Autoroute) | `Shift+F` | ❌ | `pcbnew.InteractiveRouter.Autoroute` | 尚未實作；12 種物件 |
+| Attempt Finish Selected (Autoroute) | `Shift+F` | 🔶 | `pcbnew.InteractiveRouter.Autoroute` | 12 種物件 |
 | Drag 45 Degree Mode | `D` | ❌ | `pcbnew.InteractiveRouter.Drag45Degree` | 尚未實作；4 種物件 |
 | Rotate Counterclockwise | `R` | 🔶 | `pcbnew.InteractiveEdit.rotateCcw` | 17 種物件 |
 | Rotate Clockwise | `Shift+R` | 🔶 | `pcbnew.InteractiveEdit.rotateCw` | 17 種物件 |

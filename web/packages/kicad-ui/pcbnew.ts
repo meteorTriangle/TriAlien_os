@@ -260,6 +260,13 @@ const PCBNEW_HOTKEY_ONLY = [
   'pcbnew.InteractiveRouter.SelLayerAndPlaceVia',
   'pcbnew.InteractiveRouter.SelLayerAndPlaceBlindVia',
   'pcbnew.InteractiveRouter.SelLayerAndPlaceMicroVia',
+  // 從選取開始佈線、從另一端、嘗試完成（16-F）：Shift+X、Shift+E、Shift+F（也在焊盤與封裝的右鍵選單）、Ctrl+E、F（佈線中；
+  // 不在佈線時 F 讓給 Change Side / Flip）
+  'pcbnew.InteractiveRouter.RouteSelected',
+  'pcbnew.InteractiveRouter.RouteSelectedFromEnd',
+  'pcbnew.InteractiveRouter.Autoroute',
+  'pcbnew.InteractiveRouter.ContinueFromEnd',
+  'pcbnew.InteractiveRouter.AttemptFinish',
 ];
 
 /**

@@ -5,9 +5,9 @@
 // 螢幕換算：板座標 (X, Y) → (660 + (X − 100)·28.3, 312 + (Y − 95)·28.3) 取整（awk 的 %d），再換回板座標吸附 0.5 mm 格點。
 import { BoardDoc, EdaEditor, parse, serialize, type BoardShape, type SList, type Vec2 } from '@webos/eda-core';
 import { fs, path } from '@webos/eda-core/testing/env';
-import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, viaPlacement, type CustomTrackVia, type RouterMode, type RouterSettings, type ViaType } from '../route-tool';
+import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, selectedRoutePads, viaPlacement, type CustomTrackVia, type RouterMode, type RouterSettings, type ViaType } from '../route-tool';
 import { nextLayerPair, type LayerPair, type LayerPairPreset } from '../layer-pair';
-import { nextCornerMode, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
+import { nextCornerMode, routeItemsAt, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
 export const ROUTE_FIXTURES = new URL('../../../packages/pcb-core/fixtures/route/', import.meta.url).pathname;
@@ -131,6 +131,11 @@ export class RouteReplay {
   private pairDlg: { top: string; bottom: string; presets: LayerPairPreset[]; row: number; typing: string | null } | null = null;
   /** Select Layer 在這次開啟中的位置（KiCad 記得對話框的位置：rec-pcb63 selpos）。 */
   private selTop: number | null = null;
+  /** 選取工具點選的物件（16-F：焊盤或封裝，給 Shift+X／Shift+E／Shift+F 用）。 */
+  selection: { node: SList; kind: string }[] = [];
+  /** Route Selected 等還沒佈的焊盤（main.ts 的 routeQueue）。 */
+  private queue: { pads: Vec2[]; fromEnd: boolean; auto: boolean } | null = null;
+  private queueBusy = false;
   private board;
   private world: { board: BoardShape; w: RouteWorld } | null = null;
   /** Interactive Router Settings（錄製的 `mode` 步驟會改）。 */
@@ -176,6 +181,10 @@ export class RouteReplay {
         return this.world.w;
       },
       changed: () => undefined,
+      warp: (p) => {
+        this.at = { ...p };
+      },
+      finished: () => this.queueNext(),
     });
   }
 
@@ -245,6 +254,8 @@ export class RouteReplay {
       case 'shot':
       case 'dlg':
       case 'sleep':
+      // mpos：只是記下游標位置（rec-pcb64）
+      case 'mpos':
         return;
       // 選單列：只認得 Route › Set Layer Pair…（rec-pcb63）
       case 'menu': {
@@ -394,7 +405,45 @@ export class RouteReplay {
       const v = viaPlacement(this.board, this.project, this.at, this.viaOverride());
       this.editor.history.transaction('Place Via', () => placeViaOps(routeOps(this.editor, this.doc.root, 'Place Via', this.board.copperLayers), this.board, v));
       this.board = this.doc.shape();
-    } else throw new Error('重播不支援沒有工具時的點選');
+    } else this.select();
+  }
+
+  /**
+   * 選取工具的點選（16-F）：游標下的焊盤，否則封裝（焊盤外框加 1 mm 的範圍，routedemo 的 courtyard），否則什麼都沒選
+   * （rec-pcb64 rsrat：飛線點不到）。
+   */
+  private select(): void {
+    const pad = routeItemsAt(this.board, this.at).find((it) => it.kind === 'pad');
+    if (pad?.kind === 'pad') {
+      this.selection = [{ node: pad.pad.pad.node, kind: 'pad' }];
+      return;
+    }
+    const f = this.board.footprints.find((fp) => {
+      const xs = fp.pads.map((pp) => pp.geometry.at.x);
+      const ys = fp.pads.map((pp) => pp.geometry.at.y);
+      return xs.length > 0 && this.at.x >= Math.min(...xs) - 1 && this.at.x <= Math.max(...xs) + 1 && this.at.y >= Math.min(...ys) - 1 && this.at.y <= Math.max(...ys) + 1;
+    });
+    this.selection = f ? [{ node: f.shape.node, kind: 'footprint' }] : [];
+  }
+
+  /** 佇列的下一個焊盤（同 main.ts 的 routeQueueNext）；都佈完回到選取工具。 */
+  private queueNext(): void {
+    const q = this.queue;
+    if (!q || this.queueBusy || this.tool.routing) return;
+    this.queueBusy = true;
+    try {
+      while (q.pads.length) {
+        const p = q.pads.shift()!;
+        if (!this.tool.beginSelected(p, q.fromEnd)) continue;
+        if (!q.auto || !this.tool.attemptFinish()) {
+          if (this.tool.routing) return;
+        }
+      }
+      this.queue = null;
+      this.mode = 'select';
+    } finally {
+      this.queueBusy = false;
+    }
   }
 
   /** 佈線工具右鍵選單 Select Track/Via Width 的一項（main.ts 的 openRouterMenu）。 */
@@ -483,7 +532,40 @@ export class RouteReplay {
         return;
       case 'Escape':
         if (this.mode === 'via') this.mode = 'select';
-        else if (this.mode === 'track' && !this.tool.cancel()) this.mode = 'select';
+        else if (this.mode === 'track' && this.queue) {
+          // Route Selected 等：Esc 一次就回到選取工具（rec-pcb64 rsfp）
+          this.queue = null;
+          this.tool.stop();
+          this.mode = 'select';
+        } else if (this.mode === 'track' && !this.tool.cancel()) this.mode = 'select';
+        else if (this.mode === 'select') this.selection = [];
+        return;
+      // 從選取開始佈線（16-F，rec-pcb64）：Shift+X、Shift+E、Shift+F；沒有選焊盤或封裝時沒有作用（rsnone、rsrat）
+      case 'shift+x':
+      case 'shift+e':
+      case 'shift+f': {
+        if (routing) return;
+        const pads = selectedRoutePads(this.board, this.selection);
+        if (!pads.length) return;
+        this.selection = [];
+        this.mode = 'track';
+        this.queue = { pads, fromEnd: k === 'shift+e', auto: k === 'shift+f' };
+        this.queueNext();
+        return;
+      }
+      // 全選（rec-pcb64 sfall）：只記封裝（Shift+F 用得到的）
+      case 'ctrl+a':
+        if (this.mode === 'select') this.selection = this.board.footprints.map((f) => ({ node: f.shape.node, kind: 'footprint' }));
+        return;
+      case 'ctrl+e':
+        if (routing) {
+          this.tool.continueFromEnd();
+          this.queue ??= { pads: [], fromEnd: false, auto: false };
+        }
+        return;
+      case 'f':
+        if (!routing) throw new Error('重播不支援沒有在佈線時的 F（Change Side / Flip）');
+        this.tool.attemptFinish();
         return;
       // 待命時 V（Toggle Layer）在層對的兩層之間切換（推定：沒有錄到設了層對之後的 V）
       case 'v': {

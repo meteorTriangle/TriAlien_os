@@ -195,7 +195,7 @@ import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
-import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type RouterSettings, type ViaType } from './route-tool';
+import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, selectedRoutePads, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type RouterSettings, type ViaType } from './route-tool';
 import { layerPairDialog, layerPairIcon, nextLayerPair, readLayerPairPresets, selectLayerDialog, writeLayerPairPresets, type LayerPair, type LayerPairPreset } from './layer-pair';
 import type { BlockRef, PlaceOptions } from '../shared/design-blocks';
 import { generateRuleAreasDialog, repeatLayoutDialog } from './multichannel-dialogs';
@@ -549,7 +549,56 @@ const router = new RouteTool({
   postureRadius: () => 50 / view.scale,
   world: routeWorld,
   changed: (structural) => (structural ? routeChanged() : requestDraw()),
+  // 瀏覽器不能移動滑鼠指標：只把游標（十字線、座標）移過去，下一次滑鼠移動就回到指標的位置
+  warp: (p) => {
+    hover = { ...p };
+    syncStatus();
+    requestDraw();
+  },
+  finished: () => routeQueueNext(),
 });
+
+/**
+ * Route Selected（Shift+X）、Route Selected From Other End（Shift+E）、Attempt Finish Selected（Shift+F），rec-pcb64：
+ * 選取的焊盤（封裝是它的每個焊盤，依序）一個一個佈，一條佈完（落在目標上）接著下一個，都佈完回到選取工具（rspad）；
+ * 沒有網路或已經接好的焊盤跳過（推定）。佈的時候 Esc 一次就整個結束、回到選取工具（rsfp）。Shift+F 每一條先試
+ * Attempt Finish，成功就接下一個，失敗時停在那一條讓人接手（sffp：N3 要換層，停在 N3，N4 沒有佈；推定接手佈完之後
+ * 繼續）。Ctrl+E 之後的那一條也是佈完就回到選取工具（ctrle：雙擊的第二下打開了走線的屬性），用空的佇列表示。
+ */
+let routeQueue: { pads: { x: number; y: number }[]; fromEnd: boolean; auto: boolean; selected: boolean } | null = null;
+let routeQueueBusy = false;
+
+function routeQueueNext(): void {
+  const q = routeQueue;
+  if (!q || routeQueueBusy || router.routing) return;
+  routeQueueBusy = true;
+  try {
+    while (q.pads.length) {
+      const p = q.pads.shift()!;
+      if (!router.beginSelected(p, q.fromEnd)) continue;
+      if (!q.auto || !router.attemptFinish()) {
+        if (router.routing) return;
+      }
+    }
+    routeQueue = null;
+    endTools();
+  } finally {
+    routeQueueBusy = false;
+  }
+}
+
+function startRouteSelected(fromEnd: boolean, auto: boolean): void {
+  const pads = selectedRoutePads(board, selected);
+  // 沒有選焊盤或封裝時沒有作用（rsnone：游標在焊盤上也一樣；rsrat：飛線點不到）
+  if (!pads.length) return;
+  endTools();
+  setSelection([]);
+  tool = 'track';
+  setStatus(auto ? 'Attempt Finish Selected (Autoroute)' : fromEnd ? 'Route Selected From Other End' : 'Route Selected');
+  routeQueue = { pads, fromEnd, auto, selected: true };
+  routeQueueNext();
+  requestDraw();
+}
 
 /** 佈線狀態改了：訊息面板（佈線中是佈線的欄位，否則是板子的統計）與重畫。 */
 function routeChanged(): void {
@@ -906,7 +955,7 @@ function draw(): void {
     lastDrawMs = st.ms;
     (window as unknown as { __pcbDraw?: unknown }).__pcbDraw = st;
     // 瀏覽器測試用：世界座標 → 畫布座標
-    (window as unknown as { __pcbView?: unknown }).__pcbView = { ...view, w, h: hh, flip: model.flip, netHi };
+    (window as unknown as { __pcbView?: unknown }).__pcbView = { ...view, w, h: hh, flip: model.flip, netHi, hover };
     drawCursor();
     if (lastDrawMs > 30) {
       const bmp = snapshot?.bitmap.width === pw && snapshot.bitmap.height === ph ? snapshot.bitmap : Object.assign(document.createElement('canvas'), { width: pw, height: ph });
@@ -2261,6 +2310,7 @@ function endTools(): void {
   pendingZone = null;
   const wasRouting = router.routing;
   router.stop();
+  routeQueue = null;
   routeBase = null;
   if (tool === 'track' || tool === 'via') setStatus('');
   tool = 'select';
@@ -3438,8 +3488,18 @@ async function main(): Promise<void> {
     setStatus('Route Single Track');
     if (actions.via === 'key' && hover && cursorInside && !router.routing) router.begin(hover);
     requestDraw();
-  }, undefined, () => tool === 'track');
+    // Route Selected 等佈的時候工具列的 Route Single Track 沒有按下（rec-pcb64 rsfp-0；Ctrl+E 之後是按下的，ctrle-0）
+  }, undefined, () => tool === 'track' && !routeQueue?.selected);
   a('pcbnew.InteractiveRouter.SwitchPosture', () => router.togglePosture(), () => tool === 'track' && router.routing);
+  // 從選取開始佈線、從另一端、嘗試完成（16-F，rec-pcb64）
+  a('pcbnew.InteractiveRouter.RouteSelected', () => startRouteSelected(false, false), () => selected.length > 0 && !router.routing);
+  a('pcbnew.InteractiveRouter.RouteSelectedFromEnd', () => startRouteSelected(true, false), () => selected.length > 0 && !router.routing);
+  a('pcbnew.InteractiveRouter.Autoroute', () => startRouteSelected(false, true), () => selected.length > 0 && !router.routing);
+  a('pcbnew.InteractiveRouter.ContinueFromEnd', () => {
+    router.continueFromEnd();
+    routeQueue ??= { pads: [], fromEnd: false, auto: false, selected: false };
+  }, () => tool === 'track' && router.routing);
+  a('pcbnew.InteractiveRouter.AttemptFinish', () => void router.attemptFinish(), () => tool === 'track' && router.routing);
   a('pcbnew.InteractiveRouter.PlaceVia', () => router.toggleVia(), () => tool === 'track' && router.routing);
   // 盲埋孔與微孔（16-E，rec-pcb63）：往層對的另一層；選層打孔（<、Alt+<、右鍵）開 Select Layer。待命時按 < 沒有作用（seli）
   a('pcbnew.InteractiveRouter.PlaceBlindVia', () => router.toggleVia('blind'), () => tool === 'track' && router.routing);
@@ -3553,6 +3613,10 @@ async function main(): Promise<void> {
       if (!drawTool.cancel()) endTools();
     } else if (tool === 'dim') {
       if (!dimTool.cancel()) endTools();
+    } else if (tool === 'track' && router.routing && routeQueue) {
+      // Route Selected 等佈到一半：Esc 一次就結束，回到選取工具（rec-pcb64 rsfp）
+      routeQueue = null;
+      endTools();
     } else if (tool === 'track' && router.routing) {
       // 佈線中：丟掉沒固定的部分，還在工具裡（rec-pcb52 x5-esc1）；再按一次才離開
       router.cancel();

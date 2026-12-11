@@ -35,10 +35,11 @@ const SCRIPTS: [string, string][] = [
   ['rec-pcb61.sh', 'pcb61-'],
   ['rec-pcb62.sh', 'pcb62-'],
   ['rec-pcb63.sh', 'pcb63-'],
+  ['rec-pcb64.sh', 'pcb64-'],
 ];
 
 /** KiCad 也沒有放下任何東西的實驗（只看對話框、選單，或 Esc 取消）：比對我們同樣是空的。 */
-const EMPTY = new Set(['qdlg', 'ctxr', 'ctxi', 'qpow', 'qidle', ...'pairdlg plusi preset presetlbl sel1 selb seli sel selm selpos shiftv sixopen'.split(' ')]);
+const EMPTY = new Set(['qdlg', 'ctxr', 'ctxi', 'qpow', 'qidle', ...'pairdlg plusi preset presetlbl sel1 selb seli sel selm selpos shiftv sixopen rsfp rsrat rsnone rsendfp ctrle0 fin3'.split(' ')]);
 
 describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步驟重播）', () => {
   for (const [script, prefix] of SCRIPTS) {
@@ -57,7 +58,7 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
   }
 
   it('每支腳本的實驗都讀到了', () => {
-    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41]);
+    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41, 20]);
   });
 });
 
@@ -350,5 +351,56 @@ describe('過孔種類、換層、層對（16-E，rec-pcb63）', () => {
     const n = quad().run(['key shift+v']);
     expect(n.pair).toBeNull();
     expect(nextLayerPair(['F.Cu', 'B.Cu'], [{ top: 'In1.Cu', bottom: 'In2.Cu', enabled: false, label: '' }], ['F.Cu', 'In1.Cu', 'In2.Cu', 'B.Cu'])).toBeNull();
+  });
+});
+
+describe('從選取開始佈線、從另一端、嘗試完成（16-F，rec-pcb64）', () => {
+  const runOf = (name: string) => recordedRuns('rec-pcb64.sh').find((r) => r.name === name)!;
+  /** 照實驗的步驟做到 frame <到> 為止。 */
+  const upTo = (name: string, frame: string): RouteReplay => {
+    const run = runOf(name);
+    const at = run.steps.indexOf(`frame ${frame}`);
+    expect(at).toBeGreaterThan(0);
+    return RouteReplay.forRun(run).run(run.steps.slice(0, at));
+  };
+
+  it('Shift+X 選封裝：從 1 號焊盤依序佈，F 完成一條就接下一個；Esc 一次回到選取工具（rsfp-0、rsfpf-1／2、rsfp-1）', () => {
+    expect(upTo('rsfp', 'rsfp-0').tool.net).toBe('N1');
+    const f = upTo('rsfpf', 'rsfpf-1');
+    expect([f.mode, f.tool.net]).toEqual(['track', 'N2']);
+    f.run(['key f']);
+    expect(f.tool.net).toBe('N3');
+    const e = upTo('rsfp', 'rsfp-1');
+    expect([e.mode, e.tool.routing]).toEqual(['select', false]);
+  });
+
+  it('Shift+E：從飛線另一端（J1.1）開始，游標跳到選的焊盤（rsendfp-0）', () => {
+    const s = upTo('rsendfp', 'rsendfp-0');
+    expect(s.tool.net).toBe('N1');
+    expect(s.at).toEqual({ x: 93, y: 94 });
+    expect(s.tool.preview()!.head[0]).toEqual({ x: 110, y: 94 });
+  });
+
+  it('F 失敗（目標在別層）：線頭畫到目標、游標跳過去，還在佈線，沒有放東西（fin3-0、rsfpf-3）', () => {
+    const s = upTo('fin3', 'fin3-0');
+    expect(s.tool.routing).toBe(true);
+    expect(s.at).toEqual({ x: 106, y: 107 });
+    const head = s.tool.preview()!.head;
+    expect(head[head.length - 1]).toEqual({ x: 106, y: 107 });
+    expect(routedItems(s.root)).toEqual([]);
+  });
+
+  it('Shift+F 停在第一條失敗的，讓人接手（sffp-0：N3 要換層，N4 沒有試）', () => {
+    const s = upTo('sffp', 'sffp-0');
+    expect([s.mode, s.tool.net]).toEqual(['track', 'N3']);
+    expect(routedItems(s.root).some((t) => t.includes('"N4"'))).toBe(false);
+  });
+
+  it('Ctrl+E：已固定的段留著，從 J1.1 重新開始，佈完回到選取工具（ctrle-0、ctrle-2）', () => {
+    const s = upTo('ctrle', 'ctrle-0');
+    expect(s.tool.preview()!.head[0]).toEqual({ x: 110, y: 94 });
+    expect(routedItems(s.root)).toHaveLength(1);
+    const end = upTo('ctrle', 'ctrle-2');
+    expect([end.mode, end.tool.routing]).toEqual(['select', false]);
   });
 });

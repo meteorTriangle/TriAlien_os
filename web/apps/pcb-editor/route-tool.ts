@@ -236,6 +236,8 @@ export interface RouteOps {
   via(at: Vec2, size: number, drill: number, net: string, spec?: ViaSpec): SList;
   /** 改走線的起點或終點。 */
   setEnd(node: SList, which: 'start' | 'end', p: Vec2): void;
+  /** 刪掉一條走線（終點和同一條線上的舊段合併時，16-F）。 */
+  remove(node: SList): void;
 }
 
 const r6 = (v: number): number => Math.round(v * 1e6) / 1e6;
@@ -273,7 +275,27 @@ export function routeOps(editor: EdaEditor, root: SList, label: string, copper: 
     arc: (a, mid, b, width, layer, net) => editor.insert(arcNode(a, mid, b, width, layer, net), root, undefined, label),
     via: (at, size, drill, net, spec) => editor.insert(viaNode(at, size, drill, net, copper, spec), root, undefined, label),
     setEnd: (node, which, p) => editor.edit(label, node, () => void node.child(which)?.items.splice(1, 2, r6(p.x), r6(p.y))),
+    remove: (node) => editor.remove(node, root, label),
   };
+}
+
+/**
+ * Route Selected／From Other End／Attempt Finish Selected 要佈的焊盤中心（rec-pcb64）：選了焊盤就是它，選了封裝是它的每個
+ * 焊盤（依檔案順序：rsfp、rsfpf 從 1 號開始）；飛線點不到（rsrat），其他物件不算。
+ */
+export function selectedRoutePads(board: BoardShape, items: readonly { node: SList; kind: string }[]): Vec2[] {
+  const pads = board.footprints.flatMap((f) => f.pads);
+  const out: Vec2[] = [];
+  for (const it of items) {
+    if (it.kind === 'pad') {
+      const pp = pads.find((x) => x.pad.node === it.node);
+      if (pp) out.push(pp.geometry.at);
+    } else if (it.kind === 'footprint') {
+      const f = board.footprints.find((x) => x.shape.node === it.node);
+      for (const pp of f?.pads ?? []) out.push(pp.geometry.at);
+    }
+  }
+  return out;
 }
 
 /** Place Vias：游標下的物件決定過孔的位置（走線上時落在中心線上，焊盤上時在焊盤中心）與網路；尺寸是那個網路類別的。 */
@@ -321,6 +343,10 @@ export interface RouteHost {
   world(): RouteWorld;
   /** 狀態改變：重畫；structural（開始、固定、結束、換層…）時也更新訊息面板與選單。 */
   changed(structural: boolean): void;
+  /** 游標跳到 p（KiCad 移動滑鼠指標：Attempt Finish 失敗時、Route Selected From Other End，16-F）。 */
+  warp?(p: Vec2): void;
+  /** 一條佈完（落在目標上、雙擊結束；Esc 不算）：Route Selected 接著佈下一個焊盤（16-F）。 */
+  finished?(): void;
 }
 
 interface Step {
@@ -591,10 +617,15 @@ export class RouteTool {
 
   /** 游標移動（p 已吸附格點）。 */
   move(p: Vec2): void {
+    this.headTo(p, true);
+  }
+
+  /** 線頭拉到 p；trail：p 算進決定姿態的滑鼠軌跡（Attempt Finish 拉到目標時不算）。 */
+  private headTo(p: Vec2, trail: boolean): void {
     const r = this.r;
     if (!r) return;
     const snapped = routeSnap(this.host.board(), p, r.layer, r.net, this.skip(r));
-    r.tracer.add(p, this.host.postureRadius());
+    if (trail) r.tracer.add(p, this.host.postureRadius());
     r.cursor = snapped.at;
     this.route(r);
     this.check(r);
@@ -605,13 +636,19 @@ export class RouteTool {
    * 點擊：固定到游標為止的段（Fix all segments on click；沒勾時只固定第一段）；落在同網路的物件上時完成。
    */
   click(p: Vec2): void {
-    const r = this.r;
-    if (!r) return;
+    if (!this.r) return;
     this.move(p);
+    this.fix();
+  }
+
+  /** 固定目前的線頭（點擊、Attempt Finish）；落在目標上、這條完成時回傳 true。 */
+  private fix(): boolean {
+    const r = this.r;
+    if (!r) return false;
     // 90° 模式繞不過去時沒有線頭，點擊不放任何東西（rec-pcb61 w90）
-    if (!r.segs.length && (!r.viaTo || r.blocked)) return;
+    if (!r.segs.length && (!r.viaTo || r.blocked)) return false;
     // 碰到別的網路時不固定（rec-pcb56 hlpad、hltrk：存檔沒有新的走線）；Allow DRC violations 時照放（hlallow）
-    if (r.hits.length && !this.allowViolations()) return;
+    if (r.hits.length && !this.allowViolations()) return false;
     const fixAll = this.host.settings().fixAllOnClick;
     const segs = fixAll || r.segs.length <= 1 ? r.segs : r.segs.slice(0, 1);
     const end = segs.length ? segs[segs.length - 1]!.b : r.anchor;
@@ -635,13 +672,20 @@ export class RouteTool {
         split(r.splitStart, r.anchor);
         r.splitStart = null;
       }
+      const redundant = this.host.settings().removeRedundant;
       segs.forEach(({ a, b, mid }, i) => {
         if (mid) return void placed.push(ops.arc(a, mid, b, width, r.layer, r.net));
-        const m = i === 0 && this.host.settings().removeRedundant ? mergeTarget(board, a, b, r.layer, width, r.net) : undefined;
+        // 終點落在同網路走線的端點、接在同一條線上：新的段延長到那條的另一端、拿掉那條（rec-pcb64 ctrle：Ctrl+E 從 J1.1 佈回
+        // 已固定的 93→100 的端點，存成一條 110→93）
+        const em = i === segs.length - 1 && redundant && target?.kind === 'track' && target.endpoint ? mergeTarget(board, b, a, r.layer, width, r.net) : undefined;
+        const tail = em && target?.kind === 'track' && em.node === target.track.node ? em : undefined;
+        if (tail) ops.remove(tail.node);
+        const bEnd = tail ? (Math.hypot(tail.start.x - b.x, tail.start.y - b.y) < 1e-6 ? tail.end : tail.start) : b;
+        const m = i === 0 && redundant ? mergeTarget(board, a, b, r.layer, width, r.net) : undefined;
         // 和這次放的段合併；從既有走線的端點接著佈時也和那條合併（rec-pcb62 wauto：存成一條 96→104）
         const fromStart = r.start?.kind === 'track' && r.start.endpoint && r.start.track.node === m?.node;
-        if (m && (r.placed.includes(m.node) || fromStart)) ops.setEnd(m.node, Math.hypot(m.end.x - a.x, m.end.y - a.y) < 1e-6 ? 'end' : 'start', b);
-        else placed.push(ops.segment(a, b, width, r.layer, r.net));
+        if (m && (r.placed.includes(m.node) || fromStart)) ops.setEnd(m.node, Math.hypot(m.end.x - a.x, m.end.y - a.y) < 1e-6 ? 'end' : 'start', bEnd);
+        else placed.push(ops.segment(a, bEnd, width, r.layer, r.net));
       });
       // 終點在同網路走線的中間：切斷那條走線（推定，與過孔放在走線上相同，rec-pcb52 via2）
       if (target?.kind === 'track' && !target.endpoint) split(target.track.node, end);
@@ -662,7 +706,8 @@ export class RouteTool {
     if (target) {
       this.r = null;
       this.host.changed(true);
-      return;
+      this.host.finished?.();
+      return true;
     }
     r.cursor = end;
     r.segs = [];
@@ -672,6 +717,7 @@ export class RouteTool {
     r.tracer.reset(end, last ?? false, !this.host.settings().mousePosture);
     r.rats = new RouteRatsnest(this.host.board(), r.net, [...this.skip(r)]);
     this.host.changed(true);
+    return false;
   }
 
   /** Finish（End、右鍵選單）：像在游標處雙擊，固定到游標後結束（推定，沒有錄到）。 */
@@ -686,6 +732,69 @@ export class RouteTool {
     if (!this.r) return;
     this.r = null;
     this.host.changed(true);
+    this.host.finished?.();
+  }
+
+  /** 飛線另一端：線頭到最近、還沒接上的同網路錨點（沒有＝這個網路都接好了）。 */
+  private ratsTarget(r: Routing): Vec2 | undefined {
+    return r.rats.nearest(r.head[r.head.length - 1]!);
+  }
+
+  /**
+   * Route Selected（Shift+X）與 Route Selected From Other End（Shift+E），rec-pcb64：從焊盤中心開始，線頭等游標動了才畫
+   * （rspad、rsfp）；From Other End 從這個焊盤的飛線另一端開始，游標跳到這個焊盤、線頭立刻拉過來（rsend、rsendfp）。
+   * 焊盤沒有網路或已經接好時回傳 false（推定：沒有錄到，主程式跳過它）。
+   */
+  beginSelected(p: Vec2, fromEnd: boolean): boolean {
+    const board = this.host.board();
+    const s = routeStart(board, p, this.host.activeLayer());
+    if (!s.item || !s.net) return false;
+    const to = new RouteRatsnest(board, s.net, [itemKey(s.item)]).nearest(s.at);
+    if (!to) return false;
+    if (!fromEnd) {
+      this.begin(s.at);
+      return true;
+    }
+    this.begin(to);
+    this.host.warp?.(s.at);
+    this.move(s.at);
+    return true;
+  }
+
+  /**
+   * Ctrl+E（Route From Other End，rec-pcb64 ctrle、ctrle0）：丟掉沒固定的線頭，從飛線另一端（線頭到最近、還沒接上的錨點）
+   * 重新開始，線頭立刻拉到游標（游標不動）；已固定的段留著，之後佈回它的端點時合併成一條（ctrle）。
+   */
+  continueFromEnd(): void {
+    const r = this.r;
+    if (!r) return;
+    const to = this.ratsTarget(r);
+    if (!to) return;
+    const cursor = r.cursor;
+    this.r = null;
+    this.begin(to);
+    this.move(cursor);
+  }
+
+  /**
+   * F（Attempt Finish，rec-pcb64）：線頭照目前的模式（Walk around 時繞行）拉到飛線另一端；到得了、在這一層落在目標上、
+   * 沒有碰撞時像點在那裡一樣固定並完成（fin、fin2、finmid、fin0；姿態照這一段的滑鼠軌跡，從焊盤出發是先直）。否則線頭
+   * 照樣畫到目標、游標跳過去，還在佈線，什麼都沒放（fin3：目標 B1 在 B 面）。回傳是否完成。
+   */
+  attemptFinish(): boolean {
+    const r = this.r;
+    if (!r) return false;
+    const to = this.ratsTarget(r);
+    if (!to) return false;
+    this.headTo(to, false);
+    const end = r.head[r.head.length - 1]!;
+    const reached = Math.hypot(end.x - to.x, end.y - to.y) < 1e-6 && !!routeTarget(this.host.board(), end, [r.layer], r.net, this.skip(r));
+    if (!reached || r.blocked || (r.hits.length && !this.allowViolations())) {
+      this.host.warp?.(to);
+      this.host.changed(true);
+      return false;
+    }
+    return this.fix();
   }
 
   /** Esc：丟掉沒固定的部分、結束這條（還在工具裡）。沒有在佈線時回傳 false（主程式離開工具）。 */

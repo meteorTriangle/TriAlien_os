@@ -367,3 +367,50 @@ Attempt Finish（F）（selm，`kicad10/pcbnew-context-router-net.md`；後兩�
 **重播**：`route.oracle.test.ts` 41 個實驗存檔都和 KiCad 相同（12 個 KiCad 也是空的），另外比對 +／− 的層順序、帶過孔時工具列的層、
 Select Layer 列出的層、預設的 JSON、Shift+V 的順序；Chromium `replay.cjs` 41 個存檔相同，三個有預設的 `.kicad_pro` 的
 `layer_pairs` 相同。
+
+## 從選取開始佈線、從另一端、嘗試完成（16-F，rec-pcb64）
+
+錄製：`scripts/kicad10-ui/dialogs/rec-pcb64.sh`，20 個實驗。closeup 板（routedemo 不加參數，兩層，Default 類別）：U1 SMD
+(93,94)／(93,96)／(93,98)／(93,100)，J1 通孔 (110,94)／(110,100)／(110,103)，B1 B 面 SMD (106,107)；N1＝U1.1–J1.1、
+N2＝U1.2–J1.2、N3＝U1.3–B1.1（要換層）、N4＝U1.4–J1.3。另外 4 個在 `rules obst` 板上。`mpos` 記下 xdotool 讀到的游標位置
+（看 KiCad 有沒有移動滑鼠指標）。
+
+**Route Selected（Shift+X）、Route Selected From Other End（Shift+E）**
+
+- 選焊盤：從焊盤中心開始佈，狀態列「Route Selected」，選取清掉，工具列的 Route Single Track **沒有**按下；線頭等游標動了才畫
+  （rspad-0、rsfp-0：游標在 (93,95)，沒有線頭）。游標不動。
+- 選封裝：從 1 號焊盤開始，**一條佈完（落在目標上）接著下一個焊盤**（rsfpf：F 完成 N1 後在 N2、再 F 後在 N3）；都佈完回到選取工具
+  （rspad：落在 J1.1 之後是選取工具，雙擊的第二下打開了走線的 Track & Via Properties）。
+- **Esc 一次就整個結束**、回到選取工具（rsfp-1：一般佈線要按兩次）。
+- 沒有選焊盤或封裝時沒有作用：游標在焊盤上也一樣（rsnone）；飛線點不到（rsrat：點飛線中間什麼都沒選）。
+- Shift+E：從這個焊盤的**飛線另一端**開始（rsend：U1.1 → 從 J1.1 開始，存成 (110,94)→(93,94)），游標跳到選的焊盤、線頭立刻拉過去
+  （rsendfp：游標從 (93,95) 跳到 (93,94)，線頭 J1.1 → U1.1），狀態列「Route Selected From Other End」。
+- 沒有網路或已經接好的焊盤：沒錄到，推定跳過。
+
+**Route From Other End（Ctrl+E，佈線中）**
+
+- 丟掉沒固定的線頭，已固定的段留著，從飛線另一端（線頭到最近、還沒接上的錨點，這裡是 J1.1）重新開始，線頭立刻拉到游標，游標
+  不動（ctrle-0、ctrle0-0）；工具列的 Route Single Track 按著，狀態列「Route Single Track」。
+- 佈回已固定的 93→100 的端點 (100,94) 時，新的段和它合併成一條，存成 `(start 110 94) (end 93 94)`（Remove redundant tracks：新的段
+  延長到舊段的另一端、舊段拿掉）。
+- **佈完回到選取工具**（ctrle-2：雙擊的第二下打開了 Track & Via Properties，狀態列「Select item(s)」）。
+
+**Attempt Finish（F，佈線中）**
+
+- 線頭照目前的模式拉到飛線另一端：到得了就像點在那裡一樣固定並完成，游標不動（fin、fin0：剛開始還沒動也一樣）。姿態照這一段的
+  滑鼠軌跡：從焊盤出發是先直（fin2、rsfpf：(93,96)→(106,96)→(110,100)），點擊後滑了斜線是先斜（finmid：(98,100)→(101,103)→
+  (110,103)）。
+- Walk around 時繞過障礙物，結果和用游標佈到那裡相同（fino：繞過 P1 (92.5,93)→(93.7,91.8)→(111.3,91.8)→(112.5,93)，同 16-B
+  的 wpad；finx：整排焊盤上方 (96.425,98.075)→(108.575,98.075)；finc：Y 的走線與 Z 的過孔上方 y 106.1）。
+- 到不了（fin3：目標 B1 在 B 面、線頭在 F.Cu）：線頭照樣畫到目標，**游標跳到目標**（(106,107)），還在佈線，什麼都沒放；再按 F 也
+  一樣（rsfpf-4）。
+
+**Attempt Finish Selected (Autoroute)（Shift+F）**
+
+- 選的焊盤一個一個佈，每一條自動 Attempt Finish（sfpad：N1 佈好、回到選取工具；sfall：obst 板全選，A、B、C 三條都和 F 相同）。
+- **遇到佈不成的就停在那一條**讓人接手（sffp：N1、N2 佈好，停在 N3，線頭畫到 B1、游標跳過去，狀態列「Attempt Finish Selected
+  (Autoroute)」；Esc 之後 N4 沒有試）。接手佈完之後是否繼續沒錄到，推定繼續。
+
+**重播**：`route.oracle.test.ts` 20 個實驗存檔都和 KiCad 相同（6 個 KiCad 也是空的），另外比對佈封裝時的順序、Shift+E 的起點與游標、
+F 失敗時的線頭與游標、Shift+F 停在哪一條、Ctrl+E 的起點與結束後回到選取工具；Chromium `replay.cjs` 20 個存檔相同，截圖對照。
+瀏覽器裡的差別：雙擊的第二下 KiCad 選到走線、開了 Track & Via Properties，我們選到 J1.1 的焊盤、沒開對話框（點選的優先順序，16-G）。
