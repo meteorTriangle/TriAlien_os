@@ -47,6 +47,8 @@ const unit = (a: Vec2): Vec2 => {
 const dot = (a: Vec2, b: Vec2): number => a.x * b.x + a.y * b.y;
 /** 法向（轉 90°）。 */
 const nrm = (t: Vec2): Vec2 => ({ x: -t.y, y: t.x });
+/** 線頭裡比這短的段（mm）當作沒有：游標的座標誤差（見 dpHead）。 */
+const TINY_SEG = 1e-4;
 
 /** 焊盤出焊盤先直走的長度：矩形、圓角矩形、橢圓是長邊＋1 nm 的 3/4（KiCad 以 nm 整數算，取到 nm），圓形 0。 */
 export function padFan(pp: PlacedPad): number {
@@ -192,7 +194,18 @@ export function dpHead(a: DpAnchor, cursor: Vec2, dims: DpDims, mode: TrackCorne
   const diagonalFirst = opts.diagonalFirst ?? isDiag(g.m);
   const posture = { diagonalFirst, horizontalFirst: Math.abs(g.m.x) >= Math.abs(g.m.y) };
   let center = cornerPath(g.c0, goal, mode, posture).map((p) => ({ ...p }));
-  if (center.length === 1) center = [g.c0];
+  // 游標還在出口裡面或後面（離錨點比收好的點近）：不畫平行段，兩條線停在收好的點；往回畫會讓兩條線在出口交叉（16-N）
+  if (center.length === 1 || (!tail && dot(sub(goal, g.c0), g.m) <= 1e-9)) center = [g.c0];
+  // 游標離 45° 的軸只差一點點（< 0.1 µm）：不留那一段極短的線，終點落回軸上（16-N：瀏覽器的小數座標有 nm 級的誤差，那一段
+  // 偏移之後在轉角做出往對方折的小段，P／N 之間剩 0.139 mm；放到最大一個像素也有 µm 級，使用者不會要這麼短的一段）
+  if (!tail && center.length === 3) {
+    const [c, k, e] = center as [Vec2, Vec2, Vec2];
+    if (len(sub(e, k)) < TINY_SEG) center = [c, k];
+    else if (len(sub(k, c)) < TINY_SEG) {
+      const d = unit(sub(e, k));
+      center = [c, add(c, d, dot(sub(e, c), d))];
+    }
+  }
   const lastDir = center.length >= 2 ? unit(sub(center[center.length - 1]!, center[center.length - 2]!)) : g.m;
   let vias: [Vec2, Vec2] | null = null;
   if (dims.viaPitch !== null) {
@@ -208,8 +221,12 @@ export function dpHead(a: DpAnchor, cursor: Vec2, dims: DpDims, mode: TrackCorne
       else center.pop();
     }
   }
-  const op = center.length >= 2 ? offsetPolyline(center, g.side * o) : [add(center[0]!, nrm(g.m), g.side * o)];
-  const on = center.length >= 2 ? offsetPolyline(center, -g.side * o) : [add(center[0]!, nrm(g.m), -g.side * o)];
+  // 從已經收好的一對線頭接著畫（上一次點擊的終點）而且馬上轉彎：兩條線照中心線的轉角接成 45°（外側延長、內側縮短上一段），
+  // 不是從線頭各自斜切過去（那樣外側的轉角離內側太近，16-N 的 cm5 DPHY 在每個轉角點擊時間距剩 0.194 < 0.2）
+  const joined = a.fan === 0 && Math.abs(len(sub(a.n, a.p)) - 2 * o) < 1e-6 && center.length >= 2;
+  const offs = (d: number): Vec2[] => (joined ? offsetPolyline([add(center[0]!, g.m, -1), ...center], d).slice(1) : offsetPolyline(center, d));
+  const op = center.length >= 2 ? offs(g.side * o) : [add(center[0]!, nrm(g.m), g.side * o)];
+  const on = center.length >= 2 ? offs(-g.side * o) : [add(center[0]!, nrm(g.m), -g.side * o)];
   const pp: DpParts = { pre: g.p.map(P), mid: op.map(P), post: [...(tail ? tail.p : []), ...(vias ? [vias[0]] : [])].map(P) };
   const np: DpParts = { pre: g.n.map(P), mid: on.map(P), post: [...(tail ? tail.n : []), ...(vias ? [vias[1]] : [])].map(P) };
   return { p: joinParts(pp), n: joinParts(np), center: center.map(P), vias, lastDiagonal: isDiag(lastDir), lastDir, parts: [pp, np] };

@@ -394,6 +394,8 @@ export function patternLayout(
   const total = caps.reduce((a, b) => a + Math.max(0, b), 0);
   const clampA = (c: number): number => Math.max(st.minAmp + ampOffset, Math.min(st.maxAmp + ampOffset, c));
   const [c0, c1] = typeof cap === 'number' ? [cap, cap] : cap;
+  // 障礙物離得比最小振幅還近：放不下蛇形（不拉到最小振幅撞上去；推定，16-N 在 cm5_minima 上調校時發現，KiCad 沒錄到）
+  if ((sh.single ? c0 : Math.min(c0, c1)) < st.minAmp + ampOffset - 1e-9) return { counts: segLens.map(() => 0), amp: st.minAmp + ampOffset, short: needed > 0, gain: 0 };
   const capI = clampA(c0);
   const capO = sh.single ? capI : clampA(c1);
   const maxA = Math.max(capI, capO);

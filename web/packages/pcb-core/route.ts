@@ -263,7 +263,7 @@ export class RouteRatsnest {
   /** home：佈線已經接上的物件的節點（起點物件、這次放下的走線與過孔），用來找起點那一塊銅。 */
   constructor(board: BoardShape, net: string, home: readonly object[]) {
     if (!net || !home.length) return;
-    const conn = buildPcbConnectivity(board);
+    const conn = buildPcbConnectivity(board, { nets: new Set([net]) });
     const islands = conn.byNet.get(net) ?? [];
     const pads = board.footprints.flatMap((f) => f.pads);
     const keys = new Set(home);

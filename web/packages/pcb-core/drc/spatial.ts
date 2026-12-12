@@ -51,23 +51,33 @@ export function makeShape(owner: SList, net: string, layer: string, kind: ShapeK
 }
 
 export class ShapeGrid {
-  private cells = new Map<string, DShape[]>();
+  /** 層 → 格（i、j 合成一個數字當鍵，比字串鍵快）→ 形狀。 */
+  private layers = new Map<string, Map<number, DShape[]>>();
   constructor(private readonly size = 2) {}
+  private static key(i: number, j: number): number {
+    return (i + 0x8000) * 0x10000 + (j + 0x8000);
+  }
   add(s: DShape): void {
+    let cells = this.layers.get(s.layer);
+    if (!cells) this.layers.set(s.layer, (cells = new Map()));
     for (let i = Math.floor(s.minX / this.size); i <= Math.floor(s.maxX / this.size); i++)
       for (let j = Math.floor(s.minY / this.size); j <= Math.floor(s.maxY / this.size); j++) {
-        const k = `${s.layer}|${i}|${j}`;
-        const a = this.cells.get(k);
+        const k = ShapeGrid.key(i, j);
+        const a = cells.get(k);
         if (a) a.push(s);
-        else this.cells.set(k, [s]);
+        else cells.set(k, [s]);
       }
   }
   /** 外框與範圍相交的形狀。 */
   near(layer: string, minX: number, minY: number, maxX: number, maxY: number): Set<DShape> {
     const out = new Set<DShape>();
+    const cells = this.layers.get(layer);
+    if (!cells) return out;
     for (let i = Math.floor(minX / this.size); i <= Math.floor(maxX / this.size); i++)
-      for (let j = Math.floor(minY / this.size); j <= Math.floor(maxY / this.size); j++)
-        for (const s of this.cells.get(`${layer}|${i}|${j}`) ?? []) if (s.minX <= maxX && s.maxX >= minX && s.minY <= maxY && s.maxY >= minY) out.add(s);
+      for (let j = Math.floor(minY / this.size); j <= Math.floor(maxY / this.size); j++) {
+        const a = cells.get(ShapeGrid.key(i, j));
+        if (a) for (const s of a) if (s.minX <= maxX && s.maxX >= minX && s.minY <= maxY && s.maxY >= minY) out.add(s);
+      }
     return out;
   }
 }

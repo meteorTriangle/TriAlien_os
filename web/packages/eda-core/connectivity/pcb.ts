@@ -63,6 +63,8 @@ export interface PcbConnectivityOptions {
   tolerance?: number;
   /** 圓弧近似的最大偏差（mm），預設 0.005。 */
   arcDeviation?: number;
+  /** 只算這些網路（佈線時的飛線只要一個網路；物件的 index 仍是整塊板上的）。 */
+  nets?: ReadonlySet<string>;
 }
 
 interface Shape {
@@ -176,6 +178,8 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
   const eps = opts.tolerance ?? 0.001;
   const arcDev = opts.arcDeviation ?? 0.005;
   const stack = board.copperLayers;
+  const only = opts.nets;
+  const skip = (net: string | undefined): boolean => !net || (!!only && !only.has(net));
 
   // 物件表：依 net 分組
   interface Item {
@@ -207,7 +211,7 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
     for (const p of fp.pads) {
       const idx = padIndex++;
       const net = p.net;
-      if (!net || p.copperLayers.length === 0) continue;
+      if (skip(net) || !net || p.copperLayers.length === 0) continue;
       const id = items.length;
       items.push({ kind: 'pad', index: idx, id: `${fp.reference}.${p.pad.number}`, net, layers: new Set(p.copperLayers), at: p.geometry.at, isPad: true, uuid: p.pad.uuid, anchors: [p.geometry.at] });
       const polys = padOutline(p.geometry, 24);
@@ -215,7 +219,7 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
     }
   }
   board.tracks.forEach((t, index) => {
-    if (!t.net) return;
+    if (skip(t.net) || !t.net) return;
     const id = items.length;
     items.push({ kind: 'track', index, id: t.uuid ?? `track${index}`, net: t.net, layers: new Set([t.layer]), at: t.start, isPad: false, uuid: t.uuid, anchors: [t.start, t.end], seq: t.seq });
     const r = t.width / 2;
@@ -225,7 +229,7 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
     } else add(t.net, segShape(id, t.layer, t.start, t.end, r));
   });
   board.vias.forEach((v, index) => {
-    if (!v.net) return;
+    if (skip(v.net) || !v.net) return;
     const id = items.length;
     const i0 = stack.indexOf(v.layers[0]);
     const i1 = stack.indexOf(v.layers[1]);
@@ -238,7 +242,7 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
   // 板上帶 net 的銅層圖形（KiCad 7+）：與走線一樣是導體。填滿的圖形是多邊形，外框以線寬加粗。
   board.graphics.forEach((g, index) => {
     const net = g.net;
-    if (!net || !copperish(g.layer) || g.kind === 'text') return;
+    if (skip(net) || !net || !copperish(g.layer) || g.kind === 'text') return;
     const r = g.stroke.width / 2;
     let outline: Vec2[];
     let closed = true;
@@ -277,7 +281,7 @@ export function buildPcbConnectivity(board: BoardShape, opts: PcbConnectivityOpt
   // KiCad 以「每一塊填充多邊形」為一個連通單元（不是整塊銅區或整層），且與焊盤／走線只看銅箔形狀是否重疊。
   board.zones.forEach((z, index) => {
     const net = z.net;
-    if (!net || z.keepout || z.filled.length === 0) return;
+    if (skip(net) || !net || z.keepout || z.filled.length === 0) return;
     z.filled.forEach((f, fill) => {
       if (f.pts.length < 3) return;
       const id = items.length;

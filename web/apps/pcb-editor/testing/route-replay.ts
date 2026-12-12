@@ -157,6 +157,10 @@ export class RouteReplay {
   /** select＝沒有工具、track＝Route Single Track、via＝Place Vias。 */
   mode: 'select' | 'track' | 'diff' | 'via' | 'tune' = 'select';
   at: Vec2 = { x: 100, y: 100 };
+  /** 游標換成 KiCad 錄製時的像素並吸附 0.5 mm 格點；false＝照給的座標（調校工具的游標也是；16-N 在真實板子上照原本的轉角點）。 */
+  snap = true;
+  /** 姿態判斷的半徑（mm）：50 px ÷ 縮放；預設是 KiCad 錄製時的 28.3 px/mm（瀏覽器在別的縮放下佈時照它的縮放設）。 */
+  postureRadius = 50 / 28.3;
   /** 游標的原始位置（調長用）。 */
   raw: Vec2 = { x: 100, y: 100 };
   /** 調長工具（16-K 單線、16-L 差分對與偏移）與各模式的設定（Ctrl+L、1～4 改）。 */
@@ -250,7 +254,7 @@ export class RouteReplay {
         this.editor.undo();
         this.board = this.doc.shape();
       },
-      postureRadius: () => 50 / 28.3,
+      postureRadius: () => this.postureRadius,
       world: () => {
         if (this.world?.board !== this.board) this.world = { board: this.board, w: new RouteWorld(this.board, this.project) };
         return this.world.w;
@@ -663,8 +667,8 @@ export class RouteReplay {
   }
 
   private moveTo(x: number, y: number): void {
-    this.at = cursorAt(x, y);
-    this.raw = rawCursorAt(x, y);
+    this.at = this.snap ? cursorAt(x, y) : { x, y };
+    this.raw = this.snap ? rawCursorAt(x, y) : { x, y };
     if (this.mode === 'tune' && !this.tuneDlg) return this.tune.move(this.raw);
     if (this.drag) this.drag.update(this.at);
     else if ((this.mode === 'track' || this.mode === 'diff') && this.tool.routing) this.tool.move(this.at);

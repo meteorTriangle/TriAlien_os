@@ -112,6 +112,11 @@ export function padBBox(p: PadGeometry): BBox {
 
 /** 點是否在焊盤外形內（`tolerance`：允許的外擴距離，mm）。 */
 export function padContainsPoint(p: PadGeometry, pt: Vec2, tolerance = 0): boolean {
+  // 先用外接圓篩掉遠的（自訂焊盤的圖元可以超出 size，不篩）
+  if (p.shape !== 'custom') {
+    const r = Math.hypot(Math.abs(p.size.x) + Math.abs(p.rectDelta?.y ?? 0), Math.abs(p.size.y) + Math.abs(p.rectDelta?.x ?? 0)) / 2 + tolerance + 1e-9;
+    if ((pt.x - p.at.x) ** 2 + (pt.y - p.at.y) ** 2 > r * r) return false;
+  }
   const polys = padOutline(p);
   for (const poly of polys) {
     if (!bboxContains(polygonBBox(poly), { x: pt.x, y: pt.y }) && tolerance === 0) continue;

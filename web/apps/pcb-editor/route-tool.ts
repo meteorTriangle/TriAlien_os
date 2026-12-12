@@ -777,12 +777,13 @@ export class RouteTool {
     const last: DpRouting['last'] = [dp.last[0], dp.last[1]];
     const viaTo = h.vias ? dp.viaTo : null;
     this.host.commit('Route Track', (ops) => {
-      [h.p, h.n].forEach((pts, k) => {
+      [dropTiny(h.p), dropTiny(h.n)].forEach((pts, k) => {
         for (let i = 1; i < pts.length; i++) {
           const a = pts[i - 1]!;
           const b = pts[i]!;
           const prev = last[k];
-          if (i === 1 && prev && Math.hypot(prev.b.x - a.x, prev.b.y - a.y) < 1e-6 && collinear(prev.a, prev.b, b)) {
+          // 共線時延長上一段；往回落在上一段上（轉角內側的那條，16-N）時縮短上一段
+          if (i === 1 && prev && Math.hypot(prev.b.x - a.x, prev.b.y - a.y) < 1e-6 && (collinear(prev.a, prev.b, b) || backOnto(prev.a, prev.b, b))) {
             ops.setEnd(prev.node, 'end', b);
             last[k] = { node: prev.node, a: prev.a, b };
             continue;
@@ -1656,8 +1657,26 @@ export function drawRoutePreview(
   c.restore();
 }
 
-/** c 在 a→b 的延長線上（同方向）。 */
+/** c 在 a→b 這一段上、a 與 b 之間（往回走）。 */
+function backOnto(a: Vec2, b: Vec2, c: Vec2): boolean {
+  const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+  // 座標取整到 nm，斜線上的外積有 1e-6 量級的誤差：用點到線的距離（< 5 nm）
+  return Math.abs(cross) < 5e-6 * Math.hypot(b.x - a.x, b.y - a.y) && (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0 && (b.x - a.x) * (c.x - a.x) + (b.y - a.y) * (c.y - a.y) > 0;
+}
+
+/** c 在 a→b 的延長線上（同方向）；和 backOnto 一樣容許 nm 取整的誤差（16-N：斜線原本判斷不出共線，多一個分段）。 */
 function collinear(a: Vec2, b: Vec2, c: Vec2): boolean {
   const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-  return Math.abs(cross) < 1e-9 && (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) > 0;
+  return Math.abs(cross) < 5e-6 * Math.hypot(b.x - a.x, b.y - a.y) && (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) > 0;
+}
+
+/** 拿掉中間離前一點不到 10 nm 的點（偏移線的轉角與過孔那段各算一次，取整後差 1 nm，16-N）；兩端照原樣。 */
+export function dropTiny(pts: readonly Vec2[]): Vec2[] {
+  const out: Vec2[] = [];
+  pts.forEach((q, i) => {
+    const prev = out[out.length - 1];
+    if (!prev || Math.hypot(q.x - prev.x, q.y - prev.y) >= 1e-5) out.push(q);
+    else if (i === pts.length - 1 && out.length > 1) out[out.length - 1] = q;
+  });
+  return out.length < 2 ? [...pts] : out;
 }
