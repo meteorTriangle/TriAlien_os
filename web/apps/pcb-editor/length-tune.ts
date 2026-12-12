@@ -19,7 +19,7 @@
 // 狀態：長度在 target_length_min～max 之間是 tuned，否則 too_short／too_long（Update All 用存檔裡的 min/max，upd）。
 import { arcGeometry, atomText, list, newUuid, sym, type BoardShape, type EdaEditor, type SList, type Track, type Vec2 } from '@webos/eda-core';
 import { dpComplement } from './diff-pair';
-import type { Obstacle, RouteWorld } from '@webos/pcb-core';
+import { inspectBoardNets, layerDelay, tuningProfileResolver, type Obstacle, type RouteWorld } from '@webos/pcb-core';
 import { assembleLine, type DragLine } from './track-drag';
 import { CopperGraph } from './track-connect';
 
@@ -37,6 +37,68 @@ export interface TuneSettings {
   overrideRules: boolean;
   /** 目標的範圍；沒有時是目標 ∓ 0.1（偏移填負數時 KiCad 存 0～2147.483647，rec-pcb77 sktn）。 */
   range?: [number, number];
+  /** Target Delay（16-M）：target 是延遲（ps），由調校設定檔換算成長度再拉蛇形。 */
+  delay?: boolean;
+}
+
+// ── 時域（16-M）──────────────────────────────────────────
+
+/** 網路的延遲（ps，與 Net Inspector 的時域欄相同）與網路在某層每 mm 的延遲（調校設定檔；沒有時 0）。 */
+export interface NetTiming {
+  delay(net: string): number;
+  perMm(net: string, layer: string): number;
+}
+
+/** 延遲目標換算成的長度目標（rec-pcb80）。 */
+export interface DelayConv {
+  /** 這一層每 mm 的延遲（ps） */
+  ud: number;
+  /** 目前的長度與延遲（偏移模式是這條減對方） */
+  nowLen: number;
+  nowDelay: number;
+  target: number;
+  /** 長度的目標與範圍（存成 target_length、target_length_min／max，偏移是 target_skew…） */
+  lenTarget: number;
+  lenRange: [number, number];
+}
+
+/** 板子的 NetTiming（Net Inspector 的延遲、網路類別的調校設定檔）。 */
+export function boardTiming(root: SList, project: unknown, board: BoardShape): NetTiming {
+  const rows = new Map(inspectBoardNets(root, project, board).rows.map((r) => [r.raw, r]));
+  const prof = tuningProfileResolver(project);
+  const name = (raw: string): string => rows.get(raw)?.name ?? raw;
+  return {
+    delay: (net) => rows.get(net)?.delay?.total ?? 0,
+    perMm: (net, layer) => layerDelay(prof(name(net)), layer),
+  };
+}
+
+/** 時域的容許差（target_delay_min／max＝目標 ∓ 0.1 ps，rec-pcb80 t7）。 */
+export const DELAY_TOLERANCE = 0.1;
+/** mm → 整數 nm，往 0 截斷（加一點點避免 0.9999999 變成少 1 nm）。 */
+const truncNm = (mm: number): number => Math.trunc(mm * 1e6 + Math.sign(mm) * 1e-6);
+
+/**
+ * KiCad 存的換算（rec-pcb80）：目標長度＝目前長度＋trunc((目標延遲 − 目前延遲) ÷ 每 mm 延遲)（nm；t7 200 ps → 28.571428、
+ * t7s 120 → 17.142858）；範圍是目標 ∓ trunc(0.1 ps ÷ 每 mm 延遲)（14285 nm）。偏移的範圍兩頭各自換算（m9：−0.014286／0.014285）。
+ */
+export function delayConv(nowLen: number, nowDelay: number, ud: number, target: number, skew: boolean): DelayConv {
+  const base = Math.round(nowLen * 1e6);
+  const at = (ps: number): number => base + truncNm((ps - nowDelay) / ud);
+  const t = at(target);
+  const tol = truncNm(DELAY_TOLERANCE / ud);
+  const lenRange: [number, number] = skew ? [at(target - DELAY_TOLERANCE) / 1e6, at(target + DELAY_TOLERANCE) / 1e6] : [(t - tol) / 1e6, (t + tol) / 1e6];
+  return { ud, nowLen, nowDelay, target, lenTarget: t / 1e6, lenRange };
+}
+
+/** 延遲的文字（ps，兩位小數；不是 0 但小於 0.005 時用指數，rec-pcb80 m9「-5.320e-04 ps」、DRC「1.000e-03 ps」）。 */
+export function psText(v: number): string {
+  if (v !== 0 && Math.abs(v) < 0.005) {
+    const [m, e] = v.toExponential(3).split('e');
+    const n = Number(e);
+    return `${m}e${n < 0 ? '-' : '+'}${String(Math.abs(n)).padStart(2, '0')}`;
+  }
+  return v.toFixed(2);
 }
 
 /** 偏移的範圍「沒有上限」（INT_MAX nm）。 */
@@ -642,6 +704,11 @@ export interface PatternInfo {
   targetMin: number;
   targetMax: number;
   members: string[];
+  /**
+   * 時域（is_time_domain yes，16-M）：延遲目標與範圍（ps）。偏移模式 KiCad 不存延遲目標（target_delay 是 1000000，
+   * 只有換算後的 target_skew），target 是 null。
+   */
+  time?: { target: number | null; min: number; max: number };
 }
 
 /**
@@ -707,7 +774,7 @@ export function generatedNode(p: PatternInfo, uuid = newUuid()): SList {
     list('corner_radius_percent', r6(st.radius)),
     list('end', xy(p.end)),
     list('initial_side', p.side),
-    list('is_time_domain', yn(false)),
+    list('is_time_domain', yn(!!p.time)),
     list('last_diff_pair_gap', r6(p.dpGap)),
     list('last_netname', p.net),
     list('last_status', p.status),
@@ -720,9 +787,9 @@ export function generatedNode(p: PatternInfo, uuid = newUuid()): SList {
     list('override_custom_rules', yn(st.overrideRules)),
     list('rounded', yn(st.rounded)),
     list('single_sided', yn(st.singleSided)),
-    list('target_delay', 1000000),
-    list('target_delay_max', 1000000),
-    list('target_delay_min', 0),
+    ...(p.time && p.time.target !== null
+      ? [list('target_delay', r6(p.time.target)), list('target_delay_max', r6(p.time.max)), list('target_delay_min', r6(p.time.min))]
+      : [list('target_delay', 1000000), list('target_delay_max', 1000000), list('target_delay_min', 0)]),
     // 偏移模式的長度欄位是 1000000／1000000／0，其他模式的偏移欄位是 0／0.1／−0.1（rec-pcb76 sk0、dp30）
     ...(skew
       ? [list('target_length', 1000000), list('target_length_max', 1000000), list('target_length_min', 0), list('target_skew', r6(st.target ?? 0)), list('target_skew_max', r6(p.targetMax)), list('target_skew_min', r6(p.targetMin))]
@@ -773,6 +840,7 @@ export function readPattern(n: SList): PatternInfo {
     targetMin: num(skew ? 'target_skew_min' : 'target_length_min', target - TUNE_TOLERANCE),
     targetMax: num(skew ? 'target_skew_max' : 'target_length_max', target + TUNE_TOLERANCE),
     members: (n.child('members')?.atoms() ?? []).map((a) => atomText(a) ?? '').filter(Boolean),
+    ...(flag('is_time_domain', false) ? { time: { target: skew ? null : num('target_delay'), min: num('target_delay_min'), max: num('target_delay_max') } } : {}),
   };
 }
 
@@ -808,6 +876,8 @@ export interface CoupledPlan {
 }
 
 export interface TunePlan {
+  /** 時域：換算與放下之後的延遲（偏移模式是延遲差）。 */
+  time?: { conv: DelayConv; delay: number };
   mode: TuneMode;
   tl: TuneLine;
   a: LinePoint;
@@ -937,7 +1007,24 @@ const awayFrom = (base: readonly Vec2[], other: Vec2): 'left' | 'right' => (side
  * 拉蛇形中（從起點 a 到游標投影 b）：還沒有目標長度時不放蛇形（pieces 是空的，t0）。差分對（ctl 是對方那條線）：中心線
  * 的哪一側照游標（rec-pcb77 dpn：游標在 K_N 上方、中心線下方 → right）。偏移：只動這條，長度是這條減對方。
  */
-export function planTune(board: BoardShape, tl: TuneLine, a: LinePoint, cursor: Vec2, st: TuneSettings, mode: TuneMode = 'single', ctl: TuneLine | null = null, world?: RouteWorld): TunePlan {
+export function planTune(board: BoardShape, tl: TuneLine, a: LinePoint, cursor: Vec2, st: TuneSettings, mode: TuneMode = 'single', ctl: TuneLine | null = null, world?: RouteWorld, timing?: NetTiming): TunePlan {
+  if (!st.delay) return planTuneLen(board, tl, a, cursor, st, mode, ctl, world);
+  // 時域：延遲目標換算成長度（沒有調校設定檔、這層沒有延遲時不放蛇形）
+  const skew = mode === 'diff_pair_skew' && !!ctl;
+  const ud = timing?.perMm(tl.line.net, tl.line.layer) ?? 0;
+  let conv: DelayConv | null = null;
+  if (timing && ud > 0 && st.target !== null) {
+    const net = tl.line.net;
+    const nowLen = netLength(board, net) - (skew ? netLength(board, ctl!.line.net) : 0);
+    const nowDelay = timing.delay(net) - (skew ? timing.delay(ctl!.line.net) : 0);
+    conv = delayConv(nowLen, nowDelay, ud, st.target, skew);
+  }
+  const plan = planTuneLen(board, tl, a, cursor, conv ? { ...st, target: conv.lenTarget, range: conv.lenRange } : { ...st, target: null }, mode, ctl, world);
+  if (conv) plan.time = { conv, delay: conv.nowDelay + (plan.length - conv.nowLen) * conv.ud };
+  return plan;
+}
+
+function planTuneLen(board: BoardShape, tl: TuneLine, a: LinePoint, cursor: Vec2, st: TuneSettings, mode: TuneMode, ctl: TuneLine | null, world?: RouteWorld): TunePlan {
   const b = projectOnLine(tl, cursor);
   const base = baseLine(tl, a, b);
   const now = netLength(board, tl.line.net);
@@ -1006,7 +1093,9 @@ function spliceLine(tl: TuneLine, a: LinePoint, b: LinePoint, pieces: readonly T
 }
 
 /** 放下新的蛇形：起點、終點所在的走線切開，中間換成蛇形（差分對兩條都換），加一個 generated 節點。 */
-export function commitTuneEdit(plan: TunePlan, st: TuneSettings, coupledEnd?: Vec2): TuneEdit | null {
+export function commitTuneEdit(plan: TunePlan, st0: TuneSettings, coupledEnd?: Vec2): TuneEdit | null {
+  // 時域：圖樣存換算後的長度目標，延遲目標另外存（target_delay）
+  const st = plan.time ? { ...st0, target: plan.time.conv.lenTarget, range: plan.time.conv.lenRange } : st0;
   if (!plan.pieces.length || st.target === null) return null;
   const { line } = plan.tl;
   const main = spliceLine(plan.tl, plan.a, plan.b, plan.pieces);
@@ -1047,6 +1136,7 @@ export function commitTuneEdit(plan: TunePlan, st: TuneSettings, coupledEnd?: Ve
     targetMin,
     targetMax,
     members,
+    ...(plan.time ? { time: { target: plan.mode === 'diff_pair_skew' ? null : plan.time.conv.target, min: plan.time.conv.target - DELAY_TOLERANCE, max: plan.time.conv.target + DELAY_TOLERANCE } } : {}),
   };
   return { remove, add, generated: { node: generatedNode(info) } };
 }
@@ -1083,17 +1173,28 @@ const partnerNet = (info: PatternInfo, old: readonly Track[]): string => old.fin
  * 存檔的 target_length_min／max（upd：目標改成 25、min/max 還是 29.9／30.1 → 形狀同 t25、狀態 too_short）。差分對兩條
  * 都重做（rec-pcb77 dpedit）。
  */
-export function regenerateEdit(board: BoardShape, node: SList, info: PatternInfo = readPattern(node), world?: RouteWorld): TuneEdit {
+export function regenerateEdit(board: BoardShape, node: SList, info0: PatternInfo = readPattern(node), world?: RouteWorld, timing?: NetTiming): TuneEdit {
+  let info = info0;
   const old = memberTracks(board, info);
   const mine = old.filter((t) => (t.net ?? '') === info.net);
   const ref = mine[0] ?? old[0];
   const width = ref?.width ?? info.width;
   const net = info.net;
-  const now = netLength(board, net) - mine.reduce((s, t) => s + trackLength(t), 0) + polylineLength(info.base);
+  const minus = mine.reduce((s, t) => s + trackLength(t), 0) - polylineLength(info.base);
+  const now = netLength(board, net) - minus;
+  const pnet = partnerNet(info, old);
+  // 時域：照現在的延遲重新換算長度目標（成員換回 base line 時的延遲）
+  const ud = timing?.perMm(net, info.layer) ?? 0;
+  if (info.time && info.time.target !== null && timing && ud > 0) {
+    const skew = info.mode === 'diff_pair_skew';
+    const nowLen = now - (skew ? netLength(board, pnet) : 0);
+    const nowDelay = timing.delay(net) - minus * ud - (skew ? timing.delay(pnet) : 0);
+    const c = delayConv(nowLen, nowDelay, ud, info.time.target, skew);
+    info = { ...info, settings: { ...info.settings, target: c.lenTarget }, targetMin: c.lenRange[0], targetMax: c.lenRange[1] };
+  }
   const target = info.settings.target ?? 0;
   let add: SList[];
   let length: number;
-  const pnet = partnerNet(info, old);
   if (info.mode === 'diff_pair' && info.coupled.length === info.base.length) {
     const r = pairPlan(info.base, info.coupled, info.side, target - now, info.settings, world, [net, pnet], width, info.layer);
     add = [...r.pieces.map((p) => pieceNode(p, width, info.layer, net)), ...r.cpieces.map((p) => pieceNode(p, width, info.layer, pnet))];
@@ -1187,16 +1288,20 @@ export interface TuneHost {
   members(): ReadonlySet<string>;
   /** 游標點到走線的距離容許（mm）。 */
   pickTol(): number;
+  /** 時域（Target Delay，16-M）：網路的延遲；沒有時延遲目標不放蛇形。 */
+  timing?(): NetTiming | undefined;
   commit(label: string, edit: TuneEdit): void;
   changed(): void;
 }
 
 /** 小框的內容（current length｜min｜max，偏移模式是 current skew；沒有目標時 min、max 是 ---）。 */
 export interface TunePopup {
-  label: 'current length' | 'current skew';
+  label: 'current length' | 'current skew' | 'current delay';
   length: number;
   min: number | null;
   max: number | null;
+  /** 時域：數值是 ps（rec-pcb80 t7「current delay 200.00 ps」、m9「current skew -5.320e-04 ps」）。 */
+  unit?: 'ps';
 }
 
 /** 動作名稱（復原清單、狀態列）。 */
@@ -1224,7 +1329,7 @@ export class TuneTool {
 
   private replan(raw: Vec2): void {
     const s = this.session!;
-    this.plan = planTune(this.host.board(), s.tl, s.a, raw, this.host.settings(), s.mode, s.ctl, this.host.world?.());
+    this.plan = planTune(this.host.board(), s.tl, s.a, raw, this.host.settings(), s.mode, s.ctl, this.host.world?.(), this.host.timing?.());
   }
 
   move(raw: Vec2): void {
@@ -1311,6 +1416,19 @@ export class TuneTool {
   popup(): TunePopup | null {
     const st = this.host.settings();
     const mode = this.session?.mode ?? this.host.mode();
+    if (st.delay) {
+      const label = mode === 'diff_pair_skew' ? 'current skew' : 'current delay';
+      const min = st.target === null ? null : st.target - DELAY_TOLERANCE;
+      const max = st.target === null ? null : st.target + DELAY_TOLERANCE;
+      const timing = this.host.timing?.();
+      if (this.plan) return { label, length: this.plan.time?.delay ?? 0, min, max, unit: 'ps' };
+      if (this.hover) {
+        const d = (n: string): number => timing?.delay(n) ?? 0;
+        if (mode === 'diff_pair_skew') return this.hover.ctl ? { label, length: d(this.hover.net) - d(this.hover.ctl.line.net), min, max, unit: 'ps' } : null;
+        return { label, length: d(this.hover.net), min, max, unit: 'ps' };
+      }
+      return null;
+    }
     const label = mode === 'diff_pair_skew' ? 'current skew' : 'current length';
     const min = st.target === null ? null : st.target - TUNE_TOLERANCE;
     const max = st.target === null ? null : st.target + TUNE_TOLERANCE;

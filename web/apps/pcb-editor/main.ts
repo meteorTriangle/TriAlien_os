@@ -198,7 +198,7 @@ import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
-import { applyTuneEdit, deletePatternEdit, isTuningPattern, netLength, patternBox, patternHit, patternIndex, readPattern, regenerateEdit, stepTune, TUNE_TITLE, TUNE_TOLERANCE, tuneDefaults, TuneTool, type PatternInfo, type TuneMode, type TuneSettings } from './length-tune';
+import { applyTuneEdit, boardTiming, DELAY_TOLERANCE, deletePatternEdit, isTuningPattern, netLength, patternBox, patternHit, patternIndex, readPattern, regenerateEdit, stepTune, TUNE_TITLE, TUNE_TOLERANCE, tuneDefaults, TuneTool, type NetTiming, type PatternInfo, type TuneMode, type TuneSettings } from './length-tune';
 import { drawTunePreview, TunePopupEl, tuningPropertiesDialog } from './tune-ui';
 import { diffPairSizeDialog, drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, selectedRoutePads, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type DiffPairSize, type RouterSettings, type ViaType } from './route-tool';
 import { applyDrag, DragSession, dragStart, type DragMode } from './track-drag';
@@ -494,16 +494,25 @@ async function openTuneSettings(): Promise<void> {
 /** 選到 tuning pattern 按 E（或雙擊）：改屬性後照 base line 重做（rec-pcb75 seledit：目標 25 → 和 t25 相同）。 */
 async function editTuningPattern(g: SList): Promise<void> {
   const info = readPattern(g);
-  const r = await tuningPropertiesDialog(info.settings, undefined, info.mode);
+  // 時域的圖樣：對話框顯示延遲目標（16-M）
+  const cur: TuneSettings = info.time && info.time.target !== null ? { ...info.settings, target: info.time.target, delay: true } : info.settings;
+  const r = await tuningPropertiesDialog(cur, undefined, info.mode);
   if (!r) return;
+  if (r.delay) {
+    const td = r.target ?? info.time?.target ?? 0;
+    const { delay: _d, ...rest } = r;
+    regenerateTuning(g, { ...info, settings: { ...rest, target: info.settings.target }, time: { target: info.mode === 'diff_pair_skew' ? null : td, min: td - DELAY_TOLERANCE, max: td + DELAY_TOLERANCE } }, 'Edit Tuning Pattern');
+    return;
+  }
   const t = r.target ?? info.settings.target ?? 0;
   const [targetMin, targetMax] = r.range ?? [t - TUNE_TOLERANCE, t + TUNE_TOLERANCE];
-  regenerateTuning(g, { ...info, settings: { ...r, target: t }, targetMin, targetMax }, 'Edit Tuning Pattern');
+  const { time: _t, ...plain } = info;
+  regenerateTuning(g, { ...plain, settings: { ...r, target: t }, targetMin, targetMax }, 'Edit Tuning Pattern');
 }
 
 /** 照新設定重新產生一個 tuning pattern，保持選取（E 的對話框、Properties 面板）。 */
 function regenerateTuning(g: SList, next: PatternInfo, label: string): void {
-  applyTuneEdit(editor, doc.root, label, regenerateEdit(board, g, next, routeWorld()));
+  applyTuneEdit(editor, doc.root, label, regenerateEdit(board, g, next, routeWorld(), netTiming()));
   docChanged();
   const ng = doc.root.lists().find((n) => isTuningPattern(n) && uuidOf(n) === uuidOf(g));
   const pk = ng && tunePicks.get(ng);
@@ -518,7 +527,7 @@ function updateAllTuning(): void {
   editor.history.transaction(label, () => {
     for (const g of pats) {
       const b = doc.shape();
-      applyTuneEdit(editor, doc.root, label, regenerateEdit(b, g, undefined, new RouteWorld(b, project)), false);
+      applyTuneEdit(editor, doc.root, label, regenerateEdit(b, g, undefined, new RouteWorld(b, project), boardTiming(doc.root, project, b)), false);
     }
   });
   docChanged();
@@ -642,9 +651,16 @@ function tuneMembers(): Set<string> {
   if (tuneMembersCache?.board !== board) tuneMembersCache = { root: doc.root, board, set: new Set(patternIndex(doc.root).keys()) };
   return tuneMembersCache.set;
 }
+/** 網路的延遲（時域調校，16-M）：板子或專案換了才重算。 */
+let timingCache: { board: BoardShape; project: unknown; t: NetTiming } | null = null;
+function netTiming(): NetTiming {
+  if (timingCache?.board !== board || timingCache.project !== project) timingCache = { board, project, t: boardTiming(doc.root, project, board) };
+  return timingCache.t;
+}
 const tuner = new TuneTool({
   board: () => board,
   world: () => routeWorld(),
+  timing: () => netTiming(),
   mode: () => tuneMode,
   settings: tuneSettings,
   layer: () => model.active,

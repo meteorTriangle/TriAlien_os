@@ -325,14 +325,6 @@ export function tuningPatternsPage(ctx: BsCtx): BsPage {
 
 // ── Tuning Profiles／Component Classes（只顯示） ──────────────────
 
-export function tuningProfilesPage(ctx: BsCtx): BsPage {
-  const list = (objAt(ctx.get('tuning_profiles')).tuning_profiles_impedance_geometric ?? []) as Record<string, unknown>[];
-  const box = h('div', { class: 'bs-profiles' }, ...list.map((p) => h('div', { class: 'bs-profile' }, String(p.name ?? p.profile_name ?? '(unnamed)'))));
-  const add = h('button', { type: 'button', class: 'kd-ibtn', disabled: true, title: '尚未支援：調校設定檔的編輯' }, '+');
-  const del = h('button', { type: 'button', class: 'kd-ibtn', disabled: true, title: '尚未支援：調校設定檔的編輯' }, '🗑');
-  return { el: h('div', { class: 'bs-page bs-fill' }, box, h('div', { class: 'kd-fbar' }, add, del)) };
-}
-
 export function componentClassesPage(ctx: BsCtx): BsPage {
   const { d } = ctx;
   const cc = objAt(ctx.get('component_class_settings'));

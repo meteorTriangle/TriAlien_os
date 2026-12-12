@@ -12,7 +12,7 @@ import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, select
 import { applyCleanupPlan, cleanupOptionsFrom, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from '../track-cleanup';
 import { ShoveEngine, ShoveStack } from '../track-shove';
 import { applyDrag, DragSession, dragStart, type DragMode } from '../track-drag';
-import { applyTuneEdit, deletePatternEdit, isTuningPattern, patternHit, patternIndex, readPattern, regenerateEdit, SKEW_UNSET_MAX, stepTune, TUNE_TOLERANCE, tuneDefaults, TuneTool, type TuneEdit, type TuneMode, type TuneSettings } from '../length-tune';
+import { applyTuneEdit, boardTiming, deletePatternEdit, isTuningPattern, patternHit, patternIndex, readPattern, regenerateEdit, SKEW_UNSET_MAX, stepTune, TUNE_TOLERANCE, tuneDefaults, TuneTool, type NetTiming, type TuneEdit, type TuneMode, type TuneSettings } from '../length-tune';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
 export const ROUTE_FIXTURES = new URL('../../../packages/pcb-core/fixtures/route/', import.meta.url).pathname;
@@ -109,6 +109,8 @@ export function baseFiles(prep: readonly string[]): { board: string; project: st
   }
   if (prep.includes('tuned') || prep.includes('tuned-upd')) return { board: path.join(ROUTE_FIXTURES, prep.includes('tuned') ? 'base-tuned.kicad_pcb' : 'base-tuned-upd.kicad_pcb'), project: path.join(ROUTE_FIXTURES, 'rules-tune.kicad_pro') };
   if (prep.includes('routed')) return { board: path.join(ROUTE_FIXTURES, prep.includes('dirty') ? 'base-routed-dirty.kicad_pcb' : prep.includes('drag') ? 'base-routed-drag.kicad_pcb' : 'base-routed.kicad_pcb'), project: null };
+  // tune tprof（16-M，rec-pcb80）：多了 L3 與調校設定檔 FAST（tpvia：再加過孔覆寫）
+  if (prep.includes('tprof')) return { board: path.join(ROUTE_FIXTURES, 'base-tune-tprof.kicad_pcb'), project: path.join(ROUTE_FIXTURES, prep.includes('tpvia') ? 'rules-tune-tprof-via.kicad_pro' : 'rules-tune-tprof.kicad_pro') };
   const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff' || a === 'tune');
   // rec-pcb78：網路類別的 diff_pair_gap 改 0.4（rules-tune-gap）、M_N 的線寬改 0.3（base-tune-skw）
   if (kind === 'tune' && prep.some((a) => a.startsWith('sedpro=') || a.startsWith('sedpcb=')))
@@ -262,6 +264,7 @@ export class RouteReplay {
     this.tune = new TuneTool({
       board: () => this.board,
       world: () => this.routeWorld(),
+      timing: () => this.timing(),
       mode: () => this.tuneMode,
       settings: () => this.tuneSettings,
       layer: () => this.active,
@@ -327,7 +330,7 @@ export class RouteReplay {
       const t = target ?? info.settings.target ?? 0;
       info.settings = { ...info.settings, target: t, rounded: d.rounded, singleSided: d.single, ...(maxAmp !== undefined ? { maxAmp } : {}) };
       [info.targetMin, info.targetMax] = range ?? [t - TUNE_TOLERANCE, t + TUNE_TOLERANCE];
-      this.applyTune('Edit Tuning Pattern', regenerateEdit(this.board, d.edit, info, this.routeWorld()));
+      this.applyTune('Edit Tuning Pattern', regenerateEdit(this.board, d.edit, info, this.routeWorld(), this.timing()));
       return;
     }
     const { range: _old, ...rest } = this.tuneSettings;
@@ -343,11 +346,18 @@ export class RouteReplay {
     this.editor.history.transaction(label, () => {
       for (const g of pats) {
         const b = this.doc.shape();
-        applyTuneEdit(this.editor, this.doc.root, label, regenerateEdit(b, g, undefined, new RouteWorld(b, this.project)), false);
+        applyTuneEdit(this.editor, this.doc.root, label, regenerateEdit(b, g, undefined, new RouteWorld(b, this.project), boardTiming(this.doc.root, this.project, b)), false);
       }
     });
     this.board = this.doc.shape();
     this.selection = [];
+  }
+
+  private timingCache: { board: BoardShape; t: NetTiming } | null = null;
+  /** 現在這塊板的網路延遲（時域調校，16-M）。 */
+  private timing(): NetTiming {
+    if (this.timingCache?.board !== this.board) this.timingCache = { board: this.board, t: boardTiming(this.doc.root, this.project, this.board) };
+    return this.timingCache.t;
   }
 
   /** 現在這塊板的障礙物（調長的振幅限制）。 */
@@ -417,6 +427,15 @@ export class RouteReplay {
         this.moveTo(n[0]!, n[1]!);
         this.click();
         return;
+      // 時域（16-M，rec-pcb80）：td <延遲> <欄位 x>＝Ctrl+L、點 Target Delay 的 radio 與它的欄位、打延遲、Enter
+      case 'td': {
+        this.key('ctrl+l');
+        const { range: _old, ...rest } = this.tuneSettings;
+        this.tuneDlg = null;
+        this.tuneSettings = { ...rest, target: Number(args[0]), delay: true };
+        this.tune.refresh();
+        return;
+      }
       case 'tl':
       case 'tla':
         this.key('ctrl+l');

@@ -704,3 +704,49 @@ T7 焊盤往左 1 mm（短 1 mm）。
 
 **重播**：`route.oracle.test.ts` rec-pcb76 5 個、rec-pcb77 12 個、rec-pcb78 4 個實驗存檔和 KiCad 相同；dpm 比個數、往板框那側
 與 tuning pattern；skw（M_N 線寬 0.3）不比（D16-12）。Chromium `replay.cjs` 21/22（dpm 同上）。
+
+## 時域調校與調校設定檔（16-M，rec-pcb79／80）
+
+錄製：`scripts/kicad10-ui/dialogs/rec-pcb79.sh`（Board Setup › Tuning Profiles：tpadd 新增、tp1 單線設定檔、tp2 差分設定檔）、
+`rec-pcb80.sh`（Net Inspector 的時域報告 ni／niv、時域目標的調校 t7／t7s／k8／m9）。routedemo `rules tune tprof`：再加 L3
+（A3 (92.5,91.5) → F.Cu → 過孔 (100,91.5) → B.Cu → 過孔 (105,91.5) → F.Cu → B3），專案有設定檔 FAST（F.Cu 70 ps/cm、
+B.Cu 60 ps/cm、線寬 0.2、過孔 10 ps/cm），Default 類別用它；`tpvia` 再加過孔覆寫 F.Cu→B.Cu 5 ps。延遲的變體用 kicad-cli 的
+DRC（length 規則用 ps 時訊息印出實際延遲）。
+
+**Tuning Profiles 頁**（Board Setup › Design Rules，tp2-diffrow）：每個設定檔一個分頁（標題是名稱），下面 + 新增、垃圾桶刪除
+目前的。Name、Type（Single／Differential）、Target impedance（ohms）、Enable time domain tuning；Track Propagation 表格：Signal
+Layer、Top Reference、Bottom Reference、Track Width、Diff Pair Gap（只有 Differential 有）、Unit Delay（ps/cm）；新的一列是
+下一個還沒用的銅層，上下參考層是相鄰的銅層（最外層那側是 <None>）。Via Propagation：Global unit delay（ps/cm）、Via delay
+overrides 表格（Signal Layer From／To、Via Layer From／To、Delay ps）。名稱空白時按 OK 或換頁，頂端出現警告列「Tuning profile
+must have a name」，不關閉。Net Classes 頁多一欄 Tuning Profile（下拉是現有設定檔的名稱）。
+
+**存檔**（`.kicad_pro` 的 `tuning_profiles.tuning_profiles_impedance_geometric`）：每個設定檔 enable_time_domain_tuning、
+layer_entries（bottom_reference_layer、delay、diff_pair_gap、signal_layer、top_reference_layer、width）、profile_name、
+target_impedance、type（0 Single、1 Differential）、via_overrides、via_prop_delay。線寬與間距單位 nm；每層與過孔的延遲單位
+as/mm（70 ps/cm → 7000000），覆寫的延遲 as（5 ps → 5000000）；沒有參考層是 "UNDEFINED"。類別的 `tuning_profile` 是名稱；
+`net_settings.meta.version` 要 5（4 版的檔案 KiCad 移轉時把 tuning_profile 清掉，延遲全是 0）。
+
+**延遲**（ps）：每層的走線長度（和 Net Inspector 相同）× 那一層的 Unit Delay（設定檔沒有那一層是 0，nob）＋ 每個過孔：有
+符合的覆寫（signal 起訖層、via 起訖層，方向不拘；L3 的第二個過孔反方向也算，ovr 145.00）用覆寫，否則過孔長度 × Global unit
+delay（via5）＋ 焊盤的 `(die_delay ps)`（die：L1 150.00；die_length 不影響）。沒有設定檔、或設定檔沒勾 Enable time domain
+tuning 時是 0（notd）。類別沒指定設定檔時用 Default 類別的（power）。基準：L1 140.00、L2 148.70、L3 138.16、K_P／K_N／M_P
+141.59、M_N 134.59。
+
+**Net Inspector**：Show Time Domain Details 時長度欄改成延遲（`140.00 ps`），標題不變；報告檔的標題一樣是「(mm)」，值是 2 位
+小數的 ps（ni-td、niv-td）。
+
+**時域目標的調校**（t7、t7s、k8、m9）：Tuning Pattern Properties 選 Target Delay（ps），小框顯示「current delay｜min｜max」
+（目標 ∓ 0.1 ps）；偏移是 current skew（很小時用指數 -5.320e-04 ps）。存檔多 `is_time_domain yes`、`target_delay`（＋min／max
+＝目標、目標＋0.1、目標−0.1，單位 as）；`target_length` ＝ 現在長度 ＋ trunc_nm((目標 − 現在延遲) / 每 mm 延遲)、範圍
+trunc_nm(0.1 / 每 mm 延遲)。偏移：target_delay 與 target_length 是佔位值（1000000／1000000／0），target_skew 是換算後的值，
+min／max 各自相對現在換算。
+
+**DRC**（kicad-cli）：length 規則比 Total Length（含過孔長度，L3 23.16）；值帶 ps／fs 單位時比延遲。
+`Track length out of range (rule 'd_L1' max length 1.000e-03 ps; actual 140.00 ps)`、`(rule 'd_L1' min length 25.0000 mm;
+actual 20.0000 mm)`：mm 4 位小數、ps 2 位小數，太小時用 3 位指數；後面的規則優先。項目通常是網路的頭尾兩個焊盤，L2 是
+「A2 的焊盤＋第一段走線」（規則不明）。skew 規則以同一條規則的網路裡最長的為目標：`Skew between tracks out of range (rule
+'sk_M' max skew 1.000e-03 ps; actual -7.00 ps; target net length 141.59 ps (from M_P); actual 134.59 ps)`，項目是這個網路
+檔案順序最後一段走線。
+
+**重播**：`route.oracle.test.ts` rec-pcb80 4 個時域調校的存檔和 KiCad 相同；`tuning-profile.oracle.test.ts`：rec-pcb79 兩個
+設定檔讀寫相同、rec-pcb80 三份報告逐字相同、8 個延遲變體、6 組 DRC 長度／偏移違規和 kicad-cli 相同。

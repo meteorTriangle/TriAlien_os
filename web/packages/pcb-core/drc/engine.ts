@@ -1,7 +1,7 @@
 // 規則引擎（15-F）：自訂規則（.kicad_dru，後面的優先）＋ 網路類別 ＋ Board Setup，算出每個物件的約束值與來源文字。
 import { capsulePolygon, circlePolygon, padOutline, pointInPolygon, polygonDistance, type SList, type Vec2 } from '@webos/eda-core';
 import type { DrcBoard } from './model';
-import { parseDru, type DruRule } from './dru';
+import { parseDru, type DruConstraint, type DruRule } from './dru';
 import { evalCondition, wildcardMatch, type ExprObject, type ExprValue } from './expr';
 import { NetClasses } from './netclass';
 
@@ -62,6 +62,17 @@ export class RuleEngine {
       const A = this.obj(a, layer);
       const B = b ? this.obj(b, layer) : undefined;
       if (evalCondition(r.condition, { A, B }) || (b && evalCondition(r.condition, { A: B, B: A }))) return { value: c[bound]!, rule: r };
+    }
+    return undefined;
+  }
+
+  /** 物件適用的某種約束（length／skew，16-M）：由後往前第一條層符合、條件為真、有這種約束的規則。 */
+  constraintFor(type: string, a: SList, layer?: string): { rule: DruRule; constraint: DruConstraint } | undefined {
+    for (let i = this.rules.length - 1; i >= 0; i--) {
+      const r = this.rules[i]!;
+      const c = r.constraints.find((k) => k.type === type);
+      if (!c || !this.layerOk(r, layer)) continue;
+      if (evalCondition(r.condition, { A: this.obj(a, layer) })) return { rule: r, constraint: c };
     }
     return undefined;
   }

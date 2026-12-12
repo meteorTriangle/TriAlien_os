@@ -6,6 +6,8 @@ export interface DruConstraint {
   min?: number;
   opt?: number;
   max?: number;
+  /** 值帶時間單位（ps／fs，16-M）：length／skew 比的是延遲，min／opt／max 換成 ps。 */
+  time?: boolean;
   /** disallow 的物件種類（track、via、pad…）。 */
   disallow?: string[];
 }
@@ -37,6 +39,8 @@ export function druValue(s: string | undefined): number | undefined {
       return v / 1000;
     case 'nm':
       return v / 1e6;
+    case 'fs':
+      return v / 1000;
     default:
       return v;
   }
@@ -139,7 +143,9 @@ export function parseDru(text: string): DruRule[] {
     const constraints: DruConstraint[] = [];
     for (const c of r.children('constraint')) {
       const k: DruConstraint = { type: atomText(c.arg(0) as never) ?? '' };
-      const v = (h: string): number | undefined => druValue(c.child(h)?.argText(0) ?? (c.child(h)?.arg(0) !== undefined ? String(atomText(c.child(h)!.arg(0) as never)) : undefined));
+      const raw = (h: string): string | undefined => c.child(h)?.argText(0) ?? (c.child(h)?.arg(0) !== undefined ? String(atomText(c.child(h)!.arg(0) as never)) : undefined);
+      const v = (h: string): number | undefined => druValue(raw(h));
+      if (['min', 'opt', 'max'].some((h) => /[0-9.]\s*[pf]s\s*$/i.test(raw(h) ?? ''))) k.time = true;
       k.min = v('min');
       k.opt = v('opt');
       k.max = v('max');

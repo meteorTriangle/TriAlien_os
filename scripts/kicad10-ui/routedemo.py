@@ -33,6 +33,9 @@
 #     （routed 的 N3 斜線在 (102,103) 和 N4 交叉，拖曳實驗要一塊沒有短路的板子）。
 #   shove（16-I，rec-pcb69，推擠）：見 board_shove()；shove stop 在匯流排下面加一個焊盤。
 #   tune（16-K／16-L，長度調校）：見 board_tune()；已經佈好的單線與差分對。
+#   tune tprof（16-M，配 rules）：再加 L3（A3 (92.5,91.5) → B3 (112.5,91.5)，F 面 → 過孔 (100,91.5) → B 面 → 過孔 (105,91.5) → F 面），
+#     .kicad_pro 加調校設定檔 FAST（F.Cu 70 ps/cm、B.Cu 60 ps/cm、線寬 0.2，過孔 10 ps/cm），Default 類別指定 FAST。
+#     tpvia：FAST 再加過孔覆寫 F.Cu→B.Cu 5 ps。
 # 例：routedemo.py /tmp/x rules obst
 import os
 import sys
@@ -206,7 +209,11 @@ def board_tune() -> str:
         *dp('K_P', 106.5, 106.775, 112.5), *dp('K_N', 107.5, 107.225, 112.5),
         fp('S7', 'PAIR', (92.5, 110), pair('M_P', 'M_N')), fp('T7', 'PAIR', (112.5, 110), pair('M_P', 'M_N', -1)),
         *dp('M_P', 110, 110.275, 112.5), *dp('M_N', 111, 110.725, 111.5),
-    ])
+    ] + ([
+        smd1('A3', 92.5, 91.5, 'L3'), smd1('B3', 112.5, 91.5, 'L3'),
+        seg((92.5, 91.5), (100, 91.5), 'L3'), via((100, 91.5), 'L3'), seg((100, 91.5), (105, 91.5), 'L3', 'B.Cu'),
+        via((105, 91.5), 'L3'), seg((105, 91.5), (112.5, 91.5), 'L3'),
+    ] if 'tprof' in args else []))
 
 
 def seg(a, b, net, layer='F.Cu'):
@@ -319,5 +326,21 @@ if kind == 'diff':
 if 'sizes' in args:
     pro = pro.replace('"track_widths": [0.0, 0.5], "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": 0.8, "drill": 0.4}]',
                       '"track_widths": [0.0, 0.25, 0.5, 0.8], "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": 0.8, "drill": 0.4}, {"diameter": 1.0, "drill": 0.5}]')
+# tprof（16-M）：調校設定檔 FAST，Default 類別指定 FAST
+if 'tprof' in args:
+    import json
+    d = json.loads(pro)
+    entry = lambda sig, top, bot, delay: {'bottom_reference_layer': bot, 'delay': delay, 'diff_pair_gap': 0, 'signal_layer': sig,
+                                          'top_reference_layer': top, 'width': 200000}
+    prof = {'enable_time_domain_tuning': True, 'layer_entries': [entry('F.Cu', 'UNDEFINED', 'B.Cu', 7000000), entry('B.Cu', 'F.Cu', 'UNDEFINED', 6000000)],
+            'profile_name': 'FAST', 'target_impedance': 0.0, 'type': 0, 'via_overrides': [], 'via_prop_delay': 1000000}
+    if 'tpvia' in args:
+        prof['via_overrides'] = [{'delay': 5000000, 'signal_layer_from': 'F.Cu', 'signal_layer_to': 'B.Cu', 'via_layer_from': 'F.Cu', 'via_layer_to': 'B.Cu'}]
+    d['tuning_profiles'] = {'meta': {'version': 0}, 'tuning_profiles_impedance_geometric': [prof]}
+    for c in d['net_settings']['classes']:
+        c['tuning_profile'] = 'FAST' if c['name'] == 'Default' else ''
+    # net_settings 的版本要是 5：KiCad 讀到 4 時移轉會清掉 tuning_profile（kicad-cli 的延遲變成 0.00 ps）
+    d['net_settings']['meta']['version'] = 5
+    pro = json.dumps(d, indent=2) + '\n'
 rules = 'rules' in args
 open(os.path.join(out, 'closeup.kicad_pro'), 'w').write(pro if rules else '{}\n')

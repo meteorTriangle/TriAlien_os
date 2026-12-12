@@ -10,6 +10,13 @@
 
 ## Phase 16：PCB 進階佈線與調校 — 進行中
 
+- **2026-12-12**：**16-M 時域調校與調校設定檔**（D16-13）。
+  - **Board Setup › Tuning Profiles**：新增、刪除設定檔（單線或差分），每層的參考層、線寬、間距與延遲（ps/cm），過孔的全域延遲與覆寫；Net Classes 頁可以指定類別用哪個設定檔。存進 `.kicad_pro` 的格式和 KiCad 相同。
+  - **延遲計算**：每層走線長度 × 那層的延遲 ＋ 過孔延遲 ＋ 焊盤的 die delay，和 KiCad 算出的相同（到 0.01 ps）。
+  - **Net Inspector 的 Time Domain**：長度欄改成延遲（ps），報告檔也是。
+  - **以延遲為目標的調校**：Tuning Pattern Properties 選 Target Delay，小框顯示 current delay；單線、差分對、偏移都能用，存檔和 KiCad 相同。
+  - **DRC**：自訂規則的 length／skew 約束（mm 或 ps）開始檢查，訊息和 kicad-cli 相同。
+  - **還沒做**：設定檔表格的 ⟳（依阻抗自動算線寬與延遲）、DRC 規則裡的 `A.fromTo()`。
 - **2026-12-12**：**16-L 差分對長度與偏移調校**（D16-12）。
   - **Tune Length of a Differential Pair（熱鍵 8）**：在差分對的一條線上點起點、拉到終點，兩條線一起換成同心的蛇形，長度剛好是目標；圓角或斜角都和 KiCad 相同。
   - **Tune Skew of a Differential Pair（熱鍵 9）**：只在較短的那條加蛇形（往離開對方的那側），讓兩條的長度差剛好是目標偏移；小框顯示 current skew。

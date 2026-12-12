@@ -40,6 +40,8 @@ export interface BsPage {
   shown?(): void;
   /** OK：把頁面的值寫進 ctx；回傳字串＝錯誤訊息（對話框不關）。 */
   apply?(): string | void;
+  /** 要切到別頁時：回傳字串＝不能離開，對話框上方的提示列顯示這個訊息（Tuning Profiles 的名稱空白，rec-pcb79 tpadd-nc）。 */
+  leave?(): string | void;
 }
 
 /** 頁面裡的分組標題（KiCad：標題文字＋下面一條分隔線）。 */

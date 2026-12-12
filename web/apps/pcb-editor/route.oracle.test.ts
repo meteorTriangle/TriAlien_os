@@ -160,6 +160,36 @@ describe('差分對長度與偏移調校與 KiCad 10.0.8 的存檔相同（16-L�
   });
 });
 
+// 時域調校（16-M，rec-pcb80）：設定檔 FAST（F.Cu 7 ps/mm）指定給 Default，Ctrl+L 選 Target Delay；存檔多了 is_time_domain、
+// target_delay（∓0.1 ps），target_length 是換算後的長度（目前長度＋trunc((目標−目前延遲)/7 ps/mm)，nm）。ni／niv 只看網路檢查器。
+const TIME_RUNS = ['t7', 't7s', 'k8', 'm9'];
+describe('時域調校與 KiCad 10.0.8 的存檔相同（16-M，照錄製腳本的步驟重播）', () => {
+  for (const run of recordedRuns('rec-pcb80.sh').filter((r) => TIME_RUNS.includes(r.name))) {
+    it(`rec-pcb80.sh ${run.name}`, () => {
+      const file = `pcb80-${run.name}.kicad_pcb`;
+      const want = expectedItems(file);
+      const s = RouteReplay.forRun(run).run(run.steps);
+      expect(matchItemsLoose(routedItems(s.root), want, 6e-5)).toEqual(want);
+      const wantT = tuningItems(parse(fs.readFileSync(path.join(ROUTE_FIXTURES, file), 'utf8')));
+      expect(matchItemsLoose(tuningItems(s.root), wantT, 6e-5, 1e-3)).toEqual(wantT);
+    });
+  }
+
+  it('t7：游標下、拉蛇形中的小框是延遲（current delay，ps；min／max 是目標 ∓ 0.1）', () => {
+    const run = recordedRuns('rec-pcb80.sh').find((r) => r.name === 't7')!;
+    const s = RouteReplay.forRun(run).run(['move 95 94', 'key 7', 'td 200 519', 'move 95 94']);
+    expect(s.tune.popup()).toEqual({ label: 'current delay', length: 140, min: 199.9, max: 200.1, unit: 'ps' });
+    s.run(['tc 95 94', 'glide 95 94 110 94']);
+    const p = s.tune.popup()!;
+    expect(p.label).toBe('current delay');
+    expect(Math.abs(p.length - 200)).toBeLessThan(0.1);
+  });
+
+  it('每個實驗都讀到了', () => {
+    expect(recordedRuns('rec-pcb80.sh').map((r) => r.name)).toEqual(['ni', 't7', 't7s', 'k8', 'm9', 'niv']);
+  });
+});
+
 const base = (): string => fs.readFileSync(path.join(ROUTE_FIXTURES, 'base.kicad_pcb'), 'utf8');
 const rules = (): unknown => JSON.parse(fs.readFileSync(path.join(ROUTE_FIXTURES, 'rules.kicad_pro'), 'utf8'));
 const sim = (o: { rules?: boolean } = {}): RouteReplay => new RouteReplay(base(), o.rules ? rules() : {});

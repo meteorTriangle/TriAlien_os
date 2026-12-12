@@ -63,6 +63,8 @@ const KNOWN: Record<string, string[]> = {
   'demos/cm5_minima/CM5_MINIMA_3': ['silk_edge_clearance 17/17/13', 'holes_co_located: 1× item order'],
   // TrueType 字的筆畫粗細 KiCad 用字形輪廓推算，我們還沒有。
   'demos/tiny_tapeout/tinytapeout-demo': ['text_thickness 1/0/0'],
+  // 長度規則的條件用 A.fromTo('IC14-*','IC13-*')（兩個焊盤之間那一段的長度），還沒有實作（DECISIONS D16-13）。
+  'demos/vme-wren/vme-wren': ['length_out_of_range 34/0/0'],
 };
 
 async function diffs(root: ReturnType<typeof parse>, project: unknown, dru: string | undefined, answer: Answer): Promise<string[]> {

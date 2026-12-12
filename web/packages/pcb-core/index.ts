@@ -15,6 +15,7 @@ export * from './dimension';
 export * from './barcode';
 export * from './table';
 export * from './net-inspector';
+export * from './tuning-profile';
 export * from './drc/index';
 export * from './placement';
 export * from './groups';

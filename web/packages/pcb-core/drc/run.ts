@@ -11,6 +11,7 @@ import { connectionChecks } from './check-connect';
 import { clearanceChecks } from './check-clearance';
 import { edgeCheckList } from './check-edge';
 import { courtyardChecks } from './check-courtyard';
+import { lengthChecks } from './check-length';
 import { KICAD_TYPE_CAP } from './compare';
 import { applyExclusions, readExclusions } from './exclusions';
 
@@ -64,7 +65,7 @@ const TYPE_ORDER: string[][] = [
   ['copper_edge_clearance'],
   ['solder_mask_bridge'],
   ['track_dangling', 'via_dangling', 'isolated_copper', 'starved_thermal'],
-  ['length_out_of_range', 'connection_width', 'track_width', 'via_diameter'],
+  ['length_out_of_range', 'skew_out_of_range', 'connection_width', 'track_width', 'via_diameter'],
   ['zones_intersect', 'padstack', 'padstack_invalid'],
   ['drill_out_of_range', 'microvia_drill_out_of_range'],
   ['silk_edge_clearance'],
@@ -120,7 +121,7 @@ export async function runDrc(root: SList, opts: DrcOptions = {}): Promise<DrcRep
     },
   };
   const timing = typeof process !== 'undefined' && process.env?.WEBOS_DRC_TIMING;
-  const checks = [...itemChecks, ...connectionChecks, ...clearanceChecks, ...edgeCheckList, ...courtyardChecks];
+  const checks = [...itemChecks, ...connectionChecks, ...clearanceChecks, ...edgeCheckList, ...courtyardChecks, ...lengthChecks];
   for (const [i, check] of checks.entries()) {
     opts.signal?.throwIfAborted();
     opts.progress?.(i, checks.length);

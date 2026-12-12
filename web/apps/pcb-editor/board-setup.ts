@@ -14,7 +14,8 @@ import { list, type SList } from '@webos/eda-core';
 import { h } from '../../src/dom';
 import type { BsCtx, BsPage } from './bs-common';
 import { netClassesPage } from './bs-netclass';
-import { componentClassesPage, constraintsPage, customRulesPage, predefinedPage, teardropsPage, tuningPatternsPage, tuningProfilesPage } from './bs-rules';
+import { componentClassesPage, constraintsPage, customRulesPage, predefinedPage, teardropsPage, tuningPatternsPage } from './bs-rules';
+import { tuningProfilesPage } from './bs-tuning';
 import { finishPage, hatchPage, layersPage, maskPage, physicalPage, stackModel } from './bs-stackup';
 import { defaultsPage, embeddedFilesPage, formattingPage, textVarsPage } from './bs-text';
 import { getPath, setPath } from './project-file';
@@ -156,7 +157,11 @@ export async function boardSetupDialog(input: BoardSetupInput): Promise<BoardSet
         const err = p.apply?.();
         if (err) {
           show(name);
-          void message(err);
+          // 換頁時也會擋的錯誤（名稱空白）用提示列，其他用訊息框
+          if (p.leave && p.leave() === err) {
+            infobar.replaceChildren(h('span', { class: 'bs-infobar-icon' }, '⚠'), h('span', {}, err));
+            infobar.hidden = false;
+          } else void message(err);
           return false;
         }
       }
@@ -212,7 +217,19 @@ export async function boardSetupDialog(input: BoardSetupInput): Promise<BoardSet
   const tree = h('div', { class: 'bs-tree', role: 'tree' });
   const rows = new Map<string, HTMLElement>();
   let size: [number, number] = [980, 604];
+  // 上方的提示列（wxInfoBar）：頁面不能離開時顯示（rec-pcb79 tpadd-nc：「Tuning profile must have a name」）
+  const infobar = h('div', { class: 'bs-infobar', role: 'alert', hidden: true });
   const show = (name: string): void => {
+    const leaving = pages.get(lastPage);
+    if (leaving && lastPage !== name && host.contains(leaving.el)) {
+      const err = leaving.leave?.();
+      if (err) {
+        infobar.replaceChildren(h('span', { class: 'bs-infobar-icon' }, '⚠'), h('span', {}, err));
+        infobar.hidden = false;
+        return;
+      }
+    }
+    infobar.hidden = true;
     let p = pages.get(name);
     if (!p) {
       const make = PAGES.flatMap(([, items]) => items).find(([n]) => n === name)?.[1];
@@ -242,7 +259,7 @@ export async function boardSetupDialog(input: BoardSetupInput): Promise<BoardSet
       tree.append(r);
     }
   }
-  d.body.append(h('div', { class: 'bs-layout' }, tree, host));
+  d.body.append(infobar, h('div', { class: 'bs-layout' }, tree, host));
   show(input.page && rows.has(input.page) ? input.page : rows.has(lastPage) ? lastPage : 'Board Editor Layers');
   if (!(await d.show())) return null;
   return {

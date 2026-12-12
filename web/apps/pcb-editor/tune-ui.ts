@@ -3,7 +3,7 @@
 import { arcToPolyline, type Vec2 } from '@webos/eda-core';
 import { ChoiceCtrl, KiDialog, UnitCtrl, type LengthUnits } from '@webos/kicad-ui';
 import { HEAD_HALO, routeHeadColor } from './route-tool';
-import { SKEW_UNSET_MAX, type TuneMode, type TunePiece, type TunePopup, type TuneSettings, type TuneTool } from './length-tune';
+import { psText, SKEW_UNSET_MAX, type TuneMode, type TunePiece, type TunePopup, type TuneSettings, type TuneTool } from './length-tune';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const MEANDER = 'M45 136H75Q98 136 98 159V188Q98 211 122 211Q146 211 146 188V87Q146 64 170 64Q194 64 194 87V113Q194 136 218 136H248';
@@ -52,7 +52,8 @@ function tuneIllustration(mode: TuneMode = 'single'): SVGSVGElement {
 }
 
 /**
- * Tuning Pattern Properties（967×347）：Target Length（空白＝沒有目標）、Target Delay（停用）、Override custom rules、
+ * Tuning Pattern Properties（967×347）：Target Length（空白＝沒有目標）／Target Delay（ps，16-M：選了 radio 才能填，另一個
+ * 連同標籤變灰，rec-pcb80 t7-radio；OK 後 settings.delay＝true、target 是延遲）、Override custom rules、
  * 最小／最大振幅、Spacing、Corner style（Chamfer／Fillet）、Radius %、Single-sided。OK 回傳新的設定，Cancel 回傳 null。
  * 偏移模式（rec-pcb76 skidle-dlg，982 寬）：Target Skew（預設 0）／Target Skew Delay，第二欄起往右 15 px；負的目標存成
  * 0、範圍 0～2147.483647（rec-pcb77 sktn）。
@@ -65,7 +66,9 @@ export async function tuningPropertiesDialog(cur: TuneSettings, units?: () => Le
     className: `pcb-tune-props${skew ? ' pcb-tune-skew' : ''}`,
     units,
     onOk: () => {
-      const t = target.value;
+      const useDelay = rDelay.checked;
+      const dv = Number.parseFloat(delay.value);
+      const t = useDelay ? (Number.isFinite(dv) ? dv : skew ? 0 : null) : target.value;
       if (skew && t === null) return false;
       const minA = minAmp.value;
       const maxA = maxAmp.value;
@@ -73,9 +76,10 @@ export async function tuningPropertiesDialog(cur: TuneSettings, units?: () => Le
       const r = radius.value;
       if (minA === null || maxA === null || sp === null || r === null || !(sp > 0) || !(maxA > 0) || minA < 0 || r < 0 || r > 100) return false;
       result = {
-        // 偏移：0 或負的目標存成 0、範圍 0～2147.483647（rec-pcb77 sktn、rec-pcb78 ska2）
-        ...(skew && t !== null && t <= 0 ? { range: [0, SKEW_UNSET_MAX] as [number, number] } : {}),
-        target: skew ? Math.max(0, t ?? 0) : t !== null && t > 0 ? t : null,
+        // 偏移：0 或負的目標存成 0、範圍 0～2147.483647（rec-pcb77 sktn、rec-pcb78 ska2）；延遲的偏移 0 照常（rec-pcb80 m9）
+        ...(skew && !useDelay && t !== null && t <= 0 ? { range: [0, SKEW_UNSET_MAX] as [number, number] } : {}),
+        ...(useDelay ? { delay: true } : {}),
+        target: skew ? (useDelay ? (t ?? 0) : Math.max(0, t ?? 0)) : t !== null && t > 0 ? t : null,
         minAmp: minA,
         maxAmp: Math.max(minA, maxA),
         spacing: sp,
@@ -110,11 +114,11 @@ export async function tuningPropertiesDialog(cur: TuneSettings, units?: () => Le
     e.textContent = text;
     return e;
   };
-  const target = new UnitCtrl(d, cur.target, { blank: !skew });
+  const target = new UnitCtrl(d, cur.delay ? (skew ? 0 : null) : cur.target, { blank: !skew });
   const delay = document.createElement('input');
   delay.type = 'text';
   delay.className = 'kd-text';
-  delay.disabled = true;
+  delay.value = cur.delay && cur.target !== null ? String(cur.target) : '';
   const [overrideEl, override] = check('Override custom rules', cur.overrideRules);
   const minAmp = new UnitCtrl(d, cur.minAmp);
   const maxAmp = new UnitCtrl(d, cur.maxAmp);
@@ -123,8 +127,25 @@ export async function tuningPropertiesDialog(cur: TuneSettings, units?: () => Le
   const radius = new UnitCtrl(d, cur.radius, { kind: 'number', unitText: '%' });
   const [singleEl, single] = check('Single-sided', cur.singleSided);
   const ps = document.createElement('span');
-  ps.className = 'kd-units kd-disabled';
+  ps.className = 'kd-units';
   ps.textContent = 'ps';
+  const rLen = radio(!cur.delay);
+  const rDelay = radio(!!cur.delay);
+  const lenLab = lab(skew ? 'Target Skew: ' : 'Target Length:');
+  const delayLab = lab(skew ? 'Target Skew Delay: ' : 'Target Delay:');
+  // 選到的那一個可以填，另一個（欄位、標籤、單位）變灰
+  const syncMode = (): void => {
+    const dl = rDelay.checked;
+    target.el.disabled = dl;
+    delay.disabled = !dl;
+    lenLab.classList.toggle('kd-disabled', dl);
+    target.unitEl.classList.toggle('kd-disabled', dl);
+    delayLab.classList.toggle('kd-disabled', !dl);
+    ps.classList.toggle('kd-disabled', !dl);
+  };
+  rLen.addEventListener('change', syncMode);
+  rDelay.addEventListener('change', syncMode);
+  syncMode();
   // 位置照 KiCad 的元件樹（rec-pcb73 tset-dlg，座標相對於對話框內容的左上角）
   const at = <T extends HTMLElement | SVGElement>(e: T, x: number, y: number, w?: number, hgt?: number): T => {
     e.style.position = 'absolute';
@@ -139,13 +160,13 @@ export async function tuningPropertiesDialog(cur: TuneSettings, units?: () => Le
   const k = skew ? 15 : 0;
   body.append(
     at(tuneIllustration(mode), 26, 30),
-    at(radio(true), 296, 35, 28, 21),
-    at(lab(skew ? 'Target Skew: ' : 'Target Length:'), 334, 35),
+    at(rLen, 296, 35, 28, 21),
+    at(lenLab, 334, 35),
     at(target.el, 456 + k, 30, 126, 34),
     at(target.unitEl, 586 + k, 38),
     at(overrideEl, 631 + k, 36),
-    at(radio(false), 296, 73, 28, 21),
-    at(lab(skew ? 'Target Skew Delay: ' : 'Target Delay:', true), 334, 73),
+    at(rDelay, 296, 73, 28, 21),
+    at(delayLab, 334, 73),
     at(delay, 456 + k, 68, 126, 34),
     at(ps, 586 + k, 76),
     at(lab('Minimum amplitude (A):'), 292, 150),
@@ -165,7 +186,7 @@ export async function tuningPropertiesDialog(cur: TuneSettings, units?: () => Le
     at(singleEl, 456 + k, 268),
   );
   d.body.append(body);
-  d.initialFocus = target.el;
+  d.initialFocus = cur.delay ? delay : target.el;
   const ok = await d.show();
   return ok ? result : null;
 }
@@ -202,7 +223,7 @@ export class TunePopupEl {
       this.el.hidden = true;
       return;
     }
-    const f = (v: number): string => v.toFixed(4);
+    const f = (v: number): string => (p.unit === 'ps' ? psText(v) : v.toFixed(4));
     this.label.textContent = p.label;
     const okMin = p.min === null || p.length >= p.min;
     const okMax = p.max === null || p.length <= p.max;
@@ -210,7 +231,7 @@ export class TunePopupEl {
       e.textContent = text;
       e.classList.toggle('pcb-tune-bad', !ok);
     };
-    set(this.vals[0]!, `${f(p.length)} mm`, okMin && okMax);
+    set(this.vals[0]!, `${f(p.length)} ${p.unit ?? 'mm'}`, okMin && okMax);
     set(this.vals[1]!, p.min === null ? '---' : f(p.min), okMin);
     set(this.vals[2]!, p.max === null ? '---' : f(p.max), okMax);
     this.el.hidden = false;

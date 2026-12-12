@@ -6,6 +6,7 @@
 // priority 0、1、2…；新類別只寫有填的欄位加 name、pcb_color／schematic_color（透明）、priority、tuning_profile ""；
 // 指派是 net_settings.netclass_patterns 的 {netclass, pattern}（新列的 Net Class 是 Default）。
 // 表上 DP Gap 之後的欄（DP Via Gap、PCB Color、Tuning Profile）KiCad 要橫向捲動才看得到，沒有截到圖：欄名是推定。
+// 類別改過時 net_settings.meta.version 寫成 5（KiCad 10 存的版本；第 4 版重開時 KiCad 會清掉 tuning_profile）。
 import { TableGrid, kdLabel, type GridColumn } from '@webos/kicad-ui';
 import { h } from '../../src/dom';
 import { lenText, objAt, parseLen, type BsCtx, type BsPage } from './bs-common';
@@ -42,12 +43,16 @@ export function netClassesPage(ctx: BsCtx): BsPage {
   // 表的順序：其他類別依 priority，Default 最後
   const others = classes.filter((c) => c !== def).sort((a, b) => Number(a.priority ?? 0) - Number(b.priority ?? 0));
   const ordered = [...others, def];
-  const profiles = ((objAt(ctx.get('tuning_profiles')).tuning_profiles_impedance_geometric ?? []) as Record<string, unknown>[]).map((p) => String(p.name ?? p.profile_name ?? '')).filter(Boolean);
+  // Tuning Profile 的選單：Tuning Profiles 頁打開過時跟著那裡（含還沒按 OK 的新設定檔），否則照專案
+  const fromProject = ((objAt(ctx.get('tuning_profiles')).tuning_profiles_impedance_geometric ?? []) as Record<string, unknown>[]).map((p) => String(p.profile_name ?? p.name ?? '')).filter(Boolean);
+  const profileNames = (): string[] => (ctx.shared.get('tuningProfileNames') as (() => string[]) | undefined)?.() ?? fromProject;
+  const profiles = profileNames();
+  const profChoices = ['', ...profiles];
   const cols: GridColumn[] = [
     { title: 'Name', width: '108px' },
     ...LEN_COLS.map(([t]) => ({ title: t, width: '108px' })),
     { title: 'PCB Color', width: '90px', kind: 'fixed' as const },
-    { title: 'Tuning Profile', width: '120px', kind: 'choice' as const, choices: ['', ...profiles] },
+    { title: 'Tuning Profile', width: '120px', kind: 'choice' as const, choices: profChoices },
     { title: '', width: '0', kind: 'hidden' as const },
   ];
   const toRow = (c: Record<string, unknown>, i: number): string[] => [
@@ -124,6 +129,13 @@ export function netClassesPage(ctx: BsCtx): BsPage {
       h('div', { class: 'bs-nc-top' }, kdLabel('Netclasses'), grid.el),
       h('div', { class: 'bs-nc-bottom' }, kdLabel('Netclass Assignments'), h('div', { class: 'bs-nc-assign-row' }, pGrid.el, matching)),
     ),
+    shown() {
+      const now = ['', ...profileNames()];
+      if (now.join('\n') !== profChoices.join('\n')) {
+        profChoices.splice(0, profChoices.length, ...now);
+        grid.refresh();
+      }
+    },
     apply() {
       const rows = grid.rows;
       const seen = new Set<string>();
@@ -154,7 +166,11 @@ export function netClassesPage(ctx: BsCtx): BsPage {
       const def2 = out.pop()!;
       const classesOut = [def2, ...out];
       // 原本的順序與內容沒變就不寫（避免只是打開頁面就改到檔案）
-      if (JSON.stringify(classesOut) !== JSON.stringify(classes)) ctx.set(`${NS}.classes`, classesOut);
+      if (JSON.stringify(classesOut) !== JSON.stringify(classes)) {
+        ctx.set(`${NS}.classes`, classesOut);
+        // KiCad 10 存的 net_settings 是第 5 版；第 4 版的檔案重開時 KiCad 會清掉 tuning_profile（rec-pcb80）
+        if (Number(objAt(ns.meta).version ?? 0) < 5) ctx.set(`${NS}.meta.version`, 5);
+      }
       const pats = pGrid.rows.filter((r) => (r[0] ?? '').trim()).map((r) => ({ netclass: r[1] || 'Default', pattern: (r[0] ?? '').trim() }));
       if (JSON.stringify(pats) !== JSON.stringify(patterns.map((p) => ({ netclass: p.netclass, pattern: p.pattern })))) ctx.set(`${NS}.netclass_patterns`, pats);
     },

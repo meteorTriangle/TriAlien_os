@@ -333,6 +333,25 @@
 .bs-cc-head { display: flex; justify-content: space-between; align-items: center; }
 .bs-profiles { flex: 1; min-height: 300px; border: 1px solid #ccc; background: var(--k-ffffff, #fff); }
 .bs-embed-foot { display: flex; align-items: center; gap: 10px; }
+/* Tuning Profiles（16-M，rec-pcb79 tpadd-back／tp2-diffrow）：分頁、名稱列、兩個表格中間的分隔條 */
+.bs-tprofiles { gap: 8px; }
+.bs-tp-book { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--k-dddddd, #d6d6d6); background: var(--k-f6f5f4, #f6f5f4); }
+.bs-tp-tabs { flex: none; }
+.bs-tp-pages { flex: 1; min-height: 0; overflow: auto; }
+.bs-tp-page { display: flex; flex-direction: column; gap: 6px; padding: 6px 4px; min-height: 100%; box-sizing: border-box; }
+.bs-tp-head, .bs-tp-viahead { display: flex; align-items: center; gap: 6px; }
+.bs-tp-head .kd-text { width: 150px; }
+.bs-tp-head .bs-tp-imp { width: 64px; }
+.bs-tp-viahead .bs-tp-via { width: 96px; }
+.bs-tp-title { padding: 2px 0; }
+.bs-tp-grid, .bs-tp-vias { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.bs-tp-page .kd-tgrid { flex: 1; min-height: 70px; overflow: auto; background: var(--k-ffffff, #fff); }
+.bs-tp-page .kd-fhead > .kd-fcell, .bs-tp-page select.kd-fcell, .bs-tp-page input.kd-fcell { text-align: left; text-align-last: left; }
+.bs-tp-sash { flex: none; height: 4px; background: var(--k-d6d1cd, #d6d1cd); margin: 2px -4px; }
+/* 頂端的警告列（KiCad 的 infobar，rec-pcb79 tpadd-back） */
+.bs-infobar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f2e6da; color: #2e3436; }
+.bs-infobar[hidden] { display: none; }
+.bs-infobar-icon { color: #e5a50a; font-size: 15px; }
 .bs-group { margin: 2px 0 7px; font-weight: 700; }
 .bs-group:not(:first-child) { margin-top: 17px; }
 .bs-sev-row { display: grid; grid-template-columns: 370px auto; align-items: center; height: 26px; padding-left: 11px; }

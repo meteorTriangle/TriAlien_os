@@ -5,7 +5,7 @@
 //   名稱靠左（留 22 px 的展開鈕空間），其他欄置中；預設依 Name 排序；按欄位標題換排序（同值保持名稱順序）。
 // · 齒輪選單：Filter by Net Name／Netclass、Group by Netclass（「Netclass: X」群組列，數值是群組內顯示中的網路的和）、
 //   Add Custom Group...、Remove Selected／All Custom Groups、Show Zero Pad Nets、Show Unconnected Nets、
-//   Show Time Domain Details（沒有時序設定時長度欄顯示 0.00 ps）、Save Net Inspector Report...、Show / Hide Columns。
+//   Show Time Domain Details（長度欄改成延遲，兩位小數加 ps；網路沒有時域設定檔時 0.00 ps；16-M、rec-pcb80）、Save Net Inspector Report...、Show / Hide Columns。
 // · 欄位標題右鍵：Auto-fit Column、Auto-fit All Columns、各欄的顯示勾選；列右鍵：Highlight Selected Net、
 //   Clear Net Highlighting、Rename Selected Net...、Delete Selected Net、Add Net...、Remove Selected Custom Group。
 // 沒有錄到的部分（自訂群組、改名／刪除／新增網路的對話框）依 KiCad 的選單文字自行設計，見 D15-24。
@@ -107,15 +107,22 @@ interface Agg {
 
 type Line = { kind: 'net'; row: NetInspectorRow; agg: Agg; depth: number } | { kind: 'group'; id: string; label: string; agg: Agg; open: boolean; custom: boolean };
 
-const aggOf = (r: NetInspectorRow): Agg => ({ total: r.totalLength, viaCount: r.viaCount, viaLength: r.viaLength, track: r.trackLength, die: r.dieLength, padCount: r.padCount, layers: r.layers });
+/** Show Time Domain Details：長度欄改成延遲（ps，rec-pcb80 ni-td；欄名不變）。refresh 開始時設定。 */
+let timeDomain = false;
+const aggOf = (r: NetInspectorRow): Agg => {
+  const d = r.delay;
+  if (timeDomain) return { total: d?.total ?? 0, viaCount: r.viaCount, viaLength: d?.via ?? 0, track: d?.track ?? 0, die: d?.die ?? 0, padCount: r.padCount, layers: d?.layers ?? {} };
+  return { total: r.totalLength, viaCount: r.viaCount, viaLength: r.viaLength, track: r.trackLength, die: r.dieLength, padCount: r.padCount, layers: r.layers };
+};
 function sumAgg(rows: readonly NetInspectorRow[]): Agg {
   const a: Agg = { total: 0, viaCount: 0, viaLength: 0, track: 0, die: 0, padCount: 0, layers: {} };
-  for (const r of rows) {
-    a.total += r.totalLength;
+  for (const r0 of rows) {
+    const r = aggOf(r0);
+    a.total += r.total;
     a.viaCount += r.viaCount;
     a.viaLength += r.viaLength;
-    a.track += r.trackLength;
-    a.die += r.dieLength;
+    a.track += r.track;
+    a.die += r.die;
     a.padCount += r.padCount;
     for (const [l, v] of Object.entries(r.layers)) a.layers[l] = (a.layers[l] ?? 0) + v;
   }
@@ -304,7 +311,8 @@ export class NetInspectorPane {
     const data = this.host.data();
     const u = this.host.units();
     const td = this.prefs.timeDomain;
-    const len = (v: number): string => (td ? '0.00 ps' : netLengthText(v, u));
+    timeDomain = td;
+    const len = (v: number): string => (td ? `${v.toFixed(2)} ps` : netLengthText(v, u));
     const all: Col[] = [
       { id: 'name', title: 'Name', hideable: false, num: () => 0, text: () => '' },
       { id: 'netclass', title: 'Netclass', hideable: true, num: () => 0, text: () => '' },
@@ -599,7 +607,7 @@ export class NetInspectorPane {
       'Show Zero Pad Nets': { checked: p.showZeroPad, run: () => this.set('showZeroPad', !p.showZeroPad) },
       'Show Unconnected Nets': { checked: p.showUnconnected, run: () => this.set('showUnconnected', !p.showUnconnected) },
       'Show Time Domain Details': { checked: p.timeDomain, run: () => this.set('timeDomain', !p.timeDomain) },
-      'Save Net Inspector Report': { run: () => this.host.saveReport(netInspectorReport(this.host.data(), (r) => netInspectorVisible(r, this.filter()), this.host.units())) },
+      'Save Net Inspector Report': { run: () => this.host.saveReport(netInspectorReport(this.host.data(), (r) => netInspectorVisible(r, this.filter()), this.host.units(), this.prefs.timeDomain)) },
     };
     for (const [k, v] of Object.entries(cols.dyn)) dyn[`Show / Hide Columns/${k}`] = v;
     this.contextMenu().open(items, x, y, dyn);

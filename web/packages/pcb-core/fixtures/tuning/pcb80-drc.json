@@ -1,0 +1,911 @@
+{
+ "base": {
+  "dru": "(version 1)\n(rule d_L1 (condition \"A.NetName == 'L1'\") (constraint length (max 0.001ps)))\n(rule d_L2 (condition \"A.NetName == 'L2'\") (constraint length (max 0.001ps)))\n(rule d_L3 (condition \"A.NetName == 'L3'\") (constraint length (max 0.001ps)))\n(rule d_K_P (condition \"A.NetName == 'K_P'\") (constraint length (max 0.001ps)))\n(rule d_K_N (condition \"A.NetName == 'K_N'\") (constraint length (max 0.001ps)))\n(rule d_M_P (condition \"A.NetName == 'M_P'\") (constraint length (max 0.001ps)))\n(rule d_M_N (condition \"A.NetName == 'M_N'\") (constraint length (max 0.001ps)))\n(rule sk_K (condition \"A.inDiffPair('K_*')\") (constraint skew (max 0.001ps)))\n(rule sk_M (condition \"A.inDiffPair('M_*')\") (constraint skew (max 0.001ps)))\n",
+  "violations": [
+   {
+    "description": "Track length out of range (rule 'd_L1' max length 1.000e-03 ps; actual 140.00 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L1] of A1 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000001"
+     },
+     {
+      "description": "Pad 1 [L1] of B1 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000006"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L2' max length 1.000e-03 ps; actual 148.70 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L2] of A2 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000012"
+     },
+     {
+      "description": "Track [L2] on F.Cu, length 11.5000 mm",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000022"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L3' max length 1.000e-03 ps; actual 138.16 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L3] of A3 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000069"
+     },
+     {
+      "description": "Pad 1 [L3] of B3 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000074"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_K_P' max length 1.000e-03 ps; actual 141.59 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [K_P] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000025"
+     },
+     {
+      "description": "Pad 1 [K_P] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000031"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_K_N' max length 1.000e-03 ps; actual 141.59 ps)",
+    "items": [
+     {
+      "description": "Pad 2 [K_N] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000026"
+     },
+     {
+      "description": "Pad 2 [K_N] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000032"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_M_P' max length 1.000e-03 ps; actual 141.59 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [M_P] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000047"
+     },
+     {
+      "description": "Pad 1 [M_P] of T7 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000053"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_M_N' max length 1.000e-03 ps; actual 134.59 ps)",
+    "items": [
+     {
+      "description": "Pad 2 [M_N] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000048"
+     },
+     {
+      "description": "Pad 2 [M_N] of T7 on F.Cu",
+      "pos": {
+       "x": 111.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000054"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Skew between tracks out of range (rule 'sk_M' max skew 1.000e-03 ps; actual -7.00 ps; target net length 141.59 ps (from M_P); actual 134.59 ps)",
+    "items": [
+     {
+      "description": "Track [M_N] on F.Cu, length 0.9000 mm",
+      "pos": {
+       "x": 110.599999,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000068"
+     }
+    ],
+    "severity": "error",
+    "type": "skew_out_of_range"
+   }
+  ]
+ },
+ "nolen": {
+  "dru": "(version 1)\n(rule d_L1 (condition \"A.NetName == 'L1'\") (constraint length (max 0.001mm)))\n(rule d_L2 (condition \"A.NetName == 'L2'\") (constraint length (max 0.001mm)))\n(rule d_L3 (condition \"A.NetName == 'L3'\") (constraint length (max 0.001mm)))\n(rule d_K_P (condition \"A.NetName == 'K_P'\") (constraint length (max 0.001mm)))\n(rule d_K_N (condition \"A.NetName == 'K_N'\") (constraint length (max 0.001mm)))\n(rule d_M_P (condition \"A.NetName == 'M_P'\") (constraint length (max 0.001mm)))\n(rule d_M_N (condition \"A.NetName == 'M_N'\") (constraint length (max 0.001mm)))\n(rule sk_K (condition \"A.inDiffPair('K_*')\") (constraint skew (max 0.001mm)))\n(rule sk_M (condition \"A.inDiffPair('M_*')\") (constraint skew (max 0.001mm)))\n",
+  "violations": [
+   {
+    "description": "Track length out of range (rule 'd_L1' max length 0.0010 mm; actual 20.0000 mm)",
+    "items": [
+     {
+      "description": "Pad 1 [L1] of A1 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000001"
+     },
+     {
+      "description": "Pad 1 [L1] of B1 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000006"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L2' max length 0.0010 mm; actual 21.2426 mm)",
+    "items": [
+     {
+      "description": "Pad 1 [L2] of A2 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000012"
+     },
+     {
+      "description": "Track [L2] on F.Cu, length 11.5000 mm",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000022"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L3' max length 0.0010 mm; actual 23.1600 mm)",
+    "items": [
+     {
+      "description": "Pad 1 [L3] of A3 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000069"
+     },
+     {
+      "description": "Pad 1 [L3] of B3 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000074"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_K_P' max length 0.0010 mm; actual 20.2278 mm)",
+    "items": [
+     {
+      "description": "Pad 1 [K_P] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000025"
+     },
+     {
+      "description": "Pad 1 [K_P] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000031"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_K_N' max length 0.0010 mm; actual 20.2278 mm)",
+    "items": [
+     {
+      "description": "Pad 2 [K_N] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000026"
+     },
+     {
+      "description": "Pad 2 [K_N] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000032"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_M_P' max length 0.0010 mm; actual 20.2278 mm)",
+    "items": [
+     {
+      "description": "Pad 1 [M_P] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000047"
+     },
+     {
+      "description": "Pad 1 [M_P] of T7 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000053"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_M_N' max length 0.0010 mm; actual 19.2278 mm)",
+    "items": [
+     {
+      "description": "Pad 2 [M_N] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000048"
+     },
+     {
+      "description": "Pad 2 [M_N] of T7 on F.Cu",
+      "pos": {
+       "x": 111.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000054"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Skew between tracks out of range (rule 'sk_M' max skew 0.0010 mm; actual -1.0000 mm; target net length 20.2278 mm (from M_P); actual 19.2278 mm)",
+    "items": [
+     {
+      "description": "Track [M_N] on F.Cu, length 0.9000 mm",
+      "pos": {
+       "x": 110.599999,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000068"
+     }
+    ],
+    "severity": "error",
+    "type": "skew_out_of_range"
+   }
+  ]
+ },
+ "mix": {
+  "dru": "(version 1)\n(rule cls (condition \"A.NetClass == 'Default'\") (constraint length (max 1mm)))\n(rule d_L1 (condition \"A.NetName == 'L1'\") (constraint length (min 25mm)))\n(rule d_L2 (condition \"A.NetName == 'L2'\") (constraint length (max 100000fs)))\n(rule d_L3 (condition \"A.NetName == 'L3'\") (constraint length (min 2000ps) (max 3000ps)))\n(rule sk_M (condition \"A.inDiffPair('M_*')\") (constraint skew (max 0.5mm)))\n(rule sk_K (condition \"A.inDiffPair('K_*')\") (constraint skew (max 1ps)))\n",
+  "violations": [
+   {
+    "description": "Track length out of range (rule 'cls' max length 1.0000 mm; actual 20.2278 mm)",
+    "items": [
+     {
+      "description": "Pad 2 [K_N] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000026"
+     },
+     {
+      "description": "Pad 2 [K_N] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000032"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'cls' max length 1.0000 mm; actual 20.2278 mm)",
+    "items": [
+     {
+      "description": "Pad 1 [K_P] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000025"
+     },
+     {
+      "description": "Pad 1 [K_P] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000031"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'cls' max length 1.0000 mm; actual 19.2278 mm)",
+    "items": [
+     {
+      "description": "Pad 2 [M_N] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000048"
+     },
+     {
+      "description": "Pad 2 [M_N] of T7 on F.Cu",
+      "pos": {
+       "x": 111.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000054"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'cls' max length 1.0000 mm; actual 20.2278 mm)",
+    "items": [
+     {
+      "description": "Pad 1 [M_P] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000047"
+     },
+     {
+      "description": "Pad 1 [M_P] of T7 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000053"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L1' min length 25.0000 mm; actual 20.0000 mm)",
+    "items": [
+     {
+      "description": "Pad 1 [L1] of A1 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000001"
+     },
+     {
+      "description": "Pad 1 [L1] of B1 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000006"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L3' min length 2000.00 ps; actual 138.16 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L3] of A3 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000069"
+     },
+     {
+      "description": "Pad 1 [L3] of B3 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000074"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Skew between tracks out of range (rule 'sk_M' max skew 0.5000 mm; actual -1.0000 mm; target net length 20.2278 mm (from M_P); actual 19.2278 mm)",
+    "items": [
+     {
+      "description": "Track [M_N] on F.Cu, length 0.9000 mm",
+      "pos": {
+       "x": 110.599999,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000068"
+     }
+    ],
+    "severity": "error",
+    "type": "skew_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L2' max length 100.00 ps; actual 148.70 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L2] of A2 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000012"
+     },
+     {
+      "description": "Track [L2] on F.Cu, length 11.5000 mm",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000022"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   }
+  ]
+ },
+ "notd": {
+  "dru": "(version 1)\n(rule d_L1 (condition \"A.NetName == 'L1'\") (constraint length (max 0.001ps)))\n(rule d_L2 (condition \"A.NetName == 'L2'\") (constraint length (max 0.001ps)))\n(rule d_L3 (condition \"A.NetName == 'L3'\") (constraint length (max 0.001ps)))\n(rule d_K_P (condition \"A.NetName == 'K_P'\") (constraint length (max 0.001ps)))\n(rule d_K_N (condition \"A.NetName == 'K_N'\") (constraint length (max 0.001ps)))\n(rule d_M_P (condition \"A.NetName == 'M_P'\") (constraint length (max 0.001ps)))\n(rule d_M_N (condition \"A.NetName == 'M_N'\") (constraint length (max 0.001ps)))\n(rule sk_K (condition \"A.inDiffPair('K_*')\") (constraint skew (max 0.001ps)))\n(rule sk_M (condition \"A.inDiffPair('M_*')\") (constraint skew (max 0.001ps)))\n",
+  "violations": []
+ },
+ "ovr": {
+  "dru": "(version 1)\n(rule d_L1 (condition \"A.NetName == 'L1'\") (constraint length (max 0.001ps)))\n(rule d_L2 (condition \"A.NetName == 'L2'\") (constraint length (max 0.001ps)))\n(rule d_L3 (condition \"A.NetName == 'L3'\") (constraint length (max 0.001ps)))\n(rule d_K_P (condition \"A.NetName == 'K_P'\") (constraint length (max 0.001ps)))\n(rule d_K_N (condition \"A.NetName == 'K_N'\") (constraint length (max 0.001ps)))\n(rule d_M_P (condition \"A.NetName == 'M_P'\") (constraint length (max 0.001ps)))\n(rule d_M_N (condition \"A.NetName == 'M_N'\") (constraint length (max 0.001ps)))\n(rule sk_K (condition \"A.inDiffPair('K_*')\") (constraint skew (max 0.001ps)))\n(rule sk_M (condition \"A.inDiffPair('M_*')\") (constraint skew (max 0.001ps)))\n",
+  "violations": [
+   {
+    "description": "Track length out of range (rule 'd_L1' max length 1.000e-03 ps; actual 140.00 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L1] of A1 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000001"
+     },
+     {
+      "description": "Pad 1 [L1] of B1 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000006"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L2' max length 1.000e-03 ps; actual 148.70 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L2] of A2 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000012"
+     },
+     {
+      "description": "Track [L2] on F.Cu, length 11.5000 mm",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000022"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L3' max length 1.000e-03 ps; actual 145.00 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L3] of A3 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000069"
+     },
+     {
+      "description": "Pad 1 [L3] of B3 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000074"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_K_P' max length 1.000e-03 ps; actual 141.59 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [K_P] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000025"
+     },
+     {
+      "description": "Pad 1 [K_P] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000031"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_K_N' max length 1.000e-03 ps; actual 141.59 ps)",
+    "items": [
+     {
+      "description": "Pad 2 [K_N] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000026"
+     },
+     {
+      "description": "Pad 2 [K_N] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000032"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_M_P' max length 1.000e-03 ps; actual 141.59 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [M_P] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000047"
+     },
+     {
+      "description": "Pad 1 [M_P] of T7 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000053"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_M_N' max length 1.000e-03 ps; actual 134.59 ps)",
+    "items": [
+     {
+      "description": "Pad 2 [M_N] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000048"
+     },
+     {
+      "description": "Pad 2 [M_N] of T7 on F.Cu",
+      "pos": {
+       "x": 111.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000054"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Skew between tracks out of range (rule 'sk_M' max skew 1.000e-03 ps; actual -7.00 ps; target net length 141.59 ps (from M_P); actual 134.59 ps)",
+    "items": [
+     {
+      "description": "Track [M_N] on F.Cu, length 0.9000 mm",
+      "pos": {
+       "x": 110.599999,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000068"
+     }
+    ],
+    "severity": "error",
+    "type": "skew_out_of_range"
+   }
+  ]
+ },
+ "die": {
+  "dru": "(version 1)\n(rule d_L1 (condition \"A.NetName == 'L1'\") (constraint length (max 0.001ps)))\n(rule d_L2 (condition \"A.NetName == 'L2'\") (constraint length (max 0.001ps)))\n(rule d_L3 (condition \"A.NetName == 'L3'\") (constraint length (max 0.001ps)))\n(rule d_K_P (condition \"A.NetName == 'K_P'\") (constraint length (max 0.001ps)))\n(rule d_K_N (condition \"A.NetName == 'K_N'\") (constraint length (max 0.001ps)))\n(rule d_M_P (condition \"A.NetName == 'M_P'\") (constraint length (max 0.001ps)))\n(rule d_M_N (condition \"A.NetName == 'M_N'\") (constraint length (max 0.001ps)))\n(rule sk_K (condition \"A.inDiffPair('K_*')\") (constraint skew (max 0.001ps)))\n(rule sk_M (condition \"A.inDiffPair('M_*')\") (constraint skew (max 0.001ps)))\n",
+  "violations": [
+   {
+    "description": "Track length out of range (rule 'd_L1' max length 1.000e-03 ps; actual 150.00 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L1] of A1 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000001"
+     },
+     {
+      "description": "Pad 1 [L1] of B1 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 94.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000006"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L2' max length 1.000e-03 ps; actual 148.70 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L2] of A2 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000012"
+     },
+     {
+      "description": "Track [L2] on F.Cu, length 11.5000 mm",
+      "pos": {
+       "x": 92.5,
+       "y": 100.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000022"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_L3' max length 1.000e-03 ps; actual 138.16 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [L3] of A3 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000069"
+     },
+     {
+      "description": "Pad 1 [L3] of B3 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 91.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000074"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_K_P' max length 1.000e-03 ps; actual 141.59 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [K_P] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000025"
+     },
+     {
+      "description": "Pad 1 [K_P] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 106.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000031"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_K_N' max length 1.000e-03 ps; actual 141.59 ps)",
+    "items": [
+     {
+      "description": "Pad 2 [K_N] of S6 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000026"
+     },
+     {
+      "description": "Pad 2 [K_N] of T6 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 107.5
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000032"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_M_P' max length 1.000e-03 ps; actual 141.59 ps)",
+    "items": [
+     {
+      "description": "Pad 1 [M_P] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000047"
+     },
+     {
+      "description": "Pad 1 [M_P] of T7 on F.Cu",
+      "pos": {
+       "x": 112.5,
+       "y": 110.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000053"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Track length out of range (rule 'd_M_N' max length 1.000e-03 ps; actual 134.59 ps)",
+    "items": [
+     {
+      "description": "Pad 2 [M_N] of S7 on F.Cu",
+      "pos": {
+       "x": 92.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000048"
+     },
+     {
+      "description": "Pad 2 [M_N] of T7 on F.Cu",
+      "pos": {
+       "x": 111.5,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000054"
+     }
+    ],
+    "severity": "error",
+    "type": "length_out_of_range"
+   },
+   {
+    "description": "Skew between tracks out of range (rule 'sk_M' max skew 1.000e-03 ps; actual -7.00 ps; target net length 141.59 ps (from M_P); actual 134.59 ps)",
+    "items": [
+     {
+      "description": "Track [M_N] on F.Cu, length 0.9000 mm",
+      "pos": {
+       "x": 110.599999,
+       "y": 111.0
+      },
+      "uuid": "c2000000-0000-0000-0000-000000000068"
+     }
+    ],
+    "severity": "error",
+    "type": "skew_out_of_range"
+   }
+  ]
+ }
+}

@@ -11,10 +11,12 @@
 //   連到的層＝同網路走線端點落在過孔圓內的層，加上銅箔和過孔重疊的同網路焊盤所在的層；少於兩層為 0。
 //   疊層厚度含介電層的子層；沒有 (stackup) 時用 KiCad 的預設疊層。
 // · Die Length：焊盤 (die_length) 的和；Total Length = Track + Via + Die。
+// · 延遲（16-M）：各層走線長度 × 調校設定檔的 Unit Delay、過孔（覆寫或長度 × 全域延遲）、焊盤 (die_delay)，見 tuning-profile.ts。
 // 已知差異：圓弧每段約 1e-5 mm 的誤差；焊盤裡的走線環（video GND，0.127 mm）；vme-wren 的 5 個網路與 1 個過孔。
 import { arcGeometry, extractBoard, padOutline, readLayers, vRotate, type BoardShape, type PlacedPad, type SList, type Vec2 } from '@webos/eda-core';
 import { defaultStackup, readStackup, type Stackup } from './stackup';
 import { netclassResolver, teardropCircle, teardropPadShape } from './teardrop';
+import { layerDelay, tuningProfileResolver, viaDelay } from './tuning-profile';
 
 export interface NetInspectorRow {
   /** 顯示用的網路名稱（已還原跳脫）。 */
@@ -32,6 +34,17 @@ export interface NetInspectorRow {
   layers: Record<string, number>;
   /** 網路在檔案中第一次出現的順序（報告檔的列順序）。 */
   order: number;
+  /** 時域（16-M，Show Time Domain Details）：延遲（ps）；網路沒有啟用時域的調校設定檔時全是 0。 */
+  delay?: NetDelay;
+}
+
+export interface NetDelay {
+  total: number;
+  via: number;
+  track: number;
+  die: number;
+  /** 銅層 → 這一層走線的延遲 */
+  layers: Record<string, number>;
 }
 
 export interface NetInspectorLayer {
@@ -253,6 +266,7 @@ function netOrder(root: SList): string[] {
 export function inspectBoardNets(root: SList, project?: unknown, board: BoardShape = extractBoard(root)): NetInspectorData {
   const maxError = projectMaxError(project);
   const classOf = netclassResolver(project);
+  const profOf = tuningProfileResolver(project);
   const defs = readLayers(root).filter((l) => /\.Cu$/.test(l.name));
   const layers = defs.map((l) => ({ name: l.name, title: l.userName ?? l.name })).sort((a, b) => cuRank(a.name) - cuRank(b.name));
   const stackOrder = defs.map((l) => l.name).sort((a, b) => stackRank(a) - stackRank(b));
@@ -265,7 +279,7 @@ export function inspectBoardNets(root: SList, project?: unknown, board: BoardSha
     let r = rows.get(raw);
     if (!r) {
       const name = unescapeNetName(raw);
-      r = { name, raw, netclass: classOf(name), totalLength: 0, viaCount: 0, viaLength: 0, trackLength: 0, dieLength: 0, padCount: 0, layers: {}, order: pos.get(raw) ?? order.length + rows.size };
+      r = { name, raw, netclass: classOf(name), totalLength: 0, viaCount: 0, viaLength: 0, trackLength: 0, dieLength: 0, padCount: 0, layers: {}, order: pos.get(raw) ?? order.length + rows.size, delay: { total: 0, via: 0, track: 0, die: 0, layers: {} } };
       rows.set(raw, r);
     }
     return r;
@@ -287,6 +301,8 @@ export function inspectBoardNets(root: SList, project?: unknown, board: BoardSha
       r.padCount++;
       const die = pp.pad.node.child('die_length')?.argNum(0);
       if (die) r.dieLength += die;
+      const dd = pp.pad.node.child('die_delay')?.argNum(0);
+      if (dd && profOf(unescapeNetName(pp.net))?.timeDomain) r.delay!.die += dd;
       const polys = padPolys(pp, maxError);
       const box = polysBox(polys);
       let pl = pads.get(pp.net);
@@ -351,10 +367,24 @@ export function inspectBoardNets(root: SList, project?: unknown, board: BoardSha
     ends.layersNear(v.net, v.at, R, conn);
     for (const { pp, polys, box } of pads.get(v.net) ?? []) if (inBox(box, v.at, R + 0.01) && padDistance(pp, polys, v.at) <= R) for (const l of pp.copperLayers) conn.add(l);
     const idx = [...conn].filter((l) => heights.has(l)).sort((a, b) => stackRank(a) - stackRank(b));
-    if (idx.length >= 2) r.viaLength += Math.abs(heights.get(idx[idx.length - 1]!)! - heights.get(idx[0]!)!);
+    if (idx.length >= 2) {
+      const len = Math.abs(heights.get(idx[idx.length - 1]!)! - heights.get(idx[0]!)!);
+      r.viaLength += len;
+      r.delay!.via += viaDelay(profOf(unescapeNetName(v.net)), len, [idx[0]!, idx[idx.length - 1]!], v.layers);
+    }
   }
 
-  for (const r of rows.values()) r.totalLength = r.trackLength + r.viaLength + r.dieLength;
+  for (const r of rows.values()) {
+    r.totalLength = r.trackLength + r.viaLength + r.dieLength;
+    const d = r.delay!;
+    const prof = profOf(r.name);
+    for (const [l, len] of Object.entries(r.layers)) {
+      const v = len * layerDelay(prof, l);
+      d.layers[l] = v;
+      d.track += v;
+    }
+    d.total = d.track + d.via + d.die;
+  }
   return { rows: [...rows.values()].filter((r) => r.raw !== '').sort((a, b) => a.order - b.order), layers };
 }
 
@@ -509,16 +539,22 @@ export function netLengthText(mm: number, units: 'mm' | 'in' | 'mils' = 'mm'): s
   return `${mm.toFixed(4)} mm`;
 }
 
-/** Save Net Inspector Report... 的 CSV：分號分隔、每列結尾也有分號；列依網路在檔案中的順序，只含目前顯示的網路。 */
-export function netInspectorReport(data: NetInspectorData, visible: (r: NetInspectorRow) => boolean, units: 'mm' | 'in' | 'mils' = 'mm'): string {
+/**
+ * Save Net Inspector Report... 的 CSV：分號分隔、每列結尾也有分號；列依網路在檔案中的順序，只含目前顯示的網路。
+ * 時域（timeDomain）：長度欄換成延遲（ps，兩位小數），標題照舊寫長度單位（rec-pcb80 ni-td.csv：「Net Length (mm)」140.00）。
+ */
+export function netInspectorReport(data: NetInspectorData, visible: (r: NetInspectorRow) => boolean, units: 'mm' | 'in' | 'mils' = 'mm', timeDomain = false): string {
   const u = units;
-  const conv = (mm: number): string => (u === 'in' ? (mm / 25.4).toFixed(4) : u === 'mils' ? (mm / 0.0254).toFixed(2) : mm.toFixed(4));
+  const conv = (mm: number): string => (timeDomain ? mm.toFixed(2) : u === 'in' ? (mm / 25.4).toFixed(4) : u === 'mils' ? (mm / 0.0254).toFixed(2) : mm.toFixed(4));
   const q = (s: string): string => `"${s.replace(/"/g, '""')}"`;
   const head = ['Net Name', 'Netclass', `Net Length (${u})`, 'Via Count', `Via Length (${u})`, `Track Length (${u})`, `Die Length (${u})`, 'Pad Count', ...data.layers.map((l) => `${l.title} (${u})`)];
   const lines = [head.map(q).join(';') + ';'];
   for (const r of data.rows) {
     if (!visible(r)) continue;
-    const cells = [q(r.name), q(r.netclass), conv(r.totalLength), String(r.viaCount), conv(r.viaLength), conv(r.trackLength), conv(r.dieLength), String(r.padCount), ...data.layers.map((l) => conv(r.layers[l.name] ?? 0))];
+    const d = timeDomain ? (r.delay ?? { total: 0, via: 0, track: 0, die: 0, layers: {} }) : null;
+    const cells = d
+      ? [q(r.name), q(r.netclass), conv(d.total), String(r.viaCount), conv(d.via), conv(d.track), conv(d.die), String(r.padCount), ...data.layers.map((l) => conv(d.layers[l.name] ?? 0))]
+      : [q(r.name), q(r.netclass), conv(r.totalLength), String(r.viaCount), conv(r.viaLength), conv(r.trackLength), conv(r.dieLength), String(r.padCount), ...data.layers.map((l) => conv(r.layers[l.name] ?? 0))];
     lines.push(cells.join(';') + ';');
   }
   return lines.join('\n') + '\n';
