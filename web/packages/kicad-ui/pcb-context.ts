@@ -14,6 +14,7 @@ import groupMd from './kicad10/pcbnew-context-group.md?raw';
 import noneMd from './kicad10/pcbnew-context-none.md?raw';
 import padFootprintMd from './kicad10/pcbnew-context-pad-footprint.md?raw';
 import padMd from './kicad10/pcbnew-context-pad.md?raw';
+import routerDiffMd from './kicad10/pcbnew-context-router-diffpair.md?raw';
 import routerIdleMd from './kicad10/pcbnew-context-router-idle.md?raw';
 import routerMd from './kicad10/pcbnew-context-router.md?raw';
 import routerNetMd from './kicad10/pcbnew-context-router-net.md?raw';
@@ -78,10 +79,12 @@ export const PCB_CONTEXT_MENUS: Readonly<Record<PcbContextKind, MenuEntry[]>> = 
  * 多了 Route Single Track、Route Differential Pair、Break Track、Drag 45 Degree Mode、Drag Free Angle）。KiCad 兩種狀態下
  * Finish、Undo Last Segment…都不停用。Select Track/Via Width 子選單的內容隨專案的預定義尺寸產生（App 以 DynamicItem 提供）。
  * `routingNet` 是佈線的線有網路時（rec-pcb63 selm，16-E）：多了 Clear Net Highlighting、Route From Other End、Attempt Finish。
+ * `diffPair` 是差分對佈線中（rec-pcb71 dctx，16-J）：再多了 Select Differential Pair Dimensions。
  */
-export const PCB_ROUTER_MENUS: Readonly<Record<'routing' | 'routingNet' | 'idle', MenuEntry[]>> = {
+export const PCB_ROUTER_MENUS: Readonly<Record<'routing' | 'routingNet' | 'diffPair' | 'idle', MenuEntry[]>> = {
   routing: parseMenuMarkdown(routerMd),
   routingNet: parseMenuMarkdown(routerNetMd),
+  diffPair: parseMenuMarkdown(routerDiffMd),
   idle: parseMenuMarkdown(routerIdleMd),
 };
 

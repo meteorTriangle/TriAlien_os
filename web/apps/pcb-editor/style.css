@@ -529,6 +529,14 @@
 .pcb-track-via-size .kd-grid > .kd-text { width: 121px; height: 34px; box-sizing: border-box; }
 .pcb-track-via-size .kd-buttons { padding: 5px 18px 10px; }
 .pcb-track-via-size .kd-buttons .kd-btn { width: 85px; }
+/* Differential Pair Dimensions（16-J，rec-pcb72 dcust-dlg：257×232，欄位 121×34 在 x=88、列距 39，勾選框在 y=152，按鈕 85×34、沒有分隔線） */
+.kd-dialog.pcb-diff-pair-size { width: 257px; min-width: 0; }
+.pcb-diff-pair-size .kd-body { padding: 10px 12px 0 11px; }
+.pcb-diff-pair-size .kd-grid { grid-template-columns: 72px 121px auto !important; gap: 5px 5px; }
+.pcb-diff-pair-size .kd-grid > .kd-text { width: 121px; height: 34px; box-sizing: border-box; }
+.pcb-diff-pair-size .kd-checkbox { margin-top: 10px; }
+.pcb-diff-pair-size .kd-buttons { padding: 15px 12px 10px; gap: 6px; }
+.pcb-diff-pair-size .kd-buttons .kd-btn { width: 85px; }
 
 /* Select Layer（16-E，rec-pcb63 sel：170×158，列高 25，色塊 20 寬；第一列在框內 (16,35)） */
 .kd-dialog.pcb-select-layer { width: 170px; min-width: 170px; }

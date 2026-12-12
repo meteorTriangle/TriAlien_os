@@ -63,10 +63,8 @@ import {
   unescapeNetName,
   type NetInspectorData,
   pcbPalette,
-  routeCorner,
   nextCornerMode,
   type TrackCornerMode,
-  routeDiffPair,
   MoveRatsnest,
   viaLayers,
   viaPrims,
@@ -117,6 +115,7 @@ import {
   RouteWorld,
   sourceFootprints,
   type McOps,
+  netclassRules,
 } from '@webos/pcb-core';
 import {
   ActionManager,
@@ -198,7 +197,7 @@ import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
-import { drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, selectedRoutePads, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type RouterSettings, type ViaType } from './route-tool';
+import { diffPairSizeDialog, drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, selectedRoutePads, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type DiffPairSize, type RouterSettings, type ViaType } from './route-tool';
 import { applyDrag, DragSession, dragStart, type DragMode } from './track-drag';
 import { ShoveEngine, ShoveStack, shoveHidden } from './track-shove';
 import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, selectedCopper, unrouteSelection } from './track-connect';
@@ -283,6 +282,8 @@ let dialogOpen = false;
 const constraints = { ...DEFAULT_CONSTRAINTS };
 /** Fill All Zones 正在算（不重複觸發）。 */
 let filling = false;
+/** 佈線工具：單線（X）或差分對（6，16-J）。 */
+const routeTool = (): boolean => tool === 'track' || tool === 'diffpair';
 let tool: 'select' | 'track' | 'diffpair' | 'via' | 'draw' | 'text' | 'tbox' | 'zone' | 'dim' | 'point' | 'barcode' | 'table' = 'select';
 /** Draw Filled Zones／Draw Rule Areas：哪一種，與對話框按 OK 之後正在畫外框的區域設定。 */
 let zoneKind: ZoneKind = 'copper';
@@ -307,9 +308,6 @@ const TABLE_PREVIEW_ALPHA = 0.55;
 let draftTableShown = false;
 /** Draw Tables 的第一點（15-D2）。 */
 let tableStart: { x: number; y: number } | null = null;
-let postureAFirst = true;
-/** 差分對（原型，Phase 16 重做）的起點。 */
-let trackStart: { x: number; y: number } | null = null;
 /** Interactive Router Settings（Ctrl+<）。 */
 let routerSettings: RouterSettings = loadRouterSettings();
 /** 佈線中、有網路時：變暗的底圖（同網路的物件提亮），板子或網路改了就重編。 */
@@ -369,6 +367,9 @@ let trackIdx = 0;
 let viaIdx = 0;
 let customSize: CustomTrackVia = { track: 0.2, viaDiameter: 0.5, viaDrill: 0.3 };
 let useCustomSize = false;
+/** 右鍵 Select Differential Pair Dimensions › Use Custom Values… 設的差分對尺寸（16-J）；Use Net Class Values 改回類別的。 */
+let dpCustom: DiffPairSize | null = null;
+let useDpCustom = false;
 /** 工具列的 Automatically select track width（預設按下；右鍵選單的 Use Starting Track Width）。 */
 let autoTrackWidth = true;
 /**
@@ -462,6 +463,19 @@ function sizeChecks(): { starting: boolean; netclass: boolean; custom: boolean; 
  * Q：Track and Via Dimensions 對話框；欄位是上次設的自訂值（一開始 0.2、0.5、0.3，和目前的線寬無關：rec-pcb62 qpow 在
  * Power 網路 0.4 的線上按 Q 也是 0.2），OK 後改用自訂尺寸。
  */
+/** Differential Pair Dimensions 對話框（rec-pcb72 dcust）：初值是目前的差分對尺寸，OK 後改用自訂的。 */
+async function openDiffPairSize(): Promise<void> {
+  const r = netclassRules(project, router.nets[0] ?? '');
+  const cur = useDpCustom && dpCustom ? dpCustom : { width: r.diffPairWidth, gap: r.diffPairGap, viaGap: r.diffPairViaGap };
+  const v = await diffPairSizeDialog(cur);
+  canvas.focus();
+  if (!v) return;
+  dpCustom = v;
+  useDpCustom = true;
+  router.cornerChanged();
+  routeChanged();
+}
+
 async function openCustomSize(): Promise<void> {
   const r = await trackViaSizeDialog(customSize);
   if (!r) return;
@@ -547,6 +561,7 @@ const router = new RouteTool({
   trackWidth: trackOverride,
   autoTrackWidth: () => autoTrackWidth,
   viaSize: viaOverride,
+  diffPairSize: () => (useDpCustom ? dpCustom : null),
   layerPair: currentLayerPair,
   commit: (label, fn) => {
     editor.history.transaction(label, () => fn(routeOps(editor, doc.root, label, board.copperLayers)));
@@ -623,9 +638,11 @@ function routeChanged(): void {
  * 這次佈線已固定的段不畫在這裡（由 drawRoutePreview 畫外框）。
  */
 function routeBaseCompiled(): CompiledBoard | null {
-  const net = tool === 'track' ? router.net : null;
+  // 差分對兩條網路都提亮（16-J，rec-pcb71 d0-mid）
+  const nets = routeTool() ? router.nets : [];
+  const net = nets.length ? nets.join('\n') : null;
   // 推擠中被推動的線與過孔：原本的位置藏掉（drawShoved 畫推過的位置）；沒有網路的線頭也一樣
-  const hidden = tool === 'track' ? router.shovedNodes() : null;
+  const hidden = routeTool() ? router.shovedNodes() : null;
   if (!net && !hidden) return null;
   const key = `${net}|${router.placed.length}`;
   if (routeBase && routeBase.key === key && sameSet(routeBase.hidden, hidden) && routeBase.prims === scene.prims) return routeBase.compiled;
@@ -633,13 +650,13 @@ function routeBaseCompiled(): CompiledBoard | null {
   const gone = (p: Prim): boolean => !!p.node && (placed.has(p.node) || !!hidden?.has(p.node));
   let src: Prim[];
   if (net) {
-    const netRats = (p: Prim): boolean => p.layer === 'ratsnest' && p.net === net;
+    const netRats = (p: Prim): boolean => p.layer === 'ratsnest' && !!p.net && nets.includes(p.net);
     if (router.placed.length === 0 || routeRats?.net !== net) routeRats = { net, prims: scene.prims.filter(netRats) };
     const frozen = routeRats.prims;
     const at = scene.prims.findIndex(netRats);
     src = scene.prims.filter((p) => !netRats(p));
     src.splice(at < 0 ? src.length : at, 0, ...frozen);
-    src = netFocusPrims(src.filter((p) => !gone(p)), net);
+    src = netFocusPrims(src.filter((p) => !gone(p)), nets);
   } else src = scene.prims.filter((p) => !gone(p));
   routeBase = { compiled: compileBoard(src, () => new Path2D()), key, prims: scene.prims, hidden: hidden ? new Set(hidden) : null };
   return routeBase.compiled;
@@ -653,16 +670,18 @@ function sameSet(a: ReadonlySet<object> | null, b: ReadonlySet<object> | null): 
 }
 
 /** 佈線、拖曳中的底圖：網路 net 的物件提亮 0.5，其他 RGB×0.5（見 routeBaseCompiled）。 */
-function netFocusPrims(src: readonly Prim[], net: string): Prim[] {
+function netFocusPrims(src: readonly Prim[], focus: string | readonly string[]): Prim[] {
+  const set = new Set<string>(typeof focus === 'string' ? [focus] : focus);
+  const on = (n: string | undefined | null): boolean => !!n && set.has(n);
   const nodes = new Set<SList>();
-  for (const t of board.tracks) if (t.net === net) nodes.add(t.node);
-  for (const v of board.vias) if (v.net === net) nodes.add(v.node);
-  for (const z of board.zones) if (z.net === net && z.node) nodes.add(z.node);
+  for (const t of board.tracks) if (on(t.net)) nodes.add(t.node);
+  for (const v of board.vias) if (on(v.net)) nodes.add(v.node);
+  for (const z of board.zones) if (on(z.net) && z.node) nodes.add(z.node);
   // 焊盤的間距外框、孔、編號是另外的圖元（node 是焊盤）：跟著焊盤一起提亮（rec-pcb52 x1-mid：J1.1 的外框變淺粉紅、孔變灰）
-  for (const p of scene.prims) if (p.kind === 'pad' && p.pad.net === net && p.node) nodes.add(p.node);
+  for (const p of scene.prims) if (p.kind === 'pad' && on(p.pad.net) && p.node) nodes.add(p.node);
   const dim = (hex: string): string => scaleHex(hex, 0.5);
   return src.map((p): Prim => {
-    const mine = p.kind === 'pad' ? p.pad.net === net : p.layer === 'ratsnest' ? p.net === net : !!p.node && nodes.has(p.node);
+    const mine = p.kind === 'pad' ? on(p.pad.net) : p.layer === 'ratsnest' ? on(p.net) : !!p.node && nodes.has(p.node);
     if (p.kind === 'hole') return mine ? { ...p, color: tintHex(p.color, 0.5), ringColor: tintHex(p.ringColor, 0.5) } : { ...p, color: dim(p.color), ringColor: dim(p.ringColor) };
     if (mine && p.layer === 'ratsnest') {
       // 半透明的飛線先疊到背景上再提亮、不透明（rec-pcb52 x3-fixed：U1.4→J1.3 約 (128,163,173)，平常 (31,127,140)）
@@ -1047,7 +1066,7 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
   if (drawPreview) drawItems(c, drawPreview.items, scale, undefined, la);
   if (trackDrag) drawTrackDrag(c, scale);
   drawDrcMarkers(c, scale);
-  if (tool === 'track') {
+  if (routeTool()) {
     const pv = router.preview();
     if (pv) {
       const placed = new Set<SList>(pv.placed);
@@ -1063,17 +1082,6 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
     const v = viaAt(hover);
     const via: Via = { at: v.at, size: v.size, drill: v.drill, layers: [board.copperLayers[0] ?? 'F.Cu', board.copperLayers[board.copperLayers.length - 1] ?? 'B.Cu'], type: 'through', net: v.net, node: list('via'), seq: 0 };
     drawItems(c, compileBoard(viaPrims(via, viaLayers(via, board.copperLayers), model.active, palette), () => new Path2D()).items, scale, undefined, la);
-  }
-  if (trackStart && hover && tool === 'diffpair') {
-    c.strokeStyle = palette.layers[model.active]?.hex ?? '#c83434';
-    c.globalAlpha = 0.7;
-    c.lineWidth = Math.max(constraints.minTrackWidthMm, 1 / scale);
-    c.lineCap = 'round';
-    const pts = routeCorner(trackStart, hover, '45', postureAFirst).points;
-    c.beginPath();
-    pts.forEach((p, i) => (i === 0 ? c.moveTo(p.x, p.y) : c.lineTo(p.x, p.y)));
-    c.stroke();
-    c.globalAlpha = 1;
   }
 }
 
@@ -1230,7 +1238,7 @@ function buildAppearance(): BoardAppearance {
 
 /** 換作用層（PgUp／PgDn、層下拉、Appearance）：佈線中交給佈線（換層或帶過孔）。 */
 function setActiveLayer(id: string): void {
-  if (tool === 'track' && router.routing && board.copperLayers.includes(id)) return router.switchLayer(id);
+  if (routeTool() && router.routing && board.copperLayers.includes(id)) return router.switchLayer(id);
   showActiveLayer(id);
 }
 
@@ -2083,7 +2091,7 @@ function breakTrackAt(p: { x: number; y: number } | null): void {
 let trackDrag: { s: DragSession; base: CompiledBoard; mouse: boolean; shoved: ReadonlySet<object> | null } | null = null;
 
 function startTrackDrag(mode: DragMode, p: { x: number; y: number } | null, mouse: boolean): boolean {
-  if (!p || (tool !== 'select' && tool !== 'track') || moving || router.routing || trackDrag) return false;
+  if (!p || (tool !== 'select' && !routeTool()) || moving || router.routing || trackDrag) return false;
   const st = dragStart(board, snap(p), mode, model.active);
   if (!st) return false;
   // Shove 模式的 D（45 度、拖線段或轉角）推開別的線（16-I，rec-pcb69 sdrag）；G 和拖過孔不推
@@ -2394,7 +2402,7 @@ function snapGrid(): number {
   if (gridOverridesOn) {
     const kind =
       moving ? overrideKindFor(moving.items.map((it) => it.node.head))
-      : tool === 'track' || tool === 'diffpair' ? 'tracks'
+      : routeTool() ? 'tracks'
       : tool === 'via' ? 'vias'
       : tool === 'text' || tool === 'tbox' ? 'text'
       : tool === 'draw' || tool === 'zone' || tool === 'dim' ? 'graphics'
@@ -2499,13 +2507,12 @@ function endTools(): void {
   placingText = null;
   tboxStart = null;
   tableStart = null;
-  trackStart = null;
   pendingZone = null;
   const wasRouting = router.routing;
   router.stop();
   routeQueue = null;
   routeBase = null;
-  if (tool === 'track' || tool === 'via') setStatus('');
+  if (routeTool() || tool === 'via') setStatus('');
   tool = 'select';
   updatePreview();
   if (wasRouting) routeChanged();
@@ -3269,7 +3276,7 @@ let ctxClearOnCancel = false;
 function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
   // Break Track 切在按右鍵的位置（吸附格點，rec-pcb65 brk、brkr）
   ctxPoint = snap(p);
-  if (ctxMenu && tool === 'track' && !moving && !picking) return openRouterMenu(e);
+  if (ctxMenu && routeTool() && !moving && !picking) return openRouterMenu(e);
   if (!ctxMenu || tool !== 'select' || moving || picking) return;
   ctxClearOnCancel = false;
   const tol = 4 / view.scale;
@@ -3310,7 +3317,7 @@ function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
 function openRouterMenu(e: MouseEvent): void {
   if (!ctxMenu) return;
   // 佈線中有網路時多了 Clear Net Highlighting、Route From Other End、Attempt Finish（rec-pcb63 selm：從 S1 焊盤出發）
-  let menu = router.routing ? (router.net ? PCB_ROUTER_MENUS.routingNet : PCB_ROUTER_MENUS.routing) : PCB_ROUTER_MENUS.idle;
+  let menu = router.routing ? (router.diffPair ? PCB_ROUTER_MENUS.diffPair : router.net ? PCB_ROUTER_MENUS.routingNet : PCB_ROUTER_MENUS.routing) : PCB_ROUTER_MENUS.idle;
   const dyn: Record<string, DynamicItem> = {};
   const SW = 'Select Track/Via Width';
   const tpl = (m: MenuEntry): m is Extract<MenuEntry, { type: 'item' }> => m.type === 'item';
@@ -3347,6 +3354,17 @@ function openRouterMenu(e: MouseEvent): void {
   sizes.vias.forEach((v, i) => {
     dyn[`${SW}/${i === 0 ? 'Via netclass values' : `Via ${f4(v.diameter)} mm, hole ${f4(v.drill)} mm`}`] = { checked: c.via === i, run: () => selectViaSize(i) };
   });
+  // 差分對尺寸（16-J，rec-pcb71 dctx：Use Net Class Values 勾著；預設清單是空的）
+  const DW = 'Select Differential Pair Dimensions';
+  dyn[`${DW}/Use Net Class Values`] = {
+    checked: !useDpCustom,
+    run: () => {
+      useDpCustom = false;
+      router.cornerChanged();
+      routeChanged();
+    },
+  };
+  dyn[`${DW}/Use Custom Values`] = { checked: useDpCustom, run: () => void openDiffPairSize() };
   // KiCad 的佈線選單不停用任何項目（ctxi：還沒開始時 Finish、Undo Last Segment 也能按，只是沒有作用）
   const always = ['Finish', 'Undo Last Segment', 'Switch Track Posture', 'Place Through Via', 'Place Blind/Buried Via', 'Place Microvia'];
   for (const k of ['Through', 'Blind/Buried', 'Micro']) always.push(`Select Layer and Place ${k} Via`);
@@ -3644,7 +3662,7 @@ async function main(): Promise<void> {
   // V：佈線中是 Place Through Via（KiCad 的佈線工具先處理自己的鍵；兩個動作都綁 V，Toggle Layer 在熱鍵表裡排前面）
   // 待命時在層對的兩層之間切換（推定：沒有錄到設了層對之後的 V）
   a('pcbnew.Control.layerToggle', () => {
-    if (tool === 'track' && router.routing) return router.toggleVia();
+    if (routeTool() && router.routing) return router.toggleVia();
     const [top, bottom] = currentLayerPair();
     setActiveLayer(model.active === top ? bottom : top);
   });
@@ -3685,7 +3703,7 @@ async function main(): Promise<void> {
     requestDraw();
     // Route Selected 等佈的時候工具列的 Route Single Track 沒有按下（rec-pcb64 rsfp-0；Ctrl+E 之後是按下的，ctrle-0）
   }, undefined, () => tool === 'track' && !routeQueue?.selected);
-  a('pcbnew.InteractiveRouter.SwitchPosture', () => router.togglePosture(), () => tool === 'track' && router.routing);
+  a('pcbnew.InteractiveRouter.SwitchPosture', () => router.togglePosture(), () => routeTool() && router.routing);
   // 從選取開始佈線、從另一端、嘗試完成（16-F，rec-pcb64）
   a('pcbnew.InteractiveRouter.RouteSelected', () => startRouteSelected(false, false), () => selected.length > 0 && !router.routing);
   a('pcbnew.InteractiveRouter.RouteSelectedFromEnd', () => startRouteSelected(true, false), () => selected.length > 0 && !router.routing);
@@ -3693,9 +3711,9 @@ async function main(): Promise<void> {
   a('pcbnew.InteractiveRouter.ContinueFromEnd', () => {
     router.continueFromEnd();
     routeQueue ??= { pads: [], fromEnd: false, auto: false, selected: false };
-  }, () => tool === 'track' && router.routing);
-  a('pcbnew.InteractiveRouter.AttemptFinish', () => void router.attemptFinish(), () => tool === 'track' && router.routing);
-  a('pcbnew.InteractiveRouter.PlaceVia', () => router.toggleVia(), () => tool === 'track' && router.routing);
+  }, () => routeTool() && router.routing);
+  a('pcbnew.InteractiveRouter.AttemptFinish', () => void router.attemptFinish(), () => routeTool() && router.routing);
+  a('pcbnew.InteractiveRouter.PlaceVia', () => router.toggleVia(), () => routeTool() && router.routing);
   // 選取連線、取消佈線、刪除整條、切斷走線（16-G，rec-pcb65）。Back 在佈線中是 Undo Last Segment、畫多邊形時是
   // Delete Last Point（同一個鍵，誰可以執行就給誰）
   a('pcbnew.InteractiveSelection.SelectConnection', () => selectConnection(), hasCopperSel);
@@ -3703,21 +3721,21 @@ async function main(): Promise<void> {
   a('pcbnew.InteractiveSelection.unrouteSelected', () => deleteCopper('Unroute Selected', unrouteSelection(board, selected)), hasCopperSel);
   a('pcbnew.InteractiveEdit.deleteFull', () => deleteCopper('Delete Full Track', fullTrackSelection(board, selected)), hasCopperSel);
   a('pcbnew.GlobalEdit.cleanupTracksAndVias', () => void openCleanupTracks(), () => tool === 'select' && !moving);
-  a('pcbnew.InteractiveRouter.BreakTrack', () => breakTrackAt(ctxPoint ?? (hover ? snap(hover) : null)), () => tool === 'select' || (tool === 'track' && !router.routing));
+  a('pcbnew.InteractiveRouter.BreakTrack', () => breakTrackAt(ctxPoint ?? (hover ? snap(hover) : null)), () => tool === 'select' || (routeTool() && !router.routing));
   // 拖曳（16-H，rec-pcb67／68）：熱鍵在游標處；從右鍵選單（游標在選單上、不在畫布裡）是按右鍵的地方
   const dragAt = (): { x: number; y: number } | null => (cursorInside && hoverRaw ? hoverRaw : ctxPoint);
-  const canDrag = (): boolean => (tool === 'select' || tool === 'track') && !moving && !trackDrag && !router.routing;
+  const canDrag = (): boolean => (tool === 'select' || routeTool()) && !moving && !trackDrag && !router.routing;
   a('pcbnew.InteractiveRouter.Drag45Degree', () => void startTrackDrag('45', dragAt(), false), canDrag);
   a('pcbnew.InteractiveRouter.DragFreeAngle', () => void startTrackDrag('free', dragAt(), false), canDrag);
   // 盲埋孔與微孔（16-E，rec-pcb63）：往層對的另一層；選層打孔（<、Alt+<、右鍵）開 Select Layer。待命時按 < 沒有作用（seli）
-  a('pcbnew.InteractiveRouter.PlaceBlindVia', () => router.toggleVia('blind'), () => tool === 'track' && router.routing);
-  a('pcbnew.InteractiveRouter.PlaceMicroVia', () => router.toggleVia('micro'), () => tool === 'track' && router.routing);
-  a('pcbnew.InteractiveRouter.SelLayerAndPlaceVia', () => void selectLayerAndPlaceVia('through'), () => tool === 'track' && router.routing);
-  a('pcbnew.InteractiveRouter.SelLayerAndPlaceBlindVia', () => void selectLayerAndPlaceVia('blind'), () => tool === 'track' && router.routing);
-  a('pcbnew.InteractiveRouter.SelLayerAndPlaceMicroVia', () => void selectLayerAndPlaceVia('micro'), () => tool === 'track' && router.routing);
+  a('pcbnew.InteractiveRouter.PlaceBlindVia', () => router.toggleVia('blind'), () => routeTool() && router.routing);
+  a('pcbnew.InteractiveRouter.PlaceMicroVia', () => router.toggleVia('micro'), () => routeTool() && router.routing);
+  a('pcbnew.InteractiveRouter.SelLayerAndPlaceVia', () => void selectLayerAndPlaceVia('through'), () => routeTool() && router.routing);
+  a('pcbnew.InteractiveRouter.SelLayerAndPlaceBlindVia', () => void selectLayerAndPlaceVia('blind'), () => routeTool() && router.routing);
+  a('pcbnew.InteractiveRouter.SelLayerAndPlaceMicroVia', () => void selectLayerAndPlaceVia('micro'), () => routeTool() && router.routing);
   a('pcbnew.InteractiveRouter.SelectLayerPair', () => void openLayerPairDialog());
   a('pcbnew.Control.layerPairPresetCycle', () => cycleLayerPair());
-  a('pcbnew.InteractiveRouter.UndoLastSegment', () => router.undoLast(), () => tool === 'track' && router.routing);
+  a('pcbnew.InteractiveRouter.UndoLastSegment', () => router.undoLast(), () => routeTool() && router.routing);
   // 轉角模式（16-C，rec-pcb61）：只在佈線工具裡有作用（pre：選取工具時按 Ctrl+Alt+W 沒有改），離開工具後保留（keep），
   // Ctrl+/ 依 45 → 弧 45 → 90 → 弧 90 切換（cyc）
   const setCorner = (m: TrackCornerMode): void => {
@@ -3731,8 +3749,8 @@ async function main(): Promise<void> {
     ['pcbnew.InteractiveRouter.SwitchRoundingArc45', 'rounded45'],
     ['pcbnew.InteractiveRouter.SwitchRoundingArc90', 'rounded90'],
   ] as const)
-    a(id, () => setCorner(m), () => tool === 'track', () => routerSettings.corner === m);
-  a('pcbnew.InteractiveRouter.SwitchRoundingToNext', () => setCorner(nextCornerMode(routerSettings.corner)), () => tool === 'track');
+    a(id, () => setCorner(m), () => routeTool(), () => routerSettings.corner === m);
+  a('pcbnew.InteractiveRouter.SwitchRoundingToNext', () => setCorner(nextCornerMode(routerSettings.corner)), () => routeTool());
   // 預定義線寬／過孔尺寸（W／Shift+W、'／\，rec-pcb54 tw、vw，rec-pcb62）：Track／Via 下拉換到下一個或上一個，0 是
   // 「use netclass」，到頭繞回（wcyc、wback、vcyc）。佈線中換了，線頭的寬度跟著變（widthOf 每次重讀），已固定的段不變（wroute）。
   const stepTrack = (d: number): void => {
@@ -3750,13 +3768,18 @@ async function main(): Promise<void> {
   a('pcbnew.EditorControl.viaSizeInc', () => stepVia(1));
   a('pcbnew.EditorControl.viaSizeDec', () => stepVia(-1));
   a('pcbnew.InteractiveRouter.SettingsDialog', () => void openRouterSettings());
-  a('pcbnew.InteractiveRouter.CustomTrackViaSize', () => void openCustomSize(), () => tool === 'track');
+  a('pcbnew.InteractiveRouter.CustomTrackViaSize', () => void openCustomSize(), () => routeTool());
   a('pcbnew.EditorControl.autoTrackWidth', () => setAutoTrackWidth(!autoTrackWidth), undefined, () => autoTrackWidth);
-  // 差分對：原型（Phase 16 重做）
+  // 差分對（16-J，rec-pcb71／72）：熱鍵 6 從游標下的焊盤開始（要有成對的網路與同一層的對方焊盤），工具列與選單等第一次點擊
   a('pcbnew.InteractiveRouter.DiffPair', () => {
-    tool = tool === 'diffpair' ? 'select' : 'diffpair';
-    trackStart = null;
-    setStatus(tool === 'diffpair' ? 'Route Differential Pair：點選起點與終點（/ 切換姿態，Esc 取消）' : '');
+    if (tool !== 'diffpair') {
+      endTools();
+      setSelection([]);
+      tool = 'diffpair';
+    }
+    setStatus('Route Differential Pair');
+    if (actions.via === 'key' && hover && cursorInside && !router.routing) router.beginDiffPair(hover);
+    requestDraw();
   }, undefined, () => tool === 'diffpair');
   a('pcbnew.InteractiveDrawing.via', () => {
     if (tool !== 'via') {
@@ -3822,11 +3845,11 @@ async function main(): Promise<void> {
       if (!drawTool.cancel()) endTools();
     } else if (tool === 'dim') {
       if (!dimTool.cancel()) endTools();
-    } else if (tool === 'track' && router.routing && routeQueue) {
+    } else if (routeTool() && router.routing && routeQueue) {
       // Route Selected 等佈到一半：Esc 一次就結束，回到選取工具（rec-pcb64 rsfp）
       routeQueue = null;
       endTools();
-    } else if (tool === 'track' && router.routing) {
+    } else if (routeTool() && router.routing) {
       // 佈線中：丟掉沒固定的部分，還在工具裡（rec-pcb52 x5-esc1）；再按一次才離開
       router.cancel();
       setStatus('Route Single Track');
@@ -3932,7 +3955,7 @@ async function main(): Promise<void> {
   const outlining = (): boolean => (tool === 'draw' || tool === 'zone') && drawTool.active === 'poly';
   a('pcbnew.InteractiveDrawing.closeOutline', () => drawTool.finish(), outlining);
   // Finish（End）：畫多邊形時閉合；佈線中固定到游標後結束這一條（16-D，佈線的右鍵選單也有）
-  a('common.Interactive.finish', () => (tool === 'track' && router.routing ? router.finishHere() : drawTool.finish()), () => outlining() || (tool === 'track' && router.routing));
+  a('common.Interactive.finish', () => (routeTool() && router.routing ? router.finishHere() : drawTool.finish()), () => outlining() || (routeTool() && router.routing));
   a('pcbnew.InteractiveDrawing.deleteLastPoint', () => drawTool.backspace(), outlining);
   const mode = (id: string, m: LineMode): void => a(id, () => ((lineMode = m), updatePreview(), actions.notify()), undefined, () => lineMode === m);
   mode('pcbnew.EditorControl.lineModeFree', 'free');
@@ -4153,10 +4176,11 @@ function attachMouse(): void {
       dimTool.click(world(pos(e)));
       return;
     }
-    if (tool === 'track') {
+    if (routeTool()) {
       // 點擊：還沒開始＝從這裡開始；佈線中＝固定到這裡（同網路的物件上＝完成）
       const at = snap(world(pos(e)));
       if (router.routing) router.click(at);
+      else if (tool === 'diffpair') router.beginDiffPair(at);
       else router.begin(at);
       return;
     }
@@ -4229,16 +4253,6 @@ function attachMouse(): void {
       canvas.setPointerCapture(e.pointerId);
       return;
     }
-    const w = snap(world(pos(e)));
-    if (tool === 'diffpair') {
-      if (!trackStart) trackStart = w;
-      else {
-        const dp = routeDiffPair(trackStart, w, constraints.minTrackWidthMm, constraints.minClearanceMm, '45', postureAFirst);
-        for (const line of [dp.p, dp.n]) for (let i = 1; i < line.length; i++) doc.addSegment({ start: line[i - 1]!, end: line[i]!, width: constraints.minTrackWidthMm, layer: model.active });
-        trackStart = w;
-        docChanged();
-      }
-    }
   });
   canvas.addEventListener('pointerleave', () => {
     cursorInside = false;
@@ -4292,8 +4306,7 @@ function attachMouse(): void {
     else if (tool === 'dim') dimTool.move(hoverRaw);
     else if (placingText || tboxStart || tableStart) updatePreview();
     syncStatus();
-    if (trackStart) requestDraw();
-    if (tool === 'track' && router.routing && hover) router.move(hover);
+    if (routeTool() && router.routing && hover) router.move(hover);
     else if (tool === 'via') requestDraw();
   });
   canvas.addEventListener('pointerup', (e) => {
@@ -4328,7 +4341,7 @@ function attachMouse(): void {
     if (e.button !== 0) return;
     if (tool === 'draw' || tool === 'zone') drawTool.dblclick(world(pos(e)), { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey });
     // 雙擊：兩次按下已經固定到這裡，結束這一條（rec-pcb52 x4：線頭懸空，還在工具裡）
-    else if (tool === 'track') router.finish();
+    else if (routeTool()) router.finish();
     else if (tool === 'select' && !moving) {
       // KiCad：雙擊物件開它的屬性對話框；雙擊群組的成員是進入群組（rec-pcb29 grpenter）
       const hit0 = pickAt(picks, world(pos(e)), 4 / view.scale, accepts)[0];
@@ -4338,10 +4351,7 @@ function attachMouse(): void {
     }
   });
   canvas.addEventListener('keydown', (e) => {
-    if (e.key === '/' && tool === 'diffpair') {
-      postureAFirst = !postureAFirst;
-      requestDraw();
-    } else if (e.key === ' ') {
+    if (e.key === ' ') {
       // 空白鍵：把相對座標的原點設在游標處（狀態列的 dx dy dist）
       e.preventDefault();
       if (hover) localOrigin = { ...hover };

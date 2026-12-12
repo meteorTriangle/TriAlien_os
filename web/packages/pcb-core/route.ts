@@ -19,10 +19,14 @@ export interface RouteRules {
   /** 微孔（Ctrl+V）用類別的微孔尺寸，不看 Via 下拉（rec-pcb63 microsz）。 */
   microviaDiameter: number;
   microviaDrill: number;
+  /** 差分對（16-J）：類別的 DP Width、DP Gap、DP Via Gap。 */
+  diffPairWidth: number;
+  diffPairGap: number;
+  diffPairViaGap: number;
 }
 
 /** KiCad 新專案 Default 類別的預設值（`.kicad_pro` 是 `{}` 時，rec-pcb52 的訊息面板 0.2000 mm、過孔 0.6／0.3）。 */
-const RULE_DEFAULTS = { clearance: 0.2, track_width: 0.2, via_diameter: 0.6, via_drill: 0.3, microvia_diameter: 0.3, microvia_drill: 0.1 } as const;
+const RULE_DEFAULTS = { clearance: 0.2, track_width: 0.2, via_diameter: 0.6, via_drill: 0.3, microvia_diameter: 0.3, microvia_drill: 0.1, diff_pair_width: 0.2, diff_pair_gap: 0.25, diff_pair_via_gap: 0.25 } as const;
 
 /**
  * 網路的類別與數值：沒有網路（空白處開始的走線）是 Default（rec-pcb53 f1-end：Resolved Netclass: Default）；
@@ -35,7 +39,7 @@ export function netclassRules(project: unknown, net: string): RouteRules {
   const def = classes.find((c) => c.name === 'Default') ?? {};
   const cls = classes.find((c) => c.name === name) ?? def;
   const num = (k: keyof typeof RULE_DEFAULTS): number => (typeof cls[k] === 'number' ? (cls[k] as number) : typeof def[k] === 'number' ? (def[k] as number) : RULE_DEFAULTS[k]);
-  return { netclass: name, defined: classes.some((c) => c.name === name), clearance: num('clearance'), trackWidth: num('track_width'), viaDiameter: num('via_diameter'), viaDrill: num('via_drill'), microviaDiameter: num('microvia_diameter'), microviaDrill: num('microvia_drill') };
+  return { netclass: name, defined: classes.some((c) => c.name === name), clearance: num('clearance'), trackWidth: num('track_width'), viaDiameter: num('via_diameter'), viaDrill: num('via_drill'), microviaDiameter: num('microvia_diameter'), microviaDrill: num('microvia_drill'), diffPairWidth: num('diff_pair_width'), diffPairGap: num('diff_pair_gap'), diffPairViaGap: num('diff_pair_via_gap') };
 }
 
 /** 游標下面、可以接上走線的物件。 */

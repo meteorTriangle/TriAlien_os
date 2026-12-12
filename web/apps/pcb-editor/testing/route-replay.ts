@@ -5,9 +5,9 @@
 // 螢幕換算：板座標 (X, Y) → (660 + (X − 100)·28.3, 312 + (Y − 95)·28.3) 取整（awk 的 %d），再換回板座標吸附 0.5 mm 格點。
 import { BoardDoc, EdaEditor, parse, serialize, type BoardShape, type SList, type Vec2 } from '@webos/eda-core';
 import { fs, path } from '@webos/eda-core/testing/env';
-import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, selectedRoutePads, viaPlacement, type CustomTrackVia, type RouterMode, type RouterSettings, type ViaType } from '../route-tool';
+import { DEFAULT_ROUTER_SETTINGS, placeViaOps, routeOps, RouteTool, selectedRoutePads, viaPlacement, type CustomTrackVia, type DiffPairSize, type RouterMode, type RouterSettings, type ViaType } from '../route-tool';
 import { nextLayerPair, type LayerPair, type LayerPairPreset } from '../layer-pair';
-import { nextCornerMode, routeItemsAt, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
+import { netclassRules, nextCornerMode, routeItemsAt, RouteWorld, type TrackCornerMode } from '@webos/pcb-core';
 import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, selectedCopper, unrouteSelection } from '../track-connect';
 import { applyCleanupPlan, cleanupOptionsFrom, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from '../track-cleanup';
 import { ShoveEngine, ShoveStack } from '../track-shove';
@@ -127,7 +127,7 @@ export class RouteReplay {
   readonly tool: RouteTool;
   active = 'F.Cu';
   /** select＝沒有工具、track＝Route Single Track、via＝Place Vias。 */
-  mode: 'select' | 'track' | 'via' = 'select';
+  mode: 'select' | 'track' | 'diff' | 'via' = 'select';
   at: Vec2 = { x: 100, y: 100 };
   trackIdx = 0;
   viaIdx = 0;
@@ -141,6 +141,9 @@ export class RouteReplay {
   private sizeKeySession = -1;
   /** 開著的 Track and Via Dimensions 對話框：三個欄位的文字、焦點、是否全選。 */
   private dlg: { f: string[]; i: number; all: boolean } | null = null;
+  /** Differential Pair Dimensions 對話框（16-J，rec-pcb72 dcust）與設好的自訂差分對尺寸。 */
+  private dpDlg: { f: string[] } | null = null;
+  dpCustom: DiffPairSize | null = null;
   /** 層對與預設（16-E，rec-pcb63）：null＝還沒設過（最上、最下層）。 */
   pair: LayerPair | null = null;
   presets: LayerPairPreset[] = [];
@@ -193,6 +196,7 @@ export class RouteReplay {
       settings: () => this.settings,
       trackWidth: () => (this.useCustom ? this.custom.track : this.trackIdx > 0 ? this.trackSizes[this.trackIdx] ?? null : null),
       viaSize: () => this.viaOverride(),
+      diffPairSize: () => this.dpCustom,
       autoTrackWidth: () => this.autoWidth,
       layerPair: () => this.currentPair(),
       commit: (label, fn) => {
@@ -255,6 +259,11 @@ export class RouteReplay {
       case 'start':
         this.moveTo(n[0]!, n[1]!);
         this.key('x');
+        return;
+      // 差分對（16-J，rec-pcb71）：游標移到 (x,y) 按 6
+      case 'dp':
+        this.moveTo(n[0]!, n[1]!);
+        this.key('6');
         return;
       case 'move':
         this.moveTo(n[0]!, n[1]!);
@@ -453,7 +462,7 @@ export class RouteReplay {
   private moveTo(x: number, y: number): void {
     this.at = cursorAt(x, y);
     if (this.drag) this.drag.update(this.at);
-    else if (this.mode === 'track' && this.tool.routing) this.tool.move(this.at);
+    else if ((this.mode === 'track' || this.mode === 'diff') && this.tool.routing) this.tool.move(this.at);
   }
 
   /** 在游標處開始拖曳（同 main.ts 的 startTrackDrag）。 */
@@ -491,6 +500,9 @@ export class RouteReplay {
     if (this.mode === 'track') {
       if (this.tool.routing) this.tool.click(this.at);
       else this.tool.begin(this.at);
+    } else if (this.mode === 'diff') {
+      if (this.tool.routing) this.tool.click(this.at);
+      else this.tool.beginDiffPair(this.at);
     } else if (this.mode === 'via') {
       const v = viaPlacement(this.board, this.project, this.at, this.viaOverride());
       this.editor.history.transaction('Place Via', () => placeViaOps(routeOps(this.editor, this.doc.root, 'Place Via', this.board.copperLayers), this.board, v));
@@ -564,6 +576,16 @@ export class RouteReplay {
   private menuItem(p: string): void {
     if (/^Select Layer and Place Micro Via(\.\.\.|…)?$/.test(p)) return this.openSelect('micro');
     if (p === 'Unroute Selected') return this.removeCopper(p, unrouteSelection(this.board, this.selection));
+    if (p === 'Select Differential Pair Dimensions/Use Net Class Values') {
+      this.dpCustom = null;
+      return;
+    }
+    if (/^Select Differential Pair Dimensions\/Use Custom Values(\.\.\.|…)?$/.test(p)) {
+      const r = netclassRules(this.project, this.tool.nets[0] ?? '');
+      const c = this.dpCustom ?? { width: r.diffPairWidth, gap: r.diffPairGap, viaGap: r.diffPairViaGap };
+      this.dpDlg = { f: [String(c.width), String(c.gap), String(c.viaGap)] };
+      return;
+    }
     if (p === 'Break Track') {
       if (this.mode === 'track' && this.tool.routing) return;
       const hit = breakPoint(this.board, this.ctxAt ?? this.at, this.active);
@@ -632,6 +654,15 @@ export class RouteReplay {
   /** xdotool 的鍵名。 */
   key(k: string): void {
     if (this.dlg) return this.dialogKey(k);
+    if (this.dpDlg) {
+      // Esc 取消；Enter 照欄位設好（欄位編輯還沒錄）
+      if (k === 'Return') {
+        const v = this.dpDlg.f.map(Number);
+        if (v.every((x) => x > 0)) this.dpCustom = { width: v[0]!, gap: v[1]!, viaGap: v[2]! };
+      } else if (k !== 'Escape') throw new Error(`重播：差分對尺寸對話框裡不支援的鍵 ${k}`);
+      this.dpDlg = null;
+      return;
+    }
     if (this.cleanDlg) {
       // Enter 是 Build Changes（預設按鈕，clnok：對話框還開著）；Esc 取消
       if (k === 'Escape') this.cleanDlg = null;
@@ -651,7 +682,7 @@ export class RouteReplay {
       else throw new Error(`重播：Select Copper Layer Pair 裡不支援的鍵 ${k}`);
       return;
     }
-    const routing = this.mode === 'track' && this.tool.routing;
+    const routing = (this.mode === 'track' || this.mode === 'diff') && this.tool.routing;
     if (this.drag) {
       if (k === 'Escape') return this.endDrag(false);
       throw new Error(`重播：拖曳中不支援的鍵 ${k}`);
@@ -666,6 +697,10 @@ export class RouteReplay {
         this.mode = 'track';
         if (!this.tool.routing) this.tool.begin(this.at);
         return;
+      case '6':
+        this.mode = 'diff';
+        if (!this.tool.routing) this.tool.beginDiffPair(this.at);
+        return;
       case 'ctrl+shift+x':
         if (this.tool.routing) this.tool.stop();
         this.mode = 'via';
@@ -677,7 +712,7 @@ export class RouteReplay {
           this.queue = null;
           this.tool.stop();
           this.mode = 'select';
-        } else if (this.mode === 'track' && !this.tool.cancel()) this.mode = 'select';
+        } else if ((this.mode === 'track' || this.mode === 'diff') && !this.tool.cancel()) this.mode = 'select';
         else if (this.mode === 'select') this.selection = [];
         return;
       // 從選取開始佈線（16-F，rec-pcb64）：Shift+X、Shift+E、Shift+F；沒有選焊盤或封裝時沒有作用（rsnone、rsrat）
@@ -716,6 +751,10 @@ export class RouteReplay {
       }
       case 'slash':
         if (routing) this.tool.togglePosture();
+        return;
+      // Finish（16-J，rec-pcb71 dend）
+      case 'End':
+        if (routing) this.tool.finishHere();
         return;
       // 選取工具：Back 是 Unroute Segment（16-G，rec-pcb65 back）
       case 'BackSpace':

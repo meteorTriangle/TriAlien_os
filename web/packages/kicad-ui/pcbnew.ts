@@ -216,6 +216,8 @@ export const PCBNEW_SCOPES = ['pcbnew', 'common'];
 /** 只有熱鍵、不在選單與工具列的動作（KiCad 預設熱鍵）。 */
 const PCBNEW_HOTKEY_ONLY = [
   'common.Interactive.cancel',
+  // End：佈線中是 Finish（16-J，rec-pcb71 dend；之前只有右鍵選單的 Finish 能用）、畫多邊形時結束
+  'common.Interactive.finish',
   'common.Control.gridNext',
   'common.Control.gridPrev',
   'common.Control.gridFast1',

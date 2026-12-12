@@ -9,3 +9,4 @@ export { DrcRunner, type DrcRunCall } from './client';
 export type { DrcProgress, DrcTaskOutput } from './worker-task';
 export { drcReportText, drcRuleLine } from './report-text';
 export { druCheck, druCompileError, type DruProblem } from './dru';
+export { boardRules, type BoardRules } from './rules';

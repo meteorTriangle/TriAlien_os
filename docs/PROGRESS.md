@@ -10,6 +10,16 @@
 
 ## Phase 16：PCB 進階佈線與調校 — 進行中
 
+- **2026-12-12**：**16-J 差分對**（D16-10）。
+  - **Route Differential Pair（熱鍵 6）**：在 _P／_N 或 +／− 成對網路的焊盤上按 6，兩條線一起佈；線寬、間距來自網路類別的差分對設定。
+  - **出焊盤與收尾**：照 KiCad 先直走再 45° 收到線距；游標移到對方那一對焊盤上時自動接進去，點一下完成。End 結束。
+  - **過孔對**：V 放兩個過孔，換層後繼續佈。
+  - **繞行**：兩條線各自繞過障礙物（Walk around 與 Shove 錄到的結果一樣）；Highlight collisions 碰到東西時不給放。
+  - **右鍵 Select Differential Pair Dimensions**：Use Net Class Values／Use Custom Values…（Differential Pair Dimensions 對話框）。
+  - **畫面**：兩條線頭、兩條網路提亮、訊息面板（Routing Diff Pair、Diff Pair Gap）照 KiCad。
+  - **順便修好**：PCB 編輯器的 End 熱鍵之前沒有作用（只有右鍵 Finish 能用）。
+  - **驗證**：KiCad 錄了 21 個實驗，重播後存檔全部相同（瀏覽器實測也相同）；佈線中、過孔對、右鍵選單、對話框截圖對照。
+  - **和 KiCad 不同**：線頭顏色差一點（單線也一樣）；自訂尺寸時訊息面板的來源文字沒錄到（推定）。
 - **2026-12-11**：**16-I 推擠（Shove）**（D16-9）。
   - **Interactive Router Settings › Shove**：佈線時碰到別的網路的走線會把它推開，一條推一條（連續推好幾條平行線），推出來的線自動整理成 45°；碰到獨立的過孔把它推開。
   - **焊盤推不動**：線頭先繞過焊盤；被推的線碰到焊盤時繞過去。

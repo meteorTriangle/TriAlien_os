@@ -45,8 +45,9 @@ import {
   type RouteRules,
 } from '@webos/pcb-core';
 import { formGrid, KiDialog, staticBox, UnitCtrl, type LengthUnits } from '@webos/kicad-ui';
-import { Walker, type Collision, type Obstacle, type RouteWorld } from '@webos/pcb-core';
+import { boardRules, walkAroundHulls, Walker, type Collision, type Obstacle, type RouteWorld } from '@webos/pcb-core';
 import { applyShove, EMPTY_SHOVE, ShoveEngine, ShoveStack, shoveHidden, type ShoveHead, type ShoveResult, type ShoveState } from './track-shove';
+import { dpComplement, dpEndAt, dpHead, dpIsPositive, dpPartnerPad, dpWalkLine, joinParts, padAnchor, type DpAnchor, type DpHead } from './diff-pair';
 
 export type RouterMode = 'highlight' | 'shove' | 'walkaround';
 
@@ -220,6 +221,46 @@ export async function trackViaSizeDialog(cur: CustomTrackVia, units?: () => Leng
 }
 
 /**
+ * 右鍵 Select Differential Pair Dimensions › Use Custom Values… 的「Differential Pair Dimensions」對話框（16-J，rec-pcb72
+ * dcust-dlg，257×232）：「Width:」「Track gap:」「Via gap:」三列，下面「Via gap same as track gap」勾選框（一開始沒勾），
+ * 再下面 Cancel、OK。開啟時焦點在 Width、全選；欄位初值是目前的差分對尺寸（類別的或上次設的）。勾了之後 Via gap 跟著
+ * Track gap、不能改（推定，沒錄）。
+ */
+export async function diffPairSizeDialog(cur: DiffPairSize, units?: () => LengthUnits): Promise<DiffPairSize | null> {
+  let result: DiffPairSize | null = null;
+  const d: KiDialog = new KiDialog({
+    title: 'Differential Pair Dimensions',
+    className: 'pcb-diff-pair-size',
+    units,
+    onOk: () => {
+      const v = [width.value, gap.value, same.checked ? gap.value : viaGap.value];
+      if (v.some((x) => x === null || !(x > 0))) return false;
+      result = { width: v[0]!, gap: v[1]!, viaGap: v[2]! };
+    },
+  });
+  const width = new UnitCtrl(d, cur.width, { label: 'Width:' });
+  const gap = new UnitCtrl(d, cur.gap, { label: 'Track gap:' });
+  const viaGap = new UnitCtrl(d, cur.viaGap, { label: 'Via gap:' });
+  const same = document.createElement('input');
+  same.type = 'checkbox';
+  same.className = 'kd-check';
+  const sameLabel = document.createElement('label');
+  sameLabel.className = 'kd-checkbox';
+  sameLabel.append(same, document.createTextNode('Via gap same as track gap'));
+  const sync = (): void => {
+    viaGap.disabled = same.checked;
+    if (same.checked && gap.value !== null) viaGap.setValue(gap.value);
+  };
+  same.addEventListener('change', sync);
+  gap.onChange(sync);
+  const rows = [width, gap, viaGap].flatMap((c) => [c.labelEl!, c.el, c.unitEl]);
+  d.body.append(formGrid('auto 1fr auto', ...rows), sameLabel);
+  d.initialFocus = width.el;
+  const ok = await d.show();
+  return ok ? result : null;
+}
+
+/**
  * 過孔種類（16-E，rec-pcb63）：through 一律跨最上到最下層；blind（Alt+Shift+V、Alt+<，內層之間的埋孔也存成 blind，pair12b）
  * 與 micro（Ctrl+V）跨目前這一層到目標層。
  */
@@ -347,6 +388,13 @@ export function snapOtherNet(board: BoardShape, p: Vec2, layer: string, skip: Re
   return best ? { ...best.at } : p;
 }
 
+/** 差分對尺寸（Differential Pair Dimensions 對話框的三個欄位）。 */
+export interface DiffPairSize {
+  width: number;
+  gap: number;
+  viaGap: number;
+}
+
 export interface RouteHost {
   board(): BoardShape;
   project(): unknown;
@@ -359,6 +407,8 @@ export interface RouteHost {
   /** 工具列的 Automatically select track width（預設按下）：從既有走線開始時用它的寬度（rec-pcb62 wauto）。 */
   autoTrackWidth?(): boolean;
   viaSize(): { diameter: number; drill: number } | null;
+  /** 右鍵 Select Differential Pair Dimensions › Use Custom Values… 設的差分對尺寸（16-J；null＝類別的值）。 */
+  diffPairSize?(): DiffPairSize | null;
   /**
    * 層對（Route › Set Layer Pair…、Shift+V 循環預設，16-E）：[上, 下]。盲埋孔與微孔往層對的另一層（目前不在層對裡時往上層）；
    * 通孔不看層對（rec-pcb63 pair12：層對 In1／In2 時在 In1 按 V 還是換到 F.Cu）。沒有時是最上、最下層。
@@ -433,6 +483,30 @@ interface Routing {
   shoveOk: boolean;
 }
 
+/** 差分對佈線中（16-J，Route Differential Pair）。 */
+interface DpRouting {
+  /** 正端、負端。 */
+  nets: [string, string];
+  rules: RouteRules;
+  layer: string;
+  /** 這一段的起點（焊盤、過孔對或上一段的終點）。 */
+  anchor: DpAnchor;
+  /** 起點的焊盤（不算終點）。 */
+  home: Set<object>;
+  cursor: Vec2;
+  head: DpHead | null;
+  /** 中心線第一段的姿態（null＝沿出口方向；/ 換過）。 */
+  diagonalFirst: boolean | null;
+  /** 游標在對方那一對焊盤上。 */
+  end: DpAnchor | null;
+  viaTo: string | null;
+  placed: SList[];
+  /** 兩條線上一次放下的最後一段（下一段共線時延長它，rec-pcb71 dtwo）。 */
+  last: [{ node: SList; a: Vec2; b: Vec2 } | null, { node: SList; a: Vec2; b: Vec2 } | null];
+  hits: Collision[];
+  rats: [RouteRatsnest, RouteRatsnest];
+}
+
 export interface RoutePreview {
   net: string;
   layer: string;
@@ -444,6 +518,8 @@ export interface RoutePreview {
   placed: readonly SList[];
   /** 碰到的物件（在碰到的那一層的所有片段）與要求的間距：畫成亮綠色加間距外框。 */
   hits: { pieces: readonly Obstacle[]; need: number }[];
+  /** 差分對（16-J）：負端的線頭、過孔、飛線（head／via／ratsTo 是正端的）。 */
+  pair?: { net: string; head: Vec2[]; via: { at: Vec2; size: number; drill: number } | null; ratsTo: { from: Vec2; to: Vec2 } | null };
   /** Shove（16-I）：被推開的線（新的點）與過孔、要藏起來的舊物件。 */
   shoved?: { lines: { pts: readonly Vec2[]; width: number; layer: string; net: string }[]; vias: { at: Vec2; size: number; drill: number }[]; hidden: ReadonlySet<object>; clearance: number };
 }
@@ -452,22 +528,33 @@ const f4 = (v: number): string => `${v.toFixed(4)} mm`;
 
 export class RouteTool {
   private r: Routing | null = null;
+  private dp: DpRouting | null = null;
   /** 開始過幾次佈線（主程式用來分辨「這次佈線」，例如佈線中第一下 W 不換線寬，rec-pcb62）。 */
   session = 0;
 
   constructor(private readonly host: RouteHost) {}
 
   get routing(): boolean {
-    return this.r !== null;
+    return this.r !== null || this.dp !== null;
   }
 
   get net(): string | null {
-    return this.r ? this.r.net : null;
+    return this.dp ? this.dp.nets[0] : this.r ? this.r.net : null;
+  }
+
+  /** 佈線中的網路（差分對是兩條；底圖提亮用）。 */
+  get nets(): readonly string[] {
+    return this.dp ? this.dp.nets : this.r?.net ? [this.r.net] : [];
+  }
+
+  /** 差分對佈線中。 */
+  get diffPair(): boolean {
+    return this.dp !== null;
   }
 
   /** 這次佈線放下的物件（畫變暗的底圖時不畫，由 preview 畫）。 */
   get placed(): readonly SList[] {
-    return this.r?.placed ?? [];
+    return this.dp?.placed ?? this.r?.placed ?? [];
   }
 
   /**
@@ -548,6 +635,189 @@ export class RouteTool {
       shoveOk: true,
     };
     this.host.changed(true);
+  }
+
+  /**
+   * Route Differential Pair（熱鍵 6，16-J，rec-pcb71）：從游標下差分對網路的焊盤開始，另一條是對方網路離它最近的焊盤。
+   * 不是差分對（dnodp：X8 的焊盤）或空白處（dnone）時什麼都不做、回傳 false。
+   */
+  beginDiffPair(p: Vec2): boolean {
+    this.host.world();
+    const board = this.host.board();
+    const s = routeStart(board, p, this.host.activeLayer());
+    if (s.item?.kind !== 'pad' || !dpComplement(s.net)) return false;
+    const partner = dpPartnerPad(board, s.item.pad, s.layer);
+    if (!partner) return false;
+    this.session++;
+    if (s.layer !== this.host.activeLayer()) this.host.showLayer(s.layer);
+    const anchor = padAnchor(s.item.pad, partner);
+    const nets: [string, string] = dpIsPositive(s.net) ? [s.net, partner.net ?? ''] : [partner.net ?? '', s.net];
+    const home = new Set<object>([s.item.pad.pad.node, partner.pad.node]);
+    this.dp = {
+      nets,
+      rules: netclassRules(this.host.project(), nets[0]),
+      layer: s.layer,
+      anchor,
+      home,
+      cursor: s.at,
+      head: null,
+      diagonalFirst: null,
+      end: null,
+      viaTo: null,
+      placed: [],
+      last: [null, null],
+      hits: [],
+      rats: [new RouteRatsnest(board, nets[0], [anchor.pads![0].pad.node]), new RouteRatsnest(board, nets[1], [anchor.pads![1].pad.node])],
+    };
+    this.host.changed(true);
+    return true;
+  }
+
+  /**
+   * 差分對的線寬（rec-pcb71）：類別的 DP Width「(from netclass 'X' (diff pair))」；比板子的最小線寬小時用最小線寬「(from board
+   * minimum track width)」（dhs：HS 類別 0.15 → 0.2）。
+   */
+  private dpWidth(dp: DpRouting): { width: number; from: string } {
+    const c = this.host.diffPairSize?.();
+    if (c) return { width: c.width, from: '(from user choice)' };
+    const min = boardRules(this.host.project()).trackWidth;
+    if (dp.rules.diffPairWidth < min - 1e-9) return { width: min, from: '(from board minimum track width)' };
+    return { width: dp.rules.diffPairWidth, from: dp.rules.defined ? `(from netclass '${dp.rules.netclass}' (diff pair))` : '(from )' };
+  }
+
+  /** 線距與過孔間距：自訂的或類別的。 */
+  private dpGap(dp: DpRouting): { gap: number; viaGap: number; from: string } {
+    const c = this.host.diffPairSize?.();
+    if (c) return { gap: c.gap, viaGap: c.viaGap, from: '(from user choice)' };
+    return { gap: dp.rules.diffPairGap, viaGap: dp.rules.diffPairViaGap, from: dp.rules.defined ? `(from netclass '${dp.rules.netclass}' (diff pair))` : '(from )' };
+  }
+
+  private dpViaDims(dp: DpRouting): { diameter: number; drill: number } {
+    return this.host.viaSize() ?? { diameter: dp.rules.viaDiameter, drill: dp.rules.viaDrill };
+  }
+
+  /** 差分對的線頭：游標在對方那一對焊盤上時接進去；轉角模式只有 45／90（弧形模式也是直角斜切，darc）。 */
+  private dpRoute(dp: DpRouting): void {
+    const board = this.host.board();
+    dp.end = dp.viaTo ? null : dpEndAt(board, dp.cursor, dp.nets, dp.layer, dp.home);
+    const width = this.dpWidth(dp).width;
+    const v = this.dpViaDims(dp);
+    const g = this.dpGap(dp);
+    const dims = { width, gap: g.gap, viaPitch: dp.viaTo ? v.diameter + g.viaGap : null };
+    const mode: TrackCornerMode = is90(this.corner()) ? 'mitred90' : 'mitred45';
+    let head = dpHead(dp.anchor, dp.cursor, dims, mode, { end: dp.end, diagonalFirst: dp.diagonalFirst });
+    if (this.host.settings().mode !== 'highlight') head = this.dpWalk(dp, head, width);
+    dp.head = head;
+  }
+
+  /** 差分對兩條線的碰撞（同一對的物件與這次放下的不算）。 */
+  private dpCheck(dp: DpRouting): void {
+    const world = this.host.world();
+    const skip = new Set<object>([...dp.home, ...dp.placed]);
+    const ignore = (o: Obstacle): boolean => skip.has(o.owner);
+    const width = this.dpWidth(dp).width;
+    const out = new Map<SList, Collision>();
+    const add = (cs: Collision[]): void => {
+      for (const c of cs) if (!out.has(c.obstacle.owner)) out.set(c.obstacle.owner, c);
+    };
+    const h = dp.head;
+    if (h) {
+      [h.p, h.n].forEach((pts, k) => {
+        const n = h.vias ? pts.length - 1 : pts.length;
+        for (let i = 1; i < n; i++) add(world.segmentHits(pts[i - 1]!, pts[i]!, width, dp.layer, dp.nets[k], ignore));
+        if (h.vias) {
+          add(world.segmentHits(pts[n - 1]!, pts[n]!, width, dp.layer, dp.nets[k], ignore));
+          add(world.viaHits(h.vias[k], this.dpViaDims(dp).diameter, this.host.board().copperLayers, dp.nets[k], ignore));
+        }
+      });
+    }
+    dp.hits = [...out.values()];
+  }
+
+  /**
+   * 差分對的繞行（Walk around；Shove 時也一樣，rec-pcb72 wshove）：兩條線各自繞過穿過的八角形（dpWalkLine）；同一對的網路、
+   * 起點與終點的焊盤、這次放下的不算障礙物。帶著的過孔不繞（推定）。
+   */
+  private dpWalk(dp: DpRouting, head: DpHead, width: number): DpHead {
+    const world = this.host.world();
+    const skip = new Set<object>([...dp.home, ...dp.placed, ...(dp.end?.pads?.map((q) => q.pad.node) ?? [])]);
+    const ignore = (o: Obstacle): boolean => skip.has(o.owner) || o.net === dp.nets[0] || o.net === dp.nets[1];
+    // 接到游標的最後一段不動；後面還有接進焊盤或過孔的段時可以動（rec-pcb72 wofin）
+    const walkOne = (k: 0 | 1): Vec2[] => {
+      const net = dp.nets[k];
+      const part = head.parts[k];
+      if (part.mid.length < 2) return k ? head.n : head.p;
+      const w = new Walker({ world, net, layer: dp.layer, width, skip: ignore });
+      const hulls = w.hullsNear(part.mid);
+      if (!hulls.length) return k ? head.n : head.p;
+      const collides = (path: readonly Vec2[]): boolean => path.some((p, i) => i > 0 && world.segmentHits(path[i - 1]!, p, width, dp.layer, net, ignore).length > 0);
+      const mid = dpWalkLine(part.mid, (path, side) => walkAroundHulls(path, hulls, side), collides, part.post.length === 0);
+      return joinParts({ ...part, mid });
+    };
+    return { ...head, p: walkOne(0), n: walkOne(1) };
+  }
+
+  private dpMove(p: Vec2): void {
+    const dp = this.dp!;
+    dp.cursor = p;
+    this.dpRoute(dp);
+    this.dpCheck(dp);
+    this.host.changed(false);
+  }
+
+  /** 差分對的點擊：固定兩條線（共線時延長上一段）與過孔對；落在對方那一對焊盤上時完成。 */
+  private dpFix(): boolean {
+    const dp = this.dp;
+    const h = dp?.head;
+    if (!dp || !h || h.p.length < 2) return false;
+    if (dp.hits.length && !this.allowViolations()) return false;
+    const width = this.dpWidth(dp).width;
+    const v = this.dpViaDims(dp);
+    const placed: SList[] = [];
+    const last: DpRouting['last'] = [dp.last[0], dp.last[1]];
+    const viaTo = h.vias ? dp.viaTo : null;
+    this.host.commit('Route Track', (ops) => {
+      [h.p, h.n].forEach((pts, k) => {
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1]!;
+          const b = pts[i]!;
+          const prev = last[k];
+          if (i === 1 && prev && Math.hypot(prev.b.x - a.x, prev.b.y - a.y) < 1e-6 && collinear(prev.a, prev.b, b)) {
+            ops.setEnd(prev.node, 'end', b);
+            last[k] = { node: prev.node, a: prev.a, b };
+            continue;
+          }
+          const node = ops.segment(a, b, width, dp.layer, dp.nets[k]);
+          placed.push(node);
+          last[k] = { node, a, b };
+        }
+      });
+      if (viaTo && h.vias) h.vias.forEach((at, k) => placed.push(ops.via(at, v.diameter, v.drill, dp.nets[k], { type: 'through', layers: [dp.layer, viaTo] })));
+    });
+    dp.placed.push(...placed);
+    if (dp.end) {
+      this.dp = null;
+      this.host.changed(true);
+      this.host.finished?.();
+      return true;
+    }
+    const pEnd = h.p[h.p.length - 1]!;
+    const nEnd = h.n[h.n.length - 1]!;
+    dp.anchor = { p: pEnd, n: nEnd, fan: 0 };
+    dp.last = viaTo ? [null, null] : last;
+    if (viaTo) {
+      dp.layer = viaTo;
+      dp.viaTo = null;
+      this.host.showLayer(viaTo);
+    }
+    dp.cursor = { x: (pEnd.x + nEnd.x) / 2, y: (pEnd.y + nEnd.y) / 2 };
+    dp.head = null;
+    dp.diagonalFirst = null;
+    dp.hits = [];
+    const board = this.host.board();
+    dp.rats = [new RouteRatsnest(board, dp.nets[0], [...dp.home, ...dp.placed]), new RouteRatsnest(board, dp.nets[1], [...dp.home, ...dp.placed])];
+    this.host.changed(true);
+    return false;
   }
 
   /**
@@ -723,6 +993,7 @@ export class RouteTool {
 
   /** 線頭現在碰到的物件數（測試與狀態用）。 */
   get collisions(): readonly Collision[] {
+    if (this.dp) return this.dp.hits;
     return this.r?.hits ?? [];
   }
 
@@ -734,6 +1005,7 @@ export class RouteTool {
 
   /** 游標移動（p 已吸附格點）。 */
   move(p: Vec2): void {
+    if (this.dp) return this.dpMove(p);
     this.headTo(p, true);
   }
 
@@ -753,6 +1025,11 @@ export class RouteTool {
    * 點擊：固定到游標為止的段（Fix all segments on click；沒勾時只固定第一段）；落在同網路的物件上時完成。
    */
   click(p: Vec2): void {
+    if (this.dp) {
+      this.dpMove(p);
+      this.dpFix();
+      return;
+    }
     if (!this.r) return;
     this.move(p);
     this.fix();
@@ -845,15 +1122,17 @@ export class RouteTool {
 
   /** Finish（End、右鍵選單）：像在游標處雙擊，固定到游標後結束（推定，沒有錄到）。 */
   finishHere(): void {
-    if (!this.r) return;
-    this.click(this.r.cursor);
+    const at = this.dp?.cursor ?? this.r?.cursor;
+    if (!at) return;
+    this.click(at);
     this.finish();
   }
 
   /** 雙擊：固定後結束（rec-pcb52 x4：線頭懸空）。 */
   finish(): void {
-    if (!this.r) return;
+    if (!this.r && !this.dp) return;
     this.r = null;
+    this.dp = null;
     this.host.changed(true);
     this.host.finished?.();
   }
@@ -922,8 +1201,9 @@ export class RouteTool {
 
   /** Esc：丟掉沒固定的部分、結束這條（還在工具裡）。沒有在佈線時回傳 false（主程式離開工具）。 */
   cancel(): boolean {
-    if (!this.r) return false;
+    if (!this.r && !this.dp) return false;
     this.r = null;
+    this.dp = null;
     this.host.changed(true);
     return true;
   }
@@ -931,10 +1211,16 @@ export class RouteTool {
   /** 離開工具：沒固定的部分丟掉。 */
   stop(): void {
     this.r = null;
+    this.dp = null;
   }
 
   /** / （Switch Track Posture）；弧形模式下沒有作用（rec-pcb61 a45p：按 / 之後存下來的和 a45 相同，推定）。 */
   togglePosture(): void {
+    const dp = this.dp;
+    if (dp) {
+      dp.diagonalFirst = !(dp.diagonalFirst ?? (dp.head ? !dp.head.lastDiagonal : false));
+      return this.dpMove(dp.cursor);
+    }
     const r = this.r;
     if (!r || isRounded(this.corner())) return;
     r.tracer.toggle(is90(this.corner()), r.cursor);
@@ -945,6 +1231,7 @@ export class RouteTool {
 
   /** 轉角模式換了（Ctrl+W 等）：線頭照新的模式重畫。 */
   cornerChanged(): void {
+    if (this.dp) return this.dpMove(this.dp.cursor);
     const r = this.r;
     if (!r) return;
     this.route(r);
@@ -958,6 +1245,14 @@ export class RouteTool {
    * （rec-pcb63 vtwice：V 兩下；vthenb：V 之後 Alt+Shift+V，都沒有過孔）。
    */
   toggleVia(type: ViaType = 'through'): void {
+    const dp = this.dp;
+    if (dp) {
+      // 差分對只放通孔（推定）
+      dp.viaTo = dp.viaTo ? null : this.viaTarget(dp.layer, 'through');
+      this.dpMove(dp.cursor);
+      this.host.changed(true);
+      return;
+    }
     const r = this.r;
     if (!r) return;
     if (r.viaTo) {
@@ -986,12 +1281,13 @@ export class RouteTool {
 
   /** 帶著的過孔（主程式畫工具列與測試用）。 */
   get pendingVia(): { to: string; type: ViaType } | null {
+    if (this.dp) return this.dp.viaTo ? { to: this.dp.viaTo, type: 'through' } : null;
     return this.r?.viaTo ? { to: this.r.viaTo, type: this.r.viaType } : null;
   }
 
   /** 佈線中的層（帶著過孔時是放下前的層）。 */
   get layer(): string | null {
-    return this.r?.layer ?? null;
+    return this.dp?.layer ?? this.r?.layer ?? null;
   }
 
   /**
@@ -1043,6 +1339,7 @@ export class RouteTool {
 
   /** 畫面上要畫的東西。 */
   preview(): RoutePreview | null {
+    if (this.dp) return this.dpPreview(this.dp);
     const r = this.r;
     if (!r) return null;
     const end = r.head[r.head.length - 1]!;
@@ -1077,7 +1374,46 @@ export class RouteTool {
    * KiCad 的 Min Clearance 有時是別的值（rec-pcb54 bk-mid 顯示 0.3000、B.Cu 上的空白走線 0.2000），沒有跟；rec-pcb55 clr 的
    * 線頭滑到 Power 焊盤前面（間距帶沒碰到它的外框）仍是 0.2000，所以不是「靠近」就變，原因待 16-B 量。
    */
+  private dpPreview(dp: DpRouting): RoutePreview {
+    const h = dp.head;
+    const v = this.dpViaDims(dp);
+    const pHead = h?.p ?? [dp.anchor.p];
+    const nHead = h?.n ?? [dp.anchor.n];
+    const pEnd = pHead[pHead.length - 1]!;
+    const nEnd = nHead[nHead.length - 1]!;
+    const tp = dp.rats[0].nearest(pEnd);
+    const tn = dp.rats[1].nearest(nEnd);
+    const via = (k: 0 | 1): { at: Vec2; size: number; drill: number } | null => (h?.vias && dp.viaTo ? { at: h.vias[k], size: v.diameter, drill: v.drill } : null);
+    return {
+      net: dp.nets[0],
+      layer: dp.layer,
+      width: this.dpWidth(dp).width,
+      clearance: dp.rules.clearance,
+      head: pHead,
+      via: via(0),
+      ratsTo: tp ? { from: pEnd, to: tp } : null,
+      placed: dp.placed,
+      hits: dp.hits.map((c) => ({ pieces: this.host.world().piecesOf(c.obstacle.owner, c.obstacle.layer), need: c.need })),
+      pair: { net: dp.nets[1], head: nHead, via: via(1), ratsTo: tn ? { from: nEnd, to: tn } : null },
+    };
+  }
+
+  /** 差分對的訊息面板（rec-pcb71 d0-mid、dhs-mid）。 */
+  private dpMessage(dp: DpRouting): [string, string][] {
+    const w = this.dpWidth(dp);
+    const cls = dp.rules.defined ? `(from netclass '${dp.rules.netclass}')` : '(from )';
+    return [
+      [`Routing Diff Pair: ${dp.nets[0]}, ${dp.nets[1]}`, `Resolved Netclass: ${dp.rules.netclass}`],
+      ['Corner Style', CORNER_TEXT[this.corner()]],
+      ['Mode', MODE_TEXT[this.host.settings().mode]],
+      [`Track Width: ${f4(w.width)}`, w.from],
+      [`Min Clearance: ${f4(dp.rules.clearance)}`, cls],
+      [`Diff Pair Gap: ${f4(this.dpGap(dp).gap)}`, this.dpGap(dp).from],
+    ];
+  }
+
   message(): [string, string][] {
+    if (this.dp) return this.dpMessage(this.dp);
     const r = this.r;
     if (!r) return [];
     const w = this.widthOf(r);
@@ -1272,21 +1608,30 @@ export function drawRoutePreview(
   if (pv.shoved) drawShoved(c, pv.shoved, o);
   // 碰到的物件：要求的間距外框在線頭的外框底下，亮綠色的本體蓋在線頭外框上、線頭本體底下（hlpad-mid、hltrk-mid）
   drawHitHalos(c, pv);
-  if (pv.head.length >= 2) {
+  // 差分對（16-J）：兩條線頭、兩個過孔、兩條飛線，畫法和單線一樣
+  const heads = pv.pair ? [pv.head, pv.pair.head] : [pv.head];
+  // 兩條的外框是同一條路徑描一次：重疊的地方不會疊兩次半透明（rec-pcb71 d0-mid：兩線之間也是 (68,70,73)）
+  const haloPath = (): void => {
+    c.beginPath();
+    for (const h of heads) if (h.length >= 2) h.forEach((p, i) => (i === 0 ? c.moveTo(p.x, p.y) : c.lineTo(p.x, p.y)));
+  };
+  if (heads.some((h) => h.length >= 2)) {
     c.strokeStyle = HEAD_HALO;
     c.lineWidth = pv.width + 2 * pv.clearance;
-    path(pv.head);
+    haloPath();
     c.stroke();
   }
   for (const h of pv.hits) for (const pc of h.pieces) piecePath(c, pc, 0, COLLISION_COLOR);
-  if (pv.head.length >= 2) {
+  for (const h of heads) {
+    if (h.length < 2) continue;
     c.strokeStyle = routeHeadColor(o.layerColor(pv.layer));
     c.lineWidth = pv.width;
-    path(pv.head);
+    path(h);
     c.stroke();
   }
-  if (pv.via) {
-    const { at, size, drill } = pv.via;
+  for (const via of [pv.via, pv.pair?.via]) {
+    if (!via) continue;
+    const { at, size, drill } = via;
     c.fillStyle = FIXED_HALO;
     c.beginPath();
     c.arc(at.x, at.y, size / 2 + pv.clearance, 0, Math.PI * 2);
@@ -1301,12 +1646,19 @@ export function drawRoutePreview(
     c.fill();
     c.globalAlpha = 1;
   }
-  if (pv.ratsTo) {
+  for (const r of [pv.ratsTo, pv.pair?.ratsTo]) {
+    if (!r) continue;
     c.strokeStyle = o.ratsColor;
     c.globalAlpha = 0.78;
     c.lineWidth = 1 / scale;
-    path([pv.ratsTo.from, pv.ratsTo.to]);
+    path([r.from, r.to]);
     c.stroke();
   }
   c.restore();
+}
+
+/** c 在 a→b 的延長線上（同方向）。 */
+function collinear(a: Vec2, b: Vec2, c: Vec2): boolean {
+  const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+  return Math.abs(cross) < 1e-9 && (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) > 0;
 }

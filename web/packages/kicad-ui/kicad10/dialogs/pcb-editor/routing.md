@@ -567,3 +567,47 @@ rec-pcb69／70 容許 4 nm。
 
 **重播**：`route.oracle.test.ts` rec-pcb69、70 共 15 個實驗，12 個存檔和 KiCad 相同（sstop、sv100、sv105 跳過，原因見上）；
 Chromium `replay.cjs` 也 12/12（中間點換成 KiCad 抓到的格點，推擠結果和路過的點有關）。
+
+## 差分對（16-J，rec-pcb71／72）
+
+錄製：`scripts/kicad10-ui/dialogs/rec-pcb71.sh`（14 個實驗）、`rec-pcb72.sh`（細節 7 個）。routedemo `rules diff`：D_P／D_N 是
+S4 (92.5,96)／(92.5,97) → T4 (112.5,96)／(112.5,97)（Default 類別：差分線寬 0.2、間距 0.25）；E+／E− 是 S5 (92.5,103)／(92.5,104)
+→ T5（HS 類別：差分線寬 0.15、間距 0.2），中間有網路 X8 的通孔焊盤 P8 (102.5,103.5)。焊盤 1.2×0.6 的矩形。
+
+**開始**：按 6 時游標下要是焊盤、網路名稱結尾是 +／− 或 P／N（D_P、E+），而且同一層有對方網路的焊盤（取最近的）；正的那條是
++ 或 P。否則什麼都不做、工具還開著（dnone 空白處、dnodp X8 的焊盤）。從 D_N 開始也一樣（dn）。
+
+**出焊盤**：主方向和兩個焊盤的連線垂直、朝游標那邊。矩形焊盤先直走 round((長邊 nm＋1)×0.75) nm（1.2 mm → 0.900001），再 45°
+收到線距：每條收 d/2 − (線寬＋間距)/2（d0：(92.5,96)→(93.400001,96)→(93.675001,96.275)→(104,96.275)）。圓形焊盤、從過孔對
+出發、帶著過孔時沒有直走段（dvia：(92.5,96)→(92.774999,96.274999)）。
+
+**中間**：中心線用一般的 45° 轉角從收好的點走到游標，第一段沿出焊盤的方向（方向是水平或垂直時先直走）；兩條線各偏移
+±(線寬＋間距)/2，轉角斜切（ddiag：D_P 在 (96.593198,96.275) 轉 45°、D_N 在 (96.406802,96.725)）。弧形轉角模式也是斜切
+（darc），90° 模式是直角。
+
+**收尾**：游標在對方那一對焊盤的外框裡時，尾端照出焊盤的方式反過來接進去，點擊就完成（dfin）。End 在游標處固定後結束（dend）。
+
+**過孔對**：V 在游標處放兩個通孔，連線和最後一段垂直，間距＝過孔直徑＋diff_pair_via_gap（dvia：0.6＋0.25，(100,96.075)／
+(100,96.925)）；中心線縮短 (間距/2 − 偏移)，兩條各斜 45° 進過孔。換層後的下一段從過孔馬上收回線距
+（(100,96.075)→(100.2,96.275)→(106,96.275)）。
+
+**線寬**：類別的 diff_pair_width，比板子的最小線寬（預設 0.2）小時用最小線寬。
+
+**繞行**（預設 Walk around，dobst、wo108、wo104、worev、woup、wofin）：兩條線各自繞過碰到的外框（和單線一樣取順時針、逆時針
+比較短的），再把鈍角合併；只動收好之後平行的那段，出焊盤的直走段與 45° 收邊不動，接到游標的最後一段不合併（有收尾時可以）。
+dobst E+：(93.700001,103.3)→(101.144365,103.3)→(102.044365,102.4)→(102.955635,102.4)→(103.6,103.044365)→(103.6,103.3)→(106,103.3)。
+Shove 模式錄到的結果一樣（wshove）。Highlight collisions 碰到東西時點擊不放（dhl）。
+
+**訊息面板**：「Routing Diff Pair: D_P, D_N / Resolved Netclass: Default」、Corner Style、Mode、「Track Width: 0.2000 (from netclass
+'Default' (diff pair))」（最小線寬時 (from board minimum track width)）、「Min Clearance: 0.2000 (from netclass 'Default')」、「Diff Pair
+Gap: 0.2500 (from netclass 'Default' (diff pair))」。
+
+**右鍵選單**（dctx）：單線有網路時的選單（pcbnew-context-router-net.md）多了 Select Differential Pair Dimensions：Use Net Class
+Values（勾著）、Use Custom Values…、分隔線（之後是預設清單，這個板子是空的）。**Differential Pair Dimensions** 對話框（dcust-dlg，
+257×232）：Width、Track gap、Via gap 三欄（初值是類別的 0.2／0.25／0.25，焦點在 Width、全選）、「Via gap same as track gap」（沒勾）、
+Cancel、OK。
+
+**畫面**：兩條線頭和單線一樣的顏色與間距外框，兩條的外框重疊處不會更亮（d0-mid：兩線之間 (68,70,73)）；兩條網路都提亮。
+
+**重播**：`route.oracle.test.ts` rec-pcb71 14 個、rec-pcb72 7 個實驗存檔都和 KiCad 相同（dhl、dctx、dnone、dnodp、dcust 沒有存檔）；
+Chromium `replay.cjs` 21/21。

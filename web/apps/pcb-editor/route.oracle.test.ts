@@ -49,10 +49,13 @@ const SCRIPTS: [string, string, number?][] = [
   // 推擠（16-I）：KiCad 的八角形頂點是整數 nm 算的（斜的段還要取整縮放），斜邊的頂點和我們差 1～3 nm（D16-9）
   ['rec-pcb69.sh', 'pcb69-', 4e-6],
   ['rec-pcb70.sh', 'pcb70-', 4e-6],
+  // 差分對（16-J）：KiCad 的出焊盤、直接收的點有 1 nm 的取整（D16-10）
+  ['rec-pcb71.sh', 'pcb71-', 2e-6],
+  ['rec-pcb72.sh', 'pcb72-', 2e-6],
 ];
 
 /** KiCad 也沒有放下任何東西的實驗（只看對話框、選單，或 Esc 取消）：比對我們同樣是空的。 */
-const EMPTY = new Set(['qdlg', 'ctxr', 'ctxi', 'qpow', 'qidle', ...'pairdlg plusi preset presetlbl sel1 selb seli sel selm selpos shiftv sixopen rsfp rsrat rsnone rsendfp ctrle0 fin3 unfp'.split(' ')]);
+const EMPTY = new Set(['qdlg', 'ctxr', 'ctxi', 'qpow', 'qidle', ...'pairdlg plusi preset presetlbl sel1 selb seli sel selm selpos shiftv sixopen rsfp rsrat rsnone rsendfp ctrle0 fin3 unfp dhl dctx dnone dnodp dcust'.split(' ')]);
 
 describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步驟重播）', () => {
   for (const [script, prefix, tol] of SCRIPTS) {
@@ -71,7 +74,7 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
   }
 
   it('每支腳本的實驗都讀到了', () => {
-    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41, 20, 30, 24, 4, 9, 6]);
+    expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41, 20, 30, 24, 4, 9, 6, 14, 7]);
   });
 });
 
