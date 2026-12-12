@@ -12,6 +12,7 @@ import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, select
 import { applyCleanupPlan, cleanupOptionsFrom, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from '../track-cleanup';
 import { ShoveEngine, ShoveStack } from '../track-shove';
 import { applyDrag, DragSession, dragStart, type DragMode } from '../track-drag';
+import { applyTuneEdit, deletePatternEdit, isTuningPattern, patternIndex, readPattern, regenerateEdit, stepTune, TUNE_TOLERANCE, tuneDefaults, TuneTool, type TuneEdit, type TuneSettings } from '../length-tune';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
 export const ROUTE_FIXTURES = new URL('../../../packages/pcb-core/fixtures/route/', import.meta.url).pathname;
@@ -67,9 +68,15 @@ export function recordedRuns(script: string): RecordedRun[] {
   for (const raw of text.split('\n')) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
-    const m = /^PREP='python3 \/rec\/routedemo\.py "[^"]*"\s*(.*?)\s*>\/dev\/null'$/.exec(line);
+    const m = /^PREP='python3 \/rec\/routedemo\.py "[^"]*"\s*(.*?)\s*>\/dev\/null'$/.exec(line) ?? /^PREP="python3 \/rec\/routedemo\.py \\"[^"]*\\"\s*(.*?)\s*>\/dev\/null"$/.exec(line);
     if (m) {
       prep = m[1]!.split(/\s+/).filter(Boolean);
+      continue;
+    }
+    // rec-pcb75：`tuned [sed]` 是 KiCad 存的 pcb74 t30（base-tuned）；給了 sed 時是改過目標長度的 base-tuned-upd
+    const tu = /^tuned(?:\s+'([^']*)')?$/.exec(line);
+    if (tu) {
+      prep = ['rules', 'tune', tu[1] ? 'tuned-upd' : 'tuned'];
       continue;
     }
     for (const st of splitStatements(line)) {
@@ -98,8 +105,9 @@ export function baseFiles(prep: readonly string[]): { board: string; project: st
     const via = prep.find((a) => a.startsWith('via='))?.slice(4);
     return { board: path.join(ROUTE_FIXTURES, `base-shove${prep.includes('stop') ? '-stop' : ''}${prep.includes('noq') ? '-noq' : ''}${via ? `-via${via}` : ''}.kicad_pcb`), project: null };
   }
+  if (prep.includes('tuned') || prep.includes('tuned-upd')) return { board: path.join(ROUTE_FIXTURES, prep.includes('tuned') ? 'base-tuned.kicad_pcb' : 'base-tuned-upd.kicad_pcb'), project: path.join(ROUTE_FIXTURES, 'rules-tune.kicad_pro') };
   if (prep.includes('routed')) return { board: path.join(ROUTE_FIXTURES, prep.includes('dirty') ? 'base-routed-dirty.kicad_pcb' : prep.includes('drag') ? 'base-routed-drag.kicad_pcb' : 'base-routed.kicad_pcb'), project: null };
-  const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff');
+  const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff' || a === 'tune');
   const zone = prep.includes('zone') ? '-zone' : '';
   const board = kind === 'quad' && prep.includes('six') ? 'six' : `${kind}${zone}`;
   return {
@@ -116,6 +124,16 @@ export function cursorAt(x: number, y: number, grid = 0.5): Vec2 {
   return { x: g(100 + (sx - 660) / 28.3), y: g(95 + (sy - 312) / 28.3) };
 }
 
+/**
+ * 游標的原始位置（不吸附格點；調長的起點、終點是它投影到走線上的點，16-K）：KiCad 實際的換算是 28.343313 px/mm、
+ * 螢幕 x 731 是板座標 102.5（rec-pcb74：x 95、100、110 的游標落在 95.020281、99.994999、109.979718）；y 照同樣的比例、
+ * 482 是 101（推定：y 94 落在線下 0.014、103 落在線上 0.024，t30／trev、tside、tcorner 的起始側合得上）。
+ */
+export function rawCursorAt(x: number, y: number): Vec2 {
+  const [sx, sy] = screenPx(x, y);
+  return { x: 102.5 + (sx - 731) / 28.343313, y: 101 + (sy - 482) / 28.343313 };
+}
+
 interface ProjectSizes {
   board?: { design_settings?: { track_widths?: number[]; via_dimensions?: { diameter: number; drill: number }[] } };
 }
@@ -127,8 +145,15 @@ export class RouteReplay {
   readonly tool: RouteTool;
   active = 'F.Cu';
   /** select＝沒有工具、track＝Route Single Track、via＝Place Vias。 */
-  mode: 'select' | 'track' | 'diff' | 'via' = 'select';
+  mode: 'select' | 'track' | 'diff' | 'via' | 'tune' = 'select';
   at: Vec2 = { x: 100, y: 100 };
+  /** 游標的原始位置（調長用）。 */
+  raw: Vec2 = { x: 100, y: 100 };
+  /** Tune Length of a Single Track（16-K）與它的設定（Ctrl+L、1～4 改）。 */
+  readonly tune: TuneTool;
+  tuneSettings: TuneSettings;
+  /** 開著的 Tuning Pattern Properties：Target Length 的文字（是否全選）、Corner style、Single-sided；edit＝E 改既有的圖樣。 */
+  private tuneDlg: { target: string; all: boolean; rounded: boolean; single: boolean; combo: boolean; edit: SList | null } | null = null;
   trackIdx = 0;
   viaIdx = 0;
   /** Q 設的自訂尺寸（16-D，rec-pcb62 qset）：useCustom 時線寬與過孔都用它。 */
@@ -218,6 +243,94 @@ export class RouteReplay {
       },
       finished: () => this.queueNext(),
     });
+    this.tuneSettings = tuneDefaults(project);
+    this.tune = new TuneTool({
+      board: () => this.board,
+      settings: () => this.tuneSettings,
+      layer: () => this.active,
+      members: () => new Set(patternIndex(this.doc.root).keys()),
+      pickTol: () => 0,
+      commit: (label, edit) => this.applyTune(label, edit),
+      changed: () => undefined,
+    });
+  }
+
+  /** 調長工具裡的鍵（Esc、1～4、Ctrl+L）；不是這些回傳 false。 */
+  private tuneKey(k: string): boolean {
+    const step = { '1': ['spacing', 1], '2': ['spacing', -1], '3': ['amp', 1], '4': ['amp', -1] } as const;
+    if (k in step) {
+      const [what, dir] = step[k as keyof typeof step];
+      this.tuneSettings = stepTune(this.tuneSettings, what, dir);
+      this.tune.refresh();
+      return true;
+    }
+    if (k === 'Escape') {
+      if (!this.tune.cancel()) {
+        this.tune.stop();
+        this.mode = 'select';
+      }
+      return true;
+    }
+    if (k === 'ctrl+l') {
+      const st = this.tuneSettings;
+      this.tuneDlg = { target: st.target === null ? '' : String(st.target), all: true, rounded: st.rounded, single: st.singleSided, combo: false, edit: null };
+      return true;
+    }
+    return false;
+  }
+
+  /** Tuning Pattern Properties 開著時的鍵：Ctrl+A 全選、下拉開著時 Up／Down 換、Enter 收下拉或按 OK、Esc 取消。 */
+  private tuneDialogKey(k: string): void {
+    const d = this.tuneDlg!;
+    if (d.combo) {
+      if (k === 'Up') d.rounded = false;
+      else if (k === 'Down') d.rounded = true;
+      else if (k === 'Return' || k === 'Escape') d.combo = false;
+      else throw new Error(`重播：下拉選單裡不支援的鍵 ${k}`);
+      return;
+    }
+    if (k === 'ctrl+a') {
+      d.all = true;
+      return;
+    }
+    if (k === 'Escape') {
+      this.tuneDlg = null;
+      return;
+    }
+    if (k !== 'Return') throw new Error(`重播：Tuning Pattern Properties 裡不支援的鍵 ${k}`);
+    this.tuneDlg = null;
+    const v = d.target.trim() === '' ? null : Number(d.target);
+    const target = v !== null && Number.isFinite(v) && v > 0 ? v : null;
+    if (d.edit) {
+      const info = readPattern(d.edit);
+      const t = target ?? info.settings.target ?? 0;
+      info.settings = { ...info.settings, target: t, rounded: d.rounded, singleSided: d.single };
+      info.targetMin = t - TUNE_TOLERANCE;
+      info.targetMax = t + TUNE_TOLERANCE;
+      this.applyTune('Edit Tuning Pattern', regenerateEdit(this.board, d.edit, info));
+      return;
+    }
+    this.tuneSettings = { ...this.tuneSettings, target, rounded: d.rounded, singleSided: d.single };
+    this.tune.refresh();
+  }
+
+  /** Edit › Update All Tuning Patterns（rec-pcb75 upd）。 */
+  private updateAllTuning(): void {
+    const label = 'Update All Tuning Patterns';
+    const pats = this.doc.root.lists().filter(isTuningPattern);
+    if (!pats.length) return;
+    this.editor.history.transaction(label, () => {
+      for (const g of pats) applyTuneEdit(this.editor, this.doc.root, label, regenerateEdit(this.doc.shape(), g), false);
+    });
+    this.board = this.doc.shape();
+    this.selection = [];
+  }
+
+  /** 調長的修改寫回板上（一步復原）。 */
+  applyTune(label: string, edit: TuneEdit): void {
+    applyTuneEdit(this.editor, this.doc.root, label, edit);
+    this.board = this.doc.shape();
+    this.selection = [];
   }
 
   /** 開著的 Select Layer 列出的層（測試用）。 */
@@ -268,6 +381,24 @@ export class RouteReplay {
       case 'move':
         this.moveTo(n[0]!, n[1]!);
         return;
+      // 調長（16-K，rec-pcb74）：tc＝先移到上方 0.5 再移過去點（KiCad 要游標動過才會點到走線）；tl＝Ctrl+L 打目標長度按 Enter
+      case 'tc':
+        this.moveTo(n[0]!, n[1]! - 0.5);
+        this.moveTo(n[0]!, n[1]!);
+        this.click();
+        return;
+      case 'tl':
+        this.key('ctrl+l');
+        this.step(`typ ${args[0]}`);
+        this.key('Return');
+        return;
+      // 對話框裡按名稱點勾選框（rec-pcb74 tsingle：press "$T" Single-sided）
+      case 'press': {
+        const name = s.trim().split(/\s+/).slice(2).join(' ');
+        if (this.tuneDlg && name === 'Single-sided') this.tuneDlg.single = !this.tuneDlg.single;
+        else throw new Error(`重播不支援的步驟：${s}`);
+        return;
+      }
       case 'glide':
         for (let i = 1; i <= 8; i++) this.moveTo(n[0]! + ((n[2]! - n[0]!) * i) / 8, n[1]! + ((n[3]! - n[1]!) * i) / 8);
         return;
@@ -305,6 +436,7 @@ export class RouteReplay {
       // 選單列：只認得 Route › Set Layer Pair…（rec-pcb63）
       case 'menu': {
         const m = quoted(s)[0];
+        if (m === 'Edit/Update All Tuning Patterns') return this.updateAllTuning();
         if (m === 'Tools/Cleanup Tracks & Vias...') {
           this.cleanDlg = { built: false };
           return;
@@ -315,6 +447,12 @@ export class RouteReplay {
         return;
       }
       case 'dlgclick':
+        // Tuning Pattern Properties 的 Corner style 下拉（rec-pcb74 tchamf：(534,247)）
+        if (this.tuneDlg) {
+          if (!(n[0]! >= 457 && n[0]! < 614 && n[1]! >= 240 && n[1]! < 285)) throw new Error(`重播：Tuning Pattern Properties 不認得的位置 (${n[0]},${n[1]})`);
+          this.tuneDlg.combo = true;
+          return;
+        }
         this.dialogClick(n[0]!, n[1]!);
         return;
       // Cleanup Tracks and Vias 的九個勾選框（rec-pcb65 的 opts）
@@ -353,6 +491,12 @@ export class RouteReplay {
       case 'typ': {
         if (this.pairDlg?.typing !== null && this.pairDlg?.typing !== undefined) {
           this.pairDlg.typing += s.trim().slice(3).trim();
+          return;
+        }
+        if (this.tuneDlg) {
+          const text = s.trim().slice(3).trim();
+          this.tuneDlg.target = this.tuneDlg.all ? text : this.tuneDlg.target + text;
+          this.tuneDlg.all = false;
           return;
         }
         const d = this.dlg;
@@ -461,6 +605,8 @@ export class RouteReplay {
 
   private moveTo(x: number, y: number): void {
     this.at = cursorAt(x, y);
+    this.raw = rawCursorAt(x, y);
+    if (this.mode === 'tune' && !this.tuneDlg) return this.tune.move(this.raw);
     if (this.drag) this.drag.update(this.at);
     else if ((this.mode === 'track' || this.mode === 'diff') && this.tool.routing) this.tool.move(this.at);
   }
@@ -497,6 +643,7 @@ export class RouteReplay {
       const y = screenPx(this.at.x, this.at.y)[1];
       return this.pickRow(Math.floor((y - this.sel.top - 35) / 25));
     }
+    if (this.mode === 'tune') return this.tune.click(this.raw);
     if (this.mode === 'track') {
       if (this.tool.routing) this.tool.click(this.at);
       else this.tool.begin(this.at);
@@ -521,6 +668,12 @@ export class RouteReplay {
     if (keep && items.some((it) => sel.has(it.kind === 'pad' ? it.pad.pad.node : it.kind === 'via' ? it.via.node : it.track.node))) return;
     // 過孔、走線、焊盤（走線蓋在焊盤上時選走線，rec-pcb65 upad-sel；pickAt 的順序）
     const it = items.find((x) => x.kind === 'via') ?? items.find((x) => x.kind === 'track') ?? items.find((x) => x.kind === 'pad');
+    // 點到 tuning pattern 的成員是選到整個圖樣（rec-pcb75 sel、selstr：蛇形後面剩下的直線也是成員）
+    const pat = it?.kind === 'track' ? patternIndex(this.doc.root).get(it.track.node.text('uuid') ?? '') : undefined;
+    if (pat) {
+      this.selection = [{ node: pat, kind: 'tuning' }];
+      return;
+    }
     if (it) {
       this.selection = [it.kind === 'pad' ? { node: it.pad.pad.node, kind: 'pad' } : it.kind === 'via' ? { node: it.via.node, kind: 'via' } : { node: it.track.node, kind: 'track' }];
       return;
@@ -654,6 +807,8 @@ export class RouteReplay {
   /** xdotool 的鍵名。 */
   key(k: string): void {
     if (this.dlg) return this.dialogKey(k);
+    if (this.tuneDlg) return this.tuneDialogKey(k);
+    if (this.mode === 'tune' && this.tuneKey(k)) return;
     if (this.dpDlg) {
       // Esc 取消；Enter 照欄位設好（欄位編輯還沒錄）
       if (k === 'Return') {
@@ -767,7 +922,27 @@ export class RouteReplay {
           this.selection = expandConnection(this.board, this.selection).map((node) => ({ node, kind: node.head === 'via' ? 'via' : 'track' }));
         return;
       case 'Delete':
+        if (this.mode === 'select' && this.selection.length === 1 && this.selection[0]!.kind === 'tuning') return this.applyTune('Delete', deletePatternEdit(this.board, this.selection[0]!.node));
         if (this.mode === 'select') this.removeCopper('Delete', selectedCopper(this.board, this.selection));
+        return;
+      // 熱鍵 7：Tune Length of a Single Track（16-K）
+      case '7':
+        if (this.tool.routing) this.tool.stop();
+        this.mode = 'tune';
+        this.selection = [];
+        return;
+      // E：選到 tuning pattern 時開 Tuning Pattern Properties（rec-pcb75 seledit）
+      case 'e': {
+        const it = this.selection[0];
+        if (this.mode !== 'select' || this.selection.length !== 1 || it?.kind !== 'tuning') throw new Error('重播只支援選到 tuning pattern 時的 E');
+        const info = readPattern(it.node);
+        this.tuneDlg = { target: String(info.settings.target ?? ''), all: true, rounded: info.settings.rounded, single: info.settings.singleSided, combo: false, edit: it.node };
+        return;
+      }
+      case 'ctrl+z':
+        this.editor.undo();
+        this.board = this.doc.shape();
+        this.selection = [];
         return;
       case 'shift+Delete':
         if (this.mode === 'select') this.removeCopper('Delete Full Track', fullTrackSelection(this.board, this.selection));
@@ -854,6 +1029,39 @@ export class RouteReplay {
         throw new Error(`重播不支援的鍵：${k}`);
     }
   }
+}
+
+/** 板上的 tuning pattern（去掉 uuid 與成員清單、合併空白；成員另外只比個數）。 */
+export function tuningItems(root: SList): string[] {
+  return root
+    .lists()
+    .filter(isTuningPattern)
+    .map((n) => {
+      const members = n.child('members')?.atoms().length ?? 0;
+      return `${serialize(n).replace(/\(uuid "[^"]*"\)/g, '').replace(/\(members[^)]*\)/g, '').replace(/\s+/g, ' ').trim()} members=${members}`;
+    })
+    .sort();
+}
+
+/**
+ * 不靠排序的比對（調長，16-K）：KiCad 的振幅和我們差幾十 nm，排序後的順序可能不同；每個 want 找一個形狀相同、數字都在
+ * tol 內的 got。last_tuning_length 另外容許 lenTol（KiCad 量弧長多算的部分，D16-11）。相同時回傳 want，否則回傳 got。
+ */
+export function matchItemsLoose(got: string[], want: string[], tol: number, lenTol = tol): string[] {
+  if (got.length !== want.length) return got;
+  const num = /-?\d+(?:\.\d+)?/g;
+  const shape = (x: string): string => x.replace(num, '#');
+  const left = got.map((g) => ({ g, sh: shape(g), n: g.match(num)?.map(Number) ?? [], used: false }));
+  for (const w of want) {
+    const sh = shape(w);
+    const nw = w.match(num)?.map(Number) ?? [];
+    // last_tuning_length 的數字位置
+    const li = w.includes('last_tuning_length') ? (w.slice(0, w.indexOf('(last_tuning_length')).match(num)?.length ?? -1) : -1;
+    const hit = left.find((x) => !x.used && x.sh === sh && x.n.every((v, k) => Math.abs(v - nw[k]!) <= (k === li ? lenTol : tol) + 1e-12));
+    if (!hit) return got;
+    hit.used = true;
+  }
+  return want;
 }
 
 /** 板上的走線、弧與過孔（去掉 uuid、合併空白、排序；KiCad 依 uuid 排，順序不比）。 */

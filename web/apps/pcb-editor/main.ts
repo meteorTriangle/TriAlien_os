@@ -133,6 +133,7 @@ import {
   PCBNEW_SCOPES,
   PCB_CONTEXT_ACTIONS,
   PCB_ROUTER_MENUS,
+  PCB_TUNER_MENU,
   COORD_ROW,
   PropertyGrid,
   SelectionFilter,
@@ -197,6 +198,8 @@ import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
+import { applyTuneEdit, deletePatternEdit, isTuningPattern, netLength, patternIndex, readPattern, regenerateEdit, stepTune, TUNE_TOLERANCE, tuneDefaults, TuneTool, type PatternInfo, type TuneSettings } from './length-tune';
+import { drawTunePreview, TunePopupEl, tuningPropertiesDialog } from './tune-ui';
 import { diffPairSizeDialog, drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, selectedRoutePads, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type DiffPairSize, type RouterSettings, type ViaType } from './route-tool';
 import { applyDrag, DragSession, dragStart, type DragMode } from './track-drag';
 import { ShoveEngine, ShoveStack, shoveHidden } from './track-shove';
@@ -284,7 +287,7 @@ const constraints = { ...DEFAULT_CONSTRAINTS };
 let filling = false;
 /** 佈線工具：單線（X）或差分對（6，16-J）。 */
 const routeTool = (): boolean => tool === 'track' || tool === 'diffpair';
-let tool: 'select' | 'track' | 'diffpair' | 'via' | 'draw' | 'text' | 'tbox' | 'zone' | 'dim' | 'point' | 'barcode' | 'table' = 'select';
+let tool: 'select' | 'track' | 'diffpair' | 'tune' | 'via' | 'draw' | 'text' | 'tbox' | 'zone' | 'dim' | 'point' | 'barcode' | 'table' = 'select';
 /** Draw Filled Zones／Draw Rule Areas：哪一種，與對話框按 OK 之後正在畫外框的區域設定。 */
 let zoneKind: ZoneKind = 'copper';
 let pendingZone: ZoneSpec | null = null;
@@ -331,6 +334,9 @@ let selected: Pickable[] = [];
  */
 let gidx: GroupIndex = { groups: [], parentOf: new Map(), byUuid: new Map() };
 let groupPicks = new Map<SList, Pickable>();
+/** tuning pattern（16-K）：generated 節點的可選取物件（外框＝base line 往兩側各 max_amplitude＋線寬一半，rec-pcb75 sel）與成員 → 圖樣。 */
+let tunePicks = new Map<SList, Pickable>();
+let tuneOfMember = new Map<SList, SList>();
 let enteredGroup: SList | null = null;
 /** 選取的物件高亮後的批次（選取改變或場景重建時重編）。 */
 let selCompiled: CompiledBoard | null = null;
@@ -476,6 +482,44 @@ async function openDiffPairSize(): Promise<void> {
   routeChanged();
 }
 
+/** Ctrl+L（調長工具中）：Tuning Pattern Properties 改工具的設定，拉蛇形中立刻照新的設定重算（rec-pcb73 tset）。 */
+async function openTuneSettings(): Promise<void> {
+  const r = await tuningPropertiesDialog(tuneSettings());
+  canvas.focus();
+  if (!r) return;
+  tuneSettingsCur = r;
+  tuner.refresh();
+}
+
+/** 選到 tuning pattern 按 E（或雙擊）：改屬性後照 base line 重做（rec-pcb75 seledit：目標 25 → 和 t25 相同）。 */
+async function editTuningPattern(g: SList): Promise<void> {
+  const info = readPattern(g);
+  const r = await tuningPropertiesDialog(info.settings);
+  if (!r) return;
+  const t = r.target ?? info.settings.target ?? 0;
+  regenerateTuning(g, { ...info, settings: { ...r, target: t }, targetMin: t - TUNE_TOLERANCE, targetMax: t + TUNE_TOLERANCE }, 'Edit Tuning Pattern');
+}
+
+/** 照新設定重新產生一個 tuning pattern，保持選取（E 的對話框、Properties 面板）。 */
+function regenerateTuning(g: SList, next: PatternInfo, label: string): void {
+  applyTuneEdit(editor, doc.root, label, regenerateEdit(board, g, next));
+  docChanged();
+  const ng = doc.root.lists().find((n) => isTuningPattern(n) && uuidOf(n) === uuidOf(g));
+  const pk = ng && tunePicks.get(ng);
+  if (pk) setSelection([pk]);
+}
+
+/** Edit › Update All Tuning Patterns（rec-pcb75 upd：形狀照 target_length，狀態照存檔的 min／max）。 */
+function updateAllTuning(): void {
+  const pats = doc.root.lists().filter(isTuningPattern);
+  if (!pats.length) return;
+  const label = 'Update All Tuning Patterns';
+  editor.history.transaction(label, () => {
+    for (const g of pats) applyTuneEdit(editor, doc.root, label, regenerateEdit(doc.shape(), g), false);
+  });
+  docChanged();
+}
+
 async function openCustomSize(): Promise<void> {
   const r = await trackViaSizeDialog(customSize);
   if (!r) return;
@@ -581,6 +625,44 @@ const router = new RouteTool({
   },
   finished: () => routeQueueNext(),
 });
+
+/**
+ * Tune Length of a Single Track（16-K，熱鍵 7，length-tune.ts）：設定在第一次用時取專案的預設（Board Setup › Tuning
+ * Patterns），之後 Ctrl+L、1～4 改的值在這次編輯中保留（推定：KiCad 存在工具裡）。
+ */
+let tuneSettingsCur: TuneSettings | null = null;
+const tuneSettings = (): TuneSettings => (tuneSettingsCur ??= tuneDefaults(project));
+let tuneMembersCache: { root: unknown; board: BoardShape; set: Set<string> } | null = null;
+function tuneMembers(): Set<string> {
+  if (tuneMembersCache?.board !== board) tuneMembersCache = { root: doc.root, board, set: new Set(patternIndex(doc.root).keys()) };
+  return tuneMembersCache.set;
+}
+const tuner = new TuneTool({
+  board: () => board,
+  settings: tuneSettings,
+  layer: () => model.active,
+  members: tuneMembers,
+  pickTol: () => 4 / view.scale,
+  commit: (label, edit) => {
+    applyTuneEdit(editor, doc.root, label, edit);
+    docChanged();
+  },
+  changed: () => {
+    tuneHiCompiled = null;
+    requestDraw();
+    syncTunePopup();
+  },
+});
+/** 調長工具待命時游標下那條網路（同一層）的高亮（KiCad 的 t30-click：(200,52,52) → (238,194,194)）。 */
+let tuneHiCompiled: CompiledBoard | null = null;
+let tunePopup: TunePopupEl | null = null;
+function syncTunePopup(): void {
+  if (!tunePopup) return;
+  if (tool !== 'tune' || !cursorInside || !hoverRaw) return tunePopup.show(null, null);
+  const { w, h: hh } = canvasSize();
+  const flip = model.flip ? -1 : 1;
+  tunePopup.show(tuner.popup(), { x: w / 2 + flip * (hoverRaw.x - view.cx) * view.scale, y: hh / 2 + (hoverRaw.y - view.cy) * view.scale });
+}
 
 /**
  * Route Selected（Shift+X）、Route Selected From Other End（Shift+E）、Attempt Finish Selected（Shift+F），rec-pcb64：
@@ -762,6 +844,9 @@ const canvas = h('canvas', { class: 'pcb-canvas', tabindex: 0 });
 /** 畫布上方的資訊列（KiCad 的警告，例如 Add Items 選到焊盤時）：幾秒後自動收起（推定）。 */
 const infoBarEl = h('div', { class: 'pcb-infobar', role: 'status', hidden: true });
 const cursorCanvas = h('canvas', { class: 'pcb-cursor', 'aria-hidden': 'true' });
+/** 調長工具的長度小框（tune-ui 的 TunePopupEl）放在這裡。 */
+const tunePopupHost = h('div', { class: 'pcb-tune-popup-host' });
+tunePopup = new TunePopupEl(tunePopupHost);
 /** 游標在畫布外時不畫十字線。 */
 let cursorInside = false;
 
@@ -999,7 +1084,7 @@ function draw(): void {
     lastDrawMs = st.ms;
     (window as unknown as { __pcbDraw?: unknown }).__pcbDraw = st;
     // 瀏覽器測試用：世界座標 → 畫布座標
-    (window as unknown as { __pcbView?: unknown }).__pcbView = { ...view, w, h: hh, flip: model.flip, netHi, hover };
+    (window as unknown as { __pcbView?: unknown }).__pcbView = { ...view, w, h: hh, flip: model.flip, netHi, hover, tool };
     drawCursor();
     if (lastDrawMs > 30) {
       const bmp = snapshot?.bitmap.width === pw && snapshot.bitmap.height === ph ? snapshot.bitmap : Object.assign(document.createElement('canvas'), { width: pw, height: ph });
@@ -1077,6 +1162,18 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
         placedSegments: board.tracks.filter((t) => placed.has(t.node)).map((t) => ({ a: t.start, b: t.end, mid: t.kind === 'arc' ? t.mid : undefined, width: t.width, layer: t.layer })),
       });
     }
+  } else if (tool === 'tune') {
+    const clearance = netclassRules(project, tuner.plan?.tl.line.net ?? '').clearance;
+    if (!drawTunePreview(c, tuner, scale, { layerColor: (l) => palette.layers[l]?.hex ?? '#c83434', clearance })) {
+      const hv = tuner.plan ? { net: tuner.plan.tl.line.net, layer: tuner.plan.tl.line.layer } : tuner.hover ? { net: tuner.hover.net, layer: tuner.hover.tl.line.layer } : null;
+      if (hv) {
+        if (!tuneHiCompiled) {
+          const nodes = new Set(board.tracks.filter((t) => (t.net ?? '') === hv.net && t.layer === hv.layer).map((t) => t.node));
+          tuneHiCompiled = highlight(scene.prims.filter((p) => !!p.node && nodes.has(p.node)));
+        }
+        drawItems(c, tuneHiCompiled.items, scale, visibleBoxOf(w, hh), la);
+      }
+    }
   } else if (tool === 'via' && hover && cursorInside) {
     // Place Vias：跟著游標的過孔和放下後一樣（rec-pcb52 via1-moving、via2-moving）
     const v = viaAt(hover);
@@ -1094,6 +1191,7 @@ const GROUP_BOX_SELECTED = '#ff90f0';
 const GROUP_BOX_ENTERED = '#ff26e2';
 const GROUP_BOX_MARGIN = 0.25;
 function drawGroupBoxes(c: CanvasRenderingContext2D): void {
+  drawTuningBoxes(c);
   const sel = new Set<SList>(selected.filter((it) => it.kind === 'group').map((it) => it.node));
   const gs = new Set<SList>(sel);
   if (enteredGroup) gs.add(enteredGroup);
@@ -1120,6 +1218,28 @@ function drawGroupBoxes(c: CanvasRenderingContext2D): void {
     c.strokeRect(l, top, w, Math.abs(y2 - y1));
     const name = g.argText(0) ?? '';
     if (name) drawGroupTitle(c, name, l, top, w, Math.hypot(t.a, t.b) / lw, lw);
+  }
+  c.restore();
+}
+
+/** 選到的 tuning pattern：白色 1 px 的虛線框（rec-pcb75 sel：4 px 線、2 px 空）。 */
+function drawTuningBoxes(c: CanvasRenderingContext2D): void {
+  const boxes = selected.filter((it) => it.kind === 'tuning').map((it) => it.box);
+  if (!boxes.length) return;
+  const t = c.getTransform();
+  const lw = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  const off = lw % 2 ? 0.5 : 0;
+  const px = (x: number, y: number): [number, number] => [Math.round(t.a * x + t.c * y + t.e) + off, Math.round(t.b * x + t.d * y + t.f) + off];
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 1;
+  c.lineWidth = lw;
+  c.strokeStyle = '#ffffff';
+  c.setLineDash([4 * lw, 2 * lw]);
+  for (const b of boxes) {
+    const [x1, y1] = px(b.minX, b.minY);
+    const [x2, y2] = px(b.maxX, b.maxY);
+    c.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
   }
   c.restore();
 }
@@ -1721,7 +1841,7 @@ const highlight = (ps: readonly Prim[]): CompiledBoard =>
 function resolveSelection(): void {
   if (!selected.length) return;
   const byUuid = new Map<string, Pickable>();
-  for (const it of [...picks.items, ...groupPicks.values()]) {
+  for (const it of [...picks.items, ...groupPicks.values(), ...tunePicks.values()]) {
     const u = uuidOf(it.node);
     if (u) byUuid.set(u, it);
   }
@@ -1746,6 +1866,8 @@ function propsHost(): PropsHost {
     edit: (name, targets, fn) => editNodes(name, targets, fn),
     rules: { clearance: cls?.clearance ?? constraints.minClearanceMm, trackWidth: cls?.track_width ?? 0.2, minTrackWidth: constraints.minTrackWidthMm, minAnnular: constraints.minAnnularRingMm },
     trackStats: (node) => trackStats(board, node, boardStackup()),
+    tuningLength: (node) => netLength(board, readPattern(node).net),
+    tuningEdit: (node, info) => regenerateTuning(node, info, 'Edit Tuning Pattern'),
   };
 }
 
@@ -1818,6 +1940,7 @@ function netNameOf(node: SList): string {
 /** 訊息面板上的物件描述（KiCad 的 GetItemDescription）。焊盤：「Pad 1 [N3] of P1 on F.Cu」；群組：「Unnamed Group, 2 members」。 */
 function selectionDescription(it: Pickable): string {
   const n = it.node;
+  if (it.kind === 'tuning') return `Tuning Pattern ${readPattern(n).net}`;
   if (it.kind === 'group') {
     const name = n.argText(0) ?? '';
     // 有名稱的群組的寫法沒有錄到（推定）
@@ -1856,6 +1979,33 @@ const topOf = (it: Pickable): SList => it.fp ?? it.node;
 function rebuildGroups(): void {
   gidx = groupIndex(doc.root);
   groupPicks = new Map();
+  tunePicks = new Map();
+  tuneOfMember = new Map();
+  const byUuidTrack = new Map(board.tracks.map((t) => [t.uuid ?? uuidOf(t.node) ?? '', t] as const));
+  for (const g of doc.root.lists()) {
+    if (!isTuningPattern(g)) continue;
+    const info = readPattern(g);
+    for (const u of info.members) {
+      const t = byUuidTrack.get(u);
+      if (t) tuneOfMember.set(t.node, g);
+    }
+    const half = info.settings.maxAmp + info.width / 2;
+    const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    for (let i = 0; i + 1 < info.base.length; i++) {
+      const p0 = info.base[i]!;
+      const p1 = info.base[i + 1]!;
+      const l = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1;
+      const nx = (-(p1.y - p0.y) / l) * half;
+      const ny = ((p1.x - p0.x) / l) * half;
+      for (const q of [p0, p1]) for (const k of [-1, 1]) {
+        b.minX = Math.min(b.minX, q.x + k * nx);
+        b.maxX = Math.max(b.maxX, q.x + k * nx);
+        b.minY = Math.min(b.minY, q.y + k * ny);
+        b.maxY = Math.max(b.maxY, q.y + k * ny);
+      }
+    }
+    tunePicks.set(g, { node: g, kind: 'tuning', strokes: [], fills: [], box: Number.isFinite(b.minX) ? b : { minX: 0, minY: 0, maxX: 0, maxY: 0 }, locked: false });
+  }
   for (const g of gidx.groups) {
     const ls = groupLeaves(gidx, g)
       .map((n) => picks.byNode.get(n))
@@ -1879,13 +2029,16 @@ function rebuildGroups(): void {
   }
 }
 
-const pickOfNode = (n: SList): Pickable | undefined => picks.byNode.get(n) ?? groupPicks.get(n);
+const pickOfNode = (n: SList): Pickable | undefined => picks.byNode.get(n) ?? groupPicks.get(n) ?? tunePicks.get(n);
 
 /**
  * 點到（或框到）群組的成員：換成群組；進入群組後換成群組底下那一層（rec-pcb29 grpsel：點 P2 選到群組；grpbox：框住一個成員
  * 也選到群組；grpenter：進入後點 P2 選到 P2）。封裝的子物件（焊盤、欄位）不換（推定，沒有錄到）。
  */
 function promote(it: Pickable): Pickable {
+  // tuning pattern 的成員（蛇形與後面剩下的直線）選到整個圖樣（rec-pcb75 sel、selstr；外面的段不是成員，seltrk）
+  const tp = tuneOfMember.get(it.node);
+  if (tp && tunePicks.get(tp)) return tunePicks.get(tp)!;
   // 群組裡封裝的焊盤也選到群組（rec-pcb31 grppad-sel：點 P2 的焊盤是 Group，grpdragpad：從焊盤拖曳整個群組）
   const g = selectableGroupOf(gidx, it.fp ?? it.node, enteredGroup);
   return (g && groupPicks.get(g)) || it;
@@ -1895,6 +2048,13 @@ function promote(it: Pickable): Pickable {
 function expandGroups(items: readonly Pickable[]): Pickable[] {
   const out = new Set<Pickable>();
   for (const it of items) {
+    if (it.kind === 'tuning') {
+      for (const [m, g] of tuneOfMember) if (g === it.node) {
+        const p = picks.byNode.get(m);
+        if (p) out.add(p);
+      }
+      continue;
+    }
     if (it.kind !== 'group') {
       out.add(it);
       continue;
@@ -2206,6 +2366,19 @@ async function openCleanupTracks(): Promise<void> {
 /** Delete：頂層物件整個刪除；封裝的欄位與焊盤不能刪（KiCad 在板上也不讓刪）。 */
 function deleteSelection(): void {
   if (!selected.length || moving) return;
+  // tuning pattern：成員拿掉、base line 換回直線（rec-pcb75 seldel）；和其他物件一起選時其他的照常刪（推定）
+  const pats = selected.filter((it) => it.kind === 'tuning');
+  if (pats.length) {
+    const rest = selected.filter((it) => it.kind !== 'tuning');
+    editor.history.transaction('delete', () => {
+      for (const g of pats) applyTuneEdit(editor, doc.root, 'delete', deletePatternEdit(doc.shape(), g.node), false);
+      const others = expandGroups(rest.filter((it) => !it.fp)).map((it) => it.node).filter((n) => doc.root.items.includes(n));
+      if (others.length) editor.remove(others, doc.root, 'delete');
+    });
+    selected = [];
+    docChanged();
+    return;
+  }
   if (selected.some((it) => it.node.head === 'table_cell')) selected = promoteCells(selected);
   const units = selected.filter((it) => !it.fp);
   // 群組：成員與群組（含巢狀的子群組）一起刪除（rec-pcb29 grpdel）；刪掉的物件從所屬的群組拿掉（推定，見 detachPlan）
@@ -2510,9 +2683,13 @@ function endTools(): void {
   pendingZone = null;
   const wasRouting = router.routing;
   router.stop();
+  if (tool === 'tune') {
+    tuner.stop();
+    tunePopup?.show(null, null);
+  }
   routeQueue = null;
   routeBase = null;
-  if (routeTool() || tool === 'via') setStatus('');
+  if (routeTool() || tool === 'via' || tool === 'tune') setStatus('');
   tool = 'select';
   updatePreview();
   if (wasRouting) routeChanged();
@@ -2688,6 +2865,17 @@ async function openGroupDialog(g: SList): Promise<void> {
 }
 
 async function openItemDialog(it: Pickable): Promise<boolean> {
+  if (it.kind === 'tuning') {
+    if (dialogOpen) return true;
+    dialogOpen = true;
+    try {
+      await editTuningPattern(it.node);
+    } finally {
+      dialogOpen = false;
+      canvas.focus();
+    }
+    return true;
+  }
   if (it.kind === 'group') {
     if (dialogOpen) return true;
     dialogOpen = true;
@@ -3260,6 +3448,8 @@ function contextKindOf(it: Pickable): PcbItemKind {
       return 'text';
     case 'group':
       return groupLibId(it.node) ? 'group-linked' : 'group';
+    case 'tuning':
+      return 'tuning';
     default:
       return null;
   }
@@ -3277,6 +3467,12 @@ function openContextMenu(e: MouseEvent, p: { x: number; y: number }): void {
   // Break Track 切在按右鍵的位置（吸附格點，rec-pcb65 brk、brkr）
   ctxPoint = snap(p);
   if (ctxMenu && routeTool() && !moving && !picking) return openRouterMenu(e);
+  if (ctxMenu && tool === 'tune' && !moving && !picking) {
+    // 調長工具（rec-pcb73 tctx：待命與拉蛇形中相同）
+    const dyn: Record<string, DynamicItem> = {};
+    ctxMenu.open(viewSubmenus(PCB_TUNER_MENU, dyn), e.clientX, e.clientY, dyn);
+    return;
+  }
   if (!ctxMenu || tool !== 'select' || moving || picking) return;
   ctxClearOnCancel = false;
   const tol = 4 / view.scale;
@@ -3781,6 +3977,28 @@ async function main(): Promise<void> {
     if (actions.via === 'key' && hover && cursorInside && !router.routing) router.beginDiffPair(hover);
     requestDraw();
   }, undefined, () => tool === 'diffpair');
+  // 調長（16-K，rec-pcb73／74／75）：熱鍵 7；1～4 改 spacing、振幅；Ctrl+L 屬性對話框
+  a('pcbnew.LengthTuner.TuneSingleTrack', () => {
+    if (tool !== 'tune') {
+      endTools();
+      setSelection([]);
+      tool = 'tune';
+    }
+    setStatus('Tune Length of a Single Track');
+    if (hoverRaw && cursorInside) tuner.move(hoverRaw);
+    requestDraw();
+  }, undefined, () => tool === 'tune');
+  const tuneStep = (what: 'spacing' | 'amp', dir: 1 | -1): void => {
+    tuneSettingsCur = stepTune(tuneSettings(), what, dir);
+    tuner.refresh();
+  };
+  a('pcbnew.lengthTuner.SpacingIncrease', () => tuneStep('spacing', 1), () => tool === 'tune');
+  a('pcbnew.lengthTuner.SpacingDecrease', () => tuneStep('spacing', -1), () => tool === 'tune');
+  a('pcbnew.lengthTuner.AmplIncrease', () => tuneStep('amp', 1), () => tool === 'tune');
+  a('pcbnew.lengthTuner.AmplDecrease', () => tuneStep('amp', -1), () => tool === 'tune');
+  a('pcbnew.LengthTuner.Settings', () => void openTuneSettings(), () => tool === 'tune');
+  // Edit › Update All Tuning Patterns（rec-pcb75 upd）：每個圖樣照 base line 與 target_length 重做
+  a('pcbnew.Generator.regenerateAllTuning', () => updateAllTuning());
   a('pcbnew.InteractiveDrawing.via', () => {
     if (tool !== 'via') {
       endTools();
@@ -3853,6 +4071,12 @@ async function main(): Promise<void> {
       // 佈線中：丟掉沒固定的部分，還在工具裡（rec-pcb52 x5-esc1）；再按一次才離開
       router.cancel();
       setStatus('Route Single Track');
+      requestDraw();
+      actions.notify();
+      return;
+    } else if (tool === 'tune' && tuner.cancel()) {
+      // 拉蛇形中：取消這一次，還在工具裡；待命時再按才離開（rec-pcb74 每個實驗都是 Esc Esc）
+      setStatus('Tune Length of a Single Track');
       requestDraw();
       actions.notify();
       return;
@@ -4106,7 +4330,7 @@ async function main(): Promise<void> {
     menubar.el,
     tbTop.el,
     tbAux.el,
-    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-center' }, h('div', { class: 'pcb-stage' }, canvas, cursorCanvas, infoBarEl), netPane.el), tbRight.el, dock.right, dbUi.pane.el),
+    h('div', { class: 'kui-workspace' }, dock.left, tbLeft.el, h('div', { class: 'pcb-center' }, h('div', { class: 'pcb-stage' }, canvas, cursorCanvas, infoBarEl, tunePopupHost), netPane.el), tbRight.el, dock.right, dbUi.pane.el),
     msgPanel.el,
     h('div', { class: 'statusbar pcb-statusbar' }, h('span', { class: 'pcb-st-lead' }), statusZoom, statusXY, statusDelta, statusGrid, statusUnits, statusMsg),
   );
@@ -4174,6 +4398,11 @@ function attachMouse(): void {
     }
     if (tool === 'dim') {
       dimTool.click(world(pos(e)));
+      return;
+    }
+    if (tool === 'tune') {
+      // 調長：游標的原始位置（不吸附格點）投影到走線上
+      tuner.click(world(pos(e)));
       return;
     }
     if (routeTool()) {
@@ -4257,6 +4486,7 @@ function attachMouse(): void {
   canvas.addEventListener('pointerleave', () => {
     cursorInside = false;
     drawCursor();
+    syncTunePopup();
   });
   canvas.addEventListener('pointermove', (e) => {
     lastClient = { x: e.clientX, y: e.clientY };
@@ -4308,6 +4538,7 @@ function attachMouse(): void {
     syncStatus();
     if (routeTool() && router.routing && hover) router.move(hover);
     else if (tool === 'via') requestDraw();
+    else if (tool === 'tune' && hoverRaw) tuner.move(hoverRaw);
   });
   canvas.addEventListener('pointerup', (e) => {
     if (drag) {

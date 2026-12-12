@@ -3,6 +3,7 @@
 // 所以只錄到畫面上看得到的列；KiCad 下面還有的列（例如過孔的 Teardrops 其餘欄位）沒有列出。
 // 可編輯的列寫回檔案的方式：數值四捨五入到 nm；`(locked yes)` 的位置照語料庫（走線在 width 後、封裝在名稱後），
 // 過孔的位置沒看過，放在 layers 後（推定）。
+import { readPattern, TUNE_TOLERANCE, type PatternInfo, type TuneSettings } from './length-tune';
 import { SList, sym, yesNo, type BoardShape } from '@webos/eda-core';
 import { childPosition, groupMembers, groupName, relayoutTable, setGroupName, dimFormat, dimType, dimensionValue, formatDimension, itemPosition, mm, nm, opMm, polyPoints, transformChild, transformItem, updateDimensionText, type EditCtx, type Pickable, type Pt } from '@webos/pcb-core';
 import type { FpItem } from '@webos/fp-editor';
@@ -30,6 +31,10 @@ export interface PropsHost {
   rules: { clearance: number; trackWidth: number; minTrackWidth: number; minAnnular: number };
   /** 走線的 Routed Length 與 Copper Area（16-G，copper-area.ts）。 */
   trackStats?(node: SList): { routed: number; area: number } | null;
+  /** tuning pattern 那條網路的走線長度（16-K，訊息面板的 Routed Length）。 */
+  tuningLength?(node: SList): number;
+  /** 改 tuning pattern 的設定後重新產生蛇形（16-K，Properties 面板的 Pattern Properties）。 */
+  tuningEdit?(node: SList, info: PatternInfo): void;
 }
 
 const r6 = (v: number): number => mm(nm(v));
@@ -886,6 +891,8 @@ export function kindTitle(it: Pickable): string {
       return 'Dimension';
     case 'group':
       return 'Group';
+    case 'tuning':
+      return 'Tuning Pattern';
     case 'other':
       return it.node.head === 'point' ? 'Point' : it.node.head === 'barcode' ? 'Barcode' : it.node.head === 'table_cell' ? 'Table Cell' : it.node.head === 'table' ? 'Table' : 'Item';
     default:
@@ -904,8 +911,62 @@ export function rowsFor(it: Pickable, host: PropsHost): RowGroup[] {
   return groups;
 }
 
+/**
+ * Tuning Pattern（rec-pcb75 sel 的截圖）：Basic Properties、Technical Layers、Pattern Properties。Pattern Properties 改了
+ * 照新設定重新產生蛇形（和 E 的對話框一樣）；位置、終點、層、寬度與網路只顯示。
+ */
+function tuningRows(it: Pickable, host: PropsHost): RowGroup[] {
+  const n = it.node;
+  const info = readPattern(n);
+  const st = info.settings;
+  const row = rowMaker(noop);
+  const edit = host.tuningEdit;
+  const re = (patch: Partial<TuneSettings>, extra: Partial<PatternInfo> = {}) =>
+    edit ? () => edit(n, { ...info, ...extra, settings: { ...st, ...patch } }) : undefined;
+  const set = (name: string, type: Row['type'], value: number | boolean | string, fn: (v: number | boolean | string) => (() => void) | undefined, extra: Partial<Row> = {}): Row =>
+    edit ? row(name, type, value, (v) => fn(v)?.(), extra) : roRow(name, type, value);
+  const len = (v: unknown, lo = 0): number | null => (Number.isFinite(Number(v)) && Number(v) >= lo ? r6(Number(v)) : null);
+  const pos = (name: string, v: number, coord: 'x' | 'y'): Row => ({ ...roRow(name, 'length', v), coord });
+  return [
+    {
+      name: 'Basic Properties',
+      rows: [
+        pos('Position X', info.origin.x, 'x'),
+        pos('Position Y', info.origin.y, 'y'),
+        roRow('Locked', 'bool', isLocked(n)),
+        roRow('Layer', 'text', host.layerName(info.layer)),
+        roRow('Width', 'length', info.width),
+        roRow('Net', 'text', info.net),
+      ],
+    },
+    { name: 'Technical Layers', rows: [roRow('Soldermask', 'bool', false), roRow('Soldermask Margin', 'text', '')] },
+    {
+      name: 'Pattern Properties',
+      rows: [
+        pos('End X', info.end.x, 'x'),
+        pos('End Y', info.end.y, 'y'),
+        roRow('Tuning Mode', 'text', 'Single track'),
+        set('Min Amplitude', 'length', st.minAmp, (v) => (len(v) != null ? re({ minAmp: len(v)! }) : undefined)),
+        set('Max Amplitude', 'length', st.maxAmp, (v) => (len(v) != null ? re({ maxAmp: len(v)! }) : undefined)),
+        set('Initial Side', 'choice', info.side === 'left' ? 'Left' : 'Right', (v) => re({}, { side: v === 'Left' ? 'left' : 'right' }), { choices: ['Left', 'Right'] }),
+        set('Min Spacing', 'length', st.spacing, (v) => (len(v) != null && Number(v) > 0 ? re({ spacing: len(v)! }) : undefined)),
+        set('Corner Radius %', 'int', st.radius, (v) => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100 ? re({ radius: Number(v) }) : undefined)),
+        set('Target Length', 'length', st.target ?? 0, (v) => {
+          const t = len(v);
+          return t == null ? undefined : re({ target: t }, { targetMin: t - TUNE_TOLERANCE, targetMax: t + TUNE_TOLERANCE });
+        }),
+        set('Override Custom Rules', 'bool', st.overrideRules, (v) => re({ overrideRules: v === true })),
+        set('Single-sided', 'bool', st.singleSided, (v) => re({ singleSided: v === true })),
+        set('Rounded', 'bool', st.rounded, (v) => re({ rounded: v === true })),
+      ],
+    },
+  ];
+}
+
 function baseRows(it: Pickable, host: PropsHost): RowGroup[] {
   switch (it.kind) {
+    case 'tuning':
+      return tuningRows(it, host);
     case 'track':
     case 'arc':
       return trackRows(it, host);
@@ -953,6 +1014,20 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
   const net = n.text('net') ?? '';
   const ruleClr: [string, string] = [`Min Clearance: ${f4(host.rules.clearance)}`, '(from )'];
   switch (it.kind) {
+    // tuning pattern（16-K，rec-pcb75 sel：Routed Length 是整條網路，Target Length 來自圖樣的屬性）
+    case 'tuning': {
+      const info = readPattern(n);
+      const routed = host.tuningLength?.(n);
+      return [
+        ['Type', 'Tuning Pattern'],
+        ['Net', info.net],
+        ['Resolved Netclass', 'Default'],
+        ['Layer', host.layerName(info.layer)],
+        ['Width', f4(info.width)],
+        ...(routed === undefined ? [] : [['Routed Length', f4(routed)] as [string, string]]),
+        [`Target Length: ${f4(info.settings.target ?? 0)}`, '(from tuning pattern properties)'],
+      ];
+    }
     case 'track':
     case 'arc': {
       const s = { x: num(n, 'start'), y: num(n, 'start', 1) };

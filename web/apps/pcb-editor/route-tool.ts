@@ -1447,14 +1447,13 @@ function endsDiagonal(s: HeadSeg): boolean {
  * 佈線中線頭的顏色：層色調飽和、調亮（F.Cu (200,52,52) → (224,22,25)、B.Cu (77,127,196) → (20,108,229)，
  * rec-pcb53 f1-end、lay-pgdn 量到的；兩者都是 HSV 的 S≈0.9、V≈0.88–0.9）。
  */
-export function routeHeadColor(hex: string): string {
+export function routeHeadColor(hex: string, v = 0.885): string {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
   if (!m) return hex;
   const [r, g, b] = [1, 2, 3].map((i) => Number.parseInt(m[i]!, 16) / 255) as [number, number, number];
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   if (max - min < 1e-6) return hex;
-  const v = 0.885;
   const s = 0.905;
   const lo = v * (1 - s);
   const k = (c: number): number => Math.round((lo + ((c - min) / (max - min)) * (v - lo)) * 255);

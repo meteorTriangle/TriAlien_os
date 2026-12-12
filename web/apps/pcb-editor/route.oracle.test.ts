@@ -5,9 +5,9 @@
 // 比較板上的走線與過孔（uuid 不比，順序不比：KiCad 依 uuid 排）。
 import { describe, expect, it } from 'vitest';
 import { fs, path } from '@webos/eda-core/testing/env';
-import { expectedItems, matchItems, recordedRuns, RouteReplay, ROUTE_FIXTURES, routedItems } from './testing/route-replay';
+import { expectedItems, matchItems, matchItemsLoose, recordedRuns, RouteReplay, ROUTE_FIXTURES, routedItems, tuningItems } from './testing/route-replay';
 import { nextLayerPair, readLayerPairPresets, writeLayerPairPresets } from './layer-pair';
-import { BoardDoc } from '@webos/eda-core';
+import { BoardDoc, parse } from '@webos/eda-core';
 import { cleanupPlan, cleanupOptionsFrom } from './track-cleanup';
 import { fmtArea, trackStats, tracksArea, tracksLength } from './copper-area';
 import { defaultStackup } from '@webos/pcb-core';
@@ -75,6 +75,33 @@ describe('手動佈線與 KiCad 10.0.8 的存檔相同（照錄製腳本的步�
 
   it('每支腳本的實驗都讀到了', () => {
     expect(SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([13, 11, 7, 5, 6, 7, 3, 8, 18, 27, 41, 20, 30, 24, 4, 9, 6, 14, 7]);
+  });
+});
+
+// 調長（16-K，rec-pcb73／74／75）：KiCad 量弧長時每個弧多算約 1e-5，振幅比我們小 2～4e-5、蛇形之間還差 10～25 nm
+// （D16-11），走線比對容許 6e-5、不靠排序；tuning pattern 的欄位也比（last_tuning_length 容許 1e-3）。
+const TUNE_SCRIPTS: [string, string][] = [
+  ['rec-pcb73.sh', 'pcb73-'],
+  ['rec-pcb74.sh', 'pcb74-'],
+  ['rec-pcb75.sh', 'pcb75-'],
+];
+
+describe('調長與 KiCad 10.0.8 的存檔相同（16-K，照錄製腳本的步驟重播）', () => {
+  for (const [script, prefix] of TUNE_SCRIPTS) {
+    for (const run of recordedRuns(script)) {
+      it(`${script} ${run.name}`, () => {
+        const file = `${prefix}${run.name}.kicad_pcb`;
+        const want = expectedItems(file);
+        const s = RouteReplay.forRun(run).run(run.steps);
+        expect(matchItemsLoose(routedItems(s.root), want, 6e-5)).toEqual(want);
+        const wantT = tuningItems(parse(fs.readFileSync(path.join(ROUTE_FIXTURES, file), 'utf8')));
+        expect(matchItemsLoose(tuningItems(s.root), wantT, 6e-5, 1e-3)).toEqual(wantT);
+      });
+    }
+  }
+
+  it('每支腳本的實驗都讀到了', () => {
+    expect(TUNE_SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([3, 10, 9]);
   });
 });
 

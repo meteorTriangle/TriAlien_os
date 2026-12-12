@@ -538,6 +538,27 @@
 .pcb-diff-pair-size .kd-buttons { padding: 15px 12px 10px; gap: 6px; }
 .pcb-diff-pair-size .kd-buttons .kd-btn { width: 85px; }
 
+/* Tuning Pattern Properties（16-K，rec-pcb73 tset-dlg：967×347；元件用絕對位置，見 tune-ui.ts） */
+.kd-dialog.pcb-tune-props { width: 967px; min-width: 0; }
+.pcb-tune-props .kd-body { padding: 0; }
+.pcb-tune-body { position: relative; width: 965px; height: 293px; }
+.pcb-tune-body .kd-text { box-sizing: border-box; }
+.pcb-tune-body .kd-label, .pcb-tune-body .kd-units { line-height: 17px; white-space: nowrap; }
+.pcb-tune-body .kd-disabled { color: #a0a0a0; }
+.pcb-tune-body .kd-checkbox { white-space: nowrap; }
+.pcb-tune-props .kd-buttons { padding: 10px 16px 10px; gap: 6px; }
+.pcb-tune-props .kd-buttons .kd-btn { width: 85px; height: 34px; }
+
+/* 調長工具的長度小框（rec-pcb74 t30-click：320×47，底 (223,225,225)、邊 (135,139,140)；值紅 #990000、綠 #006600） */
+.pcb-tune-popup-host { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pcb-tune-popup { position: absolute; display: flex; gap: 0; padding: 3px 6px 2px; background: #dfe1e1; border: 1px solid #878b8c; box-shadow: 1px 1px 0 #29313800; color: #2e3436; font: 12px sans-serif; pointer-events: none; white-space: nowrap; }
+.pcb-tune-popup[hidden] { display: none; }
+.pcb-tune-popup > div { padding-right: 24px; }
+.pcb-tune-popup > div:last-child { padding-right: 4px; }
+.pcb-tune-pop-label { font-size: 12px; line-height: 17px; }
+.pcb-tune-pop-value { font-size: 17px; line-height: 22px; color: #006600; letter-spacing: 0.5px; }
+.pcb-tune-pop-value.pcb-tune-bad { color: #990000; }
+
 /* Select Layer（16-E，rec-pcb63 sel：170×158，列高 25，色塊 20 寬；第一列在框內 (16,35)） */
 .kd-dialog.pcb-select-layer { width: 170px; min-width: 170px; }
 .pcb-select-layer .kd-body { padding: 15px 15px 15px 15px; border-bottom: 2px solid var(--kd-sep, #d5d5d5); gap: 0; }

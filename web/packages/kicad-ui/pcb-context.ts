@@ -21,6 +21,8 @@ import routerNetMd from './kicad10/pcbnew-context-router-net.md?raw';
 import shapeMd from './kicad10/pcbnew-context-shape.md?raw';
 import textMd from './kicad10/pcbnew-context-text.md?raw';
 import trackMd from './kicad10/pcbnew-context-track.md?raw';
+import tunerMd from './kicad10/pcbnew-context-tuner.md?raw';
+import tuningMd from './kicad10/pcbnew-context-tuning.md?raw';
 import tracksMd from './kicad10/pcbnew-context-tracks.md?raw';
 import viaMd from './kicad10/pcbnew-context-via.md?raw';
 import zoneMd from './kicad10/pcbnew-context-zone.md?raw';
@@ -51,7 +53,9 @@ export type PcbContextKind =
   | 'group-entered'
   | 'group-pad'
   | 'zone'
-  | 'shape';
+  | 'shape'
+  /** 選到 tuning pattern（16-K，rec-pcb75 selctx）：Grouping 的 Ungroup Items 可用、多了 Update All Tuning Patterns。 */
+  | 'tuning';
 
 export const PCB_CONTEXT_MENUS: Readonly<Record<PcbContextKind, MenuEntry[]>> = {
   none: parseMenuMarkdown(noneMd),
@@ -72,7 +76,11 @@ export const PCB_CONTEXT_MENUS: Readonly<Record<PcbContextKind, MenuEntry[]>> = 
   'group-pad': parseMenuMarkdown(groupPadMd),
   zone: parseMenuMarkdown(zoneMd),
   shape: parseMenuMarkdown(shapeMd),
+  tuning: parseMenuMarkdown(tuningMd),
 };
+
+/** Tune Length of a Single Track 工具的右鍵選單（16-K，rec-pcb73 tctx-idle、tctx：待命與拉蛇形中相同）。 */
+export const PCB_TUNER_MENU: MenuEntry[] = parseMenuMarkdown(tunerMd);
 
 /**
  * Route Single Track 工具的右鍵選單（rec-pcb62，16-D）：`routing` 是佈線中（ctxr），`idle` 是工具待命、還沒開始（ctxi，
@@ -220,12 +228,18 @@ export const PCB_CONTEXT_ACTIONS: Readonly<Record<string, string>> = {
   'Track Corner Mode/Track Corner Mode Arc 90': 'pcbnew.InteractiveRouter.SwitchRoundingArc90',
   'Interactive Router Settings': 'pcbnew.InteractiveRouter.SettingsDialog',
   'Update All Tuning Patterns': 'pcbnew.Generator.regenerateAllTuning',
+  // 調長工具的選單（PCB_TUNER_MENU）
+  'Increase Spacing': 'pcbnew.lengthTuner.SpacingIncrease',
+  'Decrease Spacing': 'pcbnew.lengthTuner.SpacingDecrease',
+  'Increase Amplitude': 'pcbnew.lengthTuner.AmplIncrease',
+  'Decrease Amplitude': 'pcbnew.lengthTuner.AmplDecrease',
+  'Length Tuning Settings': 'pcbnew.LengthTuner.Settings',
 };
 
 registerMenuLabels(PCB_CONTEXT_ACTIONS);
 
 /** 選取中的一個物件的種類（App 依節點判斷）；`null` 是沒有記錄的物件（標註、表格、條碼、圖片…）。 */
-export type PcbItemKind = 'footprint' | 'pad' | 'track' | 'via' | 'text' | 'group' | 'group-linked' | 'zone' | 'shape' | null;
+export type PcbItemKind = 'footprint' | 'pad' | 'track' | 'via' | 'text' | 'group' | 'group-linked' | 'zone' | 'shape' | 'tuning' | null;
 
 const SINGLE: readonly PcbContextKind[] = ['footprint', 'pad', 'track', 'via', 'text', 'zone', 'shape'];
 

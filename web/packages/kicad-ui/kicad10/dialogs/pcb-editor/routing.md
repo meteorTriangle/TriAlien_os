@@ -611,3 +611,52 @@ Cancel、OK。
 
 **重播**：`route.oracle.test.ts` rec-pcb71 14 個、rec-pcb72 7 個實驗存檔都和 KiCad 相同（dhl、dctx、dnone、dnodp、dcust 沒有存檔）；
 Chromium `replay.cjs` 21/21。
+
+## 單線長度調校（16-K，rec-pcb73／74／75）
+
+錄製：`scripts/kicad10-ui/dialogs/rec-pcb73.sh`（工具、對話框、右鍵選單 3 個）、`rec-pcb74.sh`（蛇形的形狀 10 個）、`rec-pcb75.sh`（選取、
+編輯、刪除、Update All、復原 9 個）。routedemo `rules tune`：L1 是 A1 (92.5,94) → B1 (112.5,94) 一段長 20、線寬 0.2；L2 是 A2
+(92.5,100) → (104,100) → (107,103) → B2 (112.5,103)。rec-pcb75 從 t30 的存檔（`tuned`）開始，upd 再把 target_length 改成 25。
+
+**工具**（Route › Tune Length of a Single Track，熱鍵 7）：待命時游標下的走線所在網路提亮，旁邊的小框顯示「current length｜min｜max」
+（沒有目標時 min、max 是 ---）。點一下是起點：游標的**原始位置**（不吸附格點）投影到走線上（t0：x 95 → 95.020281，
+是畫面像素換回去的座標）。之後游標投影到同一串走線上的點是終點，兩點之間（base line，含中間的轉角，tcorner）換成蛇形；
+再點一下放下，工具還開著。Esc 取消這一次，待命時 Esc 離開工具。從右往左拉時 base line 也是從右往左（trev）。蛇形放在
+游標那一側（行進方向的右或左，tside、trev：存成 initial_side）。點既有蛇形的成員什麼都不做（tagain）。**沒有 Target Length**
+（Ctrl+L 對話框的欄位是空的，預設）時不放蛇形、不存東西（t0）。
+
+**1～4**（tkeys）：1／2 增減 spacing、3／4 增減最大振幅，一次 0.05（3、4、4、1、2、2 之後振幅 0.95、spacing 0.55）。
+
+**Tuning Pattern Properties**（Ctrl+L 或右鍵 Length Tuning Settings…，tset-dlg，967×293）：左邊示意圖；Target Length（空的，焦點）
+／Target Delay（灰、ps）兩個選項、Override custom rules；Minimum amplitude (A) 0.2、Maximum amplitude (A) 1、Spacing (s) 0.6、
+Corner style（Fillet／Chamfer）、Radius (r) 80 %、Single-sided；Cancel、OK。值來自專案的 `tuning_pattern_settings.single_track_defaults`。
+OK 後目標的 min／max 是目標 ∓ 0.1。
+
+**蛇形**（spacing s、r = s/2 × Radius%、振幅 A；u 沿行進方向）：腳 k 在 u = r + k·s，轉彎是圓角 → 頂上 s−2r 平段 → 圓角。
+雙邊轉彎輪流在兩側；圓角時中間的腳在基線切開，第 1、N−1 隻腳還在 r 處切開（t30，36 段）；最後圓角回到基線、平段到
+(N+1)·s，剩下的直線是另一段。單邊（tsingle）奇數的轉彎回到基線。Chamfer（tchamf）轉角是長 r√2 的斜線、中間不切開、
+最後平段和剩下的直線合成一段。一段直線放得下 floor(L/s) − 1 個；個數從最大振幅開始依序扣掉增加的長度，第一次夠了就停
+（單邊取最少的奇數個）；之後所有轉彎用同一個振幅讓總長剛好是目標（t30：29.999981、t25：25.000016）。放不下時放滿、振幅
+最大，狀態 too_short（t100：61.056264）。
+
+**存檔**：`(generated (uuid) (type tuning_pattern) (name "Tuning Pattern") (layer) (base_line (pts …)) (corner_radius_percent)
+(end) (initial_side) (is_time_domain no) (last_diff_pair_gap 0.18) (last_netname) (last_status tuned／too_short／too_long)
+(last_track_width) (last_tuning_length) (max_amplitude) (min_amplitude) (min_spacing) (origin) (override_custom_rules)
+(rounded) (single_sided) (target_delay 1000000) (target_delay_max 1000000) (target_delay_min 0) (target_length)
+(target_length_max) (target_length_min) (target_skew 0) (target_skew_max 0.1) (target_skew_min -0.1) (tuning_mode "single")
+(members …))`，成員照 uuid 排序；放在走線之後、embedded_fonts 之前。起點與終點所在的走線切開，外面那段照行進方向。
+
+**選取**（sel、selstr、seltrk）：點蛇形的任何成員（包括 base line 上剩下的直線，selstr）選到整個 tuning pattern（虛線外框）；Properties 面板（Tuning Pattern）：Basic
+Properties（Position X／Y＝origin、Locked、Layer、Width、Net）、Technical Layers（Soldermask、Soldermask Margin）、Pattern
+Properties（End X／Y、Tuning Mode（灰，Single track）、Min Amplitude、Max Amplitude、Initial Side、Min Spacing、Corner Radius %、
+Target Length、Override Custom Rules、Single-sided、Rounded）。點 base line 外面的走線只選那段走線（seltrk）。右鍵選單見
+`pcbnew-context-tuning.md`。**E**（seledit）：同一個對話框，OK 後照新的目標重做（25：21 段）。**Delete**（seldel）：成員拿掉，
+base line 換回直線，和兩頭共線的走線合成一段（L1 變回 (92.5,94)→(112.5,94)）。**Edit › Update All Tuning Patterns**（upd）：
+形狀照 target_length 重做，狀態照存檔的 target_length_min／max（目標 25、min／max 還是 29.9／30.1 → too_short）。**Ctrl+Z**
+（undo）一次復原整個蛇形。
+
+**畫面**（t30-mid）：原來的走線 (255,23,23)、蛇形 (224,22,25)，整條外面一圈 (72,74,76) 的間距外框（每側＝間距），整條原走線
+上一條 1 像素的中心線 (255,175,22)。待命時的右鍵選單見 `pcbnew-context-tuner.md`。
+
+**重播**：`route.oracle.test.ts` rec-pcb73 3 個、rec-pcb74 10 個、rec-pcb75 9 個實驗存檔都和 KiCad 相同（座標容許 6e-5、
+last_tuning_length 1e-3，D16-11）；Chromium `replay.cjs` 22/22。

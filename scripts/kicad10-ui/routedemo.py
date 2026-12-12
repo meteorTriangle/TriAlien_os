@@ -32,6 +32,7 @@
 #   routed drag（16-H，rec-pcb67，拖曳）：同 routed，但 N3 改成 F 面 (93,98)→(97,98)→(99,100)、過孔 (99,100)、B 面 →(106,107)
 #     （routed 的 N3 斜線在 (102,103) 和 N4 交叉，拖曳實驗要一塊沒有短路的板子）。
 #   shove（16-I，rec-pcb69，推擠）：見 board_shove()；shove stop 在匯流排下面加一個焊盤。
+#   tune（16-K／16-L，長度調校）：見 board_tune()；已經佈好的單線與差分對。
 # 例：routedemo.py /tmp/x rules obst
 import os
 import sys
@@ -185,6 +186,29 @@ def board_shove() -> str:
     ])
 
 
+def board_tune() -> str:
+    # 16-K／16-L：L1 直線 A1 (92.5,94) → B1 (112.5,94)，長 20；L2 有轉角 A2 (92.5,100) → (104,100) → (107,103) → B2 (112.5,103)；
+    # 差分對 K_P／K_N S6 (92.5,106.5)／(92.5,107.5) → T6 (112.5,…)，照 KiCad 的出焊盤（直走 0.900001 再 45° 收到間距 0.25），
+    # 平行段 y=106.775／107.225；差分對 M_P／M_N S7 (92.5,110)／(92.5,111) → T7 的 M_N 往左移 1 mm，M_N 短 1 mm（偏移調校用）。
+    pair = lambda p, n, dx=0: [(1, 0, 0, p, 'smd', 1.2, 0.6), (2, dx, 1, n, 'smd', 1.2, 0.6)]
+
+    def dp(net, y0, y1, x1):
+        # 從 (92.5,y0) 出焊盤收到 y1，平行到 x1 − 1.175，再收回 y0 進 (x1,y0)
+        a = 93.400001
+        b = round(x1 - 1.175, 6)
+        return [seg((92.5, y0), (a, y0), net), seg((a, y0), (93.675001, y1), net), seg((93.675001, y1), (b, y1), net),
+                seg((b, y1), (round(x1 - 0.900001, 6), y0), net), seg((round(x1 - 0.900001, 6), y0), (x1, y0), net)]
+    return wrap([
+        smd1('A1', 92.5, 94, 'L1'), smd1('B1', 112.5, 94, 'L1'), seg((92.5, 94), (112.5, 94), 'L1'),
+        smd1('A2', 92.5, 100, 'L2'), smd1('B2', 112.5, 103, 'L2'),
+        seg((92.5, 100), (104, 100), 'L2'), seg((104, 100), (107, 103), 'L2'), seg((107, 103), (112.5, 103), 'L2'),
+        fp('S6', 'PAIR', (92.5, 106.5), pair('K_P', 'K_N')), fp('T6', 'PAIR', (112.5, 106.5), pair('K_P', 'K_N')),
+        *dp('K_P', 106.5, 106.775, 112.5), *dp('K_N', 107.5, 107.225, 112.5),
+        fp('S7', 'PAIR', (92.5, 110), pair('M_P', 'M_N')), fp('T7', 'PAIR', (112.5, 110), pair('M_P', 'M_N', -1)),
+        *dp('M_P', 110, 110.275, 112.5), *dp('M_N', 111, 110.725, 111.5),
+    ])
+
+
 def seg(a, b, net, layer='F.Cu'):
     return f'(segment (start {a[0]} {a[1]}) (end {b[0]} {b[1]}) (width 0.2) (layer "{layer}") (net "{net}") {uid()})'
 
@@ -261,9 +285,9 @@ def board() -> str:
 
 out = sys.argv[1]
 args = set(sys.argv[2:])
-kind = next((k for k in ('obst', 'quad', 'diff', 'shove') if k in args), 'closeup')
+kind = next((k for k in ('obst', 'quad', 'diff', 'shove', 'tune') if k in args), 'closeup')
 os.makedirs(out, exist_ok=True)
-open(os.path.join(out, 'closeup.kicad_pcb'), 'w').write({'closeup': board, 'obst': board_obst, 'quad': board_quad, 'diff': board_diff, 'shove': board_shove}[kind]())
+open(os.path.join(out, 'closeup.kicad_pcb'), 'w').write({'closeup': board, 'obst': board_obst, 'quad': board_quad, 'diff': board_diff, 'shove': board_shove, 'tune': board_tune}[kind]())
 PRO_RULES = '''{
   "board": {"design_settings": {"track_widths": [0.0, 0.5], "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": 0.8, "drill": 0.4}]}},
   "meta": {"filename": "closeup.kicad_pro", "version": 3},
@@ -287,7 +311,7 @@ PRO_RULES = '''{
 HS = ('      {"name": "HS", "clearance": 0.2, "track_width": 0.2, "via_diameter": 0.6, "via_drill": 0.3, "microvia_diameter": 0.3, "microvia_drill": 0.1,\n'
       '       "diff_pair_width": 0.15, "diff_pair_gap": 0.2, "diff_pair_via_gap": 0.25, "wire_width": 6, "bus_width": 12, "line_style": 0, "priority": 1,\n'
       '       "pcb_color": "rgba(0, 0, 0, 0.000)", "schematic_color": "rgba(0, 0, 0, 0.000)"},\n')
-ASSIGN = {'closeup': '{"N1": "Power"}', 'obst': '{"X1": "Power"}', 'quad': '{}', 'diff': '{"E+": "HS", "E-": "HS"}', 'shove': '{}'}[kind]
+ASSIGN = {'closeup': '{"N1": "Power"}', 'obst': '{"X1": "Power"}', 'quad': '{}', 'diff': '{"E+": "HS", "E-": "HS"}', 'shove': '{}', 'tune': '{}'}[kind]
 pro = PRO_RULES.replace('"netclass_assignments": {"N1": "Power"}', f'"netclass_assignments": {ASSIGN}')
 if kind == 'diff':
     pro = pro.replace('    "classes": [\n', '    "classes": [\n' + HS)

@@ -243,6 +243,12 @@ const PCBNEW_HOTKEY_ONLY = [
   'pcbnew.InteractiveRouter.SwitchPosture',
   'pcbnew.InteractiveRouter.UndoLastSegment',
   'pcbnew.InteractiveDrawing.deleteLastPoint',
+  // 調長工具（16-K）：1／2 增減 spacing、3／4 增減振幅、Ctrl+L 屬性（工具的右鍵選單也有）
+  'pcbnew.lengthTuner.SpacingIncrease',
+  'pcbnew.lengthTuner.SpacingDecrease',
+  'pcbnew.lengthTuner.AmplIncrease',
+  'pcbnew.lengthTuner.AmplDecrease',
+  'pcbnew.LengthTuner.Settings',
   // 預定義尺寸（16-0 瀏覽器重播 rec-pcb54 tw、vw 時發現沒接上）
   'pcbnew.EditorControl.trackWidthInc',
   'pcbnew.EditorControl.trackWidthDec',

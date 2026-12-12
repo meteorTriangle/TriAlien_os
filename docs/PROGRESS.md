@@ -10,6 +10,12 @@
 
 ## Phase 16：PCB 進階佈線與調校 — 進行中
 
+- **2026-12-12**：**16-K 單線長度調校**（D16-11）。
+  - **Tune Length of a Single Track（熱鍵 7）**：游標移到走線上顯示目前長度，點起點、拉到終點，中間換成蛇形，長度剛好是目標；再點一下放下。
+  - **Length Tuning Settings（Ctrl+L）**：Tuning Pattern Properties 對話框，設目標長度、振幅、間距、圓角或斜角、單邊。沒設目標長度時不放蛇形（和 KiCad 一樣）。
+  - **1～4**：調間距與振幅。
+  - **蛇形存成 tuning pattern**：存檔和 KiCad 相同；點蛇形選到整個圖樣，E 改設定、Delete 刪掉並換回直線、Properties 面板可改、Edit › Update All Tuning Patterns 全部重做。
+  - **畫面**：預覽、長度小框、選取框照 KiCad。
 - **2026-12-12**：**16-J 差分對**（D16-10）。
   - **Route Differential Pair（熱鍵 6）**：在 _P／_N 或 +／− 成對網路的焊盤上按 6，兩條線一起佈；線寬、間距來自網路類別的差分對設定。
   - **出焊盤與收尾**：照 KiCad 先直走再 45° 收到線距；游標移到對方那一對焊盤上時自動接進去，點一下完成。End 結束。
