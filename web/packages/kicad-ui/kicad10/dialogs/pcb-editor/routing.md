@@ -660,3 +660,47 @@ base line 換回直線，和兩頭共線的走線合成一段（L1 變回 (92.5,
 
 **重播**：`route.oracle.test.ts` rec-pcb73 3 個、rec-pcb74 10 個、rec-pcb75 9 個實驗存檔都和 KiCad 相同（座標容許 6e-5、
 last_tuning_length 1e-3，D16-11）；Chromium `replay.cjs` 22/22。
+
+## 差分對長度與偏移調校（16-L，rec-pcb76／77／78）
+
+錄製：`scripts/kicad10-ui/dialogs/rec-pcb76.sh`（待命、對話框、右鍵選單、dp30、偏移 sk0、8 在單線上 5 個）、`rec-pcb77.sh`
+（差分對的目標、哪一條、哪一側、Chamfer、刪除、E、偏移的長短與目標 13 個）、`rec-pcb78.sh`（最大振幅、目標比現在短、網路類別
+間距、線寬不同 5 個；`SEDPRO`／`SEDPCB` 產生後再改專案檔或板子）。routedemo `rules tune`：K_P／K_N 是 S6 → T6，平行段
+y=106.775／107.225（x 93.675001～111.325，兩條一樣長 20.227818）；M_P／M_N 是 S7 → T7，平行段 y=110.275／110.725，M_N 的
+T7 焊盤往左 1 mm（短 1 mm）。
+
+**工具**：Route › Tune Length of a Differential Pair（熱鍵 8）、Tune Skew of a Differential Pair（熱鍵 9）。待命、點起點、拉、
+再點放下都和單線（7）一樣；游標下那條線和它的對方一起提亮。右鍵選單和單線完全一樣（dpidle-ctx、dp30-ctx）。8 在不是差分對的線上什麼都不做（不提亮、沒有小框、點了也不開始，dpl1；9 推定一樣）。小框：差分對是「current length」（點的那條），偏移是「current skew」（這條減對方）；不在範圍內時那個值是紅的。
+
+**Tuning Pattern Properties**：差分對（dpidle-dlg）和單線同一個框，示意圖是兩條線，值來自 `diff_pair_defaults`（spacing 1）。偏移
+（skidle-dlg，982 寬）：Target Skew（預設 0，焦點）／Target Skew Delay，第二欄起往右 15 px，示意圖是一條線一個凸起，值來自
+`diff_pair_skew_defaults`（spacing 0.6）。OK 時偏移的目標 ≤ 0 存成 0、範圍 0～2147.483647（sktn 打 -0.5、ska2 不改 0），> 0 時
+範圍是目標 ∓ 0.1（sktp 0.5 → 0.4／0.6）。
+
+**差分對的蛇形**（d＝兩條線距離的一半 0.225）：中心線（兩條 base line 的中點）照單線的方法排，spacing 1、r＝s/2×Radius%＝0.4；
+振幅範圍是 [最小振幅＋d, 最大振幅＋d]（dp100：中心線 1.225）。每條線是中心線往兩側移 d，圓弧是同心弧（0.175／0.625）；兩條
+一樣長，目標套在點的那條（dpn 點 K_N 一樣）。中間的腳在 ±d（兩條線原來的位置）切開，第 1 隻腳起點那側換成 r、第 N−1 隻腳
+最後一個轉彎那側換成 r（dp30）。蛇形在中心線的游標那一側（dpdown、dpn）。**Chamfer**（dpchamf）：每條線先照中心線的直角折線
+移開，在每個轉角切 45°：內側的線切 r−d、外側的切 r+3d−2√2·d；腳不切開、最後平段和剩下的直線合成一段；個數和振幅照這條線
+實際的長度（和圓角一樣 5 個）。**存檔**：多 `base_line_coupled`（對方那條線上的對應點），`last_diff_pair_gap 0.25`（＝2d−線寬），
+`tuning_mode "diff_pair"`，成員是兩條線的走線。**Delete**（dpdel）兩條都換回直線；**E**（dpedit）照新目標重做兩條。
+
+**偏移**：只動點的那條，一定是單邊、在離開對方的那一側（sk0：游標在 M_N 上方，蛇形還是往下）；長度是這條減對方，振幅讓
+偏移剛好是目標。振幅小於 2r 時 r 變成 A/2、腳長 0（sk0：A 0.437968、r 0.218984）。`base_line_coupled` 的終點是點下之後第一次
+移動游標的投影（skjump：跳到 108 也一樣），存 `last_diff_pair_gap 0.18`、`target_length 1000000`（max 1000000、min 0）、
+`target_skew`（＋min／max）、`tuning_mode "diff_pair_skew"`；last_tuning_length 是偏移。
+
+**障礙物**（skshort、ska2、skgap、dpm）：往板框那邊的振幅停在銅離板框 0.5（Board Setup 的 copper edge clearance）加板框線寬
+一半的位置（M_N 頂端 111.375：A 0.65），和最大振幅（ska2 是 2）、網路類別的差分對間距（skgap 0.4）無關。差分對（dpm）只有
+往板框那側停在 0.65，另一側照目標放大；KiCad 那側的 4 個振幅每個不一樣（1.118432、1.101042、1.066254、0.927146），我們用
+同一個（平均 1.053243，總長相同）。
+
+**目標比現在短**（tlong、dplong、skp）：base line 換成直線段（單線一段、差分對兩條各一段），照樣存成 tuning pattern，狀態 too_long。
+
+**選取**：點在圖樣的範圍裡就選到整個圖樣，不必碰到銅（dpdel：點在蛇形的腳中間）；點到同一個圖樣的好幾個成員也直接選到它
+（sk0-sel）。範圍（虛線框）是 base line 每一段（不往前後延伸）往兩側最大振幅＋線寬一半；差分對以中心線為準再加 2d（dp30-sel：
+107 ± 1.55）。Properties 面板的 Tuning Mode 是 Differential pair／Diff pair skew，偏移多一列 Target Skew；Net 是排序後第一個網路
+（K_N）。訊息面板：差分對是「Nets：K_N, K_P」「Routed Lengths：30.0000 mm, 30.0000 mm」「Target Length」，偏移是「Target Skew」。
+
+**重播**：`route.oracle.test.ts` rec-pcb76 5 個、rec-pcb77 12 個、rec-pcb78 4 個實驗存檔和 KiCad 相同；dpm 比個數、往板框那側
+與 tuning pattern；skw（M_N 線寬 0.3）不比（D16-12）。Chromium `replay.cjs` 21/22（dpm 同上）。

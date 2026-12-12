@@ -1,6 +1,6 @@
 # PCB Editor — context menu: length tuner
 
-> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定）以 AT-SPI 自動產生，請勿手動編輯：Tune Length of a Single Track（熱鍵 7）工具中按右鍵的情境選單；待命與拉蛇形中相同（rec-pcb73 tctx-idle、tctx）。
+> 由 `scripts/kicad10-ui/record.sh` 從 KiCad 10.0.8（英文介面、預設設定）以 AT-SPI 自動產生，請勿手動編輯：Tune Length of a Single Track（熱鍵 7）工具中按右鍵的情境選單；待命與拉蛇形中相同（rec-pcb73 tctx-idle、tctx）。差分對長度（8）、偏移（9）的選單完全一樣（rec-pcb76 dpidle-ctx、dp30-ctx）。
 > ☐／☑：勾選項目與當時狀態；（停用）：當時不可用；`鍵`：選單上顯示的快捷鍵。
 
 ## 選單

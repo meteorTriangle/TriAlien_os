@@ -548,6 +548,9 @@
 .pcb-tune-body .kd-checkbox { white-space: nowrap; }
 .pcb-tune-props .kd-buttons { padding: 10px 16px 10px; gap: 6px; }
 .pcb-tune-props .kd-buttons .kd-btn { width: 85px; height: 34px; }
+/* 偏移模式（rec-pcb76 skidle-dlg：982 寬） */
+.kd-dialog.pcb-tune-props.pcb-tune-skew { width: 982px; }
+.pcb-tune-skew .pcb-tune-body { width: 980px; }
 
 /* 調長工具的長度小框（rec-pcb74 t30-click：320×47，底 (223,225,225)、邊 (135,139,140)；值紅 #990000、綠 #006600） */
 .pcb-tune-popup-host { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }

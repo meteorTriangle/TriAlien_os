@@ -3,7 +3,7 @@
 // 所以只錄到畫面上看得到的列；KiCad 下面還有的列（例如過孔的 Teardrops 其餘欄位）沒有列出。
 // 可編輯的列寫回檔案的方式：數值四捨五入到 nm；`(locked yes)` 的位置照語料庫（走線在 width 後、封裝在名稱後），
 // 過孔的位置沒看過，放在 layers 後（推定）。
-import { readPattern, TUNE_TOLERANCE, type PatternInfo, type TuneSettings } from './length-tune';
+import { readPattern, SKEW_UNSET_MAX, TUNE_MODE_LABEL, TUNE_TOLERANCE, type PatternInfo, type TuneSettings } from './length-tune';
 import { SList, sym, yesNo, type BoardShape } from '@webos/eda-core';
 import { childPosition, groupMembers, groupName, relayoutTable, setGroupName, dimFormat, dimType, dimensionValue, formatDimension, itemPosition, mm, nm, opMm, polyPoints, transformChild, transformItem, updateDimensionText, type EditCtx, type Pickable, type Pt } from '@webos/pcb-core';
 import type { FpItem } from '@webos/fp-editor';
@@ -31,8 +31,8 @@ export interface PropsHost {
   rules: { clearance: number; trackWidth: number; minTrackWidth: number; minAnnular: number };
   /** 走線的 Routed Length 與 Copper Area（16-G，copper-area.ts）。 */
   trackStats?(node: SList): { routed: number; area: number } | null;
-  /** tuning pattern 那條網路的走線長度（16-K，訊息面板的 Routed Length）。 */
-  tuningLength?(node: SList): number;
+  /** tuning pattern 成員的網路（照名稱排序）與各自的走線長度（16-K／16-L，訊息面板的 Routed Length(s)、Net）。 */
+  tuningLengths?(node: SList): [string, number][];
   /** 改 tuning pattern 的設定後重新產生蛇形（16-K，Properties 面板的 Pattern Properties）。 */
   tuningEdit?(node: SList, info: PatternInfo): void;
 }
@@ -936,7 +936,8 @@ function tuningRows(it: Pickable, host: PropsHost): RowGroup[] {
         roRow('Locked', 'bool', isLocked(n)),
         roRow('Layer', 'text', host.layerName(info.layer)),
         roRow('Width', 'length', info.width),
-        roRow('Net', 'text', info.net),
+        // 差分對顯示排序後的第一條（rec-pcb76 dp30-sel：K_N）
+        roRow('Net', 'text', host.tuningLengths?.(n)[0]?.[0] ?? info.net),
       ],
     },
     { name: 'Technical Layers', rows: [roRow('Soldermask', 'bool', false), roRow('Soldermask Margin', 'text', '')] },
@@ -945,16 +946,23 @@ function tuningRows(it: Pickable, host: PropsHost): RowGroup[] {
       rows: [
         pos('End X', info.end.x, 'x'),
         pos('End Y', info.end.y, 'y'),
-        roRow('Tuning Mode', 'text', 'Single track'),
+        roRow('Tuning Mode', 'text', TUNE_MODE_LABEL[info.mode]),
         set('Min Amplitude', 'length', st.minAmp, (v) => (len(v) != null ? re({ minAmp: len(v)! }) : undefined)),
         set('Max Amplitude', 'length', st.maxAmp, (v) => (len(v) != null ? re({ maxAmp: len(v)! }) : undefined)),
         set('Initial Side', 'choice', info.side === 'left' ? 'Left' : 'Right', (v) => re({}, { side: v === 'Left' ? 'left' : 'right' }), { choices: ['Left', 'Right'] }),
         set('Min Spacing', 'length', st.spacing, (v) => (len(v) != null && Number(v) > 0 ? re({ spacing: len(v)! }) : undefined)),
         set('Corner Radius %', 'int', st.radius, (v) => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100 ? re({ radius: Number(v) }) : undefined)),
-        set('Target Length', 'length', st.target ?? 0, (v) => {
-          const t = len(v);
-          return t == null ? undefined : re({ target: t }, { targetMin: t - TUNE_TOLERANCE, targetMax: t + TUNE_TOLERANCE });
-        }),
+        info.mode === 'diff_pair_skew'
+          ? set('Target Skew', 'length', st.target ?? 0, (v) => {
+              const t = Number(v);
+              if (!Number.isFinite(t)) return undefined;
+              // 負的目標：KiCad 存 0、範圍 0～2147.483647（rec-pcb77 sktn，對話框）
+              return t < 0 ? re({ target: 0 }, { targetMin: 0, targetMax: SKEW_UNSET_MAX }) : re({ target: r6(t) }, { targetMin: r6(t) - TUNE_TOLERANCE, targetMax: r6(t) + TUNE_TOLERANCE });
+            })
+          : set('Target Length', 'length', st.target ?? 0, (v) => {
+              const t = len(v);
+              return t == null ? undefined : re({ target: t }, { targetMin: t - TUNE_TOLERANCE, targetMax: t + TUNE_TOLERANCE });
+            }),
         set('Override Custom Rules', 'bool', st.overrideRules, (v) => re({ overrideRules: v === true })),
         set('Single-sided', 'bool', st.singleSided, (v) => re({ singleSided: v === true })),
         set('Rounded', 'bool', st.rounded, (v) => re({ rounded: v === true })),
@@ -1016,16 +1024,18 @@ export function messageFor(it: Pickable, host: PropsHost): [string, string][] {
   switch (it.kind) {
     // tuning pattern（16-K，rec-pcb75 sel：Routed Length 是整條網路，Target Length 來自圖樣的屬性）
     case 'tuning': {
+      // rec-pcb76 dp30-sel／sk0-sel：差分對是 Nets「K_N, K_P」、Routed Lengths 兩個；偏移是 Target Skew
       const info = readPattern(n);
-      const routed = host.tuningLength?.(n);
+      const nets = host.tuningLengths?.(n) ?? [];
+      const pair = nets.length > 1;
       return [
         ['Type', 'Tuning Pattern'],
-        ['Net', info.net],
+        [pair ? 'Nets' : 'Net', nets.length ? nets.map(([k]) => k).join(', ') : info.net],
         ['Resolved Netclass', 'Default'],
         ['Layer', host.layerName(info.layer)],
         ['Width', f4(info.width)],
-        ...(routed === undefined ? [] : [['Routed Length', f4(routed)] as [string, string]]),
-        [`Target Length: ${f4(info.settings.target ?? 0)}`, '(from tuning pattern properties)'],
+        ...(nets.length ? [[pair ? 'Routed Lengths' : 'Routed Length', nets.map(([, l]) => f4(l)).join(', ')] as [string, string]] : []),
+        [`${info.mode === 'diff_pair_skew' ? 'Target Skew' : 'Target Length'}: ${f4(info.settings.target ?? 0)}`, '(from tuning pattern properties)'],
       ];
     }
     case 'track':

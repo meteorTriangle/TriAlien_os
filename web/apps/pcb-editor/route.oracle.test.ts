@@ -105,6 +105,61 @@ describe('調長與 KiCad 10.0.8 的存檔相同（16-K，照錄製腳本的步�
   });
 });
 
+const PAIR_TUNE_SCRIPTS: [string, string][] = [
+  ['rec-pcb76.sh', 'pcb76-'],
+  ['rec-pcb77.sh', 'pcb77-'],
+  ['rec-pcb78.sh', 'pcb78-'],
+];
+// rec-pcb78 skw：M_N 線寬改 0.3 的偏移調校，KiCad 的結果看不出規則，不比；rec-pcb77 dpm 另外比（docs/DECISIONS.md D16-12）
+const PAIR_TUNE_SKIP = new Set(['rec-pcb78.sh skw', 'rec-pcb77.sh dpm']);
+/** 走線、弧的所有 y 座標。 */
+const ysOf = (item: string): number[] => [...item.matchAll(/\((?:start|mid|end) [-\d.]+ ([-\d.]+)\)/g)].map((m) => Number(m[1]));
+
+describe('差分對長度與偏移調校與 KiCad 10.0.8 的存檔相同（16-L，照錄製腳本的步驟重播）', () => {
+  for (const [script, prefix] of PAIR_TUNE_SCRIPTS) {
+    for (const run of recordedRuns(script)) {
+      if (PAIR_TUNE_SKIP.has(`${script} ${run.name}`)) continue;
+      it(`${script} ${run.name}`, () => {
+        const file = `${prefix}${run.name}.kicad_pcb`;
+        const want = expectedItems(file);
+        const s = RouteReplay.forRun(run).run(run.steps);
+        expect(matchItemsLoose(routedItems(s.root), want, 6e-5)).toEqual(want);
+        const wantT = tuningItems(parse(fs.readFileSync(path.join(ROUTE_FIXTURES, file), 'utf8')));
+        expect(matchItemsLoose(tuningItems(s.root), wantT, 6e-5, 1e-3)).toEqual(wantT);
+      });
+    }
+  }
+
+  it('rec-pcb77.sh dpm：往板框那側停在 0.65、個數與 tuning pattern 相同；另一側的振幅 KiCad 每個不一樣（我們一樣），不比', () => {
+    const run = recordedRuns('rec-pcb77.sh').find((r) => r.name === 'dpm')!;
+    const want = expectedItems('pcb77-dpm.kicad_pcb');
+    const s = RouteReplay.forRun(run).run(run.steps);
+    const got = routedItems(s.root);
+    expect(got.length).toBe(want.length);
+    // M_P 在 y 110.275：碰到上面那側（y < 110.275）的段是振幅不一樣的地方
+    const lower = (xs: string[]): string[] => xs.filter((x) => ysOf(x).every((y) => y >= 110.275 - 1e-9));
+    expect(lower(want).length).toBeGreaterThan(20);
+    expect(matchItemsLoose(lower(got), lower(want), 6e-5)).toEqual(lower(want));
+    const wantT = tuningItems(parse(fs.readFileSync(path.join(ROUTE_FIXTURES, 'pcb77-dpm.kicad_pcb'), 'utf8')));
+    expect(matchItemsLoose(tuningItems(s.root), wantT, 6e-5, 1e-3)).toEqual(wantT);
+  });
+
+  it('rec-pcb76.sh dpl1：8 在不是差分對的線上不提亮、沒有小框，點了也不開始；在 K_P 上兩條都亮', () => {
+    const run = recordedRuns('rec-pcb76.sh').find((r) => r.name === 'dpl1')!;
+    const s = RouteReplay.forRun(run).run(['move 95 93.5', 'key 8', 'move 95 94']);
+    expect(s.tune.hover).toBeNull();
+    expect(s.tune.nets()).toEqual([]);
+    s.run(['click 95 94']);
+    expect(s.tune.tuning).toBe(false);
+    s.run(['move 97 106.775']);
+    expect(s.tune.nets().sort()).toEqual(['K_N', 'K_P']);
+  });
+
+  it('每支腳本的實驗都讀到了', () => {
+    expect(PAIR_TUNE_SCRIPTS.map(([s]) => recordedRuns(s).length)).toEqual([5, 13, 5]);
+  });
+});
+
 const base = (): string => fs.readFileSync(path.join(ROUTE_FIXTURES, 'base.kicad_pcb'), 'utf8');
 const rules = (): unknown => JSON.parse(fs.readFileSync(path.join(ROUTE_FIXTURES, 'rules.kicad_pro'), 'utf8'));
 const sim = (o: { rules?: boolean } = {}): RouteReplay => new RouteReplay(base(), o.rules ? rules() : {});

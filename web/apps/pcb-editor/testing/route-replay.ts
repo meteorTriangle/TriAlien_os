@@ -12,7 +12,7 @@ import { breakPoint, breakTrackOps, expandConnection, fullTrackSelection, select
 import { applyCleanupPlan, cleanupOptionsFrom, cleanupPlan, DEFAULT_CLEANUP, type CleanupOptions } from '../track-cleanup';
 import { ShoveEngine, ShoveStack } from '../track-shove';
 import { applyDrag, DragSession, dragStart, type DragMode } from '../track-drag';
-import { applyTuneEdit, deletePatternEdit, isTuningPattern, patternIndex, readPattern, regenerateEdit, stepTune, TUNE_TOLERANCE, tuneDefaults, TuneTool, type TuneEdit, type TuneSettings } from '../length-tune';
+import { applyTuneEdit, deletePatternEdit, isTuningPattern, patternHit, patternIndex, readPattern, regenerateEdit, SKEW_UNSET_MAX, stepTune, TUNE_TOLERANCE, tuneDefaults, TuneTool, type TuneEdit, type TuneMode, type TuneSettings } from '../length-tune';
 
 export const REC_DIR = new URL('../../../../scripts/kicad10-ui/dialogs/', import.meta.url).pathname;
 export const ROUTE_FIXTURES = new URL('../../../packages/pcb-core/fixtures/route/', import.meta.url).pathname;
@@ -80,9 +80,11 @@ export function recordedRuns(script: string): RecordedRun[] {
       continue;
     }
     for (const st of splitStatements(line)) {
-      const b = /^board(?:\s+(.*))?$/.exec(st);
+      // rec-pcb78：SEDPRO='…' SEDPCB='…' board …（產生之後再改專案檔或板子）
+      const b = /^((?:SED(?:PRO|PCB)='[^']*'\s+)*)board(?:\s+(.*))?$/.exec(st);
       if (b) {
-        prep = (b[1] ?? '').split(/\s+/).filter(Boolean);
+        prep = (b[2] ?? '').split(/\s+/).filter(Boolean);
+        for (const m of (b[1] ?? '').matchAll(/SED(PRO|PCB)='([^']*)'/g)) if (m[2]) prep.push(`sed${m[1]!.toLowerCase()}=${m[2]}`);
         continue;
       }
       const r = /^run\s+(\S+)\s+(['"])([\s\S]*)\2$/.exec(st);
@@ -108,6 +110,12 @@ export function baseFiles(prep: readonly string[]): { board: string; project: st
   if (prep.includes('tuned') || prep.includes('tuned-upd')) return { board: path.join(ROUTE_FIXTURES, prep.includes('tuned') ? 'base-tuned.kicad_pcb' : 'base-tuned-upd.kicad_pcb'), project: path.join(ROUTE_FIXTURES, 'rules-tune.kicad_pro') };
   if (prep.includes('routed')) return { board: path.join(ROUTE_FIXTURES, prep.includes('dirty') ? 'base-routed-dirty.kicad_pcb' : prep.includes('drag') ? 'base-routed-drag.kicad_pcb' : 'base-routed.kicad_pcb'), project: null };
   const kind = prep.find((a) => a === 'obst' || a === 'quad' || a === 'diff' || a === 'tune');
+  // rec-pcb78：網路類別的 diff_pair_gap 改 0.4（rules-tune-gap）、M_N 的線寬改 0.3（base-tune-skw）
+  if (kind === 'tune' && prep.some((a) => a.startsWith('sedpro=') || a.startsWith('sedpcb=')))
+    return {
+      board: path.join(ROUTE_FIXTURES, prep.some((a) => a.startsWith('sedpcb=')) ? 'base-tune-skw.kicad_pcb' : 'base-tune.kicad_pcb'),
+      project: path.join(ROUTE_FIXTURES, prep.some((a) => a.startsWith('sedpro=')) ? 'rules-tune-gap.kicad_pro' : 'rules-tune.kicad_pro'),
+    };
   const zone = prep.includes('zone') ? '-zone' : '';
   const board = kind === 'quad' && prep.includes('six') ? 'six' : `${kind}${zone}`;
   return {
@@ -149,11 +157,19 @@ export class RouteReplay {
   at: Vec2 = { x: 100, y: 100 };
   /** 游標的原始位置（調長用）。 */
   raw: Vec2 = { x: 100, y: 100 };
-  /** Tune Length of a Single Track（16-K）與它的設定（Ctrl+L、1～4 改）。 */
+  /** 調長工具（16-K 單線、16-L 差分對與偏移）與各模式的設定（Ctrl+L、1～4 改）。 */
   readonly tune: TuneTool;
-  tuneSettings: TuneSettings;
+  tuneMode: TuneMode = 'single';
+  private readonly tuneAll: Partial<Record<TuneMode, TuneSettings>> = {};
+  get tuneSettings(): TuneSettings {
+    return (this.tuneAll[this.tuneMode] ??= tuneDefaults(this.project, this.tuneMode));
+  }
+  set tuneSettings(st: TuneSettings) {
+    this.tuneAll[this.tuneMode] = st;
+  }
   /** 開著的 Tuning Pattern Properties：Target Length 的文字（是否全選）、Corner style、Single-sided；edit＝E 改既有的圖樣。 */
-  private tuneDlg: { target: string; all: boolean; rounded: boolean; single: boolean; combo: boolean; edit: SList | null } | null = null;
+  /** field：打字進哪一欄（target、Maximum amplitude，rec-pcb78 ska2 點了 (877,159)）。 */
+  private tuneDlg: { target: string; maxAmp: string; field: 'target' | 'maxAmp'; all: boolean; rounded: boolean; single: boolean; combo: boolean; edit: SList | null } | null = null;
   trackIdx = 0;
   viaIdx = 0;
   /** Q 設的自訂尺寸（16-D，rec-pcb62 qset）：useCustom 時線寬與過孔都用它。 */
@@ -243,9 +259,10 @@ export class RouteReplay {
       },
       finished: () => this.queueNext(),
     });
-    this.tuneSettings = tuneDefaults(project);
     this.tune = new TuneTool({
       board: () => this.board,
+      world: () => this.routeWorld(),
+      mode: () => this.tuneMode,
       settings: () => this.tuneSettings,
       layer: () => this.active,
       members: () => new Set(patternIndex(this.doc.root).keys()),
@@ -273,7 +290,7 @@ export class RouteReplay {
     }
     if (k === 'ctrl+l') {
       const st = this.tuneSettings;
-      this.tuneDlg = { target: st.target === null ? '' : String(st.target), all: true, rounded: st.rounded, single: st.singleSided, combo: false, edit: null };
+      this.tuneDlg = { target: st.target === null ? '' : String(st.target), maxAmp: '', field: 'target', all: true, rounded: st.rounded, single: st.singleSided, combo: false, edit: null };
       return true;
     }
     return false;
@@ -300,17 +317,21 @@ export class RouteReplay {
     if (k !== 'Return') throw new Error(`重播：Tuning Pattern Properties 裡不支援的鍵 ${k}`);
     this.tuneDlg = null;
     const v = d.target.trim() === '' ? null : Number(d.target);
-    const target = v !== null && Number.isFinite(v) && v > 0 ? v : null;
+    const skew = (d.edit ? readPattern(d.edit).mode : this.tuneMode) === 'diff_pair_skew';
+    // 偏移：0 或負的目標存成 0、範圍 0～2147.483647（rec-pcb77 sktn、rec-pcb78 ska2）
+    const range: [number, number] | undefined = skew && v !== null && v <= 0 ? [0, SKEW_UNSET_MAX] : undefined;
+    const target = skew ? Math.max(0, v ?? 0) : v !== null && Number.isFinite(v) && v > 0 ? v : null;
+    const maxAmp = d.maxAmp.trim() === '' ? undefined : Number(d.maxAmp);
     if (d.edit) {
       const info = readPattern(d.edit);
       const t = target ?? info.settings.target ?? 0;
-      info.settings = { ...info.settings, target: t, rounded: d.rounded, singleSided: d.single };
-      info.targetMin = t - TUNE_TOLERANCE;
-      info.targetMax = t + TUNE_TOLERANCE;
-      this.applyTune('Edit Tuning Pattern', regenerateEdit(this.board, d.edit, info));
+      info.settings = { ...info.settings, target: t, rounded: d.rounded, singleSided: d.single, ...(maxAmp !== undefined ? { maxAmp } : {}) };
+      [info.targetMin, info.targetMax] = range ?? [t - TUNE_TOLERANCE, t + TUNE_TOLERANCE];
+      this.applyTune('Edit Tuning Pattern', regenerateEdit(this.board, d.edit, info, this.routeWorld()));
       return;
     }
-    this.tuneSettings = { ...this.tuneSettings, target, rounded: d.rounded, singleSided: d.single };
+    const { range: _old, ...rest } = this.tuneSettings;
+    this.tuneSettings = { ...rest, target, rounded: d.rounded, singleSided: d.single, ...(maxAmp !== undefined ? { maxAmp } : {}), ...(range ? { range } : {}) };
     this.tune.refresh();
   }
 
@@ -320,10 +341,19 @@ export class RouteReplay {
     const pats = this.doc.root.lists().filter(isTuningPattern);
     if (!pats.length) return;
     this.editor.history.transaction(label, () => {
-      for (const g of pats) applyTuneEdit(this.editor, this.doc.root, label, regenerateEdit(this.doc.shape(), g), false);
+      for (const g of pats) {
+        const b = this.doc.shape();
+        applyTuneEdit(this.editor, this.doc.root, label, regenerateEdit(b, g, undefined, new RouteWorld(b, this.project)), false);
+      }
     });
     this.board = this.doc.shape();
     this.selection = [];
+  }
+
+  /** 現在這塊板的障礙物（調長的振幅限制）。 */
+  private routeWorld(): RouteWorld {
+    if (this.world?.board !== this.board) this.world = { board: this.board, w: new RouteWorld(this.board, this.project) };
+    return this.world.w;
   }
 
   /** 調長的修改寫回板上（一步復原）。 */
@@ -388,7 +418,9 @@ export class RouteReplay {
         this.click();
         return;
       case 'tl':
+      case 'tla':
         this.key('ctrl+l');
+        if (cmd === 'tla') this.key('ctrl+a');
         this.step(`typ ${args[0]}`);
         this.key('Return');
         return;
@@ -449,6 +481,12 @@ export class RouteReplay {
       case 'dlgclick':
         // Tuning Pattern Properties 的 Corner style 下拉（rec-pcb74 tchamf：(534,247)）
         if (this.tuneDlg) {
+          // 偏移模式的 Maximum amplitude 欄（rec-pcb78 ska2：(877,159)，欄位在 (814,142) 126×34）
+          if (n[0]! >= 814 && n[0]! < 940 && n[1]! >= 142 && n[1]! < 176) {
+            this.tuneDlg.field = 'maxAmp';
+            this.tuneDlg.all = false;
+            return;
+          }
           if (!(n[0]! >= 457 && n[0]! < 614 && n[1]! >= 240 && n[1]! < 285)) throw new Error(`重播：Tuning Pattern Properties 不認得的位置 (${n[0]},${n[1]})`);
           this.tuneDlg.combo = true;
           return;
@@ -495,8 +533,10 @@ export class RouteReplay {
         }
         if (this.tuneDlg) {
           const text = s.trim().slice(3).trim();
-          this.tuneDlg.target = this.tuneDlg.all ? text : this.tuneDlg.target + text;
-          this.tuneDlg.all = false;
+          const d = this.tuneDlg;
+          if (d.field === 'maxAmp') d.maxAmp = d.all ? text : d.maxAmp + text;
+          else d.target = d.all ? text : d.target + text;
+          d.all = false;
           return;
         }
         const d = this.dlg;
@@ -676,6 +716,12 @@ export class RouteReplay {
     }
     if (it) {
       this.selection = [it.kind === 'pad' ? { node: it.pad.pad.node, kind: 'pad' } : it.kind === 'via' ? { node: it.via.node, kind: 'via' } : { node: it.track.node, kind: 'track' }];
+      return;
+    }
+    // 沒點到東西但在 tuning pattern 的範圍裡（rec-pcb77 dpdel、dpedit）
+    const area = this.doc.root.lists().find((n) => isTuningPattern(n) && patternHit(readPattern(n), this.at));
+    if (area) {
+      this.selection = [{ node: area, kind: 'tuning' }];
       return;
     }
     const f = this.board.footprints.find((fp) => {
@@ -925,10 +971,13 @@ export class RouteReplay {
         if (this.mode === 'select' && this.selection.length === 1 && this.selection[0]!.kind === 'tuning') return this.applyTune('Delete', deletePatternEdit(this.board, this.selection[0]!.node));
         if (this.mode === 'select') this.removeCopper('Delete', selectedCopper(this.board, this.selection));
         return;
-      // 熱鍵 7：Tune Length of a Single Track（16-K）
+      // 熱鍵 7：Tune Length of a Single Track（16-K）；8 差分對長度、9 偏移（16-L）
       case '7':
+      case '8':
+      case '9':
         if (this.tool.routing) this.tool.stop();
         this.mode = 'tune';
+        this.tuneMode = k === '7' ? 'single' : k === '8' ? 'diff_pair' : 'diff_pair_skew';
         this.selection = [];
         return;
       // E：選到 tuning pattern 時開 Tuning Pattern Properties（rec-pcb75 seledit）
@@ -936,7 +985,7 @@ export class RouteReplay {
         const it = this.selection[0];
         if (this.mode !== 'select' || this.selection.length !== 1 || it?.kind !== 'tuning') throw new Error('重播只支援選到 tuning pattern 時的 E');
         const info = readPattern(it.node);
-        this.tuneDlg = { target: String(info.settings.target ?? ''), all: true, rounded: info.settings.rounded, single: info.settings.singleSided, combo: false, edit: it.node };
+        this.tuneDlg = { target: String(info.settings.target ?? ''), maxAmp: '', field: 'target', all: true, rounded: info.settings.rounded, single: info.settings.singleSided, combo: false, edit: it.node };
         return;
       }
       case 'ctrl+z':
@@ -1049,7 +1098,7 @@ export function tuningItems(root: SList): string[] {
  */
 export function matchItemsLoose(got: string[], want: string[], tol: number, lenTol = tol): string[] {
   if (got.length !== want.length) return got;
-  const num = /-?\d+(?:\.\d+)?/g;
+  const num = /-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/g;
   const shape = (x: string): string => x.replace(num, '#');
   const left = got.map((g) => ({ g, sh: shape(g), n: g.match(num)?.map(Number) ?? [], used: false }));
   for (const w of want) {

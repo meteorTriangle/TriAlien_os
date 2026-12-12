@@ -198,7 +198,7 @@ import { designSettings, projectText } from './project-file';
 import { NetInspectorPane } from './net-inspector-pane';
 import { groupPropertiesDialog } from './group-dialog';
 import { DesignBlockUi } from './design-block-ui';
-import { applyTuneEdit, deletePatternEdit, isTuningPattern, netLength, patternIndex, readPattern, regenerateEdit, stepTune, TUNE_TOLERANCE, tuneDefaults, TuneTool, type PatternInfo, type TuneSettings } from './length-tune';
+import { applyTuneEdit, deletePatternEdit, isTuningPattern, netLength, patternBox, patternHit, patternIndex, readPattern, regenerateEdit, stepTune, TUNE_TITLE, TUNE_TOLERANCE, tuneDefaults, TuneTool, type PatternInfo, type TuneMode, type TuneSettings } from './length-tune';
 import { drawTunePreview, TunePopupEl, tuningPropertiesDialog } from './tune-ui';
 import { diffPairSizeDialog, drawRoutePreview, loadRouterSettings, placeViaOps, routeOps, routerSettingsDialog, RouteTool, saveRouterSettings, selectedRoutePads, trackViaSizeDialog, viaPlacement, type CustomTrackVia, type DiffPairSize, type RouterSettings, type ViaType } from './route-tool';
 import { applyDrag, DragSession, dragStart, type DragMode } from './track-drag';
@@ -484,25 +484,26 @@ async function openDiffPairSize(): Promise<void> {
 
 /** Ctrl+L（調長工具中）：Tuning Pattern Properties 改工具的設定，拉蛇形中立刻照新的設定重算（rec-pcb73 tset）。 */
 async function openTuneSettings(): Promise<void> {
-  const r = await tuningPropertiesDialog(tuneSettings());
+  const r = await tuningPropertiesDialog(tuneSettings(), undefined, tuneMode);
   canvas.focus();
   if (!r) return;
-  tuneSettingsCur = r;
+  tuneSettingsCur[tuneMode] = r;
   tuner.refresh();
 }
 
 /** 選到 tuning pattern 按 E（或雙擊）：改屬性後照 base line 重做（rec-pcb75 seledit：目標 25 → 和 t25 相同）。 */
 async function editTuningPattern(g: SList): Promise<void> {
   const info = readPattern(g);
-  const r = await tuningPropertiesDialog(info.settings);
+  const r = await tuningPropertiesDialog(info.settings, undefined, info.mode);
   if (!r) return;
   const t = r.target ?? info.settings.target ?? 0;
-  regenerateTuning(g, { ...info, settings: { ...r, target: t }, targetMin: t - TUNE_TOLERANCE, targetMax: t + TUNE_TOLERANCE }, 'Edit Tuning Pattern');
+  const [targetMin, targetMax] = r.range ?? [t - TUNE_TOLERANCE, t + TUNE_TOLERANCE];
+  regenerateTuning(g, { ...info, settings: { ...r, target: t }, targetMin, targetMax }, 'Edit Tuning Pattern');
 }
 
 /** 照新設定重新產生一個 tuning pattern，保持選取（E 的對話框、Properties 面板）。 */
 function regenerateTuning(g: SList, next: PatternInfo, label: string): void {
-  applyTuneEdit(editor, doc.root, label, regenerateEdit(board, g, next));
+  applyTuneEdit(editor, doc.root, label, regenerateEdit(board, g, next, routeWorld()));
   docChanged();
   const ng = doc.root.lists().find((n) => isTuningPattern(n) && uuidOf(n) === uuidOf(g));
   const pk = ng && tunePicks.get(ng);
@@ -515,7 +516,10 @@ function updateAllTuning(): void {
   if (!pats.length) return;
   const label = 'Update All Tuning Patterns';
   editor.history.transaction(label, () => {
-    for (const g of pats) applyTuneEdit(editor, doc.root, label, regenerateEdit(doc.shape(), g), false);
+    for (const g of pats) {
+      const b = doc.shape();
+      applyTuneEdit(editor, doc.root, label, regenerateEdit(b, g, undefined, new RouteWorld(b, project)), false);
+    }
   });
   docChanged();
 }
@@ -627,11 +631,12 @@ const router = new RouteTool({
 });
 
 /**
- * Tune Length of a Single Track（16-K，熱鍵 7，length-tune.ts）：設定在第一次用時取專案的預設（Board Setup › Tuning
- * Patterns），之後 Ctrl+L、1～4 改的值在這次編輯中保留（推定：KiCad 存在工具裡）。
+ * 調長（16-K 單線熱鍵 7、16-L 差分對 8、偏移 9，length-tune.ts）：各模式的設定在第一次用時取專案的預設（Board Setup ›
+ * Tuning Patterns），之後 Ctrl+L、1～4 改的值在這次編輯中保留（推定：KiCad 存在工具裡）。
  */
-let tuneSettingsCur: TuneSettings | null = null;
-const tuneSettings = (): TuneSettings => (tuneSettingsCur ??= tuneDefaults(project));
+let tuneMode: TuneMode = 'single';
+const tuneSettingsCur: Partial<Record<TuneMode, TuneSettings>> = {};
+const tuneSettings = (): TuneSettings => (tuneSettingsCur[tuneMode] ??= tuneDefaults(project, tuneMode));
 let tuneMembersCache: { root: unknown; board: BoardShape; set: Set<string> } | null = null;
 function tuneMembers(): Set<string> {
   if (tuneMembersCache?.board !== board) tuneMembersCache = { root: doc.root, board, set: new Set(patternIndex(doc.root).keys()) };
@@ -639,6 +644,8 @@ function tuneMembers(): Set<string> {
 }
 const tuner = new TuneTool({
   board: () => board,
+  world: () => routeWorld(),
+  mode: () => tuneMode,
   settings: tuneSettings,
   layer: () => model.active,
   members: tuneMembers,
@@ -1165,10 +1172,10 @@ function drawOverlay(c: CanvasRenderingContext2D, scale: number): void {
   } else if (tool === 'tune') {
     const clearance = netclassRules(project, tuner.plan?.tl.line.net ?? '').clearance;
     if (!drawTunePreview(c, tuner, scale, { layerColor: (l) => palette.layers[l]?.hex ?? '#c83434', clearance })) {
-      const hv = tuner.plan ? { net: tuner.plan.tl.line.net, layer: tuner.plan.tl.line.layer } : tuner.hover ? { net: tuner.hover.net, layer: tuner.hover.tl.line.layer } : null;
+      const hv = tuner.plan ? { nets: tuner.nets(), layer: tuner.plan.tl.line.layer } : tuner.hover ? { nets: tuner.nets(), layer: tuner.hover.tl.line.layer } : null;
       if (hv) {
         if (!tuneHiCompiled) {
-          const nodes = new Set(board.tracks.filter((t) => (t.net ?? '') === hv.net && t.layer === hv.layer).map((t) => t.node));
+          const nodes = new Set(board.tracks.filter((t) => hv.nets.includes(t.net ?? '') && t.layer === hv.layer).map((t) => t.node));
           tuneHiCompiled = highlight(scene.prims.filter((p) => !!p.node && nodes.has(p.node)));
         }
         drawItems(c, tuneHiCompiled.items, scale, visibleBoxOf(w, hh), la);
@@ -1866,7 +1873,13 @@ function propsHost(): PropsHost {
     edit: (name, targets, fn) => editNodes(name, targets, fn),
     rules: { clearance: cls?.clearance ?? constraints.minClearanceMm, trackWidth: cls?.track_width ?? 0.2, minTrackWidth: constraints.minTrackWidthMm, minAnnular: constraints.minAnnularRingMm },
     trackStats: (node) => trackStats(board, node, boardStackup()),
-    tuningLength: (node) => netLength(board, readPattern(node).net),
+    tuningLengths: (node) => {
+      const info = readPattern(node);
+      const mem = new Set(info.members);
+      const nets = new Set(board.tracks.filter((t) => mem.has(t.uuid ?? t.node.text('uuid') ?? '')).map((t) => t.net ?? ''));
+      if (!nets.size) nets.add(info.net);
+      return [...nets].sort().map((k) => [k, netLength(board, k)] as [string, number]);
+    },
     tuningEdit: (node, info) => regenerateTuning(node, info, 'Edit Tuning Pattern'),
   };
 }
@@ -1989,22 +2002,7 @@ function rebuildGroups(): void {
       const t = byUuidTrack.get(u);
       if (t) tuneOfMember.set(t.node, g);
     }
-    const half = info.settings.maxAmp + info.width / 2;
-    const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-    for (let i = 0; i + 1 < info.base.length; i++) {
-      const p0 = info.base[i]!;
-      const p1 = info.base[i + 1]!;
-      const l = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1;
-      const nx = (-(p1.y - p0.y) / l) * half;
-      const ny = ((p1.x - p0.x) / l) * half;
-      for (const q of [p0, p1]) for (const k of [-1, 1]) {
-        b.minX = Math.min(b.minX, q.x + k * nx);
-        b.maxX = Math.max(b.maxX, q.x + k * nx);
-        b.minY = Math.min(b.minY, q.y + k * ny);
-        b.maxY = Math.max(b.maxY, q.y + k * ny);
-      }
-    }
-    tunePicks.set(g, { node: g, kind: 'tuning', strokes: [], fills: [], box: Number.isFinite(b.minX) ? b : { minX: 0, minY: 0, maxX: 0, maxY: 0 }, locked: false });
+    tunePicks.set(g, { node: g, kind: 'tuning', strokes: [], fills: [], box: patternBox(info), locked: false });
   }
   for (const g of gidx.groups) {
     const ls = groupLeaves(gidx, g)
@@ -2496,9 +2494,12 @@ async function clickSelect(p: { x: number; y: number }, ev: { shiftKey: boolean;
       return;
     }
   }
-  let hit = hits[0];
-  if (hits.length > 1 && hits[1]!.kind === hit!.kind && sameRankArea(hits[0]!, hits[1]!)) {
-    const cands = hits.filter((x) => x.kind === hit!.kind).slice(0, 10);
+  // tuning pattern 的成員換成圖樣、同一個只留一個（rec-pcb76 sk0-sel：點到兩個弧也是直接選到圖樣，不問）；沒點到東西但在
+  // 圖樣的範圍裡也選到它（rec-pcb77 dpdel：點在蛇形的腳中間）
+  const cand = [...new Set(hits.map((h) => tunePicks.get(tuneOfMember.get(h.node)!) ?? h))];
+  let hit = cand[0] ?? [...tunePicks.values()].find((t) => patternHit(readPattern(t.node), p));
+  if (cand.length > 1 && cand[1]!.kind === hit!.kind && sameRankArea(cand[0]!, cand[1]!)) {
+    const cands = cand.filter((x) => x.kind === hit!.kind).slice(0, 10);
     const i = await clarifySelection(ev.clientX, ev.clientY, cands.map(describe));
     if (i === undefined) return;
     hit = cands[i];
@@ -3978,18 +3979,23 @@ async function main(): Promise<void> {
     requestDraw();
   }, undefined, () => tool === 'diffpair');
   // 調長（16-K，rec-pcb73／74／75）：熱鍵 7；1～4 改 spacing、振幅；Ctrl+L 屬性對話框
-  a('pcbnew.LengthTuner.TuneSingleTrack', () => {
-    if (tool !== 'tune') {
+  // 差分對長度（8）與偏移（9），16-L（rec-pcb76／77）
+  const startTune = (mode: TuneMode): void => {
+    if (tool !== 'tune' || tuneMode !== mode) {
       endTools();
       setSelection([]);
       tool = 'tune';
+      tuneMode = mode;
     }
-    setStatus('Tune Length of a Single Track');
+    setStatus(TUNE_TITLE[mode]);
     if (hoverRaw && cursorInside) tuner.move(hoverRaw);
     requestDraw();
-  }, undefined, () => tool === 'tune');
+  };
+  a('pcbnew.LengthTuner.TuneSingleTrack', () => startTune('single'), undefined, () => tool === 'tune' && tuneMode === 'single');
+  a('pcbnew.LengthTuner.TuneDiffPair', () => startTune('diff_pair'), undefined, () => tool === 'tune' && tuneMode === 'diff_pair');
+  a('pcbnew.LengthTuner.TuneDiffPairSkew', () => startTune('diff_pair_skew'), undefined, () => tool === 'tune' && tuneMode === 'diff_pair_skew');
   const tuneStep = (what: 'spacing' | 'amp', dir: 1 | -1): void => {
-    tuneSettingsCur = stepTune(tuneSettings(), what, dir);
+    tuneSettingsCur[tuneMode] = stepTune(tuneSettings(), what, dir);
     tuner.refresh();
   };
   a('pcbnew.lengthTuner.SpacingIncrease', () => tuneStep('spacing', 1), () => tool === 'tune');
@@ -4076,7 +4082,7 @@ async function main(): Promise<void> {
       return;
     } else if (tool === 'tune' && tuner.cancel()) {
       // 拉蛇形中：取消這一次，還在工具裡；待命時再按才離開（rec-pcb74 每個實驗都是 Esc Esc）
-      setStatus('Tune Length of a Single Track');
+      setStatus(TUNE_TITLE[tuneMode]);
       requestDraw();
       actions.notify();
       return;

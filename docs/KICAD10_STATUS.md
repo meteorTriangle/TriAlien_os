@@ -279,7 +279,7 @@
 | 2.7 封裝編輯器 | 14 | 130 | 47 | 83 |
 | 2.8 封裝瀏覽器 | 14 | 13 | 0 | 13 |
 | 2.9 3D 檢視器 | 14、18 | 85 | 0 | 85 |
-| 2.10 PCB 編輯器 | 15、16 | 205 | 67 | 138 |
+| 2.10 PCB 編輯器 | 15、16 | 205 | 69 | 136 |
 | 2.11 PCB 編輯器右鍵選單（13 種選取的聯集） | 15 | 149 | 91 | 58 |
 | 2.12 Gerber 檢視器 | 18 | 87 | 0 | 87 |
 | 2.13 圖框編輯器 | 18A | 81 | 0 | 81 |
@@ -1292,8 +1292,8 @@ Phase 15、16；記錄：`kicad10/pcb-editor.md`。已遷移到 KiCad 框架（`
 | Route › Route Single Track | `X` | 🔶 | `pcbnew.InteractiveRouter.SingleTrack` |  |
 | Route › Route Differential Pair | `6` | 🔶 | `pcbnew.InteractiveRouter.DiffPair` |  |
 | Route › Tune Length of a Single Track | `7` | 🔶 | `pcbnew.LengthTuner.TuneSingleTrack` |  |
-| Route › Tune Length of a Differential Pair | `8` | ❌ | `pcbnew.LengthTuner.TuneDiffPair` | 尚未實作 |
-| Route › Tune Skew of a Differential Pair | `9` | ❌ | `pcbnew.LengthTuner.TuneDiffPairSkew` | 尚未實作 |
+| Route › Tune Length of a Differential Pair | `8` | 🔶 | `pcbnew.LengthTuner.TuneDiffPair` |  |
+| Route › Tune Skew of a Differential Pair | `9` | 🔶 | `pcbnew.LengthTuner.TuneDiffPairSkew` |  |
 | Route › Interactive Router Settings… | `Ctrl+<` | 🔶 | `pcbnew.InteractiveRouter.SettingsDialog` |  |
 | Inspect › Show Board Statistics |  | ❌ | `pcbnew.InspectionTool.ShowBoardStatistics` | 尚未實作 |
 | Inspect › Measure Tool | `Ctrl+Shift+M` | ❌ | `common.Interactive.measureTool` | 尚未實作 |
